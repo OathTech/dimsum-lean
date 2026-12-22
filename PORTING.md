@@ -19,9 +19,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/ordinal.v | Ordinal | o_lt_ind |
 | dimsum/module.v | Module | opponent |
 | dimsum/trefines.v | TRefines | steps_impl_submodule and trace tactics |
+| dimsum/proof_techniques.v | ProofTechniques | trefines1_implies_trefines2 |
 
-6 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `mod_to_trace` at `dimsum/proof_techniques.v` line 9.
+7 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `event` at `dimsum/srefines.v` line 7.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -329,3 +330,84 @@ remains open. Comments and aborted proofs supply no results.
   an explicit hypothesis or selects the latest syntactically matching
   local declaration. It splits the cases with Lean patterns. Rocq's
   Ltac backtracking and hypothesis naming conventions do not carry over.
+## dimsum/proof_techniques.v
+
+* Lines 8–86. `mod_to_trace` branches universally over steps and
+  existentially over their successors. `thas_trace_mod_to_trace`
+  inducts on the bound. `mod_to_trace_mono` reverses its order by
+  induction on the order derivation. Both invariant rules compose
+  traces by induction on the implementation derivation. The second
+  rule also transports the invariant through universal choice.
+* Lines 88–160. `wp` matches every allowed step at every strictly
+  smaller bound. `wp_implies_refines` extracts a witness by
+  `thas_trace_n`, inducts on the indexed derivation and uses `wp_mono`
+  to descend to individual branches. `wp_complete` sends the
+  characteristic trace through `tref_subset` and uses `o_lt_ind`.
+  After `mod_to_trace_mono` it inverts the universal, appended and
+  existential traces in that order. See `product.v` lines 256–268
+  and `state_transform.v` lines 48–64 for consumers of both directions
+  and of `Wp_step`.
+* Lines 163–277. `simF` is the premise of `sim_step` with the recursive
+  relation abstracted. `sim_wp` inducts on the ordinal and uses
+  `o_le_choice_inv` on a choice. For the converse, `existential_property`
+  uses `AxChoice` to choose a counterexample bound for each candidate,
+  combines them by `oChoice` and contradicts downward closure.
+  `wp_sim_inner` uses this argument once to select the specification
+  predicate and again, after `forall_forall`, to select an implementation
+  state. `wp_sim` coinducts with the relation holding at all bounds.
+  `sim_trefines` uses `sim_wp_iff`, `wp_implies_refines` and `wp_complete`.
+* Lines 279–463. `tsim` quantifies over bounded implementation
+  traces and prepends the pending specification trace. `tsim_remember'`
+  uses `o_lt_ind`. `tsim_remember` supplies a downward-closed invariant.
+  `tsim_remember_call` remembers a depth, a private transition and
+  `tsim_remember_call_stack`. Stay uses both stack weakening lemmas,
+  call pushes a frame and return uses its continuation.
+* Lines 465–616. The left and right rules use indexed inversion and
+  trace composition respectively. Both `TStepI` simulation rules use
+  `steps_impl_elim_n`, `oS_maybe_orb` and `oS_maybe_mono`. The
+  `TStepS` rules match a visible event or preserve the pending trace
+  on silence. See `product.v` lines 350–373 for the two classes and
+  `dimsum_examples/rec.v` lines 2073–2109 for specialized instances.
+* Lines 618–681. `tsim_mirror` remembers a pair of images of the same
+  state. `tsim_mirror_s` handles a silent transition. See
+  `dimsum_examples/coroutine.v` lines 601, 668 and 728.
+  [Tests](DimSumTest/ProofTechniques.lean) exercise coinduction, strict
+  refinement, progress at zero, specialized and fallback instances,
+  and the mirror tactic on a wrapped component.
+* Lines 684–797. `trefines_implies_trefines` constructs the intermediate
+  trace with `forall_to_ex1` and both choice lemmas. Its generalization
+  `trefines1_implies_trefines2` transports silent prefixes by simple
+  trace induction, then uses `forall_to_ex2` and the corresponding
+  choice construction. The common suffix proof in the silent and
+  visible cases is local to the step case. See `filter.v` line 119.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 9–40, 142–158 and 270–275.** The type
+  indexing `tall` contains `Option EV × (m.m_state → Prop)`. Its
+  level forces the event universe to fit in the state universe. Lean
+  expresses this by `max s e` for the state level at the characteristic
+  trace and its consumers. The equality case may need explicit levels,
+  as in the `sim_trefines.{1,1}` test. The other rules do not require
+  this extra constraint.
+* **Lean idiom (2), lines 89–103.** A literal nested `Exists` over
+  the constructor's local variables fails Lean's nested-inductive
+  parameter check. `wp.Response` and `wp.Next` in the mutual definition
+  are the two existential conjunctions. `Wp_step'` packages the exact
+  premise and `wp.unfold` proves equivalence with it by unpacking
+  both witnesses. `wp_ind` matches `Check wp_ind.` after importing
+  `dimsum.core.proof_techniques` in Rocq. It has no nested induction
+  hypotheses. The generated Lean recursor additionally traverses the
+  two auxiliaries. No ordinal or matching obligation changes.
+* **Lean idiom (2), lines 165–170 and 257–264.** Lean's
+  `coinductive_fixpoint` supplies the greatest fixed point of `simF`,
+  with an explicit monotonicity proof. `sim.unfold` is the two-way
+  equation. `sim.coinduct` supplies the post-fixed relation principle
+  used for the guarded Rocq proof.
+* **Lean idiom (2), lines 395–405, 497–616 and 647–681.** `Trans`
+  carries the transitivity hypotheses. `outParam` and low-priority
+  generic instances implement the step classes' output modes and
+  hint order. The scoped tactics use Lean instance synthesis and
+  definitional simplification. The mirror tactic abstracts the chosen
+  module and state with Lean's `kabstract` and leaves silent and
+  visible cases, with Lean-generated local names.

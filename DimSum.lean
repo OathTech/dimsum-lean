@@ -6,5 +6,6 @@ public import DimSum.Universes
 public import DimSum.Ordinal
 public import DimSum.Module
 public import DimSum.TRefines
+public import DimSum.ProofTechniques
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/
