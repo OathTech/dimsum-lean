@@ -76,7 +76,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/pseudo.v | Pseudo | sim_gen_pcall_int (563) |
 
 61 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `pseudo_rec_fn` in `dimsum_examples/iris/pseudo.v` line 9.
+are complete. Next is `echo_pseudo` in `dimsum_examples/iris/pseudo.v` line 352.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3601,3 +3601,20 @@ and do not count toward the 79 sources.
   a computation returning `EV`. Typeclass search alone left the
   return universe unresolved. Both tactics still apply only the
   corresponding proved expression rules.
+
+## Rec over Pseudo (`dimsum_examples/iris/pseudo.v`)
+
+* Lines 9–64 package a function map as a `PseudoFn` over calls with
+  the default labels. `erreturn_sel_inj` recovers the result and
+  heap from a return. `rec_call` assumes the supplied heap relation,
+  then installs the incoming heap.
+* 67–224. `PseudoRecGS` selects the heap component by namespace.
+  `sim_gen_rec_pfn` runs a selected body. `rec_pseudo_waiting_intro`
+  handles a reentrant call during a wait. The external and internal
+  rules keep the two branches of `sel_select` separate.
+* 225–345. The heap rules combine component tokens with `heapUR_inv`.
+  `sim_gen_rec_store_big` uses domain equality, `sim_gen_rec_alloc`
+  returns a fresh zero block. The source rules also cover arbitrary
+  heap replacement and a validity assertion. The test `write_read`
+  passes the invariant and updated cell to a second expression in
+  both polarities.
