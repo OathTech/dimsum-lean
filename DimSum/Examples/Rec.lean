@@ -3499,7 +3499,7 @@ attribute [rocq_alias dimsum.examples.rec.RCRecvEnd1EndS] RecClosedStep.RCRecvEn
 attribute [rocq_alias dimsum.examples.rec.RCEndS] RecClosedStep.RCEndS
 export RecClosedStep (RCStartS RCRecvStartS RCRunningS RCRecvCall1S RCRecvCall2S RCRecvRetS RCRunningEndS RCRecvEnd1EndS RCEndS)
 
-@[rocq_alias dimsum.examples.rec.rec_closed_filter_trans]
+@[rocq_alias dimsum.examples.rec.rec_closed_filter_trans, instance_reducible]
 def rec_closed_filter_trans : ModTrans.{s,0} (SMEvent rec_event RecClosedEvent) := ⟨RecClosedStep⟩
 
 @[rocq_alias dimsum.examples.rec.rec_closed_filter]

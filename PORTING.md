@@ -51,9 +51,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
 | dimsum_examples/rec_to_asm2.v | Examples.RecToAsm2 | `rec_to_asm_proof`, with the suspended and resumed states and both nested remember arguments |
 | dimsum_examples/rec_to_asm_examples.v | Examples.RecToAsmExamples | `full_add_stack`, through both components and their linked trace refinement |
+| dimsum_examples/rec_heap_bij2.v | Examples.RecHeapBij2 | `rec_heap_bij_example.bij_alloc_ctx_refines` after closure and contextual adequacy |
 
-38 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `rec_heap_bij_pre` in `dimsum_examples/rec_heap_bij2.v` line 767.
+39 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `rhbv_combine` in `dimsum_examples/rec_heap_bij_vertical2.v` line 12.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2502,3 +2503,58 @@ the correspondence claims for `refines_meta.v`.
   `mem_dom_set` recovers the concrete finite sets used by Rec.
   `bijScalar` factors the scalar cases of the value inversions.
   No condition on live blocks or on the two heaps is added.
+
+## Rec heap wrapper and allocation example
+
+* `dimsum_examples/rec_heap_bij2.v` lines 767–845 in
+  `Examples.RecHeapBij2`. Both directions quantify a list and a
+  heap in `Prepost`. Iteration starts with the input module.
+  The call and return hypotheses retain both expression contexts,
+  the ordinal bound and the framed resource.
+* Lines 847–930. `rec_heap_bij_proof` uses `mod_prepost_impl_prop`
+  to install the invariant, then `rec_prepost_proof`.
+  `bijResource` remembers equality up to BI equivalence when
+  required and the right to extract and restore the invariant.
+  `tsim_remember'` carries `bijBody` across internal calls and
+  calls to the environment.
+* Lines 934–985. `rec_heap_bij_combine` invokes `prepost_link`.
+  Crossing the link uses `bigSepL2_length` and
+  `vals_of_event_event_set_vals_heap`. The initial resources
+  split by disjoint union.
+* Lines 988–1154. `rec_heap_bij_sim_call_bind` inducts over the
+  arguments with the evaluated prefix in `CallCtx`.
+  `rec_heap_bij_sim_refl_static` follows `expr_ind`, including
+  `eval_binop_bij`, the block rules and both call continuations.
+* Lines 1156–1205. `rec_heap_bij_refl` shares initialized statics,
+  allocates locals, puts arguments, statics and locals into
+  related substitution maps via `big_sepM2_list_to_map_2`, uses
+  the static expression result and frees both lists on return.
+* Lines 1209–1307. `bijClosed` is the relation passed to
+  `tsim_remember`. Closure mirrors an arbitrary module step,
+  checking numeric arguments and return values in the filter.
+  `rec_heap_bij_trefines_implies_ctx_refines` trims shadowed names
+  and uses both syntactic link directions, wrapper reflexivity,
+  horizontal combination and closure.
+* Lines 1310–1376. In `rec_heap_bij_example`, the proof retains
+  ownership of the source block across the call to `ext`, obtains
+  the loaded value with `heap_bij_inv_lookup_block_s` and frees
+  that block. The two conclusions cover wrapped and contextual
+  refinement.
+
+### Encoding differences
+
+* (2) Lines 767–804. `heap_bijUR_camera` exposes the product via
+  `UCMRA.ofIsInc`. Instance search for the wrapper needs `UCMRA`
+  in addition to the ordered product. The mixed-signature test
+  now uses that same instance.
+* (2) Lines 1156–1205. `Stdpp.AssocList` supplies the stdpp list
+  concatenation and domain laws for the left-biased maps.
+  `staticVal` and `localsVal` package the list lookups with their
+  length bounds. No freshness assumption on function arguments
+  or variable names was introduced.
+* (2) Lines 1227–1278. The step rules need the state type of
+  `rec_closed_filter_trans` during instance search. The default
+  transparency selected the generic rule on the full sequential
+  product. As with `rec_trans`, `instance_reducible` exposes that
+  projection. The step relation and visible-choice assumptions
+  are unchanged.

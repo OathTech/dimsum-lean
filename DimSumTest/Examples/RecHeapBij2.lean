@@ -8,8 +8,6 @@ open DimSum DimSum.Examples DimSum.IrisAdapter Iris Iris.BI Iris.ORA Iris.Std
 local stepindex Nat
 attribute [local instance] default_rec_label_params
 
-local instance : UCMRA heap_bijUR := UCMRA.ofIsInc
-
 abbrev sigBij := DimSumTest.Stock.combined heap_bijUR
 
 theorem open_blocks (bs : GMap Prov (GMap Int RecVal)) :
@@ -36,5 +34,14 @@ theorem open_statics (fns : GMap Ident (List (Ident × Int))) :
 #print axioms DimSum.Examples.heap_bij_inv_free_list
 #print axioms open_blocks
 #print axioms open_statics
+
+#print axioms DimSum.Examples.rec_heap_bij_proof
+#print axioms DimSum.Examples.rec_heap_bij_combine
+#print axioms DimSum.Examples.rec_heap_bij_sim_refl_static
+#print axioms DimSum.Examples.rec_heap_bij_refl
+#print axioms DimSum.Examples.rec_heap_bij_rec_closed
+#print axioms DimSum.Examples.rec_heap_bij_trefines_implies_ctx_refines
+#print axioms DimSum.Examples.rec_heap_bij_example.bij_alloc_opt_refines
+#print axioms DimSum.Examples.rec_heap_bij_example.bij_alloc_ctx_refines
 
 end DimSumTest.RecHeapBij2
