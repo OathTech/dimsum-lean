@@ -38,5 +38,6 @@ public import DimSum.Examples.HeapUR
 public import DimSum.Examples.MemUR
 public import DimSum.Examples.RecToAsm2
 public import DimSum.Examples.RecToAsmExamples
+public import DimSum.Examples.RecHeapBij2
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

@@ -53,7 +53,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/rec_to_asm_examples.v | Examples.RecToAsmExamples | `full_add_stack`, through both components and their linked trace refinement |
 
 38 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `heap_bijUR` in `dimsum_examples/rec_heap_bij2.v` line 18.
+are complete. Next is `rec_heap_bij_pre` in `dimsum_examples/rec_heap_bij2.v` line 767.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2463,3 +2463,42 @@ the correspondence claims for `refines_meta.v`.
   addresses are a finite `LawfulSet.ofList`. Membership proves the
   union equality, independently of tree shape. The table equality
   reduces by left-biased union.
+
+## Paired Rec heaps
+
+* `dimsum_examples/rec_heap_bij2.v` lines 18–172 in
+  `Examples.RecHeapBij2`. The view maps source provenance to
+  implementation locations. The two `heapUR` factors are in source
+  then implementation order. `heap_bij_shared_lookup_raw` uses
+  validity of the authoritative element with the discarded
+  fragment. Allocation of an extension inducts on the difference.
+* Lines 175–338. `eval_binop_bij` eliminates scalar pairs or uses
+  `offset_loc_assoc`. `heap_in_bij_inv` relates two **whole blocks**
+  by `bigSepM2`, using the disjunct for borrowed provenances.
+  The fractional injection at 218–229 is a comment. The indexed
+  return uses `List.mem_eraseIdx_iff_getElem?` to preserve other
+  outstanding borrows. The split and combine rules keep distinct
+  subset and union hypotheses.
+* Lines 341–662. `heap_in_bij_range` gets both authoritative blocks
+  and the common domain. Lookup and update use right lookup in
+  `bigSepM2` and the zero base offset. Sharing excludes previous
+  ownership of the source block. Freeing puts empty blocks back.
+  `heap_bij_inv_free_list` needs both allocation histories, obtains
+  an implementation range via `heap_in_bij_range` and uses
+  `heap_bij_inv_free` on each pair.
+* Lines 667–764. `heap_bij_inv_share_init` uses `bigSepM_ofList`,
+  `bigSepL_zip_with` and `static_provs_lookup_Some`. The map
+  induction for `heap_bij_inv_share_inits` splits the initial
+  permissions by disjoint union. `heap_bij_inv_init` starts from a
+  valid view and two `heapUR_init` elements. The additional tests
+  open this resource in a mixed signature and share the actual
+  static blocks of an arbitrary function table.
+
+### Encoding differences
+
+* (2) Lines 18–86 and 341–359. As in `HeapUR`, `UCMRA.ofIsInc`
+  exposes the camera to an Iris signature. The paired-map domain
+  lemma gives equality of predicates. Extensionality with
+  `mem_dom_set` recovers the concrete finite sets used by Rec.
+  `bijScalar` factors the scalar cases of the value inversions.
+  No condition on live blocks or on the two heaps is added.
