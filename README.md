@@ -16,6 +16,8 @@ The tests reopen a closed resource and combine two resource algebras
 in a single ghost signature. The 22-file foundation includes the
 precondition and postcondition wrappers, their link theorem,
 composition in both logics, implementation and I/O discipline.
+The first Hotpot modules add the no-step transition system and
+an authoritative minimum algebra over the original ordinal trees.
 The package has no dependency on the parent project.
 
 ```lean

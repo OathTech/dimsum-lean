@@ -35,9 +35,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/weak_embed.v | Iris.WeakEmbed | weak_embed_embed and opacity of weak_embed_bupd |
 | dimsum/iris/sat.v | Iris.Sat | sat_close |
 | dimsum/prepost.v | Prepost | prepost_mod_respectfulIO |
+| dimsum/nb_mod.v | NBMod | nb_trans_has_trace |
+| dimsum/iris/mono_ord.v | Iris.MonoOrd | mono_ord_update |
 
-22 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `nb_step` at `dimsum/nb_mod.v` line 3.
+24 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `ord_laterPreG` at `dimsum/iris/ord_later.v` line 79.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1161,3 +1163,68 @@ the correspondence claims for `refines_meta.v`.
   ghost signature as in `iris/sat.v`. The generic combination and
   implementation laws allow independent carrier levels. See the
   `satisfiable.v` entry for `IResUR` and the actual class requirements.
+## dimsum/nb_mod.v
+
+* Lines 3–16. `nb_trans_has_trace` uses `thas_trace_cons_inv` and
+  `thas_trace_nil_inv`. A step contradicts `nb_step`, so the option
+  must be empty and the sole state must satisfy the postcondition.
+  See `iris/expr.v` line 5 for the import. The direct use in
+  `iris/language.v` lines 30–42 is outside the active inventory.
+  [Checks](DimSumTest/NBMod.lean) cover both options.
+
+### Encoding differences
+
+* (2) Lines 3–5. `PUnit` gives a one-element type at the state
+  universe, including `Unit` at the lowest level. The test of the
+  nonempty option uses a state one level higher.
+
+## dimsum/iris/mono_ord.v
+
+* Lines 10–109. `OrdinalMax` adds a fresh greatest element. The
+  minimum order, congruence and semilattice laws reduce to the
+  corresponding laws on `Ordinal`. `ord_max_lt_mono` transports
+  strict decrease across both bounds. `ord_max_lt_ind` first
+  eliminates the maximum, then applies `o_lt_ind` to a tree.
+  See `iris/ord_later.v` lines 197–258 for both uses.
+* Lines 111–186. `min_ord_included_mk` takes the frame apart and
+  uses `ord_max_min_le_l` in one direction. The other uses the
+  smaller ordinal itself as frame and `ord_max_min_r`. Thus
+  `min_ord_included` reverses the order. `min_ord_local_update`
+  instantiates the frame proof in `OrdCommMonoidLike.idem_local_update`.
+  The minimum with zero absorbs on either side.
+* Lines 188–285. `mono_ord_auth` includes its own fragment.
+  `mono_ord_auth_frac_op_valid` groups the authorities, projects their
+  validity and obtains agreement, then recombines the fractions using
+  idempotence. `mono_ord_both_frac_valid` uses discrete validity on
+  the combined fragments. `mono_ord_update` applies `auth_update`
+  to the local update. See `iris/ord_later.v` lines 171–194 and
+  267–282 for allocation, projection, update and elimination.
+  [Checks](DimSumTest/Iris/MonoOrd.lean) cover different trees with
+  the same bound, fractional agreement, full exclusivity, update
+  from the maximum and both proof-mode directions.
+
+### Encoding differences
+
+* (2, 4) Lines 111–132. Rocq's discrete OFE uses setoid equivalence.
+  Iris-Lean's `OFE.eq_dist'` requires equality at all distances.
+  A singleton choice of zero and the zero constructor are distinct
+  trees but mutually included. The carrier `min_ord` is the quotient
+  by mutual inclusion.
+  `MinOrd_eq_iff` proves exactly the identification and `MinOrd_car`
+  the section law. `min_ord_car_MinOrd` gives equivalence on raw trees
+  where the Rocq projection computes to its argument. The operation
+  descends by congruence, with `min_ord_op_min` still by reflexivity.
+  No downstream source projects the carrier. The tree type, order and
+  strict induction remain unquotiented.
+* (2, 4) Lines 121–186 and 191–285. The pinned `Auth` and
+  `OrdCommMonoidLike` use the natural Iris step index. This fixes
+  the Rocq `SI` parameter for this algebra. Ordinal choices are still
+  state-sized. `min_ord_ra_mixin` bundles always-true validity at
+  both levels and the identity core. Its `HasOp` fields are needed
+  to state inclusion so it precedes that lemma. The unit and
+  operation use `Zero` and `Add` on the carrier as in `MinNat`.
+  `min_ord_is_op` scopes `synthInstance.checkSynthOrder false` to
+  one declaration as in `Iris/Algebra/Numbers.lean`. Lean otherwise
+  rejects its semi-output parameters before IPM selects a direction.
+  `mono_ord_auth` and `mono_ord_ub` are ordinary definitions with
+  explicit unfolding for instance search.

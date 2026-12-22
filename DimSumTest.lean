@@ -21,5 +21,7 @@ import DimSumTest.Satisfiable
 import DimSumTest.Iris.WeakEmbed
 import DimSumTest.Iris.Sat
 import DimSumTest.Prepost
+import DimSumTest.NBMod
+import DimSumTest.Iris.MonoOrd
 
 /-! Additional Lean clients of the translated modules. -/

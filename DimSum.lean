@@ -22,5 +22,7 @@ public import DimSum.Satisfiable
 public import DimSum.Iris.WeakEmbed
 public import DimSum.Iris.Sat
 public import DimSum.Prepost
+public import DimSum.NBMod
+public import DimSum.Iris.MonoOrd
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/
