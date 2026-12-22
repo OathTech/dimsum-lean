@@ -45,9 +45,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/product_srefines.v | ProductSRefines | failed_product_proof_attempts.mod_product_rel2 |
 | dimsum/iris/biown.v | Iris.BiOwn | bi_own_own |
 | dimsum/iris/iris.v | Iris.Iris | Hotpot imports |
+| dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
 
-32 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `dimsum_examples/asm.v`.
+33 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `dimsum_examples/rec.v`.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -203,6 +204,7 @@ remains open. Comments and aborted proofs supply no results.
   The frame rules use `BIUpdate` and the paired-map insertion rule is
   named `bigSepM2_insert_elim` in the pin. These results quantify over
   `BI PROP`. No choice of ghost functors is needed here.
+
 ## dimsum/axioms.v
 
 * Lines 4–20. `Ax.eq_rect_eq` is reflexivity by proof irrelevance.
@@ -303,6 +305,7 @@ remains open. Comments and aborted proofs supply no results.
   and `Module.mk`. The former infers the state type from the step.
   `VisNoAng.vis_no_all` is a class projection in place of a class
   definition reducible to the property.
+
 ## dimsum/trefines.v
 
 * Lines 11–196. `Trace` has four constructors. Append recurses over
@@ -355,6 +358,7 @@ remains open. Comments and aborted proofs supply no results.
   an explicit hypothesis or selects the latest syntactically matching
   local declaration. It splits the cases with Lean patterns. Rocq's
   Ltac backtracking and hypothesis naming conventions do not carry over.
+
 ## dimsum/proof_techniques.v
 
 * Lines 8–86. `mod_to_trace` branches universally over steps and
@@ -436,6 +440,7 @@ remains open. Comments and aborted proofs supply no results.
   definitional simplification. The mirror tactic abstracts the chosen
   module and state with Lean's `kabstract` and leaves silent and
   visible cases, with Lean-generated local names.
+
 ## dimsum/srefines.v
 
 * Lines 7–32. `Event` keeps `Nb`, `Ub` and visible events distinct.
@@ -490,6 +495,7 @@ remains open. Comments and aborted proofs supply no results.
 * **Lean idiom (2), lines 16–24.** `filter_trans` is reducible in
   instance search and `filter_mod` is an abbreviation. See the
   projection and fallback tests for `product.v` below.
+
 ## dimsum/product.v
 
 * Lines 5–45. The product allows either component to step alone
@@ -577,6 +583,7 @@ remains open. Comments and aborted proofs supply no results.
   800 below ordinary specialized rules and above the generic fallback.
   As in `product.v`, the transition structure reduces during instance
   search and packaging the initial state is an abbreviation.
+
 ## dimsum/seq_product.v
 
 * Lines 6–117. `seq_product_step` retains the idle side, transfer
@@ -664,6 +671,7 @@ remains open. Comments and aborted proofs supply no results.
   type to fit the state level because the wrapper stores an event and
   the two modules share a trace universe. The step rules are independent
   of that constraint.
+
 ## dimsum/link.v
 
 * Lines 75–118. The active definition follows the commented-out
@@ -741,6 +749,7 @@ remains open. Comments and aborted proofs supply no results.
   Otherwise `inferInstance` succeeds on variable modules but reports
   no instances after reducing the projections of `alternating` in
   the client. No premise on the components is needed.
+
 ## dimsum/lrefines.v
 
 * Lines 45–70. `lhas_trace` appends zero or one events before a common
@@ -788,6 +797,7 @@ remains open. Comments and aborted proofs supply no results.
   retain their original types. `DimSum.Stdpp` supplies `SqSubsetEq`
   and `⊑` from std++ `base.v` lines 1499–1509. The source preorder
   has the same encoding as `lrefines_preorder`.
+
 ## dimsum/refinement_examples.v
 
 * Lines 7–243. The eight small modules retain the original natural
@@ -869,6 +879,7 @@ a silent self-loop. `spin_refines` uses
 `PUnit` can live at the specification's state level. At level 0 it is
 `Unit`. This client counts toward neither the upstream inventory nor
 the correspondence claims for `refines_meta.v`.
+
 ## dimsum/satisfiable.v
 
 * Lines 19–103. `satisfiable` asks for a valid resource at step zero.
@@ -913,6 +924,7 @@ the correspondence claims for `refines_meta.v`.
   it under the standard proof-mode marker. This keeps names and both
   contexts. Ordinary `iaccu` would discard the intuitionistic context.
   Display uses the Iris-Lean printer.
+
 ## dimsum/iris/weak_embed.v
 
 * Lines 8–102. `WeakEmbed` contains a map and a token.
@@ -982,6 +994,7 @@ the correspondence claims for `refines_meta.v`.
   checks `imodintro` at a common level and its failure from `Type` to
   `Type 1`, where the separation rules still work. No pinned use is
   known to require different levels for that tactic.
+
 ## dimsum/iris/sat.v
 
 * Lines 11–51. `view_updateP` specializes the postcondition of
@@ -1192,6 +1205,7 @@ the correspondence claims for `refines_meta.v`.
   ghost signature as in `iris/sat.v`. The generic combination and
   implementation laws allow independent carrier levels. See the
   `satisfiable.v` entry for `IResUR` and the actual class requirements.
+
 ## dimsum/nb_mod.v
 
 * Lines 3–16. `nb_trans_has_trace` uses `thas_trace_cons_inv` and
@@ -1257,6 +1271,7 @@ the correspondence claims for `refines_meta.v`.
   rejects its semi-output parameters before IPM selects a direction.
   `mono_ord_auth` and `mono_ord_ub` are ordinary definitions with
   explicit unfolding for instance search.
+
 ## dimsum/iris/ord_later.v
 
 * Lines 79–133. `OrdLaterPreG` supplies the resource, `OrdLaterGS`
@@ -1510,6 +1525,7 @@ the correspondence claims for `refines_meta.v`.
   events, e.g. `|~[(¿e) @ π ⤳ ψ]~> P`, since Lean parses `@` as
   explicit application. The five final opacity directives use
   `irreducible`. Explicit unfolding remains possible.
+
 ## dimsum/iris/expr.v
 
 * Lines 10–27. `ModLang` has expressions, contexts, filling,
@@ -1562,6 +1578,7 @@ the correspondence claims for `refines_meta.v`.
   Iris-Lean's weakest precondition syntax. The two readings are
   distinguished by a handler versus a mask. Parenthesize compound
   expressions and handlers as in the pinned Iris-Lean notation.
+
 ## dimsum/iris/combinators.v
 
 * Lines 48–110. `sim_mapP` relates a visible event through the
@@ -1664,6 +1681,7 @@ the correspondence claims for `refines_meta.v`.
   destination and success, including `ds_handler_continue` for
   a rejected target transfer to the environment. `[irreducible]`
   enforces the handler unfolding convention during elaboration.
+
 ## dimsum/filter_srefines.v
 
 * Lines 7–144. The two `filter_example` characterizations invert
@@ -1710,6 +1728,7 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 7–236 and 241–332. Lean namespaces preserve the two
   Rocq module paths inside the source file. The reduction of
   `filterR` uses explicit unfolding in each step.
+
 ## dimsum/iris/biown.v
 
 * Lines 8–26. `BiOwn` packages an ownership predicate and its
@@ -1740,3 +1759,53 @@ the correspondence claims for `refines_meta.v`.
   `dimsum_examples/iris/rec_basic.v` line 3. The entry point
   [test](DimSumTest/Iris/Iris.lean) imports only this module.
   There are no further declarations or encoding differences.
+
+## dimsum_examples/asm.v
+
+* Lines 5–111. `AsmState` holds a control state, totalized register map,
+  partial memory and code map. `asm_step` has eight constructors.
+  A missing memory key gives an empty successor predicate. A cell
+  holding `none` gives `AHalted`. Returning from a syscall changes
+  `R0` and memory. Receiving a jump starts at `ARunning []`.
+* Lines 113–293. Both sets of rules use the step constructors.
+  `asm_step_AHalted_i` has no specification counterpart. The
+  [Lean tests](DimSumTest/Examples/Asm.lean) use read and write
+  rules at both kinds of invalid address.
+* Lines 295–392. `asm_closed_mod` uses the Boolean protocol and
+  the unit wrapper resource. `asm_syn_link` gives the left code
+  precedence. `asm_linking_det` proves the executable guards match
+  `asm_link_filter`. `asm_link_trefines` applies `link_mod_trefines`.
+* Lines 394–536. Both directions use `tsim_remember` with `asm_link_inv`.
+  The side proofs split at the empty instruction, transfer internal
+  jumps through the other receiver and match both steps of a syscall.
+  `asm_trefines_implies_ctx_refines` removes overlaps with
+  `map_difference_union_r` before composing those two proofs around
+  `asm_link_trefines` under `prepost_mod_trefines`. See also
+  `memmove.v` lines 763–778 for the forward direction under nested links.
+* Lines 538–617. `asm_link_comm` flips the saved caller in `link_comm`.
+  `asm_link_assoc1` instantiates `link_assoc1` with all four projections
+  of that caller. `asmRoute` factors the three event cases of the
+  routing proof. `asmAssocPC` uses pairwise disjointness,
+  `asmAssocWrap` handles unchanged projections and `asmAssocUnique`
+  uses `linkFunctionalRel` to identify the second destination.
+  `asm_mod_respectfulIO` uses `io_proof_recv` with both waiting states.
+* Lines 619–760. The 13 instruction forms expand directly to lists
+  of microinstructions. The range proof uses both endpoints of a
+  nonempty interval. `compiler/codegen.v` lines 1639–1640 use this
+  fact and the head inversion together. `coroutine.v` lines 275–384
+  use the natural-index lookup with computed offsets.
+
+### Encoding differences
+
+* (2) Lines 37–60 and 107. `AsmState.{s}` supports the module
+  universe independently of the small events. `asm_trans` uses
+  `instance_reducible` like the other concrete transition systems.
+  A plain abbreviation caused step search under `link_trans` to fall
+  back to the generic rule.
+* (4) Lines 330–335 and 705–760. The native tree-map union favors
+  the right entry. The explicit `PartialMap.union` is left-biased,
+  checked with a collision in the test. Iris has `FiniteMap.map_seqZ`
+  via indexed lists but lacks its integer lookup and cons laws.
+  `DimSum.Stdpp` derives the std++ equations on that implementation.
+  The cons equation is propositional. The client checks address
+  −2 at a starting address of −3.

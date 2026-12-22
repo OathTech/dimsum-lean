@@ -32,5 +32,6 @@ public import DimSum.FilterSRefines
 public import DimSum.ProductSRefines
 public import DimSum.Iris.BiOwn
 public import DimSum.Iris.Iris
+public import DimSum.Examples.Asm
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

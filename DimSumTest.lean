@@ -32,5 +32,6 @@ import DimSumTest.FilterSRefines
 import DimSumTest.ProductSRefines
 import DimSumTest.Iris.BiOwn
 import DimSumTest.Iris.Iris
+import DimSumTest.Examples.Asm
 
 /-! Additional Lean clients of the translated modules. -/

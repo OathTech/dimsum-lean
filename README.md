@@ -30,7 +30,9 @@ back to module simulations. The Hotpot combinators cover mapping,
 sequential products, state transformation, wrapper filters, named
 link handlers and functional routing. `DimSum.Iris.Iris` provides
 the upstream Hotpot import set. `DimSum.Iris.BiOwn` provides resource
-ownership for the heap and memory developments.
+ownership for the heap and memory developments. The assembly module
+includes the operational semantics, syscall interface, syntactic and
+semantic linking, contextual refinement and deeply embedded instructions.
 The package has no dependency on the parent project.
 
 ```lean

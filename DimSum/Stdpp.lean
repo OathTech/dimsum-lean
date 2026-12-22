@@ -1,5 +1,5 @@
 /-
-Adapted from std++ at 4bfcd9aa (base.v, fin_sets.v, fin_maps.v, list*.v and pretty.v).
+Adapted from std++ at 4bfcd9aa (base.v, fin_sets.v, fin_maps.v, list*.v, numbers.v and pretty.v).
 Copyright: std++ developers and contributors. See LICENSE.stdpp.
 -/
 module
@@ -84,6 +84,7 @@ section Maps
 /-- Keep the value type last so Iris's partial-map instances can infer
 the map constructor even when a comparison function is explicit. -/
 abbrev GMap (K : Type _) [Ord K] (A : Type _) := Std.ExtTreeMap K A compare
+abbrev GSet (K : Type _) [Ord K] := Std.ExtTreeSet K compare
 
 variable {K : Type _} {M : Type _ → Type _} {A : Type _}
 
@@ -393,5 +394,97 @@ theorem pretty_N_go_step {n : Nat} (s : Ident) (h : 0 < n) :
 
 @[rocq_alias stdpp.pretty.pretty_N]
 def pretty_N (n : Nat) : Ident := if n = 0 then [48] else pretty_N_go n []
+
+@[rocq_alias stdpp.numbers.bool_to_Z]
+def bool_to_Z (b : Bool) : Int := if b then 1 else 0
+
+section SeqZ
+
+open Iris.Std.PartialMap Iris.Std.FiniteMap Iris.Std.LawfulFiniteMap
+
+variable {M : Type _ → Type _} [LawfulFiniteMap M Int] {A : Type _}
+
+theorem map_seqZ_nil (start : Int) : map_seqZ (M := M) start ([] : List A) = ∅ := by
+  rw [map_seqZ,List.mapIdx_nil]
+  rfl
+
+@[rocq_alias stdpp.fin_maps.map_seqZ_cons]
+theorem map_seqZ_cons (start : Int) (xs : List A) (x : A) :
+    map_seqZ (M := M) start (x :: xs) = <[start := x]> map_seqZ (start + 1) xs := by
+  unfold map_seqZ
+  rw [List.mapIdx_cons,ofList_cons]
+  have he : (fun i : Nat => fun v : A => (start + ((i + 1 : Nat) : Int),v)) =
+      (fun i : Nat => fun v : A => (start + 1 + (i : Int),v)) := by
+    funext i v
+    congr 1
+    omega
+  rw [he]
+  simp
+
+@[rocq_alias stdpp.fin_maps.lookup_map_seqZ]
+theorem lookup_map_seqZ (start : Int) (xs : List A) (i : Int) :
+    map_seqZ (M := M) start xs !! i = if start ≤ i then xs[(i - start).toNat]? else none := by
+  induction xs generalizing start with
+  | nil => rw [map_seqZ_nil,get?_empty,List.getElem?_nil,ite_self]
+  | cons x xs ih =>
+    rw [map_seqZ_cons]
+    by_cases h : start = i
+    · subst i
+      simp [get?_insert_eq rfl]
+    rw [get?_insert_ne h,ih]
+    by_cases hi : start ≤ i
+    · rw [ite_eq_left (by omega : start + 1 ≤ i),ite_eq_left hi,
+        show (i - start).toNat = (i - (start + 1)).toNat + 1 by omega,List.getElem?_cons_succ]
+    rw [ite_eq_right (by omega : ¬ start + 1 ≤ i),ite_eq_right hi]
+
+@[rocq_alias stdpp.fin_maps.lookup_map_seqZ_Some]
+theorem lookup_map_seqZ_Some (start : Int) (xs : List A) (i : Int) (x : A) :
+    map_seqZ (M := M) start xs !! i = some x ↔ start ≤ i ∧ xs[(i - start).toNat]? = some x := by
+  rw [lookup_map_seqZ]
+  split <;> simp [*]
+
+@[rocq_alias stdpp.fin_maps.lookup_map_seqZ_None]
+theorem lookup_map_seqZ_None (start : Int) (xs : List A) (i : Int) :
+    map_seqZ (M := M) start xs !! i = none ↔ i < start ∨ start + xs.length ≤ i := by
+  rw [lookup_map_seqZ]
+  split
+  · rw [List.getElem?_eq_none_iff]
+    omega
+  · exact iff_of_true rfl (.inl (by omega))
+
+@[rocq_alias stdpp.fin_maps.lookup_map_seqZ_is_Some]
+theorem lookup_map_seqZ_is_Some (start : Int) (xs : List A) (i : Int) :
+    (map_seqZ (M := M) start xs !! i).isSome ↔ start ≤ i ∧ i < start + xs.length := by
+  rw [Option.isSome_iff_ne_none,Ne,lookup_map_seqZ_None]
+  omega
+
+@[rocq_alias stdpp.fin_maps.map_seqZ_disjoint]
+theorem map_seqZ_disjoint (start₁ start₂ : Int) (xs₁ xs₂ : List A) :
+    map_seqZ (M := M) start₁ xs₁ ##ₘ map_seqZ start₂ xs₂ ↔
+      start₁ + xs₁.length ≤ start₂ ∨ start₂ + xs₂.length ≤ start₁ ∨
+      xs₁.length = 0 ∨ xs₂.length = 0 := by
+  constructor
+  · intro h
+    have h₁ := h start₁
+    have h₂ := h start₂
+    rw [lookup_map_seqZ_is_Some,lookup_map_seqZ_is_Some] at h₁ h₂
+    omega
+  · intro h i
+    rw [lookup_map_seqZ_is_Some,lookup_map_seqZ_is_Some]
+    omega
+
+@[rocq_alias stdpp.fin_maps.map_seqZ_app]
+theorem map_seqZ_app (start : Int) (xs₁ xs₂ : List A) :
+    map_seqZ (M := M) start (xs₁ ++ xs₂) =
+      map_seqZ start xs₁ ∪ map_seqZ (start + xs₁.length) xs₂ := by
+  induction xs₁ generalizing start with
+  | nil => simp [map_seqZ_nil,union_empty_left]
+  | cons x xs ih =>
+    rw [List.cons_append,map_seqZ_cons,map_seqZ_cons,ih,union_insert_left]
+    rw [show start + (List.length (x :: xs) : Int) = start + 1 + xs.length by
+      simp only [List.length_cons]
+      omega]
+
+end SeqZ
 
 end DimSum
