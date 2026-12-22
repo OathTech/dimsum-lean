@@ -23,5 +23,6 @@ import DimSumTest.Iris.Sat
 import DimSumTest.Prepost
 import DimSumTest.NBMod
 import DimSumTest.Iris.MonoOrd
+import DimSumTest.Iris.OrdLater
 
 /-! Additional Lean clients of the translated modules. -/

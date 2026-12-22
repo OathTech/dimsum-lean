@@ -18,6 +18,8 @@ precondition and postcondition wrappers, their link theorem,
 composition in both logics, implementation and I/O discipline.
 The first Hotpot modules add the no-step transition system and
 an authoritative minimum algebra over the original ordinal trees.
+The ordinal later modality includes allocation, Löb induction,
+strict-decrease elimination and proof mode instances.
 The package has no dependency on the parent project.
 
 ```lean

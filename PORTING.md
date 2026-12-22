@@ -37,9 +37,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/prepost.v | Prepost | prepost_mod_respectfulIO |
 | dimsum/nb_mod.v | NBMod | nb_trans_has_trace |
 | dimsum/iris/mono_ord.v | Iris.MonoOrd | mono_ord_update |
+| dimsum/iris/ord_later.v | Iris.OrdLater | from_modal_ord_later |
 
-24 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `ord_laterPreG` at `dimsum/iris/ord_later.v` line 79.
+25 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `curly_lambda1` at `dimsum/iris/sim.v` line 14.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1228,3 +1229,46 @@ the correspondence claims for `refines_meta.v`.
   rejects its semi-output parameters before IPM selects a direction.
   `mono_ord_auth` and `mono_ord_ub` are ordinary definitions with
   explicit unfolding for instance search.
+## dimsum/iris/ord_later.v
+
+* Lines 79–133. `OrdLaterPreG` supplies the resource, `OrdLaterGS`
+  adds its name. Four opaque witnesses pair the sealed operations
+  with their unsealing equations. `▷ₒ P` asks for the top fragment,
+  gives an upper bound and consumes a new fragment under a strictly
+  smaller bound. Lines 8–77 are a comment on possible alternatives.
+* Lines 135–195. The ownership instances give timelessness and
+  persistence. `ord_later_alloc` allocates a valid authority and
+  packages the name. `ord_later_ctx_alloc` projects its fragment
+  and weakens the bound, `ord_later_ctx_intro` uses the unit and
+  `ord_later_update` applies the decreasing update. See `iris/sim.v`
+  lines 828, 912 and 1081.
+* Lines 196–265. Both `ord_later_sep` and `ord_later_and` use the
+  minimum, fragment composition and strict-order transport. The
+  latter first applies `and_parallel`, distributes the existentials
+  and saves both persistent bounds. `ord_loeb` uses `ord_max_lt_ind`
+  from the top fragment. See `bi_loop_coind` at `iris/sim.v` line
+  232. Only the persistent variant splits a later of a conjunction
+  of separate resources here.
+* Lines 267–283. `ord_later_elim` keeps the authority, establishes
+  the context, obtains the bound by validity and passes ownership to
+  the supplied update. Splitting the new authority then unlocks the
+  continuation. See the target elimination in `iris/sim.v` line 911.
+* Lines 285–330. `elim_modal_ord_later` and `from_modal_ord_later`
+  support elimination and introduction in IPM. The transformation
+  strips one ordinal later when present and otherwise introduces it.
+  [Checks](DimSumTest/Iris/OrdLater.lean) exercise both environments,
+  elimination, signature inclusion in universe two and an allocation
+  followed by a strict decrease from a successor with arbitrary tree.
+
+### Encoding differences
+
+* (4) Lines 79–100. The guard in the test rejects `constOF mono_ordR`
+  at the level of a state in `Type 1`. The same `constantRF` adapter as
+  in `iris/sat.v` supports it without changing the pinned package.
+  With states in `Type s` the signature is at `s+1`, independent of
+  the natural Iris step index. See the [ordinal later client](DimSumTest/Iris/OrdLater.lean).
+* (2) Lines 135–150 and 285–330. Nonexpansiveness quantifies over
+  the index in the instance. The equivalence law uses equality.
+  As in `iris/weak_embed.v` the mixin also proves the conjunction
+  law even though Iris-Lean's `Modality` omits that field. The local
+  upper-bound helper factors out the identical uses of `iOwn_op`.
