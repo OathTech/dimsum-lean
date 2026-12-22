@@ -31,9 +31,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/dem_module.v | DemModule | dem_refines_preorder |
 | dimsum/refinement_examples.v | RefinementExamples | mod_ang_comm_not_trefines |
 | dimsum/refines_meta.v | RefinesMeta | lrefines_not_trefines |
+| dimsum/satisfiable.v | Satisfiable | iSatMonoBupd |
 
-18 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `satisfiable` at `dimsum/satisfiable.v` line 19.
+19 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `WeakEmbed` at `dimsum/iris/weak_embed.v` line 8.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -852,3 +853,39 @@ a silent self-loop. `spin_refines` uses
 `PUnit` can live at the specification's state level. At level 0 it is
 `Unit`. This client counts toward neither the upstream inventory nor
 the correspondence claims for `refines_meta.v`.
+## dimsum/satisfiable.v
+
+* Lines 19–103. `satisfiable` asks for a valid resource at step zero.
+  `satisfiable_proper` uses `uPred_holds_ne` and `satisfiable_valid`
+  uses downward closure of validity. The pure, existential and binary
+  rules use entailment or unpack the resource. Basic updates take the
+  unit frame at zero. `satisfiable_init` feeds ownership to
+  `satisfiable_bmono`. The two commented conjectures are omitted.
+  In `prepost.v` lines 223–229 the filter tests a three-way split.
+  Line 360 constructs its initial witness with `satisfiable_emp_valid`.
+* Lines 139–261. Both entry rules use monotonicity, existential and
+  separating elimination, and pure elimination. The update rule first
+  uses `satisfiable_bupd_2`. `iSatStop` chooses the existential in
+  `iSat_end`, splits, uses `iSatAccu`, then introduces the continuation
+  hypothesis. See `rec_to_asm2.v` lines 1394–1407 and 1642–1655 for
+  stopping, changing the predicate and clearing. The
+  [client](DimSumTest/Satisfiable.lean) also checks ambiguous hypotheses,
+  distinct resource algebras, update entry, and preservation of the
+  remaining spatial and intuitionistic hypotheses across a restart.
+
+### Encoding differences
+
+* (2) Lines 19–31. Iris-Lean bundles step validity into `ValidAt`.
+  `satisfiable_iff_holds` proves both directions with the validity
+  proof explicit. UPred OFE equivalence is Lean equality and rewriting
+  by it uses congruence in place of a `Proper` dictionary. UCMRA order
+  is inclusion. The signature uses natural indices as confirmed by
+  `Check @satisfiable.` at the pin.
+* (2) Lines 169–261. Rocq stores named environments as data and prints
+  them with four display-only notations. Lean's `ProofMode.Hyps` stores
+  the annotated separating tree in the entailment itself
+  (`ProofMode/Expr.lean` lines 130–161 and 600–627). `sat_of_envs` wraps
+  that tree, `tac_sat_accu` saves it and `tac_sat_start_proof` restores
+  it under the standard proof-mode marker. This keeps names and both
+  contexts. Ordinary `iaccu` would discard the intuitionistic context.
+  Display uses the Iris-Lean printer.

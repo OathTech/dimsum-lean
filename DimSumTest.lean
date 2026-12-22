@@ -17,5 +17,6 @@ import DimSumTest.DemModule
 import DimSumTest.RefinementExamples
 import DimSumTest.RefinesMeta
 import DimSumTest.Silent
+import DimSumTest.Satisfiable
 
 /-! Additional Lean clients of the translated modules. -/

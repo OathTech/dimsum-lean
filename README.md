@@ -8,8 +8,9 @@ the indexed proof rules, set-based refinement, filtering, parallel and sequentia
 state transformations, the I/O discipline, linking, linear traces and
 demonic modules. It includes the linking laws, the refinement comparisons
 and their upstream counterexamples. The separate silent-loop test checks
-termination insensitivity.
-It has no dependency on the parent project.
+termination insensitivity. The satisfiability module includes proof-mode
+tactics for saving and resuming resource contexts.
+The package has no dependency on the parent project.
 
 ```lean
 import DimSum

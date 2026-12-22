@@ -1,0 +1,64 @@
+import DimSum.Satisfiable
+
+namespace DimSumTest.Satisfiable
+
+open DimSum Iris Iris.BI Iris.ORA
+local stepindex Nat
+variable {M : Type _} [UCMRA M]
+local bi (UPred M)
+
+example (P : UPred M) : satisfiable P ↔ ∃ r : M, ∃ hv : ✓{0} r, P.holds_unpacked 0 r hv :=
+  satisfiable_iff_holds _
+
+example (P : Type 2 → UPred M) : satisfiable iprop(∃ x, P x) ↔ ∃ x, satisfiable (P x) :=
+  ⟨satisfiable_exist_2 _, satisfiable_exist_1 _⟩
+
+example (P Q R : UPred M) (hs : satisfiable iprop(□ P ∗ Q ∗ R)) :
+    satisfiable iprop(□ P ∗ Q) := by
+  iSatStart hs
+  iintro ⟨#hp,hq,hr⟩
+  iclear hr
+  iSatStop hs'
+  guard_hyp hs' : satisfiable (sat_of_envs iprop(□ P ∗ Q))
+  iSatMono hs'
+  iframe hq
+  iexact hp
+
+example (P : UPred M) (hs : satisfiable iprop(|==> P)) : satisfiable P := by
+  iSatStartBupd
+  iintro >hp
+  imodintro
+  iSatStop
+  iSatMonoBupd
+  imodintro
+  iexact hp
+
+example (P Q : UPred M) (h₁ : satisfiable P) (_h₂ : satisfiable Q) : satisfiable P := by
+  fail_if_success iSatStart
+  fail_if_success iSatMono
+  iSatMono h₁
+  iintro hp
+  fail_if_success iSatAccu
+  fail_if_success iSatStop
+  iexact hp
+
+example (P : UPred M) (_h : satisfiable P) (φ : Prop) (hp : φ) : φ := by
+  iSatClear
+  fail_if_success iSatStart
+  exact hp
+
+example {N : Type _} [UCMRA N] (P : UPred M) (Q : UPred N)
+    (_hp : satisfiable P) (hq : satisfiable Q) : satisfiable Q := by
+  iSatMono
+  iintro h
+  iexact h
+
+#print axioms DimSum.satisfiable_proper
+#print axioms DimSum.satisfiable_valid
+#print axioms DimSum.satisfiable_init
+#print axioms DimSum.sat_start_elim_tac
+#print axioms DimSum.sat_start_bupd_elim_tac
+#print axioms DimSum.tac_sat_accu
+#print axioms DimSum.tac_sat_start_proof
+
+end DimSumTest.Satisfiable
