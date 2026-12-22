@@ -77,8 +77,18 @@ for any proof claim.
   At this pin 1,466 nonempty sequences agree. In 616 cases the lists of
   arities differ, for example when a bundled Rocq BI becomes a carrier
   and a typeclass in Lean or a seven-argument relation has a Lean type
-  alias. The query cannot align the individual sorts in these cases.
-  The other 2,156 pairs have no such arguments on either side.
+  alias. The other 2,156 pairs have no such direct arguments on
+  either side.
+* A second pass expands reducible Lean abbreviations along the same
+  arrow spines. This exposes both seven-argument relations in
+  `link_comm`, the type argument of `ITreeGS.itreegs_interp` and
+  the proposition inside `semiOutParam` in `PureExec`. Of all 4,238
+  pairs, 3,696 now have identical lists (including empty ones). For
+  236 others the nonempty sequence in Rocq occurs in order in a
+  longer Lean list. In the remaining 306 cases only Lean has entries.
+  This check detects missing or reordered arities and result sorts.
+  It cannot disambiguate arguments with identical entries, inspect
+  inside arbitrary Rocq definitions or establish type equivalence.
 * For each body the query follows internal references through unpaired
   helpers until it reaches a paired name. It counts a reference to a
   `prf` once per caller and includes implicit arguments and types inside

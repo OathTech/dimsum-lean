@@ -11,7 +11,7 @@ import sys
 from shutil import copyfile
 from subprocess import run
 from tempfile import TemporaryDirectory
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -27,6 +27,7 @@ class Declaration(NamedTuple):
     families: list
     signature: set
     body: set
+    expanded: Optional[list] = None
 
 
 def unique(table, name, value):
@@ -148,8 +149,9 @@ def load(work):
                 mod, edges = entry
                 unique(deps, mod, edges)
             else:
-                n, kind, proof, pred, families, ty, body = entry
-                unique(lean, n, Declaration(kind, proof, pred, families, set(ty), set(body)))
+                n, kind, proof, pred, families, ty, body, expanded = entry
+                unique(lean, n, Declaration(kind, proof, pred, families, set(ty), set(body),
+                                             expanded))
                 owner[n] = mod
     if not rocq or not lean:
         raise ValueError("empty compiled report")
@@ -200,6 +202,28 @@ def check_sorts(paired, aliases, rocq, lean):
     print(f"Sort-valued arguments in {counts['match']} matching signatures, "
           f"{counts['mismatch']} sort differences, {counts['different']} different arities, "
           f"{counts['empty']} with no direct sorts")
+
+    # An extra carrier or a curried result can introduce other arguments.
+    # Look for the source sequence in order and expose omissions for review.
+    expanded = Counter()
+    for n in sorted(paired):
+        a = rocq[n].families
+        b = lean[aliases[n]].expanded
+        if b is None:
+            raise ValueError(f"missing reducible sort data for {n}")
+        remaining = iter(b)
+        if a == b:
+            expanded["same"] += 1
+        elif not a:
+            expanded["only_lean"] += 1
+        elif all(x in remaining for x in a):
+            expanded["subsequence"] += 1
+        else:
+            expanded["missing"] += 1
+            print(f"Missing family or different order {n} {a} -> {aliases[n]} {b}")
+    print(f"After expanding Lean abbreviations, {expanded['same']} equal lists, "
+          f"{expanded['subsequence']} nonempty proper subsequences, "
+          f"{expanded['only_lean']} only in Lean, {expanded['missing']} unaligned")
 
 
 def resolve(expected, rocq, lean, owner, kinds):
@@ -318,6 +342,7 @@ def report(rocq, lean, kinds, aliases, reverse, paired, args):
         n = args.show
         print(f"{n} [{rocq[n].kind}] -> {aliases[n]} [{lean[aliases[n]].kind}]")
         print(f"  sort-valued arguments Rocq {rocq[n].families}, Lean {lean[aliases[n]].families}")
+        print(f"  after expanding Lean abbreviations {lean[aliases[n]].expanded}")
         for field in ("signature", "body"):
             a = frontier(rocq, {}, getattr(rocq[n], field), paired) - {n}
             b = frontier(lean, reverse, getattr(lean[aliases[n]], field), paired) - {n}

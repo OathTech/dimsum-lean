@@ -43,16 +43,31 @@ private partial def families (e : Expr) : List String :=
   | .letE _ _ _ b _ | .mdata _ b => families b
   | _ => []
 
+open Lean.Meta in
+/-- Look through reducible abbreviations on the Lean side, including
+    output parameter wrappers and aliases for higher-order relations. -/
+private def familiesReducible (e : Expr) : MetaM (List String) := withReducible do
+  forallTelescopeReducing e fun xs _ => do
+    let mut out := #[]
+    for x in xs do
+      if let some sort ← forallTelescopeReducing (← inferType x) fun ys b => do
+        let .sort u ← whnf b | return none
+        return some (toString ys.size ++ if u.isZero then "P" else "T")
+      then out := out.push sort
+    return out.toList
+
 run_meta do
   let env ← getEnv
   let some path ← IO.getEnv "DIMSUM_LEAN" | throwError "use review/compare.py"
   let mut proofs : NameSet := {}
   let mut predicates : NameSet := {}
+  let mut expanded : NameMap (List String) := {}
   for (n, ci) in env.constants do
     unless (`Rocq.dimsum).isPrefixOf n do continue
     let some value := ci.value? true | throwError "missing alias body {n}"
     let .const t _ := value | throwError "unexpected alias body {n}"
     let some target := env.find? t | throwError "missing target {t}"
+    expanded := expanded.insert t (← familiesReducible target.type)
     if ← Meta.isProp target.type then proofs := proofs.insert t
     if ← Meta.forallTelescopeReducing target.type fun _ result => do
         return (← Meta.whnf result).isProp then predicates := predicates.insert t
@@ -72,4 +87,4 @@ run_meta do
         out.putStrLn (Json.arr #[
           toJson (spelling ci.name), toJson (kind ci), toJson (proofs.contains n),
           toJson (predicates.contains n), toJson (families ci.type),
-          toJson (refs env ci.type), toJson body]).compress
+          toJson (refs env ci.type), toJson body, toJson (expanded.find? n)]).compress
