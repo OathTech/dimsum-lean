@@ -41,4 +41,34 @@ example (k v : Nat) :
 #print axioms DimSum.list_to_map_lookup_Some
 #print axioms DimSum.map_to_list_union
 
+-- The delimiter argument in the SSA proof is valid even for non-UTF-8 prefixes.
+example (xs ys : Ident) (m n : Nat)
+    (h : xs ++ 36 :: pretty_N m = ys ++ 36 :: pretty_N n) : xs = ys := by
+  have sep (k : Nat) : (36 : UInt8) ∉ pretty_N k :=
+    fun hm => (by decide : (36 : UInt8) ∉ digits) (pretty_N_digits k hm)
+  exact (app_inj_middle _ _ _ _ 36 (sep m) (sep n) h).1
+
+-- Difference removes every occurrence, including repeated entries.
+example : list_difference [1,2,1,3] [1] = [2,3] := by decide
+
+example (m : NatMap Nat) (x : Nat) :
+    map_scramble [1,2] m (<[1 := x]> m) ∧ map_preserved [3] m (<[1 := x]> m) := by
+  simplify_map_list
+
+example (m : NatMap Nat) (x : Nat) :
+    map_preserved [1,1] (<[1 := x]> m) m ↔ m !!! 1 = x := by
+  simplify_map_list
+
+-- Preservation uses total lookup. Neither map is required to contain the key.
+example (k : Nat) : map_preserved [k] (∅ : NatMap Nat) (<[k := 0]> ∅) := by
+  rw [map_preserved_insert_r_in _ _ _ _ _ (by simp)]
+  exact ⟨by rw [getD, get?_empty]; rfl,map_preserved_eq _ _⟩
+
+#print axioms DimSum.Submseteq.iff_subperm
+#print axioms DimSum.submseteq_app_difference
+#print axioms DimSum.map_equalize_ind
+#print axioms DimSum.pretty_N_last
+#print axioms DimSum.prop_least_fixpoint_pair_ind_wf
+#print axioms DimSum.map_scramble_preserved
+
 end DimSumTest.Base

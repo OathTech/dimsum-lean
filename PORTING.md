@@ -13,10 +13,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 
 | Rocq file | Lean module under DimSum | Last declaration |
 | --- | --- | --- |
-| dimsum/base.v (partial) | Base | map_to_list_union |
+| dimsum/base.v (partial) | Base | map_scramble_preserved and simplify_map_list |
 
 0 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `subseteq_eq` at `dimsum/base.v` line 717.
+are complete. Next is `bi_mono1` at `dimsum/base.v` line 1423.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -56,6 +56,36 @@ remains open. Comments and aborted proofs supply no results.
   off fresh keys. [Base tests](DimSumTest/Base.lean) check conflicting
   duplicate keys, updates at absent keys and a relabelling injective
   only on the support.
+* Lines 716–930. The set and list rules keep the first-index condition,
+  the multiplicities in `Submseteq`, and the length premise in the zip
+  and join laws. `submseteq_app_difference` proves a permutation by
+  no-duplicates and membership after `submseteq_NoDup`. The register
+  collection proof in `dimsum_examples/iris/asm.v` lines 385, 400 and
+  417 splits the resulting list with `big_sepL_app`.
+* Lines 931–1006. `set_equalize_ind` inducts on the two ordered set
+  differences in turn. `map_equalize_ind` invokes `set_equalize_ind_L`
+  on domains before inducting on the left operand of a union for value
+  replacement. The three cases are used twice, on blocks and on
+  offsets, in `heapUR.v` lines 754 and 768. See also `memUR.v` line 258.
+* Lines 1009–1105. An absent option is a prefix of either alternative.
+  `seqZ` truncates negative lengths to zero. The formatter prepends
+  one decimal byte and recurses on the quotient. In `compiler/ssa.v`
+  lines 16–21, `pretty_N_digits` excludes the delimiter after the last
+  split by `app_inj_middle`. `compiler/compiler.v` line 17 instead uses
+  `pretty_N_last` to distinguish temporary names.
+* Lines 1107–1191. `prop_least_fixpoint` quantifies over closed predicates.
+  Unfolding in the second direction uses the first introduction rule.
+  `prop_least_fixpoint_ind_wf` uses ordinary induction on the strengthened
+  predicate with local instance `wf_pred_mono`. `trefines.v` lines 650–705
+  and 774–881 use the unary and paired eliminators for the two kinds of
+  steps. `itree_mod.v` lines 107 and 130–131 use the strengthened pair
+  rule and unfold it again.
+* Lines 1194–1419. `map_scramble` compares total lookups outside a
+  register list and `map_preserved` compares inside it. Insertion removes
+  all occurrences from the latter obligation. The left rules use symmetry
+  and the right rules. `memmove.v` lines 111–115 uses both kinds.
+  [Base tests](DimSumTest/Base.lean) include an absent key and an explicit
+  default value, repeated registers and a delimiter before a decimal suffix.
 
 ### Encoding differences
 
@@ -86,3 +116,27 @@ remains open. Comments and aborted proofs supply no results.
   together, using `toList_noDupKeys` and `ofList_toList`. This keeps
   the order for `kmap` and gives exactly the permutation required for
   disjoint union. Neither proof assumes order independence without proof.
+* **Lean idiom (2), lines 716–1006.** Iris-Lean supplies `LawfulSet`
+  and `LawfulFiniteSet` with extensional equality. The three semiset rules
+  take this interface. The general induction rule still takes a transport
+  premise on pointwise membership, which the `_L` rule discharges by
+  extensionality. The map rule takes the domain type as `D`. Lean infers
+  the remaining map and set operations from their law classes.
+  `Submseteq.iff_subperm` proves equivalence to Batteries' relation.
+  `list_difference` removes all members of the right operand.
+  Uniform list predicates are expressed as `∀ x ∈ l, P x`.
+* **Lean idiom (2), lines 1031–1105.** `Ident` is a list of bytes, the
+  inductive data of a Rocq string. `string_to_list` is the identity, so
+  equality and append correspondence are definitional. `Ident.ofString`
+  is an optional UTF-8 input adapter. `Nat` represents binary natural
+  values. `pretty_N_go` decreases on division by ten and satisfies
+  `pretty_N_go_step`. Rocq's guard on the accessibility proof is specific
+  to its reduction machinery.
+* **Lean idiom (2), lines 1114–1117 and 1194–1419.** The least fixed
+  point has no simplifier attribute. The three map predicates become
+  irreducible after their rules. `map_list_included_iff` proves the
+  source finite-set characterization for any domain instance.
+  `simplify_map_list` rewrites closed insertions with decidable side
+  conditions. For inclusion and lookup goals use
+  `map_list_included_insert` and `map_list_included_is_Some` directly.
+  This leaves procedural Ltac search out of the public interface.

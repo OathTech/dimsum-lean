@@ -1,9 +1,10 @@
 /-
-Adapted from std++ at 4bfcd9aa (base.v, fin_sets.v, fin_maps.v and list.v).
+Adapted from std++ at 4bfcd9aa (base.v, fin_sets.v, fin_maps.v, list*.v and pretty.v).
 Copyright: std++ developers and contributors. See LICENSE.stdpp.
 -/
 module
 
+public import Batteries.Data.List.Perm
 public import Iris.Std.RocqPorting
 public import Iris.Std.PartialMap
 public import Iris.Std.HeapInstances
@@ -274,5 +275,107 @@ theorem list_find_Some (l : List A) (i : Nat) (x : A) :
           rfl
 
 end Find
+
+section Lists
+variable {A : Type _}
+
+@[rocq_alias stdpp.list_basics.list_difference]
+def list_difference [DecidableEq A] : List A → List A → List A
+  | [], _ => []
+  | x :: l, k => if x ∈ k then list_difference l k else x :: list_difference l k
+
+@[rocq_alias stdpp.list_basics.list_elem_of_difference]
+theorem list_elem_of_difference [DecidableEq A] {x : A} {l k : List A} :
+    x ∈ list_difference l k ↔ x ∈ l ∧ x ∉ k := by
+  induction l with
+  | nil => simp [list_difference]
+  | cons a l ih =>
+    rw [list_difference]
+    split <;> simp only [ih, List.mem_cons] <;> grind
+
+/-- Generating rules of stdpp/list_relations.v, including adjacent exchange. -/
+@[rocq_alias stdpp.list_relations.submseteq]
+inductive Submseteq : List A → List A → Prop where
+  | nil : Submseteq [] []
+  | skip (x : A) {l₁ l₂} : Submseteq l₁ l₂ → Submseteq (x :: l₁) (x :: l₂)
+  | swap (x y : A) (l) : Submseteq (y :: x :: l) (x :: y :: l)
+  | cons (x : A) {l₁ l₂} : Submseteq l₁ l₂ → Submseteq l₁ (x :: l₂)
+  | trans {l₁ l₂ l₃} : Submseteq l₁ l₂ → Submseteq l₂ l₃ → Submseteq l₁ l₃
+
+scoped infix:50 " ⊆+ " => Submseteq
+
+theorem Submseteq.iff_subperm {xs ys : List A} : xs ⊆+ ys ↔ List.Subperm xs ys := by
+  constructor
+  · intro h
+    induction h with
+    | nil => exact .refl _
+    | skip x _ ih => exact (List.subperm_cons x).mpr ih
+    | swap x y l => exact (List.Perm.swap x y l).subperm
+    | cons x _ ih => exact ih.cons_right x
+    | trans _ _ h₁ h₂ => exact h₁.trans h₂
+  · rintro ⟨l, hp, hs⟩
+    apply Submseteq.trans (l₂ := l)
+    · have h := hp.symm
+      clear hp hs
+      induction h with
+      | nil => exact .nil
+      | cons x _ ih => exact .skip x ih
+      | swap x y l => exact .swap x y l
+      | trans _ _ h₁ h₂ => exact .trans h₁ h₂
+    · clear hp
+      induction hs with
+      | slnil => exact .nil
+      | cons x _ ih => exact .cons x ih
+      | cons_cons x _ ih => exact .skip x ih
+
+theorem Submseteq.subset {xs ys : List A} (h : xs ⊆+ ys) : xs ⊆ ys :=
+  (iff_subperm.mp h).subset
+
+@[rocq_alias stdpp.list_numbers.seqZ]
+def seqZ (m len : Int) : List Int := (List.range len.toNat).map fun i : Nat => Int.ofNat i + m
+
+@[rocq_alias stdpp.list_numbers.fmap_add_seqZ]
+theorem fmap_add_seqZ (k m n : Int) : (k + ·) <$> seqZ m n = seqZ (k + m) n := by
+  change List.map (k + ·) (seqZ m n) = _
+  simp only [seqZ, List.map_map]
+  congr 1
+  funext i
+  simp only [Function.comp_apply]
+  omega
+
+@[rocq_alias stdpp.list_numbers.sum_list_with]
+def sum_list_with (f : A → Nat) : List A → Nat
+  | [] => 0
+  | x :: l => f x + sum_list_with f l
+
+abbrev sum_list : List Nat → Nat := sum_list_with id
+
+end Lists
+
+/-! Rocq strings can contain arbitrary bytes, including ill-formed UTF-8. -/
+
+abbrev Ident := List UInt8
+
+def Ident.ofString (s : String) : Ident := s.toUTF8.data.toList
+
+@[rocq_alias stdpp.pretty.pretty_N_char]
+def pretty_N_char : Nat → UInt8
+  | 0 => 48 | 1 => 49 | 2 => 50 | 3 => 51 | 4 => 52
+  | 5 => 53 | 6 => 54 | 7 => 55 | 8 => 56 | _ => 57
+
+def pretty_N_go (n : Nat) (s : Ident) : Ident :=
+  if h : 0 < n then pretty_N_go (n / 10) (pretty_N_char (n % 10) :: s) else s
+termination_by n
+decreasing_by exact Nat.div_lt_self h (by decide)
+
+attribute [rocq_alias stdpp.pretty.pretty_N_go] pretty_N_go
+
+@[rocq_alias stdpp.pretty.pretty_N_go_step]
+theorem pretty_N_go_step {n : Nat} (s : Ident) (h : 0 < n) :
+    pretty_N_go n s = pretty_N_go (n / 10) (pretty_N_char (n % 10) :: s) := by
+  rw [pretty_N_go, dite_eq_left h]
+
+@[rocq_alias stdpp.pretty.pretty_N]
+def pretty_N (n : Nat) : Ident := if n = 0 then [48] else pretty_N_go n []
 
 end DimSum

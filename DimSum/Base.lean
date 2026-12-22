@@ -595,4 +595,804 @@ theorem map_to_list_union (m₁ m₂ : M A) :
 
 end ListToMap
 
+/-! ## Sets (716–746) -/
+
+@[rocq_alias dimsum.core.base.subseteq_eq]
+theorem subseteq_eq (A : Type _) [HasSubset A] [Std.Refl (α := A) (· ⊆ ·)] (X Y : A) :
+    X = Y → X ⊆ Y := by
+  rintro rfl
+  exact Std.Refl.refl X
+
+section SemiSet
+variable {A C : Type _} [LawfulSet C A]
+
+@[rocq_alias dimsum.core.base.not_elem_of_disjoint]
+theorem not_elem_of_disjoint (x : A) (X Y : C) : x ∈ X → X ## Y → x ∉ Y :=
+  fun hx hd hy => hd x ⟨hx,hy⟩
+
+@[rocq_alias dimsum.core.base.disjoint_mono]
+theorem disjoint_mono (X Y X' Y' : C) : X' ## Y' → X ⊆ X' → Y ⊆ Y' → X ## Y :=
+  fun hd hl hr => LawfulSet.disjoint_subset_left hl (LawfulSet.disjoint_subset_right hr hd)
+
+@[rocq_alias dimsum.core.base.subseteq_mono_eq_r]
+theorem subseteq_mono_eq_r (X Y Y' : C) : X ⊆ Y → Y = Y' → X ⊆ Y' :=
+  fun h e => e ▸ h
+
+end SemiSet
+
+/-! ## Lists (748–929) -/
+
+section Lists
+variable {A : Type _}
+
+@[rocq_alias dimsum.core.base.sum_listZ_with]
+def sum_listZ_with (f : A → Int) : List A → Int
+  | [] => 0
+  | x :: l => f x + sum_listZ_with f l
+
+abbrev sum_listZ : List Int → Int := sum_listZ_with id
+
+@[rocq_alias dimsum.core.base.sum_listZ_with_app]
+theorem sum_listZ_with_app (f : A → Int) (l₁ l₂ : List A) :
+    sum_listZ_with f (l₁ ++ l₂) = sum_listZ_with f l₁ + sum_listZ_with f l₂ := by
+  induction l₁ <;> simp [sum_listZ_with, *, Int.add_assoc]
+
+@[rocq_alias dimsum.core.base.snoc_inv]
+theorem snoc_inv (l : List A) : l = [] ∨ ∃ x l', l = l' ++ [x] := by
+  rcases List.eq_nil_or_concat l with h | ⟨l',x,rfl⟩
+  · exact .inl h
+  · exact .inr ⟨x,l',List.concat_eq_append ..⟩
+
+@[rocq_alias dimsum.core.base.list_elem_of_weaken]
+theorem list_elem_of_weaken (xs ys : List A) (x : A) : x ∈ xs → xs ⊆ ys → x ∈ ys :=
+  fun h hs => hs h
+
+@[rocq_alias dimsum.core.base.list_subseteq_cons_l]
+theorem list_subseteq_cons_l (x : A) (xs ys : List A) :
+    x ∈ ys → xs ⊆ ys → x :: xs ⊆ ys := by
+  intro hx hs y hy
+  rcases List.mem_cons.mp hy with rfl | h
+  · exact hx
+  · exact hs h
+
+@[rocq_alias dimsum.core.base.list_to_singleton]
+theorem list_to_singleton [Inhabited A] (l : List A) :
+    l.length = 1 → l = [l.head?.getD default] := by
+  rcases l with _ | ⟨x, _ | ⟨y,l⟩⟩ <;> simp
+
+@[rocq_alias dimsum.core.base.elem_of_drop]
+theorem elem_of_drop (x : A) (n : Nat) (xs : List A) : x ∈ xs.drop n → x ∈ xs :=
+  List.mem_of_mem_drop
+
+@[rocq_alias dimsum.core.base.elem_of_list_lookup_strong]
+theorem elem_of_list_lookup_strong [DecidableEq A] (l : List A) (x : A) :
+    x ∈ l ↔ ∃ i : Nat, l[i]? = some x ∧ ∀ (j : Nat) x', l[j]? = some x' → j < i → x' ≠ x := by
+  refine ⟨?_, fun ⟨i,h,_⟩ => List.mem_of_getElem? h⟩
+  intro h
+  induction h with
+  | head => exact ⟨0,rfl,by simp⟩
+  | @tail y l h ih =>
+    by_cases he : y = x
+    · subst y; exact ⟨0,rfl,by simp⟩
+    obtain ⟨i,hi,hlt⟩ := ih
+    refine ⟨i+1,hi,?_⟩
+    rintro (_|j) x' hj hji
+    · exact (Option.some.inj hj : y = x') ▸ he
+    · exact hlt j x' hj (Nat.lt_of_succ_lt_succ hji)
+
+@[rocq_alias dimsum.core.base.list_difference_notin_cons]
+theorem list_difference_notin_cons [DecidableEq A] (x : A) (l l' : List A) :
+    x ∉ l → list_difference l l' = list_difference l (x :: l') := by
+  induction l with
+  | nil => simp [list_difference]
+  | cons y l ih =>
+    intro h
+    have hne : x ≠ y := fun hxy => h (List.mem_cons.mpr (.inl hxy))
+    have hn : x ∉ l := fun hx => h (.tail _ hx)
+    simp [list_difference, Ne.symm hne, ih hn]
+
+@[rocq_alias dimsum.core.base.list_difference_submseteq]
+theorem list_difference_submseteq [DecidableEq A] (l l' : List A) :
+    list_difference l l' ⊆+ l := by
+  induction l with
+  | nil => exact .nil
+  | cons x l ih =>
+    rw [list_difference]
+    split
+    · exact .cons x ih
+    · exact .skip x ih
+
+@[rocq_alias dimsum.core.base.submseteq_NoDup]
+theorem submseteq_NoDup (l₁ l₂ : List A) : l₂.Nodup → l₁ ⊆+ l₂ → l₁.Nodup := by
+  intro hn hs
+  induction hs with
+  | nil => exact .nil
+  | skip x h ih =>
+    obtain ⟨hx,hl⟩ := List.nodup_cons.mp hn
+    exact List.nodup_cons.mpr ⟨fun hm => hx (h.subset hm), ih hl⟩
+  | swap x y l => exact (List.Perm.swap x y l).nodup_iff.mpr hn
+  | cons x _ ih => exact ih (List.nodup_cons.mp hn).2
+  | trans _ _ ih₁ ih₂ => exact ih₁ (ih₂ hn)
+
+@[rocq_alias dimsum.core.base.submseteq_app_difference]
+theorem submseteq_app_difference [DecidableEq A] (l₁ l₂ : List A) :
+    l₁ ⊆+ l₂ → l₂.Nodup → l₂.Perm (l₁ ++ list_difference l₂ l₁) := by
+  intro hs hn
+  apply (List.perm_ext_iff_of_nodup hn _).mpr
+  · intro x
+    rw [List.mem_append, list_elem_of_difference]
+    by_cases h : x ∈ l₁
+    · simp [h, hs.subset h]
+    · simp [h]
+  · refine List.nodup_append.mpr ⟨submseteq_NoDup _ _ hn hs,
+      submseteq_NoDup _ _ hn (list_difference_submseteq _ _), ?_⟩
+    rintro a ha b hb rfl
+    exact (list_elem_of_difference.mp hb).2 ha
+
+@[rocq_alias dimsum.core.base.join_lookup_Some_same_length_2]
+theorem join_lookup_Some_same_length_2 (n : Nat) (ls : List (List A)) (j i : Nat)
+    (x : A) (l : List A) :
+    (∀ k ∈ ls, k.length = n) → i < n → ls[j]? = some l → l[i]? = some x →
+      ls.flatten[j*n + i]? = some x := by
+  intro hl hi hj hx
+  induction ls generalizing j with
+  | nil => simp at hj
+  | cons k ls ih =>
+    have hk := hl k (.head _)
+    rw [List.flatten_cons]
+    cases j with
+    | zero =>
+      have e : k = l := Option.some.inj hj
+      subst k
+      rw [Nat.zero_mul, Nat.zero_add, List.getElem?_append_left (hk.symm ▸ hi)]
+      exact hx
+    | succ j =>
+      rw [Nat.succ_mul, List.getElem?_append_right (by omega),
+        show j*n + n + i - k.length = j*n + i by omega]
+      exact ih j (fun t ht => hl t (.tail _ ht)) hj
+
+@[rocq_alias dimsum.core.base.sum_list_with_sum_list]
+theorem sum_list_with_sum_list (f : A → Nat) (xs : List A) :
+    sum_list_with f xs = sum_list (xs.map f) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => exact congrArg (f x + ·) ih
+
+@[rocq_alias dimsum.core.base.Forall_zip_with_1]
+theorem Forall_zip_with_1 {B} (l₁ : List A) (l₂ : List B) (f : A → B → Prop) :
+    (∀ p ∈ List.zipWith f l₁ l₂, p) → l₁.length = l₂.length → List.Forall₂ f l₁ l₂ := by
+  induction l₁ generalizing l₂ with
+  | nil => cases l₂ <;> simp [List.Forall₂.nil]
+  | cons x l₁ ih =>
+    cases l₂ with
+    | nil => simp
+    | cons y l₂ =>
+      intro h hl
+      exact .cons (h _ (.head _)) (ih _ (fun p hp => h p (.tail _ hp)) (Nat.succ.inj hl))
+
+@[rocq_alias dimsum.core.base.Forall_zip_with_2]
+theorem Forall_zip_with_2 {B} (l₁ : List A) (l₂ : List B) (f : A → B → Prop) :
+    List.Forall₂ f l₁ l₂ → ∀ p ∈ List.zipWith f l₁ l₂, p := by
+  intro h
+  induction h with
+  | nil => simp
+  | cons h _ ih =>
+    intro p hp
+    rcases List.mem_cons.mp hp with rfl | ht
+    · exact h
+    · exact ih p ht
+
+@[rocq_alias dimsum.core.base.NoDup_omap_2_strong]
+theorem NoDup_omap_2_strong {B} (f : A → Option B) (l : List A) :
+    (∀ x y z, x ∈ l → y ∈ l → f x = some z → f y = some z → x = y) →
+    l.Nodup → (l.filterMap f).Nodup := by
+  intro hinj hn
+  induction l with
+  | nil => exact .nil
+  | cons x l ih =>
+    obtain ⟨hx,ht⟩ := List.nodup_cons.mp hn
+    have h := ih (fun a b z ha hb => hinj a b z (.tail _ ha) (.tail _ hb)) ht
+    rw [List.filterMap_cons]
+    cases he : f x with
+    | none => exact h
+    | some z =>
+      refine List.nodup_cons.mpr ⟨?_,h⟩
+      intro hz
+      obtain ⟨y,hy,hfy⟩ := List.mem_filterMap.mp hz
+      exact hx ((hinj x y z (.head _) (.tail _ hy) he hfy).symm ▸ hy)
+
+@[rocq_alias dimsum.core.base.NoDup_delete]
+theorem NoDup_delete (p : Nat) (l : List A) : l.Nodup → (l.eraseIdx p).Nodup := by
+  intro hn
+  induction l generalizing p with
+  | nil => simp
+  | cons a l ih =>
+    obtain ⟨ha,ht⟩ := List.nodup_cons.mp hn
+    cases p with
+    | zero => exact ht
+    | succ p =>
+      exact List.nodup_cons.mpr ⟨fun h => ha ((l.eraseIdx_sublist p).subset h),ih p ht⟩
+
+@[rocq_alias dimsum.core.base.app_inj_middle]
+theorem app_inj_middle (l₁ l₂ l₁' l₂' : List A) (x : A) :
+    x ∉ l₂ → x ∉ l₂' →
+    l₁ ++ x :: l₂ = l₁' ++ x :: l₂' → l₁ = l₁' ∧ l₂ = l₂' := by
+  intro hn hn' he
+  have bound (a b c d : List A) (h : x ∉ b) (e : a ++ x :: b = c ++ x :: d) :
+      c.length ≤ a.length := by
+    apply Classical.byContradiction
+    intro hgt
+    have hv := congrArg (fun l => l[c.length]?) e
+    rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega),
+      Nat.sub_self, List.getElem?_cons_zero,
+      show c.length - a.length = (c.length - a.length - 1) + 1 by omega,
+      List.getElem?_cons_succ] at hv
+    exact h (List.mem_of_getElem? hv)
+  have hlen := Nat.le_antisymm (bound _ _ _ _ hn' he.symm) (bound _ _ _ _ hn he)
+  obtain ⟨hl,hr⟩ := List.append_inj he hlen
+  exact ⟨hl,(List.cons.inj hr).2⟩
+
+end Lists
+
+/-! ## Equalization by additions, deletions and replacements (931–1007) -/
+
+section Equalize
+variable {K D : Type _} [LawfulFiniteSet D K]
+
+@[rocq_alias dimsum.core.base.set_equalize_ind]
+theorem set_equalize_ind (Y : D) (P : D → Prop) :
+    (∀ X X' : D, (∀ i : K, i ∈ X ↔ i ∈ X') → P X → P X') →
+    (∀ x : K, ∀ X : D, x ∉ X → x ∈ Y → P ({x} ∪ X) → P X) →
+    (∀ x : K, ∀ X : D, x ∈ X → x ∉ Y → P (X \ {x}) → P X) →
+    P Y → ∀ X, P X := by
+  intro hproper hadd hdel hy X
+  -- Remove the excess first, then fill the missing elements.
+  refine FiniteSet.set_ind (P := fun Z : D => ∀ X : D,
+    (∀ i : K, i ∈ Z ↔ i ∈ X ∧ i ∉ Y) → P X) ?_ ?_ (X \ Y) X fun _ => mem_diff
+  · intro X
+    refine FiniteSet.set_ind (P := fun Z : D => ∀ X : D,
+      (∀ i : K, i ∈ Z ↔ i ∈ Y ∧ i ∉ X) →
+      (∀ i : K, i ∈ (∅ : D) ↔ i ∈ X ∧ i ∉ Y) → P X) ?_ ?_ (Y \ X) X fun _ => mem_diff
+    · intro X hm he
+      apply hproper Y X _ hy
+      intro i
+      specialize hm i
+      specialize he i
+      simp only [mem_empty, false_iff] at hm he
+      grind
+    · intro x Z hx ih X hm he
+      have ⟨hxy,hxx⟩ := (hm x).mp (LawfulSet.mem_insert.mpr (.inl rfl))
+      apply hadd x X hxx hxy
+      apply ih
+      · intro i
+        specialize hm i
+        rw [LawfulSet.mem_insert] at hm
+        rw [mem_union, mem_singleton]
+        grind
+      · intro i
+        specialize he i
+        rw [mem_union, mem_singleton]
+        grind
+  · intro x Z hx ih X he
+    have ⟨hxx,hxy⟩ := (he x).mp (LawfulSet.mem_insert.mpr (.inl rfl))
+    apply hdel x X hxx hxy
+    apply ih
+    intro i
+    specialize he i
+    rw [LawfulSet.mem_insert] at he
+    rw [mem_diff, mem_singleton]
+    grind
+
+@[rocq_alias dimsum.core.base.set_equalize_ind_L]
+theorem set_equalize_ind_L (Y : D) (P : D → Prop) :
+    (∀ x : K, ∀ X : D, x ∉ X → x ∈ Y → P ({x} ∪ X) → P X) →
+    (∀ x : K, ∀ X : D, x ∈ X → x ∉ Y → P (X \ {x}) → P X) →
+    P Y → ∀ X, P X :=
+  set_equalize_ind Y P fun _ _ he hp => LawfulSet.ext he ▸ hp
+
+end Equalize
+
+@[rocq_alias dimsum.core.base.map_equalize_ind]
+theorem map_equalize_ind {K M} [LawfulFiniteMap M K] {D} [LawfulFiniteSet D K]
+    {A} (m' : M A) (P : M A → Prop) :
+    (∀ i x m, m !! i = none → m' !! i = some x → P (<[i := x]> m) → P m) →
+    (∀ i x m, m !! i = some x → m' !! i = none → P (PartialMap.delete m i) → P m) →
+    (∀ i x x' m, m !! i = some x → m' !! i = some x' → P (<[i := x']> m) → P m) →
+    P m' → ∀ m, P m := by
+  classical
+  intro hadd hdel hboth hp m
+  refine set_equalize_ind_L (FiniteMap.dom_set m' : D)
+    (fun d => ∀ m : M A, d = FiniteMap.dom_set m → P m) ?_ ?_ ?_ (FiniteMap.dom_set m) m rfl
+  · rintro i _ hi hi' ih m rfl
+    obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp (mem_dom_set.mp hi')
+    apply hadd i x m (Option.not_isSome_iff_eq_none.mp (mt mem_dom_set.mpr hi)) hx
+    apply ih
+    apply LawfulSet.ext
+    intro j
+    rw [mem_union,mem_singleton,mem_dom_set,mem_dom_set,get?_insert]
+    by_cases he : i = j
+    · simp [he]
+    · simp [he,Ne.symm he]
+  · rintro i _ hi hi' ih m rfl
+    obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp (mem_dom_set.mp hi)
+    apply hdel i x m hx (Option.not_isSome_iff_eq_none.mp (mt mem_dom_set.mpr hi'))
+    apply ih
+    apply LawfulSet.ext
+    intro j
+    rw [mem_diff,mem_singleton,mem_dom_set,mem_dom_set]
+    by_cases he : i = j
+    · rw [get?_delete_eq he]; simp [he]
+    · rw [get?_delete_ne he]; simp [Ne.symm he]
+  · intro m hd
+    have he : m = m ∪ m' := by
+      apply equiv_iff_eq.mp
+      intro i
+      rw [get?_union]
+      cases hi : m !! i with
+      | some => rfl
+      | none =>
+        have hn : i ∉ (FiniteMap.dom_set m' : D) := by rw [hd,mem_dom_set,hi]; simp
+        rw [Option.not_isSome_iff_eq_none.mp (mt mem_dom_set.mpr hn)]; rfl
+    rw [he]
+    refine LawfulFiniteMap.induction_on (P := fun m : M A =>
+      (FiniteMap.dom_set m : D) ⊆ FiniteMap.dom_set m' → P (m ∪ m')) ?_ ?_ m
+      (by rw [hd])
+    · rw [union_empty_left]
+      exact fun _ => hp
+    · intro i x m hi ih hsub
+      have hi' := mem_dom_set.mp (hsub i (mem_dom_set.mpr
+        (Option.isSome_of_eq_some (get?_insert_eq rfl))))
+      obtain ⟨x',hx'⟩ := Option.isSome_iff_exists.mp hi'
+      rw [← union_insert_left]
+      apply hboth i x x' _ (get?_insert_eq rfl) hx'
+      rw [insert_insert_same, insert_get? (by rw [get?_union,hi]; exact hx')]
+      apply ih
+      intro j hj
+      apply hsub
+      rw [mem_dom_set,get?_insert]
+      split
+      · rfl
+      · exact mem_dom_set.mp hj
+
+/-! ## Options, integers, strings and decimal printing (1009–1104) -/
+
+section Options
+variable {A : Type _}
+
+@[rocq_alias dimsum.core.base.option_prefix]
+def option_prefix (o₁ o₂ : Option A) : Prop :=
+  match o₁ with
+  | some x => o₂ = some x
+  | none => True
+
+@[rocq_alias dimsum.core.base.option_drop]
+def option_drop (o₁ o₂ : Option A) : Option A :=
+  match o₁ with
+  | some _ => none
+  | none => o₂
+
+@[rocq_alias dimsum.core.base.default_eq_Some]
+theorem default_eq_Some (x : A) (o : Option A) :
+    x = o.getD x ↔ ∀ y, o = some y → x = y := by
+  cases o <;> simp
+
+@[rocq_alias dimsum.core.base.default_eq_Some']
+theorem default_eq_Some' (x : A) (o : Option A) :
+    o.getD x = x ↔ ∀ y, o = some y → x = y := by
+  cases o <;> simp [eq_comm]
+
+@[rocq_alias dimsum.core.base.default_eq_neq]
+theorem default_eq_neq (x y : A) (o : Option A) :
+    x ≠ y → (o.getD x = y ↔ o = some y) := by
+  intro h
+  cases o <;> simp [h]
+
+end Options
+
+@[rocq_alias dimsum.core.base.fmap_add_seqZ0]
+theorem fmap_add_seqZ0 (m n : Int) : (m + ·) <$> seqZ 0 n = seqZ m n := by
+  rw [fmap_add_seqZ, Int.add_zero]
+
+@[rocq_alias dimsum.core.base.Z_add_inj]
+instance Z_add_inj (a : Int) : Inj Eq Eq (a + ·) := ⟨fun _ _ h => by omega⟩
+
+abbrev string_to_list (s : Ident) : List UInt8 := s
+
+@[rocq_alias dimsum.core.base.string_list_eq]
+theorem string_list_eq (s₁ s₂ : Ident) : s₁ = s₂ ↔ string_to_list s₁ = string_to_list s₂ :=
+  Iff.rfl
+
+@[rocq_alias dimsum.core.base.string_to_list_inj]
+instance string_to_list_inj : Inj Eq Eq string_to_list :=
+  ⟨fun _ _ => (string_list_eq _ _).mpr⟩
+
+@[rocq_alias dimsum.core.base.string_to_list_app]
+theorem string_to_list_app (s₁ s₂ : Ident) :
+    string_to_list (s₁ ++ s₂) = string_to_list s₁ ++ string_to_list s₂ := rfl
+
+@[rocq_alias dimsum.core.base.string_app_inj_r]
+theorem string_app_inj_r (x y z : Ident) : x ++ z = y ++ z → x = y := by
+  rw [string_list_eq, string_to_list_app, string_to_list_app]
+  exact List.append_cancel_right
+
+@[rocq_alias dimsum.core.base.digits]
+def digits : List UInt8 := [48,49,50,51,52,53,54,55,56,57]
+
+@[rocq_alias dimsum.core.base.pretty_N_char_digits]
+theorem pretty_N_char_digits (n : Nat) : pretty_N_char n ∈ digits := by
+  unfold pretty_N_char
+  split <;> decide
+
+@[rocq_alias dimsum.core.base.pretty_N_go_digits]
+theorem pretty_N_go_digits (n : Nat) (s : Ident) :
+    string_to_list s ⊆ digits → string_to_list (pretty_N_go n s) ⊆ digits := by
+  induction n using Nat.strongRecOn generalizing s with
+  | ind n ih =>
+    intro hs
+    by_cases h : 0 < n
+    · rw [pretty_N_go_step s h]
+      apply ih _ (Nat.div_lt_self h (by decide))
+      exact list_subseteq_cons_l _ _ _ (pretty_N_char_digits _) hs
+    · rw [pretty_N_go, dite_eq_right h]
+      exact hs
+
+@[rocq_alias dimsum.core.base.pretty_N_digits]
+theorem pretty_N_digits (n : Nat) : string_to_list (pretty_N n) ⊆ digits := by
+  rw [pretty_N]
+  split
+  · exact list_subseteq_cons_l _ _ _ (.head _) (List.nil_subset _)
+  · exact pretty_N_go_digits _ _ (List.nil_subset _)
+
+@[rocq_alias dimsum.core.base.pretty_N_go_last]
+theorem pretty_N_go_last (n : Nat) (s : Ident) (c : UInt8) :
+    (string_to_list s).getLast? = some c →
+      (string_to_list (pretty_N_go n s)).getLast? = some c := by
+  induction n using Nat.strongRecOn generalizing s with
+  | ind n ih =>
+    intro hs
+    by_cases h : 0 < n
+    · rw [pretty_N_go_step s h]
+      apply ih _ (Nat.div_lt_self h (by decide))
+      change s.getLast? = some c at hs
+      rw [string_to_list,List.getLast?_cons,hs]; rfl
+    · rw [pretty_N_go, dite_eq_right h]
+      exact hs
+
+@[rocq_alias dimsum.core.base.pretty_N_last]
+theorem pretty_N_last (n : Nat) :
+    (string_to_list (pretty_N n)).getLast? = some (pretty_N_char (n % 10)) := by
+  rw [pretty_N]
+  split
+  next h => subst n; rfl
+  next h =>
+    rw [pretty_N_go_step _ (Nat.pos_of_ne_zero h)]
+    exact pretty_N_go_last _ _ _ rfl
+
+/-! ## Impredicative least fixed points (1107–1191) -/
+
+@[rocq_alias dimsum.core.base.MonoPred]
+class MonoPred {A : Type _} (F : (A → Prop) → A → Prop) : Prop where
+  mono_pred (Φ Ψ : A → Prop) : (∀ x, Φ x → Ψ x) → ∀ x, F Φ x → F Ψ x
+
+attribute [rocq_alias dimsum.core.base.mono_pred] MonoPred.mono_pred
+export MonoPred (mono_pred)
+
+@[rocq_alias dimsum.core.base.prop_least_fixpoint]
+def prop_least_fixpoint {A : Type _} (F : (A → Prop) → A → Prop) (x : A) : Prop :=
+  ∀ Φ : A → Prop, (∀ y, F Φ y → Φ y) → Φ x
+
+section Least
+variable {A : Type _} (F : (A → Prop) → A → Prop) [MonoPred F]
+
+@[rocq_alias dimsum.core.base.prop_least_fixpoint_unfold_2]
+theorem prop_least_fixpoint_unfold_2 (x : A) :
+    F (prop_least_fixpoint F) x → prop_least_fixpoint F x := by
+  intro hf Φ h
+  exact h x (mono_pred (F := F) _ Φ (fun _ hy => hy Φ h) x hf)
+
+@[rocq_alias dimsum.core.base.prop_least_fixpoint_unfold_1]
+theorem prop_least_fixpoint_unfold_1 (x : A) :
+    prop_least_fixpoint F x → F (prop_least_fixpoint F) x := by
+  intro hf
+  exact hf _ (mono_pred (F := F) _ _ (prop_least_fixpoint_unfold_2 F))
+
+@[rocq_alias dimsum.core.base.prop_least_fixpoint_unfold]
+theorem prop_least_fixpoint_unfold (x : A) :
+    prop_least_fixpoint F x ↔ F (prop_least_fixpoint F) x :=
+  ⟨prop_least_fixpoint_unfold_1 F x, prop_least_fixpoint_unfold_2 F x⟩
+
+-- The source section generalizes over monotonicity even for this elimination rule.
+@[rocq_alias dimsum.core.base.prop_least_fixpoint_ind]
+theorem prop_least_fixpoint_ind {A : Type _} (F : (A → Prop) → A → Prop) [MonoPred F]
+    (Φ : A → Prop) : (∀ y, F Φ y → Φ y) → ∀ x, prop_least_fixpoint F x → Φ x :=
+  fun h _ hf => hf Φ h
+
+@[rocq_alias dimsum.core.base.wf_pred_mono]
+theorem wf_pred_mono (Φ : A → Prop) : MonoPred (fun Ψ a => Φ a ∧ F Ψ a) :=
+  ⟨fun Ψ Ψ' h x hx => ⟨hx.1,mono_pred (F := F) Ψ Ψ' h x hx.2⟩⟩
+
+attribute [local instance] wf_pred_mono
+
+@[rocq_alias dimsum.core.base.prop_least_fixpoint_ind_wf]
+theorem prop_least_fixpoint_ind_wf (Φ : A → Prop) :
+    (∀ y, F (prop_least_fixpoint (fun Ψ a => Φ a ∧ F Ψ a)) y → Φ y) →
+    ∀ x, prop_least_fixpoint F x → Φ x := by
+  intro h x hx
+  rw [prop_least_fixpoint_unfold] at hx
+  apply h x
+  refine mono_pred (F := F) _ _ ?_ x hx
+  apply prop_least_fixpoint_ind
+  intro y hy
+  rw [prop_least_fixpoint_unfold]
+  exact ⟨h y hy,hy⟩
+
+@[rocq_alias dimsum.core.base.prop_least_fixpoint_strong_mono]
+theorem prop_least_fixpoint_strong_mono (G : (A → Prop) → A → Prop) [MonoPred G] :
+    (∀ Φ x, F Φ x → G Φ x) → ∀ x, prop_least_fixpoint F x → prop_least_fixpoint G x := by
+  intro h
+  apply prop_least_fixpoint_ind
+  exact fun y ih => prop_least_fixpoint_unfold_2 G y (h _ y ih)
+
+end Least
+
+section LeastPair
+variable {A B : Type _} (F : (A × B → Prop) → A × B → Prop) [MonoPred F]
+
+@[rocq_alias dimsum.core.base.prop_least_fixpoint_pair_ind]
+theorem prop_least_fixpoint_pair_ind (Φ : A → B → Prop) :
+    (∀ y₁ y₂, F (Function.uncurry Φ) (y₁,y₂) → Φ y₁ y₂) →
+    ∀ x₁ x₂, prop_least_fixpoint F (x₁,x₂) → Φ x₁ x₂ :=
+  fun h x₁ x₂ => prop_least_fixpoint_ind F (Function.uncurry Φ) (fun (y,z) => h y z) (x₁,x₂)
+
+@[rocq_alias dimsum.core.base.prop_least_fixpoint_pair_ind_wf]
+theorem prop_least_fixpoint_pair_ind_wf (Φ : A → B → Prop) :
+    (∀ y₁ y₂, F (prop_least_fixpoint (fun Ψ a => Function.uncurry Φ a ∧ F Ψ a)) (y₁,y₂) →
+      Φ y₁ y₂) → ∀ x₁ x₂, prop_least_fixpoint F (x₁,x₂) → Φ x₁ x₂ :=
+  fun h x₁ x₂ => prop_least_fixpoint_ind_wf F (Function.uncurry Φ) (fun (y,z) => h y z) (x₁,x₂)
+
+end LeastPair
+
+/-! ## Register lists (1194–1419) -/
+
+section RegisterLists
+variable {K M A} [LawfulFiniteMap M K]
+
+@[rocq_alias dimsum.core.base.map_list_included]
+def map_list_included (ns : List K) (rs : M A) : Prop :=
+  ∀ i, i ∈ ns → dom rs i
+
+@[rocq_alias dimsum.core.base.map_scramble]
+def map_scramble [Inhabited A] (ns : List K) (rs rs' : M A) : Prop :=
+  ∀ i, i ∉ ns → rs !!! i = rs' !!! i
+
+@[rocq_alias dimsum.core.base.map_preserved]
+def map_preserved [Inhabited A] (ns : List K) (rs rs' : M A) : Prop :=
+  ∀ i, i ∈ ns → rs !!! i = rs' !!! i
+
+/-- The finite-set presentation of map_list_included in the source. -/
+theorem map_list_included_iff {D} [LawfulFiniteSet D K] (ns : List K) (rs : M A) :
+    map_list_included ns rs ↔ (LawfulSet.ofList ns : D) ⊆ FiniteMap.dom_set rs :=
+  ⟨fun h i hi => mem_dom_set.mpr (h i (LawfulSet.mem_ofList.mpr hi)),
+   fun h i hi => mem_dom_set.mp (h i (LawfulSet.mem_ofList.mp hi))⟩
+
+@[rocq_alias dimsum.core.base.map_list_included_nil]
+theorem map_list_included_nil (m : M A) : map_list_included [] m :=
+  fun _ h => nomatch h
+
+@[rocq_alias dimsum.core.base.map_list_included_cons]
+theorem map_list_included_cons (m : M A) (n : K) (ns : List K) :
+    dom m n → map_list_included ns m → map_list_included (n::ns) m := by
+  intro hn h i hi
+  rcases List.mem_cons.mp hi with rfl | ht
+  · exact hn
+  · exact h i ht
+
+@[rocq_alias dimsum.core.base.map_list_included_app]
+theorem map_list_included_app (m : M A) (ns₁ ns₂ : List K) :
+    map_list_included (ns₁ ++ ns₂) m ↔ map_list_included ns₁ m ∧ map_list_included ns₂ m := by
+  simp only [map_list_included,List.mem_append,or_imp,forall_and]
+
+@[rocq_alias dimsum.core.base.map_list_included_is_Some]
+theorem map_list_included_is_Some (ns : List K) (m : M A) (i : K) :
+    map_list_included ns m → i ∈ ns → (m !! i).isSome := fun h => h i
+
+@[rocq_alias dimsum.core.base.map_list_included_insert]
+theorem map_list_included_insert (ns : List K) (m : M A) (i : K) (x : A) :
+    map_list_included ns m → map_list_included ns (<[i := x]> m) := by
+  intro h j hj
+  unfold dom
+  by_cases he : i = j
+  · rw [get?_insert_eq he]; rfl
+  · rw [get?_insert_ne he]; exact h j hj
+
+@[rocq_alias dimsum.core.base.map_list_included_mono]
+theorem map_list_included_mono (ns ns' : List K) (rs : M A) :
+    map_list_included ns rs → ns' ⊆ ns → map_list_included ns' rs :=
+  fun h hs i hi => h i (hs hi)
+
+variable [Inhabited A]
+
+@[rocq_alias dimsum.core.base.map_scramble_preorder]
+instance map_scramble_preorder (ns : List K) :
+    @Std.IsPreorder (M A) ⟨map_scramble ns⟩ :=
+  @Std.IsPreorder.mk (M A) ⟨map_scramble ns⟩ (fun _ _ _ => rfl)
+    (fun _ _ _ h h' i hi => (h i hi).trans (h' i hi))
+
+instance (ns : List K) : Std.Refl (α := M A) (map_scramble ns) :=
+  ⟨(map_scramble_preorder ns).le_refl⟩
+
+instance (ns : List K) : Trans (α := M A) (map_scramble ns) (map_scramble ns) (map_scramble ns) :=
+  ⟨(map_scramble_preorder ns).le_trans _ _ _⟩
+
+@[rocq_alias dimsum.core.base.map_scramble_sym]
+theorem map_scramble_sym (ns : List K) (m m' : M A) :
+    map_scramble ns m m' ↔ map_scramble ns m' m :=
+  ⟨fun h i hi => (h i hi).symm, fun h i hi => (h i hi).symm⟩
+
+@[rocq_alias dimsum.core.base.map_scramble_insert_r_in]
+theorem map_scramble_insert_r_in (ns : List K) (m m' : M A) (i : K) (x : A) :
+    i ∈ ns → (map_scramble ns m (<[i := x]> m') ↔ map_scramble ns m m') := by
+  intro hi
+  unfold map_scramble getD
+  apply forall_congr'
+  intro j
+  apply forall_congr'
+  intro hj
+  rw [get?_insert_ne (show i ≠ j from fun he => hj (he ▸ hi))]
+
+@[rocq_alias dimsum.core.base.map_scramble_insert_r_not_in]
+theorem map_scramble_insert_r_not_in (ns : List K) (m m' : M A) (i : K) (x : A) :
+    i ∉ ns → (map_scramble ns m (<[i := x]> m') ↔
+      m !!! i = x ∧ map_scramble (i::ns) m m') := by
+  intro hi
+  unfold map_scramble getD
+  constructor
+  · intro h
+    refine ⟨by rw [h i hi,get?_insert_eq rfl]; rfl, ?_⟩
+    intro j hj
+    rw [h j (fun ht => hj (.tail _ ht)),get?_insert_ne]
+    rintro rfl
+    exact hj (.head _)
+  · rintro ⟨he,h⟩ j hj
+    by_cases hij : i = j
+    · subst j; rw [get?_insert_eq rfl]; exact he
+    · rw [get?_insert_ne hij]; exact h j (by simp [Ne.symm hij,hj])
+
+@[rocq_alias dimsum.core.base.map_scramble_insert_l_in]
+theorem map_scramble_insert_l_in (ns : List K) (m m' : M A) (i : K) (x : A) :
+    i ∈ ns → (map_scramble ns (<[i := x]> m) m' ↔ map_scramble ns m m') := by
+  intro h
+  rw [map_scramble_sym, map_scramble_insert_r_in _ _ _ _ _ h, map_scramble_sym]
+
+@[rocq_alias dimsum.core.base.map_scramble_insert_l_not_in]
+theorem map_scramble_insert_l_not_in (ns : List K) (m m' : M A) (i : K) (x : A) :
+    i ∉ ns → (map_scramble ns (<[i := x]> m) m' ↔
+      m' !!! i = x ∧ map_scramble (i::ns) m m') := by
+  intro h
+  rw [map_scramble_sym, map_scramble_insert_r_not_in _ _ _ _ _ h, map_scramble_sym]
+
+@[rocq_alias dimsum.core.base.map_scramble_eq]
+theorem map_scramble_eq (ns : List K) (m : M A) : map_scramble ns m m := Std.Refl.refl m
+
+@[rocq_alias dimsum.core.base.map_scramble_eq']
+theorem map_scramble_eq' (ns : List K) (m : M A) : map_scramble ns m m ↔ True :=
+  iff_true_intro (map_scramble_eq ns m)
+
+@[rocq_alias dimsum.core.base.map_scramble_mono]
+theorem map_scramble_mono (ns ns' : List K) (m m' : M A) :
+    map_scramble ns m m' → ns ⊆ ns' → map_scramble ns' m m' :=
+  fun h hs i hi => h i fun hm => hi (hs hm)
+
+@[rocq_alias dimsum.core.base.map_preserved_preorder]
+instance map_preserved_preorder (ns : List K) :
+    @Std.IsPreorder (M A) ⟨map_preserved ns⟩ :=
+  @Std.IsPreorder.mk (M A) ⟨map_preserved ns⟩ (fun _ _ _ => rfl)
+    (fun _ _ _ h h' i hi => (h i hi).trans (h' i hi))
+
+instance (ns : List K) : Std.Refl (α := M A) (map_preserved ns) :=
+  ⟨(map_preserved_preorder ns).le_refl⟩
+
+instance (ns : List K) : Trans (α := M A) (map_preserved ns) (map_preserved ns) (map_preserved ns) :=
+  ⟨(map_preserved_preorder ns).le_trans _ _ _⟩
+
+@[rocq_alias dimsum.core.base.map_preserved_sym]
+theorem map_preserved_sym (ns : List K) (m m' : M A) :
+    map_preserved ns m m' ↔ map_preserved ns m' m :=
+  ⟨fun h i hi => (h i hi).symm, fun h i hi => (h i hi).symm⟩
+
+@[rocq_alias dimsum.core.base.map_preserved_insert_r_not_in]
+theorem map_preserved_insert_r_not_in (ns : List K) (m m' : M A) (i : K) (x : A) :
+    i ∉ ns → (map_preserved ns m (<[i := x]> m') ↔ map_preserved ns m m') := by
+  intro hi
+  unfold map_preserved getD
+  apply forall_congr'
+  intro j
+  apply forall_congr'
+  intro hj
+  rw [get?_insert_ne (show i ≠ j from fun he => hi (he ▸ hj))]
+
+@[rocq_alias dimsum.core.base.map_preserved_insert_r_in]
+theorem map_preserved_insert_r_in [DecidableEq K] (ns : List K) (m m' : M A) (i : K) (x : A) :
+    i ∈ ns → (map_preserved ns m (<[i := x]> m') ↔
+      m !!! i = x ∧ map_preserved (ns.filter fun j => decide (i ≠ j)) m m') := by
+  intro hi
+  unfold map_preserved getD
+  constructor
+  · intro h
+    refine ⟨by rw [h i hi,get?_insert_eq rfl]; rfl, ?_⟩
+    intro j hj
+    obtain ⟨ht,hne⟩ := List.mem_filter.mp hj
+    rw [h j ht,get?_insert_ne (of_decide_eq_true hne)]
+  · rintro ⟨he,h⟩ j hj
+    by_cases hij : i = j
+    · subst j; rw [get?_insert_eq rfl]; exact he
+    · rw [get?_insert_ne hij]; exact h j (List.mem_filter.mpr ⟨hj,decide_eq_true hij⟩)
+
+@[rocq_alias dimsum.core.base.map_preserved_insert_l_not_in]
+theorem map_preserved_insert_l_not_in (ns : List K) (m m' : M A) (i : K) (x : A) :
+    i ∉ ns → (map_preserved ns (<[i := x]> m) m' ↔ map_preserved ns m m') := by
+  intro h
+  rw [map_preserved_sym,map_preserved_insert_r_not_in _ _ _ _ _ h,map_preserved_sym]
+
+@[rocq_alias dimsum.core.base.map_preserved_insert_l_in]
+theorem map_preserved_insert_l_in [DecidableEq K] (ns : List K) (m m' : M A) (i : K) (x : A) :
+    i ∈ ns → (map_preserved ns (<[i := x]> m) m' ↔
+      m' !!! i = x ∧ map_preserved (ns.filter fun j => decide (i ≠ j)) m m') := by
+  intro h
+  rw [map_preserved_sym,map_preserved_insert_r_in _ _ _ _ _ h,map_preserved_sym]
+
+@[rocq_alias dimsum.core.base.map_preserved_eq]
+theorem map_preserved_eq (ns : List K) (m : M A) : map_preserved ns m m := Std.Refl.refl m
+
+@[rocq_alias dimsum.core.base.map_preserved_eq']
+theorem map_preserved_eq' (ns : List K) (m : M A) : map_preserved ns m m ↔ True :=
+  iff_true_intro (map_preserved_eq ns m)
+
+@[rocq_alias dimsum.core.base.map_preserved_app]
+theorem map_preserved_app (ns₁ ns₂ : List K) (m m' : M A) :
+    map_preserved (ns₁ ++ ns₂) m m' ↔ map_preserved ns₁ m m' ∧ map_preserved ns₂ m m' := by
+  simp only [map_preserved,List.mem_append,or_imp,forall_and]
+
+@[rocq_alias dimsum.core.base.map_preserved_mono]
+theorem map_preserved_mono (ns₁ ns₂ : List K) (m m' : M A) :
+    map_preserved ns₁ m m' → ns₂ ⊆ ns₁ → map_preserved ns₂ m m' :=
+  fun h hs i hi => h i (hs hi)
+
+@[rocq_alias dimsum.core.base.map_preserved_nil]
+theorem map_preserved_nil (m m' : M A) : map_preserved [] m m' := fun _ h => nomatch h
+
+@[rocq_alias dimsum.core.base.map_preserved_nil']
+theorem map_preserved_nil' (m m' : M A) (ns : List K) :
+    ns = [] → map_preserved ns m m' := by
+  rintro rfl
+  exact map_preserved_nil m m'
+
+@[rocq_alias dimsum.core.base.map_preserved_cons]
+theorem map_preserved_cons (n : K) (ns : List K) (m m' : M A) :
+    m !!! n = m' !!! n → map_preserved ns m m' → map_preserved (n::ns) m m' := by
+  intro hn h i hi
+  rcases List.mem_cons.mp hi with rfl | ht
+  · exact hn
+  · exact h i ht
+
+@[rocq_alias dimsum.core.base.map_preserved_elem_of_eq]
+theorem map_preserved_elem_of_eq (n : K) (ns : List K) (m m' : M A) :
+    n ∈ ns → map_preserved ns m m' → m !!! n = m' !!! n := fun hn h => h n hn
+
+@[rocq_alias dimsum.core.base.map_scramble_preserved]
+theorem map_scramble_preserved (ns₁ ns₂ : List K) (m m' : M A) :
+    map_scramble ns₁ m m' → ns₁.Disjoint ns₂ → map_preserved ns₂ m m' :=
+  fun h hd i hi => h i fun hm => hd hm hi
+
+attribute [irreducible] map_list_included map_scramble map_preserved
+
+end RegisterLists
+
+/-- Simplify the closed register-list cases. Explicit rules also handle symbolic lists. -/
+macro "simplify_map_list" : tactic =>
+  `(tactic| simp (disch := decide) only [map_scramble_insert_r_in,
+    map_scramble_insert_r_not_in, map_scramble_insert_l_in, map_scramble_insert_l_not_in,
+    map_preserved_insert_r_not_in, map_preserved_insert_r_in, map_preserved_insert_l_not_in,
+    map_preserved_insert_l_in, map_scramble_eq', map_preserved_eq', and_true, true_and] at *)
+
 end DimSum
