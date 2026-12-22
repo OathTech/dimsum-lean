@@ -1955,11 +1955,7 @@ theorem rec_heap_bij_init_union (h₁ h₂ : Blocks) (hd : h₁ ##ₘ h₂) :
     rec_heap_bij_init (h₁ ∪ₘ h₂) ⊣⊢ rec_heap_bij_init h₁ ∗ rec_heap_bij_init h₂ := by
   unfold rec_heap_bij_init
   erw [(bigSepM_union hd).to_eq,(bigSepM_union hd).to_eq]
-  constructor
-  · iintro ⟨⟨hi,hj⟩,hs,ht⟩
-    iframe
-  iintro ⟨⟨hi,hs⟩,hj,ht⟩
-  iframe
+  constructor <;> iIntros! <;> iframe
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_inv_share_init]
 theorem heap_bij_inv_share_init (hi hs : HeapState) (f : Ident) (statics : List (Ident × Int)) :
@@ -2407,7 +2403,7 @@ theorem rec_heap_bij_combine (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module.{s
     split!
     · iSatMono hsat
       rw [hx.to_eq]
-      iintro ⟨⟨ha,hb⟩,hy,hx⟩
+      iIntros!
       iframe
     cases e <;> exact hr
 
@@ -2416,7 +2412,7 @@ theorem rec_heap_bij_combine (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module.{s
     split!
     · iSatMono hsat
       rw [hx.to_eq]
-      iintro ⟨⟨ha,hb⟩,hy,hx⟩
+      iIntros!
       iframe
     cases e <;> exact hr
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ _ x₂ x cs _ e _ ⟨rfl,rfl⟩ vs hi cs' _ x' hsat ⟨rfl,rfl,hr⟩
@@ -2432,7 +2428,7 @@ theorem rec_heap_bij_combine (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module.{s
     refine ⟨e,cs',true,⟨rfl,rfl,?_⟩,rfl,rfl,vs,hi,iprop(x' ∗ x₂),?_,rfl,rfl,.rfl⟩
     · cases e <;> exact hr
     iSatMono hsat
-    iintro ⟨hx,hy,ha,hc⟩
+    iIntros!
     iframe
 
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ x₁ _ x cs _ e _ ⟨rfl,rfl⟩ vs hi cs' _ x' hsat ⟨rfl,rfl,hr⟩
@@ -2448,7 +2444,7 @@ theorem rec_heap_bij_combine (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module.{s
     refine ⟨e,cs',true,⟨rfl,rfl,?_⟩,rfl,rfl,vs,hi,iprop(x₁ ∗ x'),?_,rfl,rfl,.rfl⟩
     · cases e <;> exact hr
     iSatMono hsat
-    iintro ⟨hx,hy,ha,hc⟩
+    iIntros!
     iframe
 
 @[rocq_alias dimsum.examples.rec_heap_bij.rec_heap_bij_sim_call_bind]

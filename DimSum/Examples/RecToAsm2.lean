@@ -1416,24 +1416,14 @@ theorem r2a_args_cons1 (o : Nat) (v : RecVal) (vs : List RecVal) (rs : GMap Iden
   simp only [Nat.succ_add,Nat.add_succ]
   apply sep_congr_left
   rw [Nat.add_zero]
-  constructor <;> iintro ⟨%r,%hr,#hv⟩ <;> iexists r <;> isplit
-  all_goals first | iexact hv | ipureintro; exact hr
+  constructor <;> iIntros! <;> iSplit!
 
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_cons]
 theorem r2a_args_cons (o : Nat) (v : RecVal) (vs : List RecVal) (rs : GMap Ident Int)
     (r : Ident) (hr : args_registers[o]? = some r) :
     r2a_args o (v::vs) rs ⊣⊢ r2a_val_rel v (rs !!! r) ∗ r2a_args (o+1) vs rs := by
   rw [(r2a_args_cons1 o v vs rs).to_eq]
-  constructor
-  · iintro ⟨⟨%s,%hs,#hv⟩,hvs⟩
-    cases Option.some.inj (hr.symm.trans hs)
-    iframe hv hvs
-  iintro ⟨#hv,hvs⟩
-  iframe hvs
-  iexists r
-  isplit
-  · ipureintro; exact hr
-  iexact hv
+  constructor <;> iIntros! <;> iSplit!
 
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_pure_mono]
 theorem r2a_args_pure_mono (o : Nat) (avs : List Int) (rs rs' : GMap Ident Int)

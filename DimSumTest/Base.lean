@@ -1,6 +1,7 @@
 module
 
 public import DimSum.Base
+import Iris.ProofMode
 
 @[expose] public section
 
@@ -37,6 +38,78 @@ example (f : Nat → Nat) [SplitAssumeInj Eq Eq f] (x y : Nat) (h : x = y) : f x
 
 example (o : Option Nat) (x y : Nat) (h : o = some x) (he : x = y) : o = some y := by
   split!
+
+section
+open Iris Iris.BI
+variable {PROP : Type _} [BI PROP] [BIAffine PROP] (P Q : PROP)
+local bi PROP
+
+example : P ∗ emp ∗ Q ⊢ Q ∗ P := by
+  iIntros!
+  iframe
+
+example : (∃ x : Nat, ⌜x = 1⌝ ∗ P) ∗ Q ⊢ Q ∗ P := by
+  iintro h
+  iDestruct?
+  iframe
+
+example : P ∗ □ Q ⊢ Q ∗ P ∗ Q := by
+  iIntros!
+  iframe
+  isplitl <;> iassumption
+
+example : True ∗ P ⊢ P := by
+  iIntros!
+  iassumption
+
+example : False ∗ P ⊢ Q := by
+  iIntros!
+
+example (x : Nat) : P ⊢ ∃ y : Nat, ⌜x = y ∧ True⌝ ∗ P := by
+  iintro h
+  iSplit!
+
+example (f : Nat → PROP) : ⊢ ∀ x, (∃ y, ⌜x = y⌝ ∗ f y) -∗ f x := by
+  iIntros!
+  iassumption
+
+example : P ∗ Q ⊢ Q ∗ P := by
+  iintro h
+  fail_if_success iSplit_step
+  icases h with ⟨hp,hq⟩
+  iframe
+
+example (f : Nat → PROP) : ⊢ ∀ x, (∃ y, ⌜some x = some y⌝ ∗ f y) -∗ f x := by
+  iIntros!
+  iassumption
+
+example (f : Nat → PROP) (o : Option Nat) (n : Nat) (h : o = some n) :
+    (∃ x, ⌜o = some x⌝ ∗ f x) ⊢ f n := by
+  iIntros!
+  iassumption
+
+example (φ : Prop) (h : φ) : P ⊢ ⌜φ⌝ ∗ P := by
+  iintro hP
+  iSplit!
+
+example (x : Nat) : P ⊢ ∃ y : Nat, ⌜x = y⌝ ∗ ⌜y = x⌝ ∗ P := by
+  iintro hP
+  iSplit!
+
+-- An older hypothesis named h is inaccessible to a named icases.
+example (R : PROP) : P ∗ Q ⊢ R -∗ R := by
+  iintro h h
+  fail_if_success iDestructSome
+  iexact h
+
+example (f : Nat → PROP) (n : Nat) : (∃ x, ⌜x = n⌝ ∗ f x) ⊢ f n := by
+  iintro h
+  iDestruct?
+  fail_if_success iassumption
+  iDestruct!
+  iassumption
+
+end
 
 abbrev NatMap := Std.ExtTreeMap Nat
 

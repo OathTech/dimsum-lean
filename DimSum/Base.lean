@@ -7,6 +7,7 @@ module
 public import DimSum.Stdpp.Dom
 public import Iris.BI.BigOp
 public import Iris.BI.Updates
+public meta import Iris.ProofMode.Expr
 import Iris.ProofMode
 
 /-! Shared constructions and lemmas. Source ranges follow the pinned Rocq file. -/
@@ -115,6 +116,70 @@ end
 /-- Repeat after later conjuncts have determined earlier existential witnesses. -/
 scoped macro "split!" : tactic =>
   `(tactic| focus repeat repeat1' split_step)
+
+/-! ## Proof-mode decomposition (224–258) -/
+
+meta section
+open Lean Meta Elab Tactic Iris.ProofMode
+
+/-- Equate the values in two successful lookups before substitution. -/
+scoped elab "simplify_some" : tactic => withMainContext do
+  let mut seen : ExprMap (Expr × Expr) := {}
+  let mut g ← getMainGoal
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let some (_,lhs,rhs) := (← instantiateMVars d.type).consumeMData.eq? | continue
+    unless rhs.isAppOf ``Option.some do continue
+    if let some (v,h) := seen[lhs]? then
+      if rhs != v then
+        let eq ← mkAppM ``Option.some.inj #[← mkEqTrans (← mkEqSymm h) d.toExpr]
+        let (_,g') ← (← g.assert (← mkFreshUserName `heq) (← inferType eq) eq).intro1P
+        g ← g'.tryClear d.fvarId
+    else seen := seen.insert lhs (rhs,d.toExpr)
+  replaceMainGoal [g]
+
+/-- One elimination in the proof-mode context. A later binding with the
+same name hides a hypothesis from `icases`. -/
+scoped elab "iDestructSome" : tactic => withMainContext do
+  let some ctx := parseIrisGoal? (← instantiateMVars (← getMainTarget)) | failure
+  let some _ ← ctx.hyps.findM? fun name id _ P => do
+    let ty := P.consumeMData
+    let h := mkIdent name
+    let tac ←
+      if ty.isAppOf ``Iris.BI.BIBase.pure then
+        if ty.appArg!.isConstOf ``False then `(tactic| icases $h:ident with ⟨⟩)
+        else if ty.appArg!.isConstOf ``True then `(tactic| icases $h:ident with -)
+        else `(tactic| icases $h:ident with %_)
+      else if ty.isAppOf ``Iris.BI.BIBase.emp then `(tactic| icases $h:ident with -)
+      else if ty.isAppOf ``Iris.BI.BIBase.sep then `(tactic| icases $h:ident with ⟨_, _⟩)
+      else if ty.isAppOf ``Iris.BI.BIBase.exists then `(tactic| icases $h:ident with ⟨%_, _⟩)
+      else if ty.isAppOf ``Iris.BI.intuitionistically then `(tactic| icases $h:ident with #_)
+      else return false
+    unless (ctx.hyps.find? name).any (fun (id',_) => id' == id) do return false
+    tryTactic (evalTactic tac)
+    | failure
+
+/-- Delegate separation to `FromAnd`. The caller supplies a resource
+partition when the two subgoals cannot share the context. -/
+scoped elab "iSplit_step" : tactic => withMainContext do
+  let target ← instantiateMVars (← getMainTarget)
+  let some ctx := parseIrisGoal? target | return ← evalTactic (← `(tactic| split_step))
+  let ty := ctx.goal.consumeMData
+  if ty.isAppOf ``Iris.BI.BIBase.exists then return ← evalTactic (← `(tactic| iexists _))
+  if ty.isAppOf ``Iris.BI.BIBase.sep then return ← evalTactic (← `(tactic| isplit))
+  if ty.isAppOf ``Iris.BI.BIBase.pure then return ← evalTactic (← `(tactic| ipureintro))
+  unless target.hasExprMVar do return ← evalTactic (← `(tactic| itrivial))
+  failure
+
+end
+
+scoped macro "iDestruct?" : tactic => `(tactic| focus repeat iDestructSome)
+scoped macro "iDestruct!" : tactic =>
+  `(tactic| focus
+    iDestruct? <;> simplify_some <;> injections <;> subst_vars
+    all_goals repeat (iDestructSome <;> simplify_some <;> injections <;> subst_vars))
+scoped macro "iIntros!" : tactic => `(tactic| (iintro ** <;> iDestruct!))
+scoped macro "iSplit!" : tactic => `(tactic| focus repeat repeat1' iSplit_step)
 
 /-! ## SqSupsetEq (260–277) -/
 

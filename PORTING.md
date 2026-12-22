@@ -189,6 +189,16 @@ unavailable, while its full statement can be used for rewriting.
   both event setters (`dimsum_examples/rec.v` 1651, 1677).
   The [Base client](DimSumTest/Base.lean) includes an unmarked
   function, a disjunction and a known `some` lookup.
+* Lines 224–258. The scoped `iDestruct?` repeatedly opens pure facts,
+  separating conjunctions, existentials and boxes in the Iris context,
+  discards `emp` and handles truth and falsity. `iDestruct!` also
+  simplifies equalities. `iIntros!` first introduces binders and
+  premises. `iSplit!` introduces witnesses, uses `isplit` for
+  separating conjunction and hands pure goals to the same `split_step`
+  as `split!`. See `rec_heap_bij_init_union` and `rec_heap_bij_combine`
+  in both heap bijections and `r2a_args_cons1` and `r2a_args_cons` in
+  [RecToAsm2](DimSum/Examples/RecToAsm2.lean). The last proof uses
+  `Option.some.inj` on two results of one register lookup.
 * Lines 261–277. `SqSupsetEq` supplies `⊒` for the relation in
   `itree/small_itree.v`.
 * In the std++ dependency, `base.v` 417–421, 493–496 and 815–816,
@@ -294,6 +304,17 @@ unavailable, while its full statement can be used for rewriting.
   that Rocq generalizes the identifier `Inj3` itself. The Lean theorem
   keeps that parameter. Lean cannot infer the arbitrary family from the
   conclusion, so only the first two rules participate in instance search.
+* **Lean idiom (2), lines 224–258.** Import `Iris.ProofMode` for
+  proof-mode goals and open `DimSum` for these tactics. `Base` makes
+  the context parser in `Iris.ProofMode.Expr` available to public
+  metaprograms. The tactics inspect exposed connectives. Use `unfold`
+  for a defined predicate, and `icases` with explicit names to select
+  or reuse a particular hypothesis. The automatic pass skips shadowed
+  names. Equality cleanup uses `injections`, `subst_vars` and a
+  syntactic comparison of the left sides in successful lookups.
+  See the [positive and negative tests](DimSumTest/Base.lean).
+  A split that needs a partition of spatial ownership still requires
+  `isplitl` or `isplitr`.
 * **Lean idiom (2), lines 281–714.** Iris-Lean splits `FinMap` into
   `PartialMap`, `FiniteMap` and their laws. Concrete `gmap` and `gset`
   statements here work for lawful finite maps and sets. `bindAlter`
