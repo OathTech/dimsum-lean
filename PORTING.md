@@ -4616,7 +4616,9 @@ for the same example.
   substitution proof iterates the one-variable lemma.
 * 196–228 and 344–377. Both call lemmas generalize the prefix of
   argument values and induct over the remaining list. The head is
-  evaluated under `CallCtx`. `expr_fill_app` joins this singleton
+  evaluated under `CallCtx`. The empty list uses `go`, and the
+  nonempty case uses `go_i` or `go_s` to step through the bind and
+  its silent continuation. `expr_fill_app` joins this singleton
   to the outer context. `interp_bind`, `ITree.bind_bind`,
   `interp_ret` and `ITree.bind_ret_l` move the new value onto the
   prefix for the induction hypothesis.
@@ -4624,6 +4626,8 @@ for the same example.
   `rec_i_inv`. It remembers a focus, context, continuation and
   directed tree relation. `rec_i_ret` works at either boolean index.
   Each recursive operand returns through this continuation.
+  `RecExprFill` recovers the left and right positions, including
+  the switch to the right operand after the first value returns.
   `call_i` uses `rec_itree_refines_rec_call`. The function body
   invariant follows from `fd_static` followed by the two list
   substitutions. A call outside the table matches the outgoing event.
@@ -4634,8 +4638,9 @@ for the same example.
   arguments and `ReturnExtCtx` for the return before resuming.
 * 379–433. `rec_refines_rec_itree` uses `rec_s_inv` and
   `rec_expr_depth_ind` at a fixed ordinal inside the remembered
-  loop. For both operands, `rec_s_ind` permits a smaller expression
-  before the implementation takes a step. `let_s` uses
+  loop. `rec_s_case` keeps the arbitrary filled expression and its
+  `RecExprFill` premise. For both operands, `rec_s_ind` permits a
+  smaller expression before the implementation takes a step. `let_s` uses
   `rec_expr_depth_subst`. `tsim_mono_b_false` reinstates the
   continuation's arbitrary boolean.
 * 434–473. `call_s` uses `rec_refines_rec_itree_call` and the
