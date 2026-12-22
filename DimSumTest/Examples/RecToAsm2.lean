@@ -167,4 +167,6 @@ example (a b : Int) (rs : GMap Ident Int) (xs ys : GSet Int)
 
 end Wrapper
 
+#print axioms DimSum.Examples.rec_to_asm_proof
+
 end DimSumTest.RecToAsm2

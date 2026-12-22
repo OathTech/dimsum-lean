@@ -2125,4 +2125,358 @@ theorem rec_to_asm_combine (ins₁ ins₂ : GSet Int) (fns₁ fns₂ : GSet Iden
   iintro ⟨⟨hm₁,hh₁,#hf₁⟩,⟨hm₂,hh₂,#hf₂⟩,-⟩
   iframe hm₁ hm₂ hh₁ hh₂ hf₁ hf₂
 
+/-! ## Simulation at calls and returns (1502–1712) -/
+
+section Simulation
+
+private abbrev R2AWrapped :=
+  (SeqMapCase.{s,0} rec_event × RecState.{s}) ×
+    (PPCase.{0,0,s} RecEvent AsmEvent × RecToAsmState) × uPred_small rec_to_asmUR
+
+-- The relation on waiting configurations used by tsim_remember_call (1565–1579).
+private def r2aSuspended (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (fns : GMap Ident FnDef)
+    (f2i : GMap Ident Int) (d : Nat) (b : Bool)
+    (x y : AsmState.{s} × R2AWrapped.{s}) : Prop :=
+  ∃ K rr₁ rr₂,
+    y.1.asm_cur_instr = AWaiting ∧ y.1.asm_instrs = ins ∧
+    y.2.1.2.st_expr = expr_fill K (Waiting (decide (d ≠ 0))) ∧ y.2.1.2.st_fns = fns ∧
+    y.2.2.1.1 = PPOutside ∧ y.2.1.1 = SMFilter ∧ (d = 0 ↔ y.2.2.1.2.r2a_calls = []) ∧
+    x.2.2.2 = uPred_shrink rr₁ ∧ y.2.2.2 = uPred_shrink rr₂ ∧
+    (∃ rr₂' : UPred rec_to_asmUR, rr₂ ⊣⊢ INV ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins) ∗ rr₂') ∧
+    if b then y.2.1.2.st_expr = x.2.1.2.st_expr ∧
+      y.2.2.1.2.r2a_calls = x.2.2.1.2.r2a_calls ∧ rr₁ = rr₂
+    else True
+
+-- The paired return relation (1580–1597).
+private def r2aResumed (ins : GMap Int asm_instr) (i₁ : AsmState.{s}) (t₁ : R2AWrapped.{s})
+    (i₂ : AsmState.{s}) (t₂ : R2AWrapped.{s}) : Prop :=
+  ∃ i K av v pc lr' ssz rr₁ rr₂,
+    t₁.2.2 = uPred_shrink rr₁ ∧ t₂.2.2 = uPred_shrink rr₂ ∧
+    i₂.asm_regs !!! Ident.ofString "PC" = pc ∧ ins !! pc = some i ∧
+    satisfiable iprop(r2a_mem_inv (i₂.asm_regs !!! Ident.ofString "SP") ssz i₂.asm_mem ∗
+      r2a_heap_inv t₂.1.2.st_heap ∗ r2a_val_rel v av ∗ rr₁ ∗ rr₂) ∧
+    r2a_regs_ret i₂.asm_regs lr' av ∧ i₂.asm_cur_instr = ARunning [] ∧
+    i₁.asm_instrs = i₂.asm_instrs ∧ t₂.1.1 = SMProg ∧
+    t₁.1.2.st_expr = expr_fill K (Waiting true) ∧ t₂.1.2.st_expr = expr_fill K (Val v) ∧
+    t₁.1.2.st_fns = t₂.1.2.st_fns ∧ t₂.2.1.1 = PPInside ∧
+    t₁.2.1.2.r2a_calls = R2AI true pc lr' :: t₂.2.1.2.r2a_calls ∧
+    t₂.2.1.2.r2a_last_regs = i₂.asm_regs
+
+@[instance_reducible] private def r2aSuspendedTrans (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (fns : GMap Ident FnDef)
+    (f2i : GMap Ident Int) (d : Nat) (b : Bool) :
+    let L := r2aSuspended.{s} INV ins fns f2i d b
+    Trans L L L := by
+  constructor
+  rintro x y z ⟨_,a,b',_,_,_,_,_,_,_,hx,hy,_,he⟩
+    ⟨K,c,r,hi,hins,hw,hfs,ht,hf,hd,hy',hz,hr,he'⟩
+  cases (uPred_shrink_inj rec_to_asmUR).inj _ _ (hy.symm.trans hy')
+  refine ⟨K,a,r,hi,hins,hw,hfs,ht,hf,hd,hx,hz,hr,?_⟩
+  cases b
+  · trivial
+  exact ⟨he'.1.trans he.1,he'.2.1.trans he.2.1,he.2.2.trans he'.2.2⟩
+
+-- The inner loop shares the function hypothesis between local and external calls (1614–1638).
+private def r2aBody (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (fns : GMap Ident FnDef)
+    (f2i : GMap Ident Int) (n : Ordinal.{s}) (i : AsmState.{s}) (t : R2AWrapped.{s}) : Prop :=
+  ∃ K pc code f fn vs r' ssz rr,
+    t.2.2 = uPred_shrink rr ∧ i.asm_regs !!! Ident.ofString "PC" = pc ∧
+    ins !! pc = some code ∧ fns !! f = some fn ∧ i.asm_instrs = ins ∧ t.1.2.st_fns = fns ∧
+    satisfiable iprop(r2a_mem_inv (i.asm_regs !!! Ident.ofString "SP") ssz i.asm_mem ∗
+      r2a_heap_inv t.1.2.st_heap ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins) ∗
+      r2a_f2i_incl (<[f := pc]>∅) ∅ ∗ r2a_args 0 vs i.asm_regs ∗ INV ∗ r' ∗ rr) ∧
+    i.asm_cur_instr = ARunning [] ∧
+    t.1.2.st_expr = expr_fill K (AllocA fn.fd_vars (subst_static f fn.fd_static_vars
+      (static_labels f (fn.fd_static_vars.map Prod.snd) ()) (subst_l fn.fd_args vs fn.fd_body))) ∧
+    map_scramble touched_registers t.2.1.2.r2a_last_regs i.asm_regs ∧
+    vs.length = fn.fd_args.length ∧ t.2.1.1 = PPInside ∧ t.1.1 = SMProg ∧
+    ∀ rs' mem' ssz' av v h' lr' rf',
+      rs' !!! Ident.ofString "PC" = i.asm_regs !!! Ident.ofString "R30" →
+      satisfiable iprop(r2a_mem_inv (rs' !!! Ident.ofString "SP") ssz' mem' ∗
+        r2a_heap_inv h' ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins) ∗
+        r2a_val_rel v av ∗ INV ∗ r' ∗ rf') →
+      r2a_regs_ret rs' i.asm_regs av →
+      map_scramble touched_registers lr' rs' →
+      (⟨ARunning [],rs',mem',ins⟩ : AsmState) ⪯{asm_trans, rec_to_asm_trans (FiniteMap.dom_set ins) f2i rec_trans, n, true}
+        ((SMProg,Rec (expr_fill K (Val v)) h' () fns),
+          ((PPInside,R2A t.2.1.2.r2a_calls lr'),uPred_shrink rf'))
+
+private theorem r2aBodyMono (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (fns : GMap Ident FnDef)
+    (f2i : GMap Ident Int) (n n' : Ordinal.{s}) (i : AsmState.{s}) (t : R2AWrapped.{s})
+    (hn : oS n' ⊆ n) (hb : r2aBody INV ins fns f2i n i t) :
+    r2aBody INV ins fns f2i n' i t := by
+  obtain ⟨K,pc,c,f,fn,vs,r,ssz,rr,hr,hpc,hc,hf,hi,hfs,hs,ha,he,hm,hl,ht,hm',hk⟩ := hb
+  refine ⟨K,pc,c,f,fn,vs,r,ssz,rr,hr,hpc,hc,hf,hi,hfs,hs,ha,he,hm,hl,ht,hm',?_⟩
+  intro rs mem sz av v h lr rf hp hsat hret hsc
+  exact tsim_mono _ _ _ _ _ _ (hk rs mem sz av v h lr rf hp hsat hret hsc) (o_lt_impl_le _ _ hn)
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_proof]
+theorem rec_to_asm_proof (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (fns : GMap Ident FnDef)
+    (ins_dom : GSet Int) (f2i : GMap Ident Int) (mo : GMap Int (Option Int))
+    (h₀ : GMap Prov (GMap Int RecVal)) (hdom : ins_dom = FiniteMap.dom_set ins)
+    (hw : f2i_fns_ins_wf f2i (FiniteMap.dom_set fns) ins_dom)
+    (hinit : ∀ mem sp ssz h,
+      ⊢ r2a_mem_inv sp ssz mem -∗ r2a_heap_inv h -∗ r2a_mem_map mo -∗
+        r2a_f2i_incl f2i ins_dom -∗ ([∗map] p ↦ b ∈ h₀, p ↦∗h b) ==∗
+        INV ∗ r2a_mem_inv sp ssz mem ∗ r2a_heap_inv h)
+    (hfn : ∀ (n : Ordinal.{s}) i rs mem K f fn vs h cs pc ssz rf rc lr,
+      (rs !!! Ident.ofString "PC") = pc → ins !! pc = some i → fns !! f = some fn → f2i !! f = some pc →
+      satisfiable iprop(r2a_mem_inv (rs !!! Ident.ofString "SP") ssz mem ∗ r2a_heap_inv h ∗
+        r2a_f2i_incl f2i ins_dom ∗ r2a_args 0 vs rs ∗ INV ∗ rf ∗ rc) →
+      vs.length = fn.fd_args.length →
+      map_scramble touched_registers lr rs →
+      (∀ K' rs' mem' f' es vs' pc' ssz' h' lr' rf' r',
+        List.Forall₂ (fun e v => e = Val v) es vs' →
+        (rs' !!! Ident.ofString "PC") = pc' →
+        satisfiable iprop(r2a_mem_inv (rs' !!! Ident.ofString "SP") ssz' mem' ∗ r2a_heap_inv h' ∗
+          r2a_args 0 vs' rs' ∗ r2a_f2i_incl (<[f' := pc']>∅) ∅ ∗
+          r2a_f2i_incl f2i ins_dom ∗ INV ∗ rf' ∗ r') →
+        (ins !! (rs' !!! Ident.ofString "R30")).isSome →
+        map_scramble touched_registers lr' rs' →
+        (∀ rs'' ssz'' mem'' av v h'' rf'' lr'',
+          (rs'' !!! Ident.ofString "PC") = (rs' !!! Ident.ofString "R30") →
+          satisfiable iprop(r2a_mem_inv (rs'' !!! Ident.ofString "SP") ssz'' mem'' ∗ r2a_heap_inv h'' ∗
+            r2a_val_rel v av ∗ INV ∗ rf'' ∗ r') →
+          r2a_regs_ret rs'' rs' av →
+          map_scramble touched_registers lr'' rs'' →
+          (⟨ARunning [],rs'',mem'',ins⟩ : AsmState) ⪯{asm_trans, rec_to_asm_trans ins_dom f2i rec_trans, n, true}
+            ((SMProg,Rec (expr_fill K (expr_fill K' (Val v))) h'' () fns),
+              ((PPInside,R2A cs lr''),uPred_shrink rf''))) →
+        (⟨ARunning [],rs',mem',ins⟩ : AsmState) ⪯{asm_trans, rec_to_asm_trans ins_dom f2i rec_trans, n, true}
+          ((SMProg,Rec (expr_fill K (expr_fill K' (Call (Val (ValFn f')) es))) h' () fns),
+            ((PPInside,R2A cs lr'),uPred_shrink rf'))) →
+      (∀ rs' mem' ssz' av v h' lr' rf',
+        (rs' !!! Ident.ofString "PC") = (rs !!! Ident.ofString "R30") →
+        satisfiable iprop(r2a_mem_inv (rs' !!! Ident.ofString "SP") ssz' mem' ∗ r2a_heap_inv h' ∗
+          r2a_val_rel v av ∗ INV ∗ rf' ∗ rc) →
+        r2a_regs_ret rs' rs av →
+        map_scramble touched_registers lr' rs' →
+        (⟨ARunning [],rs',mem',ins⟩ : AsmState) ⪯{asm_trans, rec_to_asm_trans ins_dom f2i rec_trans, n, true}
+          ((SMProg,Rec (expr_fill K (Val v)) h' () fns),((PPInside,R2A cs lr'),uPred_shrink rf'))) →
+      (⟨ARunning [],rs,mem,ins⟩ : AsmState) ⪯{asm_trans, rec_to_asm_trans ins_dom f2i rec_trans, n, false}
+        ((SMProg,Rec (expr_fill K (AllocA fn.fd_vars (subst_static f fn.fd_static_vars
+          (static_labels f (fn.fd_static_vars.map Prod.snd) ()) (subst_l fn.fd_args vs fn.fd_body)))) h () fns),
+          ((PPInside,R2A cs lr),uPred_shrink rf))) :
+    trefines (asm_mod.{s} ins) (rec_to_asm ins_dom f2i mo h₀ (rec_mod fns)) := by
+  subst ins_dom
+  have hframe := mod_prepost_impl_prop.{0,0,0,0,0,s,0} (rec_mod fns)
+    (rec_to_asm_pre (FiniteMap.dom_set ins)) (rec_to_asm_post (FiniteMap.dom_set ins)) (R2A [] ∅)
+    iprop(INV ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins))
+    iprop(r2a_mem_map mo ∗ ([∗map] p ↦ b ∈ h₀, p ↦∗h b) ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins))
+  refine trefines.trans ?_ (hframe ?_)
+  case refine_2 =>
+    intro e
+    cases e <;> simp only [rec_to_asm_pre,pp_to_all,false_implies]
+    intro b h ssz vs avs
+    cases b <;> simp only [reduceCtorEq,↓reduceIte,pp_to_all]
+    · intro _ _ _ _ _ hf
+      cases hf
+    intro f _ _ _
+    iintro ⟨ho,hb,#ht⟩ ⟨⟨hm,hh,ha⟩,hs⟩
+    imod hinit _ _ _ _ $$ hm hh ho ht hb with ⟨hv,hm,hh⟩
+    imodintro
+    iframe hv hm hh ha hs ht
+  clear hframe hinit
+  apply tsim_implies_trefines
+  intro n₀
+  letI := r2aSuspendedTrans.{s} INV ins fns f2i
+  refine tsim_remember_call _ _ (r2aSuspended INV ins fns f2i) _ _ (r2aResumed ins) _ _ ?_ ?_ ?_
+  · rintro d x y x' y' ⟨K,r₁,r₂,hi,hins,he,hfs,ht,hm,hd,hx,hy,hr,_⟩
+    exact ⟨K,r₁,r₂,hi,hins,he,hfs,ht,hm,hd,hx,hy,hr,trivial⟩
+  · let init := iprop(INV ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins))
+    refine ⟨[],init,init,rfl,rfl,rfl,rfl,rfl,rfl,iff_of_true rfl rfl,rfl,rfl,⟨iprop(emp),?_⟩,trivial⟩
+    unfold init
+    rw [sep_emp.to_eq]
+    exact .rfl
+  rintro n ⟨i,regs,mem,ins'⟩ ⟨⟨c,⟨e,h,ς,fs⟩⟩,⟨⟨pp,⟨cs,lr⟩⟩,x⟩⟩ d _ hs stay call ret
+  cases ς
+  dsimp only [r2aSuspended,asm_mod,rec_mod,prepost_mod,rec_init] at hs
+  obtain ⟨K,rr₁,rr,rfl,hins,rfl,hfs,rfl,rfl,hd,hx,rfl,⟨rr',he⟩,_⟩ := hs
+  subst ins' fs
+  cases (uPred_shrink_inj rec_to_asmUR).inj _ _ hx
+  tstep_i
+  intro pc code rs mem' hpc hi
+  tstep_s
+  refine ⟨EAJump rs mem',rfl,?_⟩
+  tstep_s
+  intro b h' ssz vs avs
+  cases b
+  case false =>
+    rintro v av ⟨rfl,rfl⟩ old tail hcs hret r' hsat
+    change cs = R2AI true (rs !!! Ident.ofString "PC") old :: tail at hcs
+    subst cs
+    tstep_s
+    have hn : d ≠ 0 := fun he => by cases hd.mp he
+    refine .inr ⟨v,h',(),decide_eq_true hn,rfl,?_⟩
+    apply ret _ _ _ (o_le.refl _) hn
+    · exact ⟨K,rr,rr,rfl,rfl,rfl,rfl,rfl,rfl,hd,rfl,rfl,⟨rr',he⟩,rfl,rfl,rfl⟩
+    refine ⟨code,K,av,v,pc,old,ssz,rr,r',rfl,rfl,hpc,hi,?_,hret,rfl,rfl,rfl,?_,rfl,rfl,rfl,?_,rfl⟩
+    · iSatMono hsat
+      iintro ⟨hr,⟨⟨hm,hh,hv⟩,-⟩,hr'⟩
+      icases bigSepL2_cons.mp $$ hv with ⟨hv,-⟩
+      iframe
+    · simp [hn]
+    · simp only [hpc]
+  intro f hargs hdom hret r' hsat
+  obtain ⟨code',hcode⟩ := Option.isSome_iff_exists.mp (mem_dom_set.mp hdom)
+  have hm : f ∈ (FiniteMap.dom_set fns : GSet Ident) := by
+    iSatStart hsat
+    rw [he.to_eq]
+    iintro ⟨⟨-,ht,-⟩,⟨-,hf,-⟩,-⟩
+    ihave %hm := f2i_fns_ins_wf_in_ins f2i _ _ f _ hw hdom $$ ht hf
+    iSatStop
+    exact hm
+  obtain ⟨fn,hf⟩ := Option.isSome_iff_exists.mp (mem_dom_set.mp hm)
+  tstep_s
+  refine .inl ⟨f,fn,vs,h',(),hf,rfl,?_⟩
+  tstep_s
+  refine .inl ⟨fn,(),hf,?_,?_⟩
+  · trivial
+  intro hlen
+  refine tsim_remember (r2aBody INV ins fns f2i) _ _ _ _ ?_ ?_ ?_
+  case refine_2 => exact r2aBodyMono INV ins fns f2i
+  · refine ⟨ReturnExtCtx (decide (d ≠ 0)) :: K,_,code',f,fn,vs,rr',ssz,r',rfl,rfl,
+      hcode,hf,rfl,rfl,?_,rfl,rfl,map_scramble_eq _ _,hlen,rfl,rfl,?_⟩
+    · iSatMono hsat
+      rw [he.to_eq]
+      iintro ⟨⟨hv,ht,hr⟩,⟨⟨hm,hh,hvs⟩,hf,-⟩,hr'⟩
+      ihave ha := r2a_args_intro 0 vs avs rs hargs $$ hvs
+      iframe
+    iSatClear
+    intro rs₂ mem₂ ssz₂ av v h₂ lr₂ rf₂ hpc₂ hs hregs hsc
+    simp only [expr_fill_cons,expr_fill_item]
+    tstep_s
+    tstep_i
+    intro pc₂ hpc'
+    subst pc₂
+    have hnone : ins !! (rs !!! Ident.ofString "R30") = none := by
+      simpa [mem_dom_set] using hret
+    rw [hpc₂,hnone]
+    tstep_s
+    refine ⟨rs₂,mem₂,ssz₂,[av],rs,cs,?_,hregs,hsc,rr,?_,rfl,rfl,?_⟩
+    · simp only [hpc₂]
+    · iSatMono hs
+      rw [he.to_eq]
+      iintro ⟨hm,hh,ht,hv,hi,hr,hr'⟩
+      simp only [vals_of_event,heap_of_event,bigSepL2_cons.to_eq,bigSepL2_nil.to_eq]
+      iframe
+    apply stay _ _ _ (o_le.refl _)
+    exact ⟨K,rr,rr,rfl,rfl,rfl,rfl,rfl,rfl,hd,rfl,rfl,⟨rr',he⟩,rfl,rfl,rfl⟩
+  iSatClear
+  rintro n' hn loop ⟨i₁,rs₁,mem₁,ins₁⟩ ⟨⟨c,⟨e,h₁,ς,fs⟩⟩,⟨⟨pp,⟨cs₁,lr₁⟩⟩,x⟩⟩ hb
+  cases ς
+  dsimp only [r2aBody] at hb
+  obtain ⟨L,pc₁,code₁,g,fn₁,ws,r,sz,rf,rfl,hpc₁,hi₁,hf₁,hi',hf',hs,
+    rfl,rfl,hsc,hl,rfl,rfl,hk⟩ := hb
+  subst ins₁ fs
+  let rc := iprop(r ∗ r2a_f2i_incl (<[g := pc₁]>∅) ∅ ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins))
+  refine hfn n' code₁ rs₁ mem₁ L g fn₁ ws h₁ cs₁ pc₁ sz rf rc lr₁
+    hpc₁ hi₁ hf₁ ?_ ?_ hl hsc ?_ ?_
+  · iSatStart hs
+    iintro ⟨-,-,ht,hf,-⟩
+    ihave %he := r2a_f2i_incl_in_ins g pc₁ f2i _ (mem_dom_set.mpr (Option.isSome_of_eq_some hi₁)) $$ ht hf
+    iSatStop
+    exact he
+  · iSatMono hs
+    iintro ⟨hm,hh,#ht,hf,ha,hv,hr,hrf⟩
+    unfold rc
+    iframe hm hh hf ha hv hr hrf ht
+  case refine_4 =>
+    iSatClear
+    intro rs₂ mem₂ sz₂ av v h₂ lr₂ rf₂ hpc₂ hs hregs hsc₂
+    refine hk rs₂ mem₂ sz₂ av v h₂ lr₂ rf₂ hpc₂ ?_ hregs hsc₂
+    iSatMono hs
+    unfold rc
+    iintro ⟨hm,hh,hv,hi,hrf,hr,-,ht⟩
+    iframe
+  iSatClear
+  intro K' rs₂ mem₂ g' es vs₂ pc₂ sz₂ h₂ lr₂ rf₂ r₂ hall hpc₂ hs hr hsc₂ hk'
+  have he : es = vs₂.map Val := by
+    clear hs
+    induction hall with
+    | nil => rfl
+    | cons h _ ih => simp only [List.map_cons,h,ih]
+  subst es
+  subst pc₂
+  cases hc : ins !! (rs₂ !!! Ident.ofString "PC") with
+  | some code₂ =>
+    have hd : rs₂ !!! Ident.ofString "PC" ∈ (FiniteMap.dom_set ins : GSet Int) :=
+      mem_dom_set.mpr (Option.isSome_of_eq_some hc)
+    have hg : g' ∈ (FiniteMap.dom_set fns : GSet Ident) := by
+      iSatStart hs
+      iintro ⟨-,-,-,hf,ht,-⟩
+      ihave %hg := f2i_fns_ins_wf_in_ins f2i _ _ g' _ hw hd $$ ht hf
+      iSatStop
+      exact hg
+    obtain ⟨fn₂,hg'⟩ := Option.isSome_iff_exists.mp (mem_dom_set.mp hg)
+    tstep_s
+    refine .inl ⟨fn₂,(),hg',?_,?_⟩
+    · trivial
+    intro hlen₂
+    apply loop _ _ _ (o_le.refl _)
+    refine ⟨K' ++ L,_,code₂,g',fn₂,vs₂,r₂,sz₂,rf₂,rfl,rfl,hc,hg',rfl,rfl,?_,rfl,?_,hsc₂,hlen₂,rfl,rfl,?_⟩
+    · iSatMono hs
+      iintro ⟨hm,hh,ha,hf,ht,hv,hr,hr'⟩
+      iframe
+    · simp
+    iSatClear
+    intro rs₃ mem₃ sz₃ av v h₃ lr₃ rf₃ hpc₃ hs hregs hsc₃
+    rw [expr_fill_app]
+    refine hk' rs₃ sz₃ mem₃ av v h₃ rf₃ lr₃ hpc₃ ?_ hregs hsc₃
+    iSatMono hs
+    iintro ⟨hm,hh,-,hv,hi,hr,hrf⟩
+    iframe
+  | none =>
+    have hd' : rs₂ !!! Ident.ofString "PC" ∉ (FiniteMap.dom_set ins : GSet Int) := by
+      rw [mem_dom_set,hc]
+      decide
+    have hg : fns !! g' = none := by
+      iSatStart hs
+      iintro ⟨-,-,-,hf,ht,-⟩
+      ihave %hg := f2i_fns_ins_wf_not_in_ins f2i _ _ g' _ hw hd' $$ ht hf
+      iSatStop
+      simpa [mem_dom_set] using hg
+    tstep_i
+    intro pc₂ he
+    subst pc₂
+    rw [hc]
+    tstep_s
+    refine .inr ⟨hg,?_⟩
+    tstep_s
+    iSatStart hs
+    iintro ⟨hm,hh,ha,hf,ht,hi,hr,hrf⟩
+    ihave ⟨%avs,%hp,hvs⟩ := r2a_args_elim 0 vs₂ rs₂ $$ ha
+    iSatStop hs'
+    let X := iprop(INV ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins) ∗ r₂)
+    refine ⟨rs₂,mem₂,sz₂,avs,hp,hd',mem_dom_set.mpr hr,hsc₂,X,?_,rfl,rfl,?_⟩
+    · iSatMono hs'
+      simp only [X,vals_of_event,heap_of_event]
+      iframe
+    apply call _ _ _ (o_lt_impl_le _ _ hn)
+    · exact ⟨K' ++ L,iprop(INV ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins)),X,
+        rfl,rfl,by simp,rfl,rfl,rfl,by simp,rfl,rfl,⟨r₂,.rfl⟩,trivial⟩
+    iSatClear
+    rintro ⟨i₃,rs₃,mem₃,ins₃⟩ ⟨⟨c₃,⟨e₃,h₃,ς₃,fs₃⟩⟩,⟨⟨pp₃,⟨cs₃,lr₃⟩⟩,x₃⟩⟩
+      ⟨i₄,rs₄,mem₄,ins₄⟩ ⟨⟨c₄,⟨e₄,h₄,ς₄,fs₄⟩⟩,⟨⟨pp₄,⟨cs₄,lr₄⟩⟩,x₄⟩⟩ hsus hres
+    cases ς₃
+    cases ς₄
+    dsimp only [r2aSuspended,ite_true,r2aResumed] at hsus hres
+    obtain ⟨_,a,b,_,he₁,_,he₂,_,_,_,hx,hy,_,hwait,hstack,rfl⟩ := hsus
+    obtain ⟨_,K₄,av,v,pc₄,old,sz₄,rr₄,rf₄,hz,rfl,hpc₄,_,hsat,hregs,rfl,he₃,rfl,hk₄,
+      rfl,he₄,rfl,hstack',hlr₄⟩ := hres
+    subst lr₄
+    have hr₁ := (uPred_shrink_inj rec_to_asmUR).inj _ _ hx
+    have hr₂ := (uPred_shrink_inj rec_to_asmUR).inj _ _ (hy.symm.trans hz)
+    have he := hstack.symm.trans hstack'
+    cases he
+    have hK := (expr_fill_Waiting_inj _ _ _ _ (hk₄.symm.trans hwait)).1
+    subst rr₄ a ins₃ ins₄ fs₃ fs₄ K₄
+    rw [List.nil_append,expr_fill_app]
+    refine hk' rs₄ sz₄ mem₄ av v h₄ rf₄ rs₄ hpc₄ ?_ hregs (map_scramble_eq _ _)
+    iSatMono hsat
+    unfold X
+    iintro ⟨hm,hh,hv,⟨hi,-,hr⟩,hrf⟩
+    iframe
+
+end Simulation
+
 end DimSum.Examples

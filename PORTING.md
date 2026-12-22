@@ -49,9 +49,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/rec.v | Examples.Rec | label_state_alloc_zip_with_fmap |
 | dimsum_examples/heapUR.v | Examples.HeapUR | heapUR_broker_elim and opacity of heapUR_broker |
 | dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
+| dimsum_examples/rec_to_asm2.v | Examples.RecToAsm2 | `rec_to_asm_proof`, with the suspended and resumed states and both nested remember arguments |
 
-36 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `rec_to_asm_proof` in `dimsum_examples/rec_to_asm2.v` line 1504.
+37 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `asm_add` in `dimsum_examples/rec_to_asm_examples.v` line 8.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2392,3 +2393,34 @@ the correspondence claims for `refines_meta.v`.
   of scrambling and three private stack inversions (`popEnv`,
   `popLeft`, `popRight`). Each inversion permits exactly the other
   two callers. `routedOutside` eliminates both positive PC tests.
+
+### The Rec-to-Asm proof rule
+
+* Lines 1504–1572. `rec_to_asm_proof` retains the initial update and
+  the two continuations of the function obligation. The call
+  continuation has its own return simulation and carries a resource
+  chosen by the caller. The outer return continuation restores the
+  resource from function entry. `mod_prepost_impl_prop` installs
+  the invariant on the first call, ruling out the empty-stack return.
+* Lines 1573–1654. `tsim_remember_call` relates the saved frame to
+  the current one. An incoming call goes through table membership,
+  `r2a_args_intro` and `tsim_remember`. Its return jumps outside
+  and restores the suspended relation at the same depth. Lines
+  1706–1712 use a nonempty stack before the other return rule.
+* Lines 1655–1705. The function proof gets the singleton entry
+  using `r2a_f2i_incl_in_ins`. An internal call re-enters the
+  inner loop at the current ordinal. An external call uses
+  `r2a_args_elim`, saves registers and crosses into the outer
+  loop at increased depth. The return argument uses
+  `uPred_shrink_inj` twice and `expr_fill_Waiting_inj` to recover
+  the caller's context and resources. All 131 top-level names
+  and nine constructors or projections have qualified aliases.
+
+### Encoding differences
+
+* (2) Lines 1573–1656. The three local Rocq predicates have private
+  names `r2aSuspended`, `r2aResumed` and `r2aBody` to give explicit
+  Lean types to the product projections. `r2aSuspendedTrans` is
+  installed locally at `tsim_remember_call`. `r2aBodyMono` is
+  the ordinal weakening proof via `tsim_mono`. The predicates are
+  definitions and introduce no premises on users of the rule.
