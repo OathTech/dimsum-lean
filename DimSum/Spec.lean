@@ -665,47 +665,54 @@ instance spec'_equiv : HasEquiv (spec' EV S R) := ⟨fun p q => sgo p ≈ sgo q�
 @[rocq_alias dimsum.core.spec.sgo_proper]
 theorem sgo_proper {p q : spec' EV S R} (h : p ≈ q) : sgo p ≈ sgo q := h
 
+private theorem spec_constructor_equiv (p q : spec' EV S R) (h : specTreeBody p ≈ᵢ specTreeBody q) :
+    p ≈ q := by
+  have hu : spec_to_itree_ (sgo p) ≈ᵢ spec_to_itree_ (sgo q) := by
+    simpa only [spec_to_itree_,sobserve_sgo] using h
+  exact ITree.eqit.trans (unfold_spec_to_itree (sgo p))
+    (ITree.eqit.trans hu (ITree.eqit.symm (unfold_spec_to_itree (sgo q))))
+
 @[rocq_alias dimsum.core.spec.STauF_proper]
 theorem STauF_proper {x y : spec EV S R} (h : x ≈ y) : (STauF x : spec' EV S R) ≈ STauF y := by
-  change spec_to_itree (sgo (STauF x)) ≈ᵢ spec_to_itree (sgo (STauF y))
-  rw [spec_to_itree_sgo,spec_to_itree_sgo,specTreeBody,specTreeBody]
+  apply spec_constructor_equiv
+  rw [specTreeBody,specTreeBody]
   exact ITree.eqit_tau (spec_equiv_proper h)
 
 @[rocq_alias dimsum.core.spec.SVisF_proper]
 theorem SVisF_proper {e f : EV} (he : e = f) {x y : spec EV S R} (h : x ≈ y) :
     (SVisF e x : spec' EV S R) ≈ SVisF f y := by
   subst f
-  change spec_to_itree (sgo (SVisF e x)) ≈ᵢ spec_to_itree (sgo (SVisF e y))
-  rw [spec_to_itree_sgo,spec_to_itree_sgo,specTreeBody,specTreeBody]
+  apply spec_constructor_equiv
+  rw [specTreeBody,specTreeBody]
   exact ITree.eqit_vis fun _ => spec_equiv_proper h
 
 @[rocq_alias dimsum.core.spec.SAllF_proper]
 theorem SAllF_proper {X : Type} {k l : X → spec EV S R} (h : ∀ i, k i ≈ l i) :
     (SAllF k : spec' EV S R) ≈ SAllF l := by
-  change spec_to_itree (sgo (SAllF k)) ≈ᵢ spec_to_itree (sgo (SAllF l))
-  rw [spec_to_itree_sgo,spec_to_itree_sgo,specTreeBody,specTreeBody]
+  apply spec_constructor_equiv
+  rw [specTreeBody,specTreeBody]
   exact ITree.eqit_vis fun i => spec_equiv_proper (h i.down)
 
 @[rocq_alias dimsum.core.spec.SExistF_proper]
 theorem SExistF_proper {X : Type} {k l : X → spec EV S R} (h : ∀ i, k i ≈ l i) :
     (SExistF k : spec' EV S R) ≈ SExistF l := by
-  change spec_to_itree (sgo (SExistF k)) ≈ᵢ spec_to_itree (sgo (SExistF l))
-  rw [spec_to_itree_sgo,spec_to_itree_sgo,specTreeBody,specTreeBody]
+  apply spec_constructor_equiv
+  rw [specTreeBody,specTreeBody]
   exact ITree.eqit_vis fun i => spec_equiv_proper (h i.down)
 
 @[rocq_alias dimsum.core.spec.SGetF_proper]
 theorem SGetF_proper {k l : S → spec EV S R} (h : ∀ i, k i ≈ l i) :
     (SGetF k : spec' EV S R) ≈ SGetF l := by
-  change spec_to_itree (sgo (SGetF k)) ≈ᵢ spec_to_itree (sgo (SGetF l))
-  rw [spec_to_itree_sgo,spec_to_itree_sgo,specTreeBody,specTreeBody]
+  apply spec_constructor_equiv
+  rw [specTreeBody,specTreeBody]
   exact ITree.eqit_vis fun i => spec_equiv_proper (h i.down)
 
 @[rocq_alias dimsum.core.spec.SPutF_proper]
 theorem SPutF_proper {s s' : S} (hs : s = s') {x y : spec EV S R} (h : x ≈ y) :
     (SPutF s x : spec' EV S R) ≈ SPutF s' y := by
   subst s'
-  change spec_to_itree (sgo (SPutF s x)) ≈ᵢ spec_to_itree (sgo (SPutF s y))
-  rw [spec_to_itree_sgo,spec_to_itree_sgo,specTreeBody,specTreeBody]
+  apply spec_constructor_equiv
+  rw [specTreeBody,specTreeBody]
   exact ITree.eqit_vis fun _ => spec_equiv_proper h
 
 @[rocq_alias dimsum.core.spec.subst_]

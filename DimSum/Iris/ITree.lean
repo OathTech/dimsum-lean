@@ -79,7 +79,13 @@ local notation "Interp" => interp gs.itreegs_interp
 @[rocq_alias dimsum.core.iris.itree.sim_gen_expr_itree_proper]
 theorem sim_gen_expr_itree_proper (π : Handle R) {t t' : itree E R} (he : t ≅ t')
     {Φ Ψ : Post R} (hp : Φ = Ψ) : WP t @ π {{ Φ }} ⊣⊢ WP t' @ π {{ Ψ }} := by
-  rw [eq_itree_eq he,hp]
+  subst Ψ
+  rw [(sim_gen_expr_unfold t π Φ).to_eq,(sim_gen_expr_unfold t' π Φ).to_eq]
+  unfold sim_gen_expr_pre
+  have hr : ∀ σ K, (Lang R).mexpr_rel σ t K = (Lang R).mexpr_rel σ t' K := by
+    intro σ K
+    rw [eq_itree_eq he]
+  simp only [hr]
   exact .rfl
 
 @[rocq_alias dimsum.core.iris.itree.sim_gen_itree_norm]

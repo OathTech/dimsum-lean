@@ -455,7 +455,7 @@ def hb_update_const_i_big (s : Blocks) (bij : HeapBij)
   hb_disj := by
     intro ps pi he
     have hn : pi ∉ (FiniteMap.dom_set s : PS) :=
-      fun h => hd pi ⟨h,(elem_of_hb_shared_i ..).mpr ⟨ps,he⟩⟩
+      not_elem_of_disjoint _ _ _ ((elem_of_hb_shared_i ..).mpr ⟨ps,he⟩) (LawfulSet.disjoint_symm hd)
     exact (lookup_union_None ..).mpr ⟨by simpa [mem_dom_set] using hn,hb_disj _ _ _ he⟩
   hb_iff := hb_iff bij
   hb_shared_prov := hb_shared_prov bij

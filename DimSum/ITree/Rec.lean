@@ -266,7 +266,10 @@ theorem rec_itree_refines_rec_call (t : Small) (e : RecExpr) (h : HeapState)
     dsimp only
     intro t' ht'
     rw [ITree.bind_tau] at ht'
-    refine ha t' e h ς (CallCtx vf vs args :: K) arg _ List.mem_cons_self ht' ?_
+    have hfill : RecExpr.Call (Val vf) (vs.map Val ++ arg :: args) =
+        expr_fill [CallCtx vf vs args] arg := rfl
+    rw [hfill,← expr_fill_app]
+    refine ha t' e h ς ([CallCtx vf vs args] ++ K) arg _ List.mem_cons_self ht' ?_
     intro t'' e' h' ς' v hv
     simp only [interp_bind,ITree.bind_bind,interp_ret,ITree.bind_ret_l] at hv
     have ha' := fun t e h ς K' a k (harg : a ∈ args) =>
@@ -719,7 +722,10 @@ theorem rec_refines_rec_itree_call (t : Small) (e : RecExpr) (h : HeapState)
     dsimp only
     intro t' ht'
     rw [ITree.bind_tau] at ht'
-    refine ha t' e h ς (CallCtx vf vs args :: K) arg _ List.mem_cons_self ht' ?_
+    have hfill : RecExpr.Call (Val vf) (vs.map Val ++ arg :: args) =
+        expr_fill [CallCtx vf vs args] arg := rfl
+    rw [hfill,← expr_fill_app]
+    refine ha t' e h ς ([CallCtx vf vs args] ++ K) arg _ List.mem_cons_self ht' ?_
     intro t'' e' h' ς' v hv
     simp only [interp_bind,ITree.bind_bind,interp_ret,ITree.bind_ret_l] at hv
     have ha' := fun t e h ς K' a k (harg : a ∈ args) =>

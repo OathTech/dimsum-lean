@@ -3219,7 +3219,8 @@ and do not count toward the 79 sources.
   one-sided silent cases compose with `spec_eta`. The tests recover
   arbitrary domains and separate the two empty choices.
 * 359–503, `spec'_equiv` through `bind_ret_l`. The properness proofs
-  lift related continuations through matching events. The guarded
+  lift related continuations through matching events. Each uses
+  `unfold_spec_to_itree` twice via `spec_constructor_equiv`. The guarded
   unfoldings use `sobserving`. `spec_to_itree_bind` coinduces after
   `unfold_bind_` and `unfold_spec_to_itree_eq`. `bind_Proper` and
   `bind_bind` consume this theorem. `unfold_forever` and `unfold_iter`
@@ -4422,8 +4423,8 @@ for the same example.
   substitution proof iterates the one-variable lemma.
 * 196–228 and 344–377. Both call lemmas generalize the prefix of
   argument values and induct over the remaining list. The head is
-  evaluated under `CallCtx`. `expr_fill_cons` computes this singleton
-  extension of the outer context. `interp_bind`, `ITree.bind_bind`,
+  evaluated under `CallCtx`. `expr_fill_app` joins this singleton
+  to the outer context. `interp_bind`, `ITree.bind_bind`,
   `interp_ret` and `ITree.bind_ret_l` move the new value onto the
   prefix for the induction hypothesis.
 * 230–304. `rec_itree_refines_rec` uses `tsim_remember` with

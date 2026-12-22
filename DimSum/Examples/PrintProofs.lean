@@ -182,7 +182,7 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
   clear_spec
   tstep_i
   refine ⟨?_,?_⟩
-  · have hn : rs !!! LR ∉ Dom print_asm := fun h => hd _ ⟨hl,h⟩
+  · have hn : rs !!! LR ∉ Dom print_asm := not_elem_of_disjoint _ _ _ hl hd
     simpa [mem_dom_set] using hn
   clear_spec
   tstep_i
