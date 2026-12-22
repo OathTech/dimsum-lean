@@ -3053,3 +3053,43 @@ the correspondence claims for `refines_meta.v`.
   compositions equal to identity on all frames and reflects indexed
   validity. `agreeUp_toAgree` transports `to_fns`. There is no
   additional state or limit on the table contents.
+
+## InteractionTrees dependency
+
+`DimSum.ITree.Adapter` implements the portion of coq-itree 5.2.1 used
+by the active development. These support modules have their own aliases
+and do not count toward the 79 sources.
+
+* `Core/ITreeDefinition.v` 24–100 → `Definition`. `ITreeF` preserves
+  the return type, the silent successor and the visible event indexed
+  by its response type. `unpack_pack` and `pack_unpack` identify this
+  layer with the polynomial used for `itree`. `observe_go` and
+  `go_observe` give the two inverse laws. `itree_coind` compares
+  children for every answer, including an empty answer type.
+* Lines 146–274 → `subst` through `Monad_itree`. The right summand
+  in `substStep` copies the continuation after a return. `substStep_right`
+  proves that this copy preserves the tree. The three substitution
+  equations give right identity and associativity by coinduction.
+  `iterStep_bind` yields `unfold_iter` with the required guard on a
+  recursive result. `DimSumTest.ITree.Coalgebra` distinguishes an
+  impossible event from `spin`, unfolds infinite repetition, and binds
+  a tree returning a type in `Type 1` into a tree returning `Bool`.
+
+### Encoding differences
+
+* (2) Lines 41–42, 157–168 and 192–194. Lean's built-in coinductive
+  predicates do not construct data. `Coalgebra.Tree` uses coherent finite
+  observations from `Coinductive` at `e9b076b`. The library's `cofix`
+  (`Coinductive/CoInd.lean` 249–258) ties the seed to the functor universe.
+  Shrinking a tree (`dimsum/itree/small_itree.v` 33–41) needs a larger
+  input. `corec` permits an independent seed level, `corec_eq` proves
+  the constructor equation and `corec_same` proves agreement with
+  `cofix` wherever both apply. Unfoldings use proved equalities.
+  This representation supports extensional equality by coinduction.
+* (2) The optional Lean `ITree/Definition.lean` 333–376 in that dependency
+  gives `interp_trigger_identity` as equality. Its visible equation
+  omits the silent step required by `dimsum/itree/upstream.v` 59–73.
+  Only the underlying `Coinductive` library is imported. The indexed
+  operations follow coq-itree, including the guard in `iter`. Lean's
+  `Monad` instance covers a common result universe and explicit `bind`
+  accepts different result universes.

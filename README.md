@@ -65,7 +65,9 @@ example (x y : Nat) :
 
 The package pins Lean 4.36.0 and Iris-Lean
 `dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa`. Build from this directory.
-The manifest also pins Qq and Batteries. For an offline build, place separate
+The manifest also pins Qq, Batteries and the [Coinductive library](https://github.com/ISTA-PLV/coinductive)
+at `e9b076be95c23b03577cd3041ce55f20df214a9b`. The latter supplies the
+polynomial coalgebra for interaction trees. For an offline build, place separate
 Git checkouts at the recorded revisions in `.lake/packages/`.
 
 ```bash
@@ -96,4 +98,5 @@ Review correspondence with upstream separately, including proof structure.
 
 See the [upstream BSD license](LICENSE) and [std++ license](LICENSE.stdpp).
 Material adapted from Iris-Lean retains its [Apache 2.0 license](LICENSE.iris-lean)
-and [notice](NOTICE.iris-lean).
+and [notice](NOTICE.iris-lean). The InteractionTrees 5.2.1 adapters
+retain the [DeepSpec MIT license](LICENSE.itree).

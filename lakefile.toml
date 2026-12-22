@@ -8,6 +8,11 @@ git = "https://github.com/leanprover-community/iris-lean"
 rev = "dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa"
 subDir = "Iris"
 
+[[require]]
+name = "Coinductive"
+git = "https://github.com/ISTA-PLV/coinductive"
+rev = "e9b076be95c23b03577cd3041ce55f20df214a9b"
+
 [[lean_lib]]
 name = "DimSum"
 

@@ -49,5 +49,6 @@ import DimSumTest.Examples.Compiler.Mem2Reg
 import DimSumTest.Examples.Compiler.Codegen
 import DimSumTest.Examples.Compiler.Compiler
 import DimSumTest.Examples.Iris.RecBasic
+import DimSumTest.ITree.Coalgebra
 
 /-! Additional Lean clients of the translated modules. -/
