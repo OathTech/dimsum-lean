@@ -497,7 +497,7 @@ theorem sim_gen_rec_Call_external (π : Handler) (f : Ident) (es : List RecExpr)
       | CallUbS he => contradiction
       | CallInternalS hi _ => simp [hlk] at hi
       | CallExternalS _ =>
-        have he := (List.map_inj_right (f := Val) (fun _ _ h => RecExpr.Val.inj h)).mp hv
+        have he := (List.map_inj_right (f := Val) (fun _ _ => val_inj.inj _ _)).mp hv
         cases he
         exact ⟨rfl,_,_,_,_,rfl,rfl⟩)
   imod hΦ $$ %h %ς hh with hΦ
@@ -671,7 +671,7 @@ theorem sim_tgt_rec_Call_internal (π : DSHandler (GF := GF) true Tgt (mtrans Re
   | @CallInternalS _ fn' _ _ _ _ ς' hi _ =>
     rw [hlk] at hi
     cases hi
-    have he := (List.map_inj_right (f := Val) (fun _ _ h => RecExpr.Val.inj h)).mp hv
+    have he := (List.map_inj_right (f := Val) (fun _ _ => val_inj.inj _ _)).mp hv
     cases he
     imodintro
     let a := AllocA fn.fd_vars (subst_static f fn.fd_static_vars

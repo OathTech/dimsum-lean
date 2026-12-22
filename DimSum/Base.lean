@@ -1026,7 +1026,7 @@ theorem string_to_list_app (s₁ s₂ : Ident) :
 @[rocq_alias dimsum.core.base.string_app_inj_r]
 theorem string_app_inj_r (x y z : Ident) : x ++ z = y ++ z → x = y := by
   rw [string_list_eq, string_to_list_app, string_to_list_app]
-  exact List.append_cancel_right
+  exact fun h => string_to_list_inj.inj _ _ (List.append_cancel_right h)
 
 @[rocq_alias dimsum.core.base.digits]
 def digits : List UInt8 := [48,49,50,51,52,53,54,55,56,57]

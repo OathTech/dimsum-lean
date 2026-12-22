@@ -30,7 +30,7 @@ instance ssa_var_inj : Inj2 Eq Eq Eq ssa_var where
     rw [string_list_eq,ssa_var,ssa_var,string_to_list_app,string_to_list_app,
       string_to_list_app,string_to_list_app,List.append_assoc,List.append_assoc] at h
     obtain ⟨hv, hn⟩ := app_inj_middle x (pretty_N n) y (pretty_N m) 36 (hd n) (hd m) h
-    exact ⟨hv, pretty_N_inj.inj n m hn⟩
+    exact ⟨string_to_list_inj.inj x y hv, pretty_N_inj.inj n m (string_to_list_inj.inj _ _ hn)⟩
 
 namespace cr2a_ssa
 

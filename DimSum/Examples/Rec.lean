@@ -176,7 +176,7 @@ theorem offset_loc_assoc (l : Loc) (n₁ n₂ : Int) : l +ₗ n₁ +ₗ n₂ = l
 
 @[rocq_alias dimsum.examples.rec.offset_loc_inj_r]
 instance offset_loc_inj_r (l : Loc) : Inj Eq Eq (fun i => l +ₗ i) where
-  inj _ _ h := Int.add_left_cancel (Prod.mk.inj h).2
+  inj i j h := (Z_add_inj l.2).inj i j (Prod.mk.inj h).2
 
 @[rocq_alias dimsum.examples.rec.offset_loc_inj_r2]
 instance offset_loc_inj_r2 (l : Loc) (i : Int) : Inj Eq Eq (fun j => l +ₗ i +ₗ j) :=
@@ -986,7 +986,13 @@ theorem elem_of_dom_zero_block (i k : Int) :
 
 private theorem zeroKeys (sz : Int) :
     NoDupKeys ((seqZ 0 sz).map (fun x => (x,ValNum 0))) := by
-  simpa [NoDupKeys,List.map_map,Function.comp_def] using NoDup_seqZ 0 sz
+  simp only [NoDupKeys,List.map_map,Function.comp_def,List.map_id_fun']
+  apply List.nodup_iff_eq_of_getElem_eq.mpr
+  intro i j hi hj he
+  have hi' := ((lookup_seqZ _ _ _ _).mp (List.getElem?_eq_getElem hi)).1
+  have hj' := ((lookup_seqZ _ _ _ _).mp (List.getElem?_eq_getElem hj)).1
+  rw [hi',hj'] at he
+  exact Int.ofNat_inj.mp ((Z_add_inj 0).inj _ _ he)
 
 @[rocq_alias dimsum.examples.rec.zero_block_list]
 theorem zero_block_list (sz : Int) :
@@ -2783,13 +2789,13 @@ instance rec_step_Call_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_st
     cases hs with
     | CallUbS hv' => contradiction
     | CallInternalS hf hc =>
-      have he := (List.map_inj_right (f := Val) (fun _ _ h => RecExpr.Val.inj h)).mp hv
+      have he := (List.map_inj_right (f := Val) (fun _ _ => val_inj.inj _ _)).mp hv
       cases he
       refine ⟨true,_,hg.1 _ _ hf hc,id,?_⟩
       rintro G' ⟨hl,hx⟩
       exact ⟨_,⟨_,_,_,_,⟨hl,rfl⟩,rfl⟩,hx⟩
     | CallExternalS hf =>
-      have he := (List.map_inj_right (f := Val) (fun _ _ h => RecExpr.Val.inj h)).mp hv
+      have he := (List.map_inj_right (f := Val) (fun _ _ => val_inj.inj _ _)).mp hv
       cases he
       refine ⟨true,_,hg.2 hf,id,?_⟩
       exact fun _ hx => ⟨_,⟨_,_,_,_,rfl,rfl⟩,hx⟩

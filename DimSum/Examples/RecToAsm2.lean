@@ -10,6 +10,7 @@ public import DimSum.Stdpp.SeqZ
 public import DimSum.Stdpp.Imap
 public import DimSum.Stdpp.Locked
 public import DimSum.Prepost
+import DimSum.Stdpp.Array
 import DimSum.Link
 import DimSum.Axioms
 import DimSum.Iris.WeakEmbed
@@ -1239,7 +1240,7 @@ theorem r2a_share (a : Int) (h : HeapState) (m : GMap Int (Option Int)) (p : Pro
       intro j y hj
       rw [get?_map,Option.map_eq_some_iff] at hj
       obtain ⟨x,hx,rfl⟩ := hj
-      rw [lookup_kmap_Some_strong _ _ _ _ (fun i j _ _ e => by omega)] at hx
+      rw [lookup_kmap_Some (a + ·)] at hx
       obtain ⟨i,rfl,hx⟩ := hx
       unfold bi at hx
       rw [map_lookup_imap,Option.bind_eq_some_iff] at hx
