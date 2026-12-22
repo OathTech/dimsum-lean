@@ -42,6 +42,11 @@ example (γ : SatName M) (P : UPred M) :
   rfl
 
 example (γ : SatName M) (P : UPred M) :
+    satI (GF := GF) γ P = satI_def (GF := GF) γ P := by
+  fail_if_success rw [satI_unseal]
+  rw [DimSum.satI_unseal]
+
+example (γ : SatName M) (P : UPred M) :
     satI_def (GF := GF) γ P =
       iprop(∃ m : M, ⌜∃ hv, P.holds_unpacked 0 m hv⌝ ∗
         (⌜m ≼ unit⌝ ∨ constantOwn (A := Auth M) (g := SatG.sat_inG)

@@ -6,6 +6,11 @@ namespace DimSumTest.ITree.Rec
 
 open DimSum DimSum.ITree DimSum.Examples Iris.Std Iris.Std.PartialMap
 
+example [RecLabelParams] (e : RecExpr) (h : is_static_expr false e) :
+    DimSum.ITree.rec_itree_expr_inv e := by
+  fail_if_success exact is_static_expr_rec_itree_expr_inv e h
+  exact DimSum.ITree.is_static_expr_rec_itree_expr_inv e h
+
 -- Transfer specifications without fixing the label discipline.
 theorem rec_spec [RecLabelParams] (fns : GMap Ident FnDef) (S : Module.{1} rec_event) :
     trefines (itree_mod rec_itree (rec_init fns)) S ↔ trefines (rec_mod fns) S :=

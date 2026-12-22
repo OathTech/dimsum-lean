@@ -200,15 +200,17 @@ def rec_fn_mapsto_def (f : Ident) (fn : Option FnDef) : IProp GF :=
   iprop(∃ fns, ⌜fns !! f = fn⌝ ∗ rec_fn_auth fns)
 
 @[rocq_alias dimsum.examples.iris.rec_basic.rec_fn_mapsto_aux]
-opaque rec_fn_mapsto_aux :
+protected opaque rec_fn_mapsto_aux :
     {P : Ident → Option FnDef → IProp GF // P = rec_fn_mapsto_def} := ⟨_,rfl⟩
 
 @[rocq_alias dimsum.examples.iris.rec_basic.rec_fn_mapsto]
-def rec_fn_mapsto : Ident → Option FnDef → IProp GF := rec_fn_mapsto_aux.val
+def rec_fn_mapsto : Ident → Option FnDef → IProp GF := DimSum.Examples.rec_fn_mapsto_aux.val
 
 @[rocq_alias dimsum.examples.iris.rec_basic.rec_fn_mapsto_unseal]
-private theorem rec_fn_mapsto_unseal :
-    rec_fn_mapsto (GF := GF) = rec_fn_mapsto_def := rec_fn_mapsto_aux.property
+protected theorem rec_fn_mapsto_unseal :
+    rec_fn_mapsto (GF := GF) = rec_fn_mapsto_def := DimSum.Examples.rec_fn_mapsto_aux.property
+
+open DimSum.Examples (rec_fn_mapsto_unseal)
 
 @[rocq_alias dimsum.examples.iris.rec_basic.rec_state_interp]
 def rec_state_interp (σ : RecState.{u}) (os : Option HeapState) : IProp GF :=

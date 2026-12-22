@@ -1,7 +1,8 @@
 import DimSum.ITreeMod
 
 namespace DimSumTest.ITreeMod
-open DimSum DimSum.ITree itree_test
+open DimSum DimSum.ITree
+open DimSum.itree_test (test_itree)
 
 /-- Additional client for the goal aborted at itree_mod.v 1006. -/
 theorem test_itree_self : trefines (itree_mod test_itree 0) (itree_mod test_itree 0) := by

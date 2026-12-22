@@ -1,7 +1,8 @@
 import DimSum.SpecMod
 
 namespace DimSumTest.SpecMod
-open DimSum spec_test
+open DimSum
+open DimSum.spec_test (test_spec)
 
 /-- Additional Lean proof for the goal aborted at spec_mod.v 580. -/
 theorem test_spec_self : trefines (spec_mod test_spec 0) (spec_mod test_spec 0) := by

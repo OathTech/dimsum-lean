@@ -167,20 +167,24 @@ local macro "go_s" : tactic => `(tactic| (tstep_s; go))
 /-! ## The expression invariant (136–193) -/
 
 @[rocq_alias dimsum.core.itree.rec.rec_itree_expr_inv]
-private def rec_itree_expr_inv : RecExpr → Bool
+protected def rec_itree_expr_inv : RecExpr → Bool
   | Var _ | Val _ => true
   | BinOp e₁ _ e₂ | Store e₁ e₂ | LetE _ e₁ e₂ =>
-    rec_itree_expr_inv e₁ && rec_itree_expr_inv e₂
-  | Load e => rec_itree_expr_inv e
-  | If e e₁ e₂ => rec_itree_expr_inv e && rec_itree_expr_inv e₁ && rec_itree_expr_inv e₂
-  | RecExpr.Call e args => rec_itree_expr_inv e && allArgs args
-  | AllocA _ e => rec_itree_expr_inv e
+    DimSum.ITree.rec_itree_expr_inv e₁ && DimSum.ITree.rec_itree_expr_inv e₂
+  | Load e => DimSum.ITree.rec_itree_expr_inv e
+  | If e e₁ e₂ =>
+    DimSum.ITree.rec_itree_expr_inv e && DimSum.ITree.rec_itree_expr_inv e₁ &&
+      DimSum.ITree.rec_itree_expr_inv e₂
+  | RecExpr.Call e args => DimSum.ITree.rec_itree_expr_inv e && allArgs args
+  | AllocA _ e => DimSum.ITree.rec_itree_expr_inv e
   | FreeA _ _ | ReturnExt _ _ => false
   | Waiting _ => true
 where
   allArgs : List RecExpr → Bool
     | [] => true
-    | a :: rest => rec_itree_expr_inv a && allArgs rest
+    | a :: rest => DimSum.ITree.rec_itree_expr_inv a && allArgs rest
+
+open DimSum.ITree (rec_itree_expr_inv)
 
 private theorem inv_allArgs (es : List RecExpr) :
     rec_itree_expr_inv.allArgs es = es.all rec_itree_expr_inv := by
@@ -189,11 +193,13 @@ private theorem inv_allArgs (es : List RecExpr) :
   | cons x xs ih => rw [rec_itree_expr_inv.allArgs,List.all_cons,ih]
 
 @[rocq_alias dimsum.core.itree.rec.rec_itree_expr_inv_forallb]
-private theorem rec_itree_expr_inv_forallb (vs : List RecVal) : (vs.map Val).all rec_itree_expr_inv := by
+protected theorem rec_itree_expr_inv_forallb (vs : List RecVal) : (vs.map Val).all rec_itree_expr_inv := by
   simp [List.all_eq_true,rec_itree_expr_inv]
 
+open DimSum.ITree (rec_itree_expr_inv_forallb)
+
 @[rocq_alias dimsum.core.itree.rec.rec_itree_expr_inv_subst]
-private theorem rec_itree_expr_inv_subst (x : Ident) (v : RecVal) (e : RecExpr) :
+protected theorem rec_itree_expr_inv_subst (x : Ident) (v : RecVal) (e : RecExpr) :
     rec_itree_expr_inv e → rec_itree_expr_inv (Examples.subst x v e) := by
   induction e using expr_ind <;>
     simp only [Examples.subst,subst_mapArgs,rec_itree_expr_inv,inv_allArgs,
@@ -208,8 +214,10 @@ private theorem rec_itree_expr_inv_subst (x : Ident) (v : RecVal) (e : RecExpr) 
     exact ihs a h (ha a h)
   all_goals grind
 
+open DimSum.ITree (rec_itree_expr_inv_subst)
+
 @[rocq_alias dimsum.core.itree.rec.rec_itree_expr_inv_subst_l]
-private theorem rec_itree_expr_inv_subst_l (xs : List Ident) (vs : List RecVal) (e : RecExpr) :
+protected theorem rec_itree_expr_inv_subst_l (xs : List Ident) (vs : List RecVal) (e : RecExpr) :
     rec_itree_expr_inv e → rec_itree_expr_inv (subst_l xs vs e) := by
   induction xs generalizing vs e with
   | nil => exact id
@@ -218,8 +226,10 @@ private theorem rec_itree_expr_inv_subst_l (xs : List Ident) (vs : List RecVal) 
     | nil => exact id
     | cons v vs => exact fun h => ih vs _ (rec_itree_expr_inv_subst x v e h)
 
+open DimSum.ITree (rec_itree_expr_inv_subst_l)
+
 @[rocq_alias dimsum.core.itree.rec.is_static_expr_rec_itree_expr_inv]
-private theorem is_static_expr_rec_itree_expr_inv (e : RecExpr) :
+protected theorem is_static_expr_rec_itree_expr_inv (e : RecExpr) :
     is_static_expr false e → rec_itree_expr_inv e := by
   induction e using expr_ind <;>
     simp only [is_static_expr,is_static_expr_allArgs,rec_itree_expr_inv,inv_allArgs,
@@ -228,6 +238,8 @@ private theorem is_static_expr_rec_itree_expr_inv (e : RecExpr) :
     rintro ⟨he,ha⟩
     exact ⟨ih he,fun a h => ihs a h (ha a h)⟩
   all_goals grind
+
+open DimSum.ITree (is_static_expr_rec_itree_expr_inv)
 
 /-! ## Equivalence (195–end) -/
 

@@ -976,7 +976,7 @@ end StepClasses
 namespace itree_test
 
 @[rocq_alias dimsum.core.itree_mod.itree_test.test_itree]
-def test_itree : itree (moduleE Nat Nat) void :=
+protected def test_itree : itree (moduleE Nat Nat) void :=
   ITree.bind (get_state (S := Nat)) fun s => ITree.bind (set_state (s+1)) fun _ =>
     ITree.bind
       (ITree.bind

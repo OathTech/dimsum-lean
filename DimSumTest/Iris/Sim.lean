@@ -24,6 +24,12 @@ example : (inferInstance : DimsumGS GF₂) = g₂ := rfl
 example (π : DSHandler (GF := GF₁) true Tgt m) (σ : m.m_state) : IProp GF₁ := sim_gen π σ
 example (π : DSHandler (GF := GF₂) true Tgt m) (σ : m.m_state) : IProp GF₂ := sim_gen π σ
 
+example (π : DSHandler (GF := GF₁) true Tgt m) (σ : m.m_state) :
+    sim_gen π σ = sim_gen_def π σ := by
+  fail_if_success with_unfolding_all rfl
+  fail_if_success rw [sim_gen_unseal]
+  rw [DimSum.sim_gen_unseal]
+
 end twoSignatures
 
 section combined

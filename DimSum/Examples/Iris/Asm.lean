@@ -106,15 +106,17 @@ def asm_reg_mapsto_def (r : Ident) (v : Int) : IProp GF :=
   GhostMap.ghost_map_elem (H := GMap Ident) (asm_reg_mapsto_name GF) (.own 1) r v
 
 @[rocq_alias dimsum.examples.iris.asm.asm_reg_mapsto_aux]
-opaque asm_reg_mapsto_aux :
+protected opaque asm_reg_mapsto_aux :
     {P : Ident → Int → IProp GF // P = asm_reg_mapsto_def} := ⟨_,rfl⟩
 
 @[rocq_alias dimsum.examples.iris.asm.asm_reg_mapsto]
-def asm_reg_mapsto : Ident → Int → IProp GF := asm_reg_mapsto_aux.val
+def asm_reg_mapsto : Ident → Int → IProp GF := DimSum.Examples.asm_reg_mapsto_aux.val
 
 @[rocq_alias dimsum.examples.iris.asm.asm_reg_mapsto_unseal]
-private theorem asm_reg_mapsto_unseal :
-    asm_reg_mapsto (GF := GF) = asm_reg_mapsto_def := asm_reg_mapsto_aux.property
+protected theorem asm_reg_mapsto_unseal :
+    asm_reg_mapsto (GF := GF) = asm_reg_mapsto_def := DimSum.Examples.asm_reg_mapsto_aux.property
+
+open DimSum.Examples (asm_reg_mapsto_unseal)
 
 @[rocq_alias dimsum.examples.iris.asm.asm_reg_auth]
 def asm_reg_auth (regs : GMap Ident Int) : IProp GF :=
@@ -135,15 +137,17 @@ def asm_instrs_mapsto_def (a : Int) (instr : Option asm_instr) : IProp GF :=
   iprop(∃ instrs, ⌜instrs !! a = instr⌝ ∗ asm_instrs_auth instrs)
 
 @[rocq_alias dimsum.examples.iris.asm.asm_instrs_mapsto_aux]
-opaque asm_instrs_mapsto_aux :
+protected opaque asm_instrs_mapsto_aux :
     {P : Int → Option asm_instr → IProp GF // P = asm_instrs_mapsto_def} := ⟨_,rfl⟩
 
 @[rocq_alias dimsum.examples.iris.asm.asm_instrs_mapsto]
-def asm_instrs_mapsto : Int → Option asm_instr → IProp GF := asm_instrs_mapsto_aux.val
+def asm_instrs_mapsto : Int → Option asm_instr → IProp GF := DimSum.Examples.asm_instrs_mapsto_aux.val
 
 @[rocq_alias dimsum.examples.iris.asm.asm_instrs_mapsto_unseal]
-private theorem asm_instrs_mapsto_unseal :
-    asm_instrs_mapsto (GF := GF) = asm_instrs_mapsto_def := asm_instrs_mapsto_aux.property
+protected theorem asm_instrs_mapsto_unseal :
+    asm_instrs_mapsto (GF := GF) = asm_instrs_mapsto_def := DimSum.Examples.asm_instrs_mapsto_aux.property
+
+open DimSum.Examples (asm_instrs_mapsto_unseal)
 
 @[rocq_alias dimsum.examples.iris.asm.asm_instrs_mapsto_big]
 def asm_instrs_mapsto_big (instrs : GMap Int asm_instr) : IProp GF :=
@@ -555,6 +559,8 @@ theorem reg_col_acc_sublist_tmp (l' l : List Ident) (regs : GMap Ident Int) (hs 
   iframe
 
 end definitions
+
+open DimSum.Examples (asm_reg_mapsto_unseal)
 
 scoped syntax "learn_reg_list " "[" term,* "]" : tactic
 scoped syntax "learn_reg_list! " "[" term,* "]" : tactic

@@ -102,6 +102,18 @@ with a different Lean idiom, (3) a requirement of an actual client, or
 (4) a limitation of the pinned Iris-Lean interface. A blocked consumer
 remains open. Comments and aborted proofs supply no results.
 
+Qualified names matter for `Local Definition`, `Local Fixpoint` and
+`Local Lemma`. For example, after `From dimsum.core.iris Require
+Import sat.`, `Locate satI_unseal.` reports `sat.satI_unseal`.
+Lean uses `protected` so `open DimSum` leaves the short name out of
+scope and `DimSum.satI_unseal` still works. This also covers the
+ownership seals (`iris/rec_basic.v` 142–146 and `iris/asm.v` 50–54,
+68–72), `sim_gen_unseal` (`iris/sim.v` 680–681), `heapN_bufN_ne`
+(`iris/echo/echo_rec_pseudo.v` 442), the expression invariant
+(`itree/rec.v` 143–193) and the programs inside `spec_test` and
+`itree_test`. `Local Instance` scopes the registration. A name like
+`default_rec_label_params` remains available to opt in locally.
+
 ## dimsum/base.v
 
 * Lines 111–121 and 261–277. `SplitAssumeInj` and its higher arities mark
@@ -1100,11 +1112,12 @@ the correspondence claims for `refines_meta.v`.
   Unused indices carry the trivial function algebra. `SubG` supplies
   the target indices and equalities of functors, including for either
   side of an append. `«subG_satΣ»` builds `ElemG` from this witness.
-  The opaque local seal `satI_aux` is a private subtype value carrying
+  The opaque local seal `satI_aux` is a protected subtype value carrying
   the function and its equation. `satI` projects the function and
   `satI_unseal` projects the equation before specialization, as in
   lines 324–330. `DimSumTest.Iris.Sat` rejects definitional unfolding
-  even with full transparency. `sat_closed` is transparent so that
+  even with full transparency and uses `DimSum.satI_unseal` by name.
+  `sat_closed` is transparent so that
   `imod` can specialize it directly.
 * (2) Lines 324–474. `UPred` requires validity. `satI_def_of_extension`
   proves independence from any choice of raw truth values on invalid
@@ -1469,7 +1482,7 @@ the correspondence claims for `refines_meta.v`.
   The relation at distance `n` also requires equality of names.
   `DsHandler` translates the obligation on the lifted handler back
   to the raw judgment. `sim_gen_aux` seals the judgment with a
-  private unsealing equality.
+  protected unsealing equality, available as `DimSum.sim_gen_unseal`.
 * Lines 740–871. `sim_gen_ind_weak` flips the predicate and applies
   raw induction. Bind and wand pass through the seal. `sim_gen_step`
   uses the raw stop law for a silent step that finishes immediately.
@@ -4521,7 +4534,8 @@ for the same example.
 * (2) Lines 143–157. The auxiliary structural recursion `allArgs`
   follows `is_static_expr`. `inv_allArgs` proves the equation with
   `List.all` for arbitrary argument lists. The four invariant
-  lemmas and this predicate are private, following `Local`.
+  lemmas (159–193) and this predicate are protected. As in the
+  source they can be used with explicit qualification.
 * (2) Lines 230–342 and 379–473. The two loop invariants and their
   continuations are named private definitions. Constructor proofs
   are separate lemmas of `rec_i_case` and `rec_s_case`. The former

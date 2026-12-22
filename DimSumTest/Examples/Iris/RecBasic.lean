@@ -22,6 +22,11 @@ example : RecPreGS combined := inferInstance
 
 local bi (IProp combined)
 
+example [RecGS combined] : rec_fn_mapsto (GF := combined) = rec_fn_mapsto_def := by
+  fail_if_success with_unfolding_all rfl
+  fail_if_success exact rec_fn_mapsto_unseal
+  exact DimSum.Examples.rec_fn_mapsto_unseal
+
 theorem table_reopen (fns : GMap Ident FnDef) (f : Ident) :
     ⊢ |==> ∃ gs : RecGS combined, @rec_inv _ combined gs ∅ ∗
       @rec_fn_mapsto _ combined gs f (fns !! f) ∗ @rec_fn_auth _ combined gs fns := by

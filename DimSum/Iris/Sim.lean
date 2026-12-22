@@ -1013,14 +1013,14 @@ opaque sim_gen_aux :
 def sim_gen : DSHandler (GF := GF) b ts m → m.m_state → IProp GF := sim_gen_aux.val
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_unseal]
-private theorem sim_gen_unseal :
+protected theorem sim_gen_unseal :
     sim_gen (GF := GF) (b := b) (ts := ts) (m := m) = sim_gen_def :=
   sim_gen_aux.property
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_ne]
 theorem sim_gen_ne (n : Nat) {π₁ π₂ : DSHandler (GF := GF) b ts m} (h : ds_handler_handle_rel n π₁ π₂)
     {σ₁ σ₂ : m.m_state} (e : σ₁ = σ₂) : sim_gen π₁ σ₁ ≡{n}≡ sim_gen π₂ σ₂ := by
-  rw [sim_gen_unseal]
+  rw [DimSum.sim_gen_unseal]
   exact (sim_gen_raw_ne ts m).ne e h.1
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_pre]
@@ -1030,6 +1030,8 @@ def sim_gen_pre (pre : (Option EV → m.m_state → IProp GF) → m.m_state → 
     ▷ₒ? ts (|={∅}=> (match κ with | some _ => π κ σ' | none => pre π σ')))))
 
 end simGen
+
+open DimSum (sim_gen_unseal)
 
 scoped notation:40 σ:41 " ≈≈> " π:41 => sim_gen π σ
 

@@ -18,6 +18,16 @@ example : GhostMap.GhostMapG combined Ident Int (GMap Ident) := by
   fail_if_success let _ := Iris.GhostMapG combined Ident Int (GMap Ident)
   exact AsmPreGS.asm_reg_mapsto_ghost_map_preG
 
+example [AsmGS combined] : asm_reg_mapsto (GF := combined) = asm_reg_mapsto_def := by
+  fail_if_success with_unfolding_all rfl
+  fail_if_success exact asm_reg_mapsto_unseal
+  exact DimSum.Examples.asm_reg_mapsto_unseal
+
+example [AsmGS combined] : asm_instrs_mapsto (GF := combined) = asm_instrs_mapsto_def := by
+  fail_if_success with_unfolding_all rfl
+  fail_if_success exact asm_instrs_mapsto_unseal
+  exact DimSum.Examples.asm_instrs_mapsto_unseal
+
 variable [DimsumGS combined] [AsmGS combined] {ts : TgtSrc}
 local bi (IProp combined)
 local notation "Lang" => asm_mod_lang (GF := combined)

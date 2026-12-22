@@ -997,10 +997,12 @@ def InStateGlobalPreG_heap_buf.{w,b} (GF : BundledGFunctors.{w,w,w}) (S₁ S₂ 
       first | contradiction | exact fun _ _ => rfl
 
 @[rocq_alias dimsum.examples.iris.echo.echo_rec_pseudo.heapN_bufN_ne]
-private theorem heapN_bufN_ne : pseudorec_heapN ≠ pseudorec_bufN := by
+protected theorem heapN_bufN_ne : pseudorec_heapN ≠ pseudorec_bufN := by
   intro he
   have h : "pseudorec_heap" = "pseudorec_buf" := Pos.encode_inj (List.cons.inj he).1
   contradiction
+
+open DimSum.Examples.EchoRecPseudo (heapN_bufN_ne)
 
 local notation "HeapBuf" => HeapState × List Int
 local notation "BufPutc" =>

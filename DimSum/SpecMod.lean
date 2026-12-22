@@ -781,7 +781,7 @@ scoped macro "clear_spec" : tactic =>
 namespace spec_test
 
 @[rocq_alias dimsum.core.spec_mod.spec_test.test_spec]
-def test_spec : spec Nat Nat void :=
+protected def test_spec : spec Nat Nat void :=
   Spec.bind TGet fun s => Spec.bind (TPut (s+1)) fun _ =>
     Spec.bind
       (Spec.bind (Spec.bind TGet fun s => Spec.bind (TPut (s+1)) fun _ => TRet ())
