@@ -278,8 +278,11 @@ unavailable, while its full statement can be used for rewriting.
 * **Lean idiom (2), lines 1–277.** Lean record updates, pattern matching,
   `cases`, rewriting and typeclass inference take the place of RecordSet,
   Ltac, ssreflect syntax, hint databases and the `sqsupseteq_rewrite`
-  registration for Rocq setoid rewriting. `SqSupsetEq.sqsupseteq` has
-  scoped infix notation. The marker classes wrap a proof of `True` in a
+  registration for Rocq setoid rewriting. `SqSupsetEq.sqsupseteq`
+  has scoped infix, function and section notation, including
+  `(⊒@{A})` and `x ⊒@{A} y`. See the preorder and congruence
+  proofs in `ITree.SmallITree` and the [Base client](DimSumTest/Base.lean).
+  The marker classes wrap a proof of `True` in a
   Lean structure. Rocq's single-field classes reduce to the field type.
   `About split_assume_inj3_inj3.` after importing `dimsum.core.base` shows
   that Rocq generalizes the identifier `Inj3` itself. The Lean theorem

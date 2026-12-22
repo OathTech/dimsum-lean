@@ -217,7 +217,7 @@ theorem steps_impl_itree_equiv_mono (t' : Small) (σ : ITreeState EV S)
   · intro a ha Q hp
     apply steps_impl_step
     intro κ A hA
-    obtain ⟨B,hB,hab⟩ := matched_step (r := (· ⊒ ·))
+    obtain ⟨B,hB,hab⟩ := matched_step (r := (⊒))
       (fun _ _ => supseteq_from_itree.mpr) ha hA
     rcases hs κ B hB with h|⟨⟨b,u⟩,hb,hκ,hfix⟩
     · exact .inl (hp _ _ _ _ _ hab id h)

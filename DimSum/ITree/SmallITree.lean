@@ -185,7 +185,7 @@ theorem euttge_to_itree {x y : itree E R} : to_itree x ≳ to_itree y ↔ x ⊒ 
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_supseteq_proper_equiv]
 theorem SmallITree_supseteq_proper_equiv {x x' : itree E R} (hx : x ≈ x')
-    {y y' : itree E R} (hy : y ≈ y') : x ⊒ y ↔ x' ⊒ y' := by
+    {y y' : itree E R} (hy : y ≈ y') : x ⊒@{itree E R} y ↔ x' ⊒ y' := by
   rw [← euttge_to_itree,← euttge_to_itree (x := x') (y := y'),
     ITree.eq_itree_eq (SmallITree_to_itree_proper hx),ITree.eq_itree_eq (SmallITree_to_itree_proper hy)]
 
@@ -198,7 +198,7 @@ theorem SmallITree_supseteq_proper_flip {x y : ITree.itree E R} (h : y ≳ x) :
     from_itree y ⊒ from_itree x := supseteq_from_itree.mpr h
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_supseteq_preorder]
-theorem SmallITree_supseteq_preorder : @Std.IsPreorder (itree E R) ⟨(· ⊒ ·)⟩ :=
+theorem SmallITree_supseteq_preorder : @Std.IsPreorder (itree E R) ⟨(⊒@{itree E R})⟩ :=
   @Std.IsPreorder.mk _ ⟨(· ⊒ ·)⟩ (fun _ => ITree.eqit_refl _) (fun _ _ _ => ITree.eqit.trans)
 
 instance : Std.Refl (α := itree E R) (· ⊒ ·) := ⟨fun _ => ITree.eqit_refl _⟩

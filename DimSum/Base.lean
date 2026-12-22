@@ -66,6 +66,11 @@ attribute [rocq_alias dimsum.core.base.sqsupseteq] SqSupsetEq.sqsupseteq
 
 export SqSupsetEq (sqsupseteq)
 scoped infix:50 " ⊒ " => sqsupseteq
+scoped notation "(" "⊒" ")" => sqsupseteq
+scoped notation "(" x:51 " ⊒." ")" => sqsupseteq x
+scoped notation "(" ".⊒ " y ")" => fun x => sqsupseteq x y
+scoped notation:50 x:51 " ⊒@{" A "} " y:51 => @sqsupseteq A _ x y
+scoped notation "(" "⊒@{" A "}" ")" => @sqsupseteq A _
 
 /-! ## Weak union (280–309) -/
 

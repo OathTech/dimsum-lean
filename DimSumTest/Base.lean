@@ -10,6 +10,15 @@ namespace DimSumTest.Base
 
 open DimSum Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap
 
+section
+variable {A : Type _} [SqSupsetEq A] (x y : A)
+
+example : (⊒) x y = (x ⊒ y) := rfl
+example : (x ⊒.) y = (.⊒ y) x := rfl
+example : (⊒@{A}) = (fun a b => a ⊒@{A} b) := rfl
+
+end
+
 abbrev NatMap := Std.ExtTreeMap Nat
 
 example (i : Nat) : Inj Eq Eq (Prod.mk i : Bool → Nat × Bool) := inferInstance
