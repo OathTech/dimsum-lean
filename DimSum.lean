@@ -71,5 +71,6 @@ public import DimSum.Examples.Iris.Echo.EchoRecSpeclang
 public import DimSum.Examples.Iris.Echo.EchoRecPseudo
 public import DimSum.Examples.Iris.Echo.EchoAsmSpeclang
 public import DimSum.Examples.Iris.RecSrcLinkingExample
+public import DimSum.Examples.Iris.WrapperTest
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

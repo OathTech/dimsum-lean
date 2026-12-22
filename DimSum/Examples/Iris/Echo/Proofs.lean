@@ -3,7 +3,7 @@ module
 public import DimSum.Iris.Spec
 public import DimSum.Examples.Iris.Rec
 
-/-! Lean proof helpers shared by the echo clients. -/
+/-! Lean proof helpers for Hotpot clients and the echo examples. -/
 
 @[expose] public section
 
@@ -18,6 +18,7 @@ local stepindex Nat
 attribute [local instance] default_rec_label_params
 local prefix:max "ι" => Ident.ofString
 
+section SpecClient
 variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
 local bi (IProp GF)
 
@@ -48,7 +49,11 @@ theorem echo_coind {m : ModTrans.{1,0} rec_event} (π : DSHandler GF true Src m)
   iapply bi_loop_coind (fun _ => iprop(P ∗ (π ⤆ bi_loop body a))) target $$ hc h %()
   iframe
 
-variable [RecGS GF]
+end SpecClient
+
+universe s
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [RecGS GF]
+local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
 
 theorem invoke {A : Type} (π : DSHandler GF true Tgt (mtrans RecLang))
@@ -66,6 +71,29 @@ theorem single_cell (l : Loc) (v : RecVal) :
     ([∗map] k ↦ w ∈ array l [v], k ↦ w) ⊣⊢ l ↦ v := by
   rw [array_singleton]
   exact bigSepM_singleton
+
+theorem bind_let (π : DSHandler GF true Tgt (mtrans RecLang)) (s : Ident) (a e : RecExpr) (Φ : RecExpr → IProp GF) :
+    ⊢ TGT a @ π {{ x, TGT (LetE s x e) @ π {{ Φ }} }} -∗ TGT (LetE s a e) @ π {{ Φ }} :=
+  sim_gen_expr_bind (Λ := RecLang) [LetECtx s e] a π Φ
+
+omit [DimsumGS GF] in
+theorem open_cell (l : Loc) (hl : l.2 = 0) :
+    l.1 ↦∗ zero_block 1 ⊢ l.1 ⤚ FiniteMap.dom_set (zero_block 1) ∗ l ↦ ValNum 0 := by
+  iintro hb
+  icases zero_block_array l 1 hl $$ hb with ⟨hd,hl⟩
+  rw [show List.replicate (Int.toNat 1) (ValNum 0) = [ValNum 0] from rfl]
+  iframe hd
+  iapply (single_cell l (ValNum 0)).mp
+  iexact hl
+
+omit [DimsumGS GF] in
+theorem close_cell (l : Loc) (v : RecVal) (hl : l.2 = 0) :
+    ⊢ l.1 ⤚ FiniteMap.dom_set (zero_block 1) -∗ l ↦ v -∗ l.1 ↦? FiniteMap.dom_set (zero_block 1) := by
+  iintro hd hv
+  iapply heapUR_ptsto_uninit_block rec_heap_own l 1 hl $$ hd
+  rw [show seqZ 0 1 = [0] from rfl,bigSepL_singleton.to_eq,offset_loc_0]
+  iexists v
+  iexact hv
 
 theorem ready_rec {fns : GMap Ident FnDef} (π : DSHandler GF true Tgt (mtrans RecLang)) :
     ⊢ rec_fn_auth fns -∗ π.ds_handler_name ⤳ rec_init fns -∗

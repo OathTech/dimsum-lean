@@ -9,6 +9,7 @@ public import DimSum.Examples.Iris.Asm
 public import DimSum.Examples.Iris.Rec
 public import DimSum.Examples.Iris.RecToAsm
 public import DimSum.Examples.RecToAsm2
+import DimSum.Examples.Iris.Echo.Proofs
 
 /-! Echo programs, client triples and their Hotpot simulation proofs. -/
 
@@ -344,9 +345,7 @@ variable [RecGS GF]
 local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Target" => DSHandler GF true Tgt (mtrans RecLang)
 
-private theorem echo_bind_let (π : Target) (s : Ident) (a e : RecExpr) (Φ : RecExpr → IProp GF) :
-    ⊢ TGT a @ π {{ x, TGT (LetE s x e) @ π {{ Φ }} }} -∗ TGT (LetE s a e) @ π {{ Φ }} :=
-  sim_gen_expr_bind (Λ := RecLang) [LetECtx s e] a π Φ
+open EchoProofs
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo]
 theorem sim_echo (π : Target) :
@@ -364,7 +363,7 @@ theorem sim_echo (π : Target) :
     iapply sim_tgt_rec_AllocA π _ _ [] (by simp)
     iintro %ls - - !>
     simp only [List.map_nil,subst_l]
-    iapply echo_bind_let π
+    iapply bind_let π
     iapply h
     isplit
     · ipureintro; rfl
@@ -372,7 +371,7 @@ theorem sim_echo (π : Target) :
     iapply sim_gen_rec_LetE π
     imodintro
     simp only [subst,subst_mapArgs,List.map_cons,List.map_nil,ite_true,ite_eq_left (show ι"c" ≠ ι"_" by decide)]
-    iapply echo_bind_let π
+    iapply bind_let π
     iapply h
     isplit
     · ipureintro; rfl
@@ -382,31 +381,6 @@ theorem sim_echo (π : Target) :
     simp only [subst,subst_mapArgs,List.map_nil]
     iapply ih $$ %() h
   iapply hw $$ %Φ
-
-omit [DimsumGS GF] in
-private theorem echo_cell (l : Loc) (v : RecVal) :
-    ([∗map] k ↦ w ∈ array l [v], k ↦ w) ⊣⊢ l ↦ v := by
-  rw [array_singleton]
-  exact bigSepM_singleton
-
-omit [DimsumGS GF] in
-private theorem echo_open_cell (l : Loc) (hl : l.2 = 0) :
-    l.1 ↦∗ zero_block 1 ⊢ l.1 ⤚ FiniteMap.dom_set (zero_block 1) ∗ l ↦ ValNum 0 := by
-  iintro hb
-  icases zero_block_array l 1 hl $$ hb with ⟨hd,hl⟩
-  rw [show List.replicate (Int.toNat 1) (ValNum 0) = [ValNum 0] from rfl]
-  iframe hd
-  iapply (echo_cell l (ValNum 0)).mp
-  iexact hl
-
-omit [DimsumGS GF] in
-private theorem echo_close_cell (l : Loc) (v : RecVal) (hl : l.2 = 0) :
-    ⊢ l.1 ⤚ FiniteMap.dom_set (zero_block 1) -∗ l ↦ v -∗ l.1 ↦? FiniteMap.dom_set (zero_block 1) := by
-  iintro hd hv
-  iapply heapUR_ptsto_uninit_block rec_heap_own l 1 hl $$ hd
-  rw [show seqZ 0 1 = [0] from rfl,bigSepL_singleton.to_eq,offset_loc_0]
-  iexists v
-  iexact hv
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_getc]
 theorem sim_getc (π : Target) :
@@ -424,22 +398,22 @@ theorem sim_getc (π : Target) :
   obtain ⟨l,rfl⟩ := List.length_eq_one_iff.mp hlen
   have hl := hz l (by simp)
   ihave hb := bigSepL2_singleton.mp $$ hb
-  icases echo_open_cell l hl $$ hb with ⟨hd,hv⟩
+  icases open_cell l hl $$ hb with ⟨hd,hv⟩
   simp only [List.map_cons,List.map_nil,subst_l,subst,subst_mapArgs,ite_true,
     ite_eq_left (show ι"l" ≠ ι"c" by decide)]
-  iapply echo_bind_let π
+  iapply bind_let π
   iapply hr
   iexists l,[ValNum 0]
   isplit
   · ipureintro; rfl
   isplitl [hv]
-  · iapply (echo_cell _ _).mpr $$ hv
+  · iapply (single_cell _ _).mpr $$ hv
   isplit
   · ipureintro; rfl
   iintro %v ⟨%zs,hv,%hs,hw⟩
   obtain ⟨z,rfl⟩ := List.length_eq_one_iff.mp (show zs.length = 1 by omega)
   simp only [List.map_cons,List.map_nil]
-  ihave hv := (echo_cell _ _).mp $$ hv
+  ihave hv := (single_cell _ _).mp $$ hv
   iapply sim_gen_rec_LetE π
   imodintro
   simp only [subst]
@@ -450,7 +424,7 @@ theorem sim_getc (π : Target) :
   · ipureintro; rfl
   isplitl [hd hv]
   · iapply bigSepL2_singleton.mpr
-    iapply echo_close_cell l _ hl $$ hd hv
+    iapply close_cell l _ hl $$ hd hv
   iintro -
   iapply hw
   ipureintro
@@ -472,26 +446,26 @@ theorem sim_putc (π : Target) :
   obtain ⟨l,rfl⟩ := List.length_eq_one_iff.mp hlen
   have hl := hz l (by simp)
   ihave hb := bigSepL2_singleton.mp $$ hb
-  icases echo_open_cell l hl $$ hb with ⟨hd,hv⟩
+  icases open_cell l hl $$ hb with ⟨hd,hv⟩
   simp only [List.map_cons,List.map_nil,subst_l,subst,subst_mapArgs,ite_true,
     ite_eq_left (show ι"l" ≠ ι"_" by decide),ite_eq_left (show ι"c" ≠ ι"_" by decide),
     ite_eq_right (show ι"c" ≠ ι"l" by decide)]
-  iapply echo_bind_let π
+  iapply bind_let π
   iapply sim_gen_rec_Store π _ l () (ValNum 0) (ValNum z) $$ hv
   iintro hv !>
   iapply sim_gen_rec_LetE π
   imodintro
   simp only [subst,subst_mapArgs,List.map_nil,List.map_cons]
-  iapply echo_bind_let π
+  iapply bind_let π
   iapply hw
   iexists l
   isplit
   · ipureintro; rfl
   isplitl [hv]
-  · iapply (echo_cell _ _).mpr $$ hv
+  · iapply (single_cell _ _).mpr $$ hv
   iintro %v ⟨%vs,hv,%he,hΦ⟩
   obtain ⟨v',rfl⟩ := List.length_eq_one_iff.mp he.symm
-  ihave hv := (echo_cell _ _).mp $$ hv
+  ihave hv := (single_cell _ _).mp $$ hv
   iapply sim_gen_rec_LetE π
   imodintro
   simp only [ite_self,subst]
@@ -501,7 +475,7 @@ theorem sim_putc (π : Target) :
   · ipureintro; rfl
   isplitl [hd hv]
   · iapply bigSepL2_singleton.mpr
-    iapply echo_close_cell l _ hl $$ hd hv
+    iapply close_cell l _ hl $$ hd hv
   iintro -
   iapply hΦ
   itrivial

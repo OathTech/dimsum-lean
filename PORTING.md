@@ -80,9 +80,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/echo/echo_rec_pseudo.v | Examples.Iris.Echo.EchoRecPseudo | naive_putc_trefines_naive_spec (470) |
 | dimsum_examples/iris/echo/echo_asm_speclang.v | Examples.Iris.Echo.EchoAsmSpeclang | echo_getc_linked_read_putc_trefines_echo_syscall (600) |
 | dimsum_examples/iris/rec_src_linking_example.v | Examples.Iris.RecSrcLinkingExample | src_linking_test_refinement (266) |
+| dimsum_examples/iris/wrapper_test.v | Examples.Iris.WrapperTest | test_refines_spec (274) |
 
-67 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `test_rec` in `dimsum_examples/iris/wrapper_test.v` line 14.
+68 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `buffer_base_addr` in `dimsum_examples/iris/buffer.v` line 11.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3679,7 +3680,7 @@ and do not count toward the 79 sources.
   `bi_loop_ind_fixed` at a variable postcondition. `sim_getc`
   and `sim_putc` bind the let contexts, pass the singleton array
   to the environment and use `heapUR_ptsto_uninit_block` before
-  freeing. `echo_open_cell` and `echo_close_cell` share those
+  freeing. `EchoProofs.open_cell` and `EchoProofs.close_cell` share those
   singleton conversions.
 * 447–602. `sim_getc_asm`, `sim_putc_asm` and `sim_read_asm`
   use instruction lookup, register learning and `sim_tgt_asm_Syscall`.
@@ -3852,3 +3853,41 @@ and do not count toward the 79 sources.
   right-to-left return and external left return rules in order
   before invoking the ordinal induction hypothesis. All three
   results are I/O simulations with the upstream `RecPreGS` parameter.
+## Wrapper test (`dimsum_examples/iris/wrapper_test.v`)
+
+* 14–133. The wrapper's initial address table has just `test`.
+  `test_spec` checks the two print calls, memory equality on each
+  return and the final jump. `sim_test_spec` uses source choices,
+  `sim_gen_expr_None` and the undefined-behavior rule at the end.
+* 135–203. `sim_print_asm` and `sim_incr_asm` use the deep
+  instruction lookups, register rules, syscall and memory rules.
+  The print continuation receives the memory invariant and a
+  proof the memory was preserved. The increment postcondition
+  returns the cell with the successor value.
+* 205–260. `test_hoare` nests the increment and two print
+  contracts. `sim_test` allocates two one-cell blocks, stores
+  distinct values, transfers the first cell to the increment
+  contract and loads each before printing. Both blocks are
+  returned to the allocation rule. `EchoProofs.bind_let`,
+  `open_cell` and `close_cell` share the echo proof steps.
+* 268–357. `test_refines_spec` starts the linked target with
+  `sim_gen_asm_link_init` and activates the source with
+  `sim_test_spec`. `WrapperProofs` is a private import shared
+  with `EchoAsmSpeclang`. It factors the two initial suspensions,
+  the register distinctness calculation, the frame and the
+  external Rec continuation. Here `asmgs_alloc` runs after
+  dispatching the entry jump. `sat_alloc_open`, `r2a_exchange_init`
+  and `r2a_mem_stack_init` use the full table `test_f2i` and
+  the incoming memory. The call premise uses the singleton
+  extracted from the full table, the wrapper invariant uses
+  `r2a_f2i_incl_from_full`.
+* 359–557. `run_incr` transfers a shared location with
+  `r2a_exchange_heap_ptsto` and the updated cell back with
+  `r2a_exchange_mem_ptsto`. `run_print` and `print_syscall`
+  handle both occurrences, parameterized by the rest of the
+  source specification. All three calls use `r2a_tgt_out_Call`,
+  the left-to-right jump rule, the respective assembly triple,
+  and `jump_back` with the original incoming register file saved
+  in the wrapper frame. `finish_call` (558–570) uses
+  `r2a_tgt_out_Return` and the two disjointness facts from the
+  source assumption to jump out of the link.

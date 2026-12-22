@@ -10,6 +10,7 @@ public import DimSum.Examples.RecToAsm2
 public import DimSum.Examples.Iris.RecToAsm
 public import DimSum.Examples.Iris.Echo.EchoProgs
 import DimSum.Examples.Iris.Echo.Proofs
+import DimSum.Examples.Iris.WrapperProofs
 
 /-! Link wrapped Rec against assembly functions and prove both syscall trace refinements. -/
 
@@ -28,7 +29,8 @@ local stepindex Nat
 attribute [local instance] default_rec_label_params
 local prefix:max "ι" => Ident.ofString
 
-open EchoProofs
+open EchoProofs WrapperProofs
+attribute [local instance] recInhabited asmInhabited wrapInhabited
 
 @[rocq_alias dimsum.examples.iris.echo.echo_asm_speclang.echo_f2i]
 def echo_f2i : GMap Ident Int :=
@@ -48,20 +50,6 @@ local notation "SrcMod" A:max => spec_mod (echo_syscall_spec_prog A) ()
 local notation "SpecLang" => spec_mod_lang (GF := GF) asm_event Unit
 local notation "SPi" γ:max => sim_src_handler (GF := GF) γ
 local notation "TPi" γ:max => sim_tgt_handler (GF := GF) γ
-
-private abbrev wrapped (A : GSet Int) :=
-  prepost_trans (rec_to_asm_pre A) (rec_to_asm_post A) rec_trans.{1}
-
-private abbrev simNames (A B : GSet Int) :=
-  SimMNames (asm_link_trans A B (wrapped A) asm_trans.{1}) SS
-
-private abbrev linkNames (A : GSet Int) := LinkingMNames (wrapped A) asm_trans.{1}
-
-local instance : Inhabited rec_trans.{1}.m_state := ⟨rec_init ∅⟩
-local instance : Inhabited asm_trans.{1}.m_state := ⟨asm_init ∅⟩
-@[instance_reducible, local instance]
-private def wrapInhabited (A : GSet Int) : Inhabited (wrapped A).m_state :=
-  ⟨(rec_to_asm A ∅ ∅ ∅ (rec_mod.{1} ∅)).m_init⟩
 
 local notation "LPi" γ:max δ:max => link_left_handler (TPi γ) δ
 local notation "RPi" γ:max δ:max => link_right_handler (TPi γ) δ
@@ -87,45 +75,6 @@ private def echo_step [RecGS GF] (π : DSHandler GF true Tgt (mtrans (rec_mod_la
     (loop : Unit → IProp GF) : IProp GF :=
   {{[es ret, ⌜es = []⌝ ∗ ret ()]}} ι"getc" @ π
   {{[_ v, {{[es ret, ⌜es = [Val v]⌝ ∗ ret ()]}} ι"putc" @ π {{[_ _, loop ()]}}]}}
-
-private def wrapClaim (A : GSet Int) (fns : GMap Ident Int) : UPred rec_to_asmUR :=
-  iprop(r2a_mem_map ∅ ∗ ([∗map] p ↦ b ∈ (∅ : GMap Prov (GMap Int RecVal)), p ↦∗h b) ∗
-    r2a_f2i_incl fns A)
-
-private abbrev leftMod (A : GSet Int) (fns : GMap Ident Int) (prog : GMap Ident FnDef) :=
-  rec_to_asm A fns ∅ ∅ (rec_mod.{1} prog)
-
-private abbrev linked (A B : GSet Int) (fns : GMap Ident Int) (prog : GMap Ident FnDef)
-    (code : GMap Int asm_instr) :=
-  asm_link A B (leftMod A fns prog) (asm_mod.{1} code)
-
-private theorem ready_wrap (π : DSHandler GF true Tgt (wrapped A)) (ρ : PP rec_trans.{1})
-    (fns : GMap Ident Int) (prog : GMap Ident FnDef) :
-    ⊢ π.ds_handler_name ⤳ (leftMod A fns prog).m_init -∗ ρ.mnPPσ ⤳ rec_init prog -∗
-      π ⤆ (|==> prepost_waiting π ρ (R2A [] ∅) (wrapClaim A fns)) := by
-  iintro hl hp
-  iapply sim_suspended_bupd
-  iapply sim_suspended_intro
-  iintro %σ hv h
-  ihave ⟨%he,hl⟩ := mstate_var_merge _ _ _ $$ hl hv
-  subst σ
-  simp only [rec_mod,wrapClaim]
-  iapply sim_prepost_init (γ := ρ) (π := π) (R2A [] ∅) _ (rec_init prog) $$ hp hl h
-
-omit [SatG GF rec_to_asmUR] in
-private theorem ready_asm [AsmGS GF] (π : DSHandler GF true Tgt asm_trans.{1})
-    (code : GMap Int asm_instr) :
-    ⊢ asm_instrs_auth code -∗ π.ds_handler_name ⤳ asm_init code -∗ π ⤆ asm_waiting π := by
-  iintro #hcode hr
-  iapply sim_suspended_intro
-  iintro %σ hv h
-  ihave ⟨%he,hr⟩ := mstate_var_merge _ _ _ $$ hr hv
-  subst σ
-  unfold asm_init
-  iapply sim_gen_asm_init_waiting π code ∅ ∅ $$ hcode hr h
-
-private theorem initial_registers :
-    ([RZero,LR,PC] ++ (r2a_tmp_registers ++ saved_registers)).Nodup := by decide
 
 private theorem enter [AsmPreGS GF] [RecGS GF]
     (A B : GSet Int) (fns full : GMap Ident Int) (prog : GMap Ident FnDef) (code : GMap Int asm_instr)
@@ -394,13 +343,6 @@ private theorem saved_sub : [SP] ⊆+ saved_registers :=
 section calls
 variable [RecGS GF] [AsmGS GF]
 local notation "Regs" => GMap Ident Int
-
-private abbrev caller (π : DSHandler GF true Tgt (mtrans (rec_mod_lang (GF := GF))))
-    (Φ : RecExpr → IProp GF) :=
-  rec_waiting π (iprop(∀ e, rec_ev_sel true e -∗
-    |~[(¿ e) @ π]~> |~[- @ π]~> ∃ v h' ς', ⌜e = ERReturn v h' ς'⌝ ∗ rec_inv h' ∗ Φ (Val v)))
-
-private abbrev stack (rs : Regs) := [R2AI false (rs !!! LR) rs]
 
 private theorem jump_back (γ : simNames A B) (δ : linkNames A) (ρ : PP rec_trans.{1}) (ω : SN)
     (regs rs rs' : Regs) (x : UPred rec_to_asmUR) (ssz : Nat) (z : Int)
