@@ -27,6 +27,9 @@ namespace Hotpot
 instance spec_inhabited (EV : Type e) (S : Type b) (R : Type r) :
     Inhabited (spec EV S R) := ⟨TUb⟩
 
+scoped instance spec_trans_inhabited (EV : Type e) (S : Type b) [Inhabited S] :
+    Inhabited (spec_trans EV S).m_state := inferInstanceAs (Inhabited (SpecState EV S))
+
 end Hotpot
 
 @[rocq_alias dimsum.core.iris.spec.specGS]

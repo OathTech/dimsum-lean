@@ -30,7 +30,6 @@ attribute [local instance] default_rec_label_params
 local prefix:max "ι" => Ident.ofString
 
 open EchoProofs WrapperProofs
-attribute [local instance] recInhabited asmInhabited wrapInhabited
 
 @[rocq_alias dimsum.examples.iris.echo.echo_asm_speclang.echo_f2i]
 def echo_f2i : GMap Ident Int :=
@@ -90,10 +89,7 @@ private theorem enter [AsmPreGS GF] [RecGS GF]
     ⊢ rec_state_interp (rec_init.{1} prog) none -∗ linked A B fns prog code ⪯¿¡ SrcMod A := by
   simp only [rec_state_interp,rec_init]
   iintro ⟨#hf,hh⟩
-  letI : Inhabited (SrcMod A).m_trans.m_state := ⟨(SrcMod A).m_init⟩
-  letI : Inhabited (linked A B fns prog code).m_trans.m_state :=
-    ⟨(linked A B fns prog code).m_init⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := linked A B fns prog code) (ms := SrcMod A)
   simp only [linked,asm_link,asm_link_trans,asm_mod,spec_mod]
   iintro %γ hs ht %e hγ
   imod alloc_spec () with ⟨%g,hσ,hσ'⟩

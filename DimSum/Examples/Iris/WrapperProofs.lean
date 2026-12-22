@@ -36,13 +36,6 @@ abbrev simNames (A B : GSet Int) :=
 
 abbrev linkNames (A : GSet Int) := LinkingMNames (wrapped A) asm_trans.{1}
 
-@[instance_reducible]
-def wrapInhabited (A : GSet Int) : Inhabited (wrapped A).m_state :=
-  ⟨(rec_to_asm A ∅ ∅ ∅ (rec_mod.{1} ∅)).m_init⟩
-
-@[instance_reducible] def recInhabited : Inhabited rec_trans.{1}.m_state := ⟨rec_init ∅⟩
-@[instance_reducible] def asmInhabited : Inhabited asm_trans.{1}.m_state := ⟨asm_init ∅⟩
-attribute [local instance] recInhabited asmInhabited wrapInhabited
 variable {A : GSet Int}
 
 def wrapClaim (A : GSet Int) (fns : GMap Ident Int) : UPred rec_to_asmUR :=

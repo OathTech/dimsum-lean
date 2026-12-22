@@ -49,9 +49,7 @@ theorem full_rec_refines_echo_rw :
     ⊢ rec_state_interp (rec_init.{1} linked_prog) none -∗ rec_mod.{1} linked_prog ⪯¿¡ Source := by
   simp only [rec_state_interp,rec_init]
   iintro ⟨#hf,hi⟩
-  letI : Inhabited (Source).m_trans.m_state := ⟨(Source).m_init⟩
-  letI : Inhabited (rec_mod.{1} linked_prog).m_trans.m_state := ⟨(rec_mod linked_prog).m_init⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := rec_mod.{1} linked_prog) (ms := Source)
   simp only [spec_mod,rec_mod,rec_init]
   iintro %γ hs ht %e hγ
   imod alloc_spec () with ⟨%g,hσ,hσ'⟩
@@ -248,8 +246,6 @@ local notation "Rights" => ({ι"putc"} : GSet Ident)
 local notation "LPi" γ:max δ:max => link_left_handler (TPi γ) δ
 local notation "RPi" γ:max δ:max => link_right_handler (TPi γ) δ
 
-local instance : Inhabited rec_trans.{1}.m_state := ⟨rec_init small_linked_prog⟩
-
 abbrev smallLinkedModule : Module.{1,0} rec_event := rec_mod small_linked_prog
 local notation "Target" => rec_link Lefts Rights smallLinkedModule (spec_mod putc_spec_prog ())
 
@@ -258,10 +254,7 @@ theorem echo_linked_putc_refines_echo_rw :
     ⊢ rec_state_interp (rec_init.{1} small_linked_prog) none -∗ Target ⪯¿¡ Source := by
   simp only [rec_state_interp,rec_init]
   iintro ⟨#hf,hi⟩
-  letI : Inhabited (Source).m_trans.m_state := ⟨(Source).m_init⟩
-  letI : Inhabited (Target).m_trans.m_state := ⟨(Target).m_init⟩
-  letI : Inhabited (spec_trans rec_event Unit).m_state := ⟨(putc_spec_prog,())⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := Target) (ms := Source)
   simp only [rec_link,rec_link_trans,smallLinkedModule,spec_mod,rec_mod]
   iintro %γ hs ht %e hγ
   imod sim_gen_link_alloc_state rec_trans (spec_trans rec_event Unit) with ⟨%δ,hl,hr⟩
@@ -501,10 +494,7 @@ theorem echo_linked_putc_buf_refines_echo_rw_buf :
     ⊢ rec_state_interp (rec_init.{1} small_linked_prog) none -∗ BufTarget ⪯¿¡ BufSource := by
   simp only [rec_state_interp,rec_init]
   iintro ⟨#hf,hi⟩
-  letI : Inhabited (BufSource).m_trans.m_state := ⟨(BufSource).m_init⟩
-  letI : Inhabited (BufTarget).m_trans.m_state := ⟨(BufTarget).m_init⟩
-  letI : Inhabited (spec_trans rec_event (List Int)).m_state := ⟨(putc_buf_spec_prog,[])⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := BufTarget) (ms := BufSource)
   simp only [rec_link,rec_link_trans,smallLinkedModule,spec_mod,rec_mod]
   iintro %γ hs ht %e hγ
   imod sim_gen_link_alloc_state rec_trans (spec_trans rec_event (List Int)) with ⟨%δ,hl,hr⟩
@@ -783,9 +773,7 @@ theorem full_rec_refines_echo_rw_buf :
     ⊢ rec_state_interp (rec_init.{1} linked_prog) none -∗ rec_mod.{1} linked_prog ⪯¿¡ BufSource := by
   simp only [rec_state_interp,rec_init]
   iintro ⟨#hf,hi⟩
-  letI : Inhabited (BufSource).m_trans.m_state := ⟨(BufSource).m_init⟩
-  letI : Inhabited (rec_mod.{1} linked_prog).m_trans.m_state := ⟨(rec_mod linked_prog).m_init⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := rec_mod.{1} linked_prog) (ms := BufSource)
   simp only [spec_mod,rec_mod,rec_init]
   iintro %γ hs ht %e hγ
   imod alloc_spec (([],[]) : Bufs) with ⟨%g,hσ,hσ'⟩

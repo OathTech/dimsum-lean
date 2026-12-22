@@ -60,9 +60,7 @@ theorem full_rec_refines_echo_rw (s : S) (hh : rc.pseudorec_heap_name = rec_heap
     rw [hown]
   simp only [rec_state_interp,rec_init]
   iintro hins htok ⟨#hf,hi⟩
-  letI : Inhabited (EchoSrc s).m_trans.m_state := ⟨(↓ᵢ(pseudo_itree (echo_rw_pseudo_fn heapI true)),default)⟩
-  letI : Inhabited (rec_mod.{1} linked_prog).m_trans.m_state := ⟨(rec_mod linked_prog).m_init⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := rec_mod.{1} linked_prog) (ms := EchoSrc s)
   simp only [itree_mod,echo_rw_pseudo_fn,rec_mod,rec_init]
   iintro %γ hs ht %e hγ
   ihave hstart := sim_tgt_rec_init (TPi γ) [] ∅ initial_label_state linked_prog $$ ht hf
@@ -311,8 +309,6 @@ local notation "Rights" => ({ι"putc"} : GSet Ident)
 local notation "LPi" γ:max δ:max => link_left_handler (TPi γ) δ
 local notation "RPi" γ:max δ:max => link_right_handler (TPi γ) δ
 
-local instance : Inhabited rec_trans.{1}.m_state := ⟨rec_init Small⟩
-
 public abbrev smallLinkedModule : Module.{1,0} rec_event := rec_mod Small
 local notation "Source" => spec_mod echo_rw_spec_prog ()
 local notation "Target" s:max =>
@@ -334,10 +330,7 @@ theorem echo_linked_putc_refines_echo_rw_speclang (s₀ : S)
     rw [hown]
   simp only [rec_state_interp,rec_init]
   iintro hins htok ⟨#hf,hi⟩
-  letI : Inhabited (Source).m_trans.m_state := ⟨(Source).m_init⟩
-  letI : Inhabited (Target s₀).m_trans.m_state := ⟨(Target s₀).m_init⟩
-  letI : Inhabited (itree_trans rec_event S).m_state := ⟨(↓ᵢ(pseudo_itree (putc_pseudo_fn heapI)),default)⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := Target s₀) (ms := Source)
   simp only [rec_link,rec_link_trans,smallLinkedModule,spec_mod,rec_mod,itree_mod]
   iintro %γ hs ht %e hγ
   imod sim_gen_link_alloc_state rec_trans (itree_trans rec_event S) with ⟨%δ,hl,hr⟩
@@ -624,10 +617,7 @@ theorem echo_linked_putc_buf_refines_echo_rw_buf_speclang {bufI : InState (List 
     rw [hown]
   simp only [rec_state_interp,rec_init]
   iintro hins htok hbuf ⟨#hf,hi⟩
-  letI : Inhabited (BufSource).m_trans.m_state := ⟨(BufSource).m_init⟩
-  letI : Inhabited (BufTarget bufI s₀).m_trans.m_state := ⟨(BufTarget bufI s₀).m_init⟩
-  letI : Inhabited (itree_trans rec_event S).m_state := ⟨(↓ᵢ(pseudo_itree (putc_buf_pseudo_fn heapI bufI)),default)⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := BufTarget bufI s₀) (ms := BufSource)
   simp only [rec_link,rec_link_trans,smallLinkedModule,spec_mod,rec_mod,itree_mod]
   iintro %γ hs ht %e hγ
   imod sim_gen_link_alloc_state rec_trans (itree_trans rec_event S) with ⟨%δ,hl,hr⟩

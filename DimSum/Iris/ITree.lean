@@ -21,6 +21,13 @@ open scoped Hotpot
 local stepindex Nat
 universe b e u v r w
 
+namespace Hotpot
+
+scoped instance itree_trans_inhabited (EV : Type e) (S : Type b) [Inhabited S] :
+    Inhabited (itree_trans EV S).m_state := inferInstanceAs (Inhabited (ITreeState EV S))
+
+end Hotpot
+
 @[rocq_alias dimsum.core.iris.itree.itreeGS]
 class ITreeGS (GF : BundledGFunctors.{u,u,u}) (EV : Type e) (S : Type b) (E : Type b → Type v) where
   itreegs_interp : E ~>₁ itree (moduleE EV S)

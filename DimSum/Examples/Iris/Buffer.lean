@@ -32,7 +32,6 @@ attribute [local instance] default_rec_label_params
 local prefix:max "ι" => Ident.ofString
 
 open EchoProofs WrapperProofs
-attribute [local instance] recInhabited asmInhabited wrapInhabited
 local notation "PC" => Ident.ofString "PC"
 local notation "SP" => Ident.ofString "SP"
 local notation "RZero" => Ident.ofString "R0"
@@ -1240,10 +1239,7 @@ theorem buffer_example_refines_spec [AsmPreGS GF] (rGS : RecGS GF)
   have haddr : main_hash_f2i !! ι"main" = some main_base_addr := get?_insert_eq rfl
   simp only [rec_state_interp,rec_init]
   iintro ⟨#hf,hh⟩
-  letI : Inhabited (SrcMod dom_rec).m_trans.m_state := ⟨(SrcMod dom_rec).m_init⟩
-  letI : Inhabited (TargetMod dom_rec).m_trans.m_state :=
-    ⟨(TargetMod dom_rec).m_init⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := TargetMod dom_rec) (ms := SrcMod dom_rec)
   simp only [linked,asm_link,asm_link_trans,asm_mod,spec_mod]
   iintro %γ hs ht %e hγ
   imod alloc_spec () with ⟨%g,hσ,hσ'⟩

@@ -1257,10 +1257,9 @@ private theorem echo_io :
   icases bigSepM_lookup hks $$ hms with ⟨%his,hts⟩
   let t : PseudoRecGS GF (inState_id (S := HeapState)) := ⟨TargetMap inState_id,⟨gt⟩,γh,hit⟩
   let s : PseudoRecGS GF (inState_id (S := HeapState)) := ⟨SourceMap inState_id,⟨gs⟩,γh,his⟩
-  letI : Inhabited (TargetMod).m_trans.m_state := ⟨(TargetMod).m_init⟩
-  letI : Inhabited (SourceMod).m_trans.m_state := ⟨(SourceMod).m_init⟩
   imodintro
-  iapply sim_io_intro
+  letI : Inhabited HeapState := ⟨∅⟩ -- stdpp's empty_inhabited for heap_empty
+  iapply sim_io_intro (mt := TargetMod) (ms := SourceMod)
   have he : ins_get inState_id (∅ : HeapState) = ∅ := rfl
   simp only [itree_mod,echo_fn,he]
   iintro %γ hs ht %e hγ

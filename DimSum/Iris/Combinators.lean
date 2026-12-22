@@ -23,6 +23,34 @@ open Iris Iris.BI Iris.OFE Iris.ProofMode IrisAdapter
 local stepindex Nat
 universe q u b s t v e e₁ e₂
 
+namespace Hotpot
+
+/- Class search indexes `Inhabited` by the state projection. Expose the ordinary product
+instances here, while keeping the transition constructors visible to `TStepI` and `TStepS`. -/
+scoped instance seq_map_trans_inhabited {EV₁ : Type e₁} {EV₂ : Type e₂}
+    (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂))
+    [Inhabited m.m_state] [Inhabited f.m_state] :
+    Inhabited (seq_map_trans m f).m_state := by
+  dsimp only [seq_map_trans,state_transform_trans]
+  infer_instance
+
+scoped instance prepost_filter_trans_inhabited {EV₁ : Type e₁} {EV₂ : Type e₂}
+    {S : Type t} {M : Type u} [UCMRA M] [Shrink.{u,b} M]
+    (i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M)
+    (o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M) [Inhabited S] :
+    Inhabited (prepost_filter_trans.{q,u,b,e₁,e₂,s,t} i o).m_state := by
+  dsimp only [prepost_filter_trans]
+  infer_instance
+
+scoped instance link_trans_inhabited {EV : Type e} {S : Type u} (R : LinkRel EV S)
+    (ml : ModTrans.{s,e} (io_event EV)) (mr : ModTrans.{t,e} (io_event EV))
+    [Inhabited S] [Inhabited ml.m_state] [Inhabited mr.m_state] :
+    Inhabited (link_trans R ml mr).m_state := by
+  dsimp only [link_trans,state_transform_trans]
+  infer_instance
+
+end Hotpot
+
 /-! ## Event mapping (48–110) -/
 
 section mapping

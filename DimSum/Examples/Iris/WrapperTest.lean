@@ -27,7 +27,6 @@ local stepindex Nat
 attribute [local instance] default_rec_label_params
 local prefix:max "ι" => Ident.ofString
 open EchoProofs WrapperProofs
-attribute [local instance] recInhabited asmInhabited wrapInhabited
 
 @[rocq_alias dimsum.examples.iris.wrapper_test.test_rec]
 def test_rec : FnDef :=
@@ -839,10 +838,7 @@ theorem test_refines_spec [AsmPreGS GF] (rGS : RecGS GF) :
   have hfull := entries_full
   simp only [rec_state_interp,rec_init]
   iintro ⟨#hf,hh⟩
-  letI : Inhabited (SrcMod).m_trans.m_state := ⟨(SrcMod).m_init⟩
-  letI : Inhabited (linked Entry Bodies Entries test_prog CodeMap).m_trans.m_state :=
-    ⟨(linked Entry Bodies Entries test_prog CodeMap).m_init⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := linked Entry Bodies Entries test_prog CodeMap) (ms := SrcMod)
   simp only [linked,asm_link,asm_link_trans,asm_mod,spec_mod]
   iintro %γ hs ht %e hγ
   imod alloc_spec () with ⟨%g,hσ,hσ'⟩

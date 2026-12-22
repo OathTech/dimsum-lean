@@ -147,9 +147,7 @@ def putc_spec : spec rec_event Unit void :=
 @[rocq_alias dimsum.examples.iris.rec_src_linking_example.getc_refines]
 theorem getc_refines [RecPreGS GF] :
     ⊢ rec_mod.{1} getc_prog ⪯¿¡ spec_mod getc_spec () := by
-  letI : Inhabited (spec_mod getc_spec ()).m_trans.m_state := ⟨(getc_spec,())⟩
-  letI : Inhabited (rec_mod.{1} getc_prog).m_trans.m_state := ⟨rec_init getc_prog⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := rec_mod.{1} getc_prog) (ms := spec_mod getc_spec ())
   simp only [spec_mod,rec_mod,rec_init]
   iintro %γ hs ht %e hγ
   imod alloc_spec () with ⟨%g,hσ,-⟩
@@ -304,9 +302,7 @@ theorem getc_refines [RecPreGS GF] :
 @[rocq_alias dimsum.examples.iris.rec_src_linking_example.putc_refines]
 theorem putc_refines [RecPreGS GF] :
     ⊢ rec_mod.{1} putc_prog ⪯¿¡ spec_mod putc_spec () := by
-  letI : Inhabited (spec_mod putc_spec ()).m_trans.m_state := ⟨(putc_spec,())⟩
-  letI : Inhabited (rec_mod.{1} putc_prog).m_trans.m_state := ⟨rec_init putc_prog⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := rec_mod.{1} putc_prog) (ms := spec_mod putc_spec ())
   simp only [spec_mod,rec_mod,rec_init]
   iintro %γ hs ht %e hγ
   imod alloc_spec () with ⟨%g,hσ,-⟩
@@ -507,10 +503,7 @@ private theorem ready_spec [SpecGS Unit] (π : DSHandler (GF := GF) true Src (mt
 
 @[rocq_alias dimsum.examples.iris.rec_src_linking_example.src_linking_test_refinement]
 theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source := by
-  letI : Inhabited (Source).m_trans.m_state := ⟨(Source).m_init⟩
-  letI : Inhabited (Target).m_trans.m_state := ⟨(Target).m_init⟩
-  letI : Inhabited (spec_trans rec_event Unit).m_state := ⟨(getc_spec,())⟩
-  iapply sim_io_intro
+  iapply sim_io_intro (mt := Target) (ms := Source)
   simp only [rec_link,rec_link_trans,spec_mod]
   iintro %γ hs ht %e hγ
   imod sim_gen_link_alloc_state (spec_trans rec_event Unit) (spec_trans rec_event Unit) with ⟨%δ,hl,hr⟩

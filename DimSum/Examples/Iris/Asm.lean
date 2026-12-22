@@ -17,6 +17,14 @@ public import DimSum.Iris.Adapter.Agreement
 
 @[expose] public section
 
+namespace DimSum.Hotpot
+open Examples
+
+noncomputable scoped instance asm_trans_inhabited.{s} : Inhabited (asm_trans.{s}).m_state :=
+  asm_state_inhabited
+
+end DimSum.Hotpot
+
 namespace DimSum.Examples
 
 noncomputable section HotpotAsm

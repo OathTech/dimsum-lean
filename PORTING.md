@@ -1685,6 +1685,25 @@ the correspondence claims for `refines_meta.v`.
   The two module state types share a universe containing the event
   level. The package exposes `IOMod` since `IOCase` and `io_trans`
   occur in public types and exposed definitions.
+* (2) Lines 1693–1707. Rocq solves `Inhabited` on the state
+  projections from the components. For example, `Print test_refines_spec.`
+  in `dimsum.examples.iris.wrapper_test` shows `link_case_inhabited`,
+  `seq_map_case_inhabited`, `pp_case_inhabited`, `uPred_small_inhabited`
+  and the Rec, wrapper, Asm and Spec state instances at the call on
+  line 281. In Lean the instance index misses even
+  `Inhabited rec_trans.m_state` with `rec_state_inhabited` in scope.
+  Plain abbreviations would interfere with step search (see `asm.v`).
+  Opening `DimSum.Hotpot` enables seven scoped projection instances,
+  `rec_trans_inhabited`, `asm_trans_inhabited`, `spec_trans_inhabited`,
+  `itree_trans_inhabited`, `link_trans_inhabited`,
+  `seq_map_trans_inhabited` and `prepost_filter_trans_inhabited`.
+  Each delegates to the original state or product instances.
+  `iapply sim_io_intro` needs the module arguments before synthesis.
+  In `dimsum_examples/iris/pseudo.v` line 770, a local `HeapState`
+  instance applies stdpp's `empty_inhabited` convention to `heap_empty`.
+  The [wrapper client](DimSumTest/Examples/Iris/WrapperTest.lean)
+  checks the resulting projections by reduction, including `MLFUb`,
+  `SMProg` and `TUb`. The actual simulation starts at `m_init`.
 * (2) Lines 1246–1563 and 1734–1735. Handler relatedness is an
   explicit premise to `sim_suspended_ne` and `switch_mod_ne`.
   The modality and wand instances include the input/output modes

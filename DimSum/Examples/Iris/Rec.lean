@@ -15,6 +15,14 @@ public import DimSum.Examples.Iris.RecBasic
 
 @[expose] public section
 
+namespace DimSum.Hotpot
+open Examples
+
+noncomputable scoped instance rec_trans_inhabited.{s} [RecLabelParams] : Inhabited (rec_trans.{s}).m_state :=
+  rec_state_inhabited
+
+end DimSum.Hotpot
+
 namespace DimSum.Examples
 
 noncomputable section HotpotRec
