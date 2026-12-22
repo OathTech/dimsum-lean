@@ -2710,7 +2710,7 @@ instance rec_step_ReturnExt_s (fns : GMap Ident FnDef) (h : HeapState) (ς : lab
     cases he
     exact h'
 
-private theorem call_values (v : RecVal) (vs : List RecVal) :
+theorem call_values (v : RecVal) (vs : List RecVal) :
     sub_redexes_are_values (Call (Val v) (vs.map Val)) := by
   apply sub_redexes_are_values_item
   intro Ki e he

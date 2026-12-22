@@ -55,6 +55,8 @@ translation, recursive calls and the guarded interpreter used by DimSum.
 its weak equivalence and sequencing laws via interaction trees.
 `DimSum.SpecMod` connects it to traces and the two step tactics.
 `DimSum.Iris.Spec` supplies Hotpot rules for its actions and choices.
+The Hotpot Rec rules include function contracts, raw and expression
+steps, initialization and linking in both directions.
 The package has no dependency on the parent project.
 
 ```lean

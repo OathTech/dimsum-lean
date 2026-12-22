@@ -66,9 +66,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/spec.v | Spec | bind_ret_l (503) |
 | dimsum/spec_mod.v | SpecMod | spec_test.test_spec (563) |
 | dimsum/iris/spec.v | Iris.Spec | sim_src_TAssertOpt (328) |
+| dimsum_examples/iris/rec.v | Examples.Iris.Rec | rec_link_right_handler_Return_external and opacity of the two waiting predicates |
 
-53 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `rec_mod_lang` in `dimsum_examples/iris/rec.v` line 9.
+54 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `instrsUR` in `dimsum_examples/iris/asm.v` line 9.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3268,3 +3269,45 @@ and do not count toward the 79 sources.
   27–29 and 272–274 on unit and two integer buffers. `read_write`
   uses both rules in an expression proof. These tests do not establish
   the full Echo refinements.
+## dimsum_examples/iris/rec.v → Examples.Iris.Rec
+
+* 9–114. `rec_mod_lang` composes evaluation contexts in reverse order.
+  The three context rules preserve the distinct contract shapes.
+  `rec_hoare_wand` transports both conditions. The two `TCallRet` rules
+  reassociate Spec binds, switch on the outgoing call and receive a
+  direct return. See `iris/rec_src_linking_example.v` 139 and 214.
+* 116–392. The raw rules derive the call and return cases from
+  `RecvCallS` and `RecvReturnS`. `rec_det_step` factors out the repeated
+  `sim_gen_step_end` and `ts_step_det` proofs. `sim_gen_rec_Call_external`
+  uses the absence of the function in the table, merges the two halves
+  of the waiting state and resumes the suspended expression only on the
+  specified return. Both waiting introductions use the raw rule.
+* 395–691. The target rules invert an arbitrary step. The source ones
+  exhibit a step and handle all successors via `sim_src_rec_head_wp`.
+  Calls retain the distinct arity and label obligations. Allocation
+  specializes only to default labels. Both sides use `heapUR_alloc_list`
+  and bind the body in a `FreeACtx`. The target chooses a successor via
+  `heapUR_free_list`. The source derives the domain equalities for the
+  given successor via `heapUR_free_heap_free_list`. See `iris/buffer.v`
+  235–251. `rec_continue_call` shares the expression elimination, table
+  agreement, return transition and state switch in 375–391, 523–539
+  and 674–690.
+* 694–934. `rec_link_recv_eq` specializes the generic receive switch
+  using the link filter. A call checks the left set first. Return
+  dispatch pops the indicated side from the stack. The last eight
+  rules use the four simple link lemmas and compute `rec_link_filterF`.
+  See `iris/echo/echo_rec_speclang.v` 143–239. The extra Lean clients
+  `write_read`, `let_add` and `overlap` check both polarities and
+  dispatch when both sets contain the name.
+
+### Encoding differences
+
+* (2) 116–198 and 933–934. `rec_wait_event` abbreviates the repeated
+  match on the incoming event. Ordinary proofs use `rec_waiting` and
+  `rec_link_recv_switch` through their rules after `[irreducible]`.
+  They remain available to explicit unfolding. The source repeats the
+  latter name in its opacity declarations.
+* (2) 568–588. The source destructs and reconstructs the block using
+  the map lookup accessor after `heapUR_lookup_block1`. Its conclusion
+  already leaves the original block in the context. Lean passes it to
+  the continuation directly. Both proofs require the same lookup.
