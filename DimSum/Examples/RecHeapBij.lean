@@ -407,7 +407,7 @@ private theorem const_shared_disjoint (s : Blocks) (bij : HeapBij)
       hb_bij bij !! ps = some (HBShared pi) := by
   refine (const_lookup s bij ps pi).trans ⟨And.right,fun h => ⟨?_,h⟩⟩
   have hn : ps ∉ (FiniteMap.dom_set s : PS) :=
-    fun he => hd ps ⟨he,(elem_of_hb_shared_s ..).mpr ⟨pi,h⟩⟩
+    not_elem_of_disjoint _ _ _ ((elem_of_hb_shared_s ..).mpr ⟨pi,h⟩) (LawfulSet.disjoint_symm hd)
   simpa [mem_dom_set] using hn
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_i_hb_update_const_s_big]
@@ -462,15 +462,24 @@ def hb_update_const_i_big (s : Blocks) (bij : HeapBij)
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_i_hb_update_const_i_big]
 theorem hb_shared_i_hb_update_const_i_big (s : Blocks) (bij : HeapBij) hd :
-    hb_shared_i (hb_update_const_i_big s bij hd) = hb_shared_i bij := rfl
+    hb_shared_i (hb_update_const_i_big s bij hd) = hb_shared_i bij := by
+  apply LawfulSet.ext
+  intro p
+  rw [elem_of_hb_shared_i,elem_of_hb_shared_i]
+  rfl
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_s_hb_update_const_i_big]
 theorem hb_shared_s_hb_update_const_i_big (s : Blocks) (bij : HeapBij) hd :
-    hb_shared_s (hb_update_const_i_big s bij hd) = hb_shared_s bij := rfl
+    hb_shared_s (hb_update_const_i_big s bij hd) = hb_shared_s bij := by
+  apply LawfulSet.ext
+  intro p
+  rw [elem_of_hb_shared_s,elem_of_hb_shared_s]
+  rfl
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_provs_i_hb_update_const_i_big]
 theorem hb_provs_i_hb_update_const_i_big (s : Blocks) (bij : HeapBij) hd :
     hb_provs_i (hb_update_const_i_big s bij hd) = FiniteMap.dom_set s ∪ hb_provs_i bij := by
+  rw [hb_provs_i,hb_shared_i_hb_update_const_i_big]
   change (FiniteMap.dom_set (s ∪ₘ hb_priv_i bij) : PS) ∪ hb_shared_i bij = _
   rw [dom_union_L,hb_provs_i]
   apply LawfulSet.ext
@@ -484,7 +493,8 @@ def hb_update_const_i_big_alt (s : Blocks) (bij : HeapBij) : HeapBij := by
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_update_const_i_big_alt_eq]
 theorem hb_update_const_i_big_alt_eq (s : Blocks) (bij : HeapBij) hd :
     hb_update_const_i_big s bij hd = hb_update_const_i_big_alt s bij := by
-  rw [hb_update_const_i_big_alt,dite_eq_left hd]
+  rw [hb_update_const_i_big_alt,heap_bij_eq,dite_eq_left hd]
+  exact ⟨rfl,rfl⟩
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_update_const_i_big_alt_empty]
 theorem hb_update_const_i_big_alt_empty (bij : HeapBij) : hb_update_const_i_big_alt ∅ bij = bij := by
@@ -582,22 +592,37 @@ theorem hb_provs_i_delete_i (p : Prov) (bij : HeapBij) (hn : p ∉ hb_shared_i b
     hb_provs_i (hb_delete_i p bij) = hb_provs_i bij \ {p} := by
   apply LawfulSet.ext
   intro i
-  change i ∈ (FiniteMap.dom_set (delete (hb_priv_i bij) p) : PS) ∪ hb_shared_i bij ↔ _
-  rw [dom_delete_L,hb_provs_i]
-  simp only [mem_union,mem_diff,mem_singleton]
+  rw [elem_of_hb_shared_i] at hn
+  simp only [mem_diff,mem_singleton,elem_of_hb_provs_i,hb_delete_i,get?_delete_some_iff]
   grind
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_delete_i]
 theorem hb_shared_delete_i (p : Prov) (bij : HeapBij) :
-    hb_shared (hb_delete_i p bij) = hb_shared bij := rfl
+    hb_shared (hb_delete_i p bij) = hb_shared bij := by
+  apply equiv_iff_eq.mp
+  intro q
+  apply Option.ext
+  intro h
+  rw [hb_shared_lookup_Some,hb_shared_lookup_Some]
+  rfl
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_s_delete_i]
 theorem hb_shared_s_delete_i (p : Prov) (bij : HeapBij) :
-    hb_shared_s (hb_delete_i p bij) = hb_shared_s bij := rfl
+    hb_shared_s (hb_delete_i p bij) = hb_shared_s bij := by
+  apply LawfulSet.ext
+  intro q
+  rw [elem_of_hb_shared_s,elem_of_hb_shared_s]
+  rfl
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_priv_s_delete_i]
 theorem hb_priv_s_delete_i (p : Prov) (bij : HeapBij) :
-    hb_priv_s (hb_delete_i p bij) = hb_priv_s bij := rfl
+    hb_priv_s (hb_delete_i p bij) = hb_priv_s bij := by
+  apply equiv_iff_eq.mp
+  intro q
+  apply Option.ext
+  intro h
+  rw [hb_priv_s_lookup_Some,hb_priv_s_lookup_Some]
+  rfl
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_delete_i_big]
 def hb_delete_i_big (s : Blocks) (bij : HeapBij) : HeapBij where
@@ -929,7 +954,7 @@ theorem heap_bij_alloc_const_i_big (s : Blocks) (bij : HeapBij) hd
   | hins p h s hp ih =>
     obtain ⟨hm,hd⟩ := dom_insert_disj hd'
     have hs : (FiniteMap.dom_set s : PS) ## hb_shared_i bij :=
-      fun i hi => hd i ⟨hi.1,mem_union.mpr (.inr hi.2)⟩
+      disjoint_mono _ _ _ _ hd (fun _ h => h) (fun _ h => mem_union.mpr (.inr h))
     have hn : p ∉ hb_provs_i (hb_update_const_i_big_alt s bij) := by
       rw [← hb_update_const_i_big_alt_eq s bij hs,hb_provs_i_hb_update_const_i_big,mem_union,
         mem_dom_set,hp]
@@ -1455,10 +1480,14 @@ theorem heap_in_bij_alloc (l₁ l₂ : Loc) (hi hs : HeapState) (n : Int) (bij :
       heap_in_bij (hb_share l₁.1 l₂.1 bij hf hk) (heap_alloc hi l₁ n) (heap_alloc hs l₂ n) := by
   simp only [heap_in_bij,hb_share]
   iintro hh %p₁ %p₂ %o %hp
-  rw [← h_block_lookup,← h_block_lookup]
+  simp only [heap_alloc,heap_alloc_h]
   rcases get?_insert_some_iff.mp hp with ⟨he,he'⟩ | ⟨hne,he⟩
   · have he'' : l₁.1 = p₁ := by cases he'; rfl
-    rw [← he,← he'',h_block_heap_alloc _ _ _ hi',h_block_heap_alloc _ _ _ hs']
+    have absent (h : HeapState) (l : Loc) (hf : heap_is_fresh h l) : h.h_heap !! (l.1,o) = none := by
+      apply Option.eq_none_iff_forall_not_mem.mpr
+      exact fun v hv => hf.1 (lookup_heap_Some_elem_of_h_provs (l.1,o) h v hv)
+    rw [← he,← he'',lookup_union_l _ _ _ (absent hi l₁ hi'),lookup_union_l _ _ _ (absent hs l₂ hs'),
+      lookup_kmap_block,lookup_kmap_block,ite_eq_left rfl,ite_eq_left rfl]
     isplit
     · ipureintro
       exact Iff.rfl
@@ -1471,7 +1500,8 @@ theorem heap_in_bij_alloc (l₁ l₂ : Loc) (hi hs : HeapState) (n : Int) (bij :
   · have hne' : l₁.1 ≠ p₁ := by
       rintro rfl
       exact fresh_shared hf he
-    rw [h_block_heap_alloc_ne _ _ _ _ hne',h_block_heap_alloc_ne _ _ _ _ hne,h_block_lookup,h_block_lookup]
+    rw [lookup_union_r _ _ _ (by rw [lookup_kmap_block,ite_eq_right hne']),
+      lookup_union_r _ _ _ (by rw [lookup_kmap_block,ite_eq_right hne])]
     iapply hh $$ %p₁ %p₂ %o %he
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_in_bij_alloc_r]
@@ -1483,7 +1513,8 @@ theorem heap_in_bij_alloc_r (l₂ : Loc) (hi hs : HeapState) (n : Int) (bij : He
   have hne : l₂.1 ≠ p₂ := by
     rintro rfl
     exact hn _ hp
-  rw [← h_block_lookup (heap_alloc ..),h_block_heap_alloc_ne _ _ _ _ hne,h_block_lookup]
+  simp only [heap_alloc,heap_alloc_h]
+  rw [lookup_union_r _ _ _ (by rw [lookup_kmap_block,ite_eq_right hne])]
   iapply h $$ %p₁ %p₂ %o %hp
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_in_bij_free]
@@ -1643,7 +1674,8 @@ theorem heap_bij_inv_alloc_s (hi hs : HeapState) (ls : Loc) (n : Int) (hf : heap
     fun _ h => hx (mem_dom_set.mpr (Option.isSome_of_eq_some h))
   let b := h_block (heap_alloc hs ls n) ls.1
   have ds' : (FiniteMap.dom_set (hb_bij (hb_update_const_s ls.1 b bij)) : PS) ⊆ (heap_alloc hs ls n).h_provs := by
-    simp only [hb_update_const_s,restrict_shared,dom_insert_L,h_provs_heap_alloc]
+    rw [h_provs_heap_alloc]
+    simp only [hb_update_const_s,restrict_shared,dom_insert_L]
     intro i
     rw [mem_union,mem_union]
     exact Or.imp_right (ds i)
@@ -1746,7 +1778,8 @@ theorem heap_bij_inv_range (hi hs : HeapState) (li ls : Loc) (n : Int) (hr : hea
 theorem heap_bij_inv_free_s (ls : Loc) (hi hs : HeapState) (hs' : Block) (_hls : is_ProvBlock ls.1) :
     ⊢ heap_bij_inv hi hs -∗ heap_bij_const_s ls.1 hs' ==∗ heap_bij_inv hi (heap_free hs ls) := by
   iintro hb hc
-  imod change_const_s hi hs (heap_free hs ls) ls.1 hs' rfl rfl (heap_preserved_free ls hs)
+  imod change_const_s hi hs (heap_free hs ls) ls.1 hs' (h_provs_heap_free _ _) (h_static_provs_heap_free _ _)
+    (heap_preserved_free ls hs)
     (heap_in_bij_free_r ls hi hs) $$ hb hc with ⟨hb,-⟩
   imodintro
   iexact hb
@@ -1809,10 +1842,6 @@ theorem heap_bij_inv_share (hi hs : HeapState) (p : Prov) (h : Block) :
   ihave %hs' := heap_bij_const_s_lookup _ _ _ $$ ha h₂
   imod heap_bij_free_const_i bij p h $$ [$ha $h₁] with ha
   imod heap_bij_free_const_s _ p h $$ [$ha $h₂] with ha
-  have hn : hb_shared bij !! p = none := by
-    rw [hb_shared_lookup_None,hs']
-    intro q he
-    cases he
   have hd : hb_provs_i (hb_delete_s p (hb_delete_i p bij)) = hb_provs_i bij \ {p} := by
     rw [hb_provs_i_delete_s,hb_provs_i_delete_i]
     · rw [elem_of_hb_shared_i]
@@ -1854,7 +1883,8 @@ theorem heap_bij_inv_share (hi hs : HeapState) (p : Prov) (h : Block) :
     exact heap_preserved_mono _ _ _ (heap_preserved_mono _ _ _ ps delete_subset_self) delete_subset_self
   have intro' := inv_intro hi hs (hb_share p p (hb_delete_s p (hb_delete_i p bij)) hf hk) ds' di' ps'
     (heap_preserved_mono _ (delete (hb_priv_i bij) p) _ pi delete_subset_self)
-  rw [hb_shared_share,hb_shared_delete_s,hb_shared_delete_i,delete_of_get? hn,(bigSepM_insert hn).to_eq] at intro'
+  rw [hb_shared_share,hb_shared_delete_s,hb_shared_delete_i,
+    (bigSepM_insert (get?_delete_eq rfl)).to_eq] at intro'
   ihave hb := heap_in_bij_mono_bij bij (hb_delete_s p (hb_delete_i p bij)) _ _
     (fun _ _ he => (get?_delete_some_iff.mp he).2) $$ hb
   ihave hb := heap_in_bij_share h p p hi hs (hb_delete_s p (hb_delete_i p bij)) hf hk
@@ -1862,7 +1892,8 @@ theorem heap_bij_inv_share (hi hs : HeapState) (p : Prov) (h : Block) :
   imodintro
   isplitl [hsh ha hb hti hts]
   · unfold heap_bij_inv at intro'
-    iapply intro' $$ [$hl $hsh] ha hb hti hts
+    iapply intro' $$ [$hl hsh] ha hb hti hts
+    iapply big_sepM_delete_2 _ _ p (fun _ => inferInstance) $$ hsh
   iframe hl
   ipureintro
   exact ⟨hk,rfl⟩
@@ -2009,11 +2040,11 @@ theorem heap_bij_inv_init (bs : Blocks) :
   have ds : (FiniteMap.dom_set (hb_bij (heap_bij_init_bij bs)) : PS) ⊆ (heap_from_blocks bs).h_provs := by
     rw [(initial_bij bs).1,dom_fmap_L,h_provs_heap_from_blocks]
   have di : hb_provs_i (heap_bij_init_bij bs) ⊆ (heap_from_blocks bs).h_provs := by
-    intro p hp
-    rw [elem_of_hb_provs_i,(initial_bij bs).2] at hp
-    rcases hp with h | ⟨q,hq⟩
-    · exact mem_dom_set.mpr (Option.isSome_iff_exists.mpr h)
-    · exact (initial_unshared bs q p hq).elim
+    have hds : (FiniteMap.dom_set bs : PS) ## hb_shared_s (hb_update_const_i_big bs ∅ hd) := by
+      rw [hb_shared_s_hb_update_const_i_big,hb_shared_s_empty]
+      exact LawfulSet.disjoint_empty_right
+    rw [heap_bij_init_bij,hb_provs_i_hb_update_const_s_big _ _ hds,hb_provs_i_hb_update_const_i_big,
+      hb_provs_i_empty,LawfulSet.union_empty_right,h_provs_heap_from_blocks]
   have ps : heap_preserved (hb_priv_s (heap_bij_init_bij bs)) (heap_from_blocks bs) := by
     apply heap_preserved_mono _ _ _ (preserved_from_blocks bs)
     intro p h he

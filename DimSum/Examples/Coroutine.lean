@@ -604,7 +604,9 @@ private theorem start_swaps (old rs : Regs) (m : Mem) (t : spec asm_event Regs v
       ⪯{asm_trans,spec_trans asm_event Regs,n,true} (t,yield_saved_pc rs) := by
   tstep_i
   rintro p rfl
-  rw [hpc,yield_asm,deep_to_asm_instrs_lookup_nat 0 _ _ _ (by omega)]
+  have hfirst : yield_asm !! yield_addr = some (deep_to_asm_instr (Amov R17 coro_state_addr)) := by
+    rw [yield_asm,yield_code,List.cons_append,List.cons_append,deep_to_asm_instrs_cons,get?_insert_eq rfl]
+  rw [hpc,hfirst]
   change (⟨ARunning (deep_to_asm_instr (Amov R17 coro_state_addr)),rs,m,yield_asm⟩ : AsmState.{1})
     ⪯{asm_trans,spec_trans asm_event Regs,n,true} _
   rw [deep_to_asm_instr]

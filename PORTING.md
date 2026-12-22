@@ -4017,7 +4017,9 @@ and do not count toward the 79 sources.
   save R30 in the PC slot and branch to the restored PC.
   `yield_asm_refines_spec` retains both `tsim_remember` loops.
   The outer loop relates a waiting assembly state to `yield_spec`
-  up to weak equivalence. The inner `swap_inv` in `run_swaps`
+  up to weak equivalence. `start_swaps` uses `deep_to_asm_instrs_cons`
+  at the first instruction and indexed lookup at the next. The inner
+  `swap_inv` in `run_swaps`
   relates the instruction offset to both partially updated maps.
   `swap_next` uses `save_slot` and `restore_slot`, then resumes
   the inner loop. `swap_finish` uses `restore_pc`, `save_pc` and
@@ -4262,13 +4264,17 @@ for the same example.
   `heap_bij_inv_free_list` transfers the range and block-kind
   conditions without the allocation history required by the
   corresponding proof in `rec_heap_bij2.v`. Sharing frees both
-  private fragments before allocating the pair.
+  private fragments before allocating the pair. `big_sepM_delete_2`
+  drops the old key from the separating conjunction as the new
+  shared fragment is inserted.
 * 1398–1480. `rec_heap_bij_init` gives both sets of constant
   fragments. `heap_bij_inv_share_inits` inducts over functions
   after matching the zipped list of zero blocks to static
   locations. `heap_bij_init` starts with empty authorities.
-  `heap_bij_inv_init` allocates both sets in a basic update
-  and discharges the empty shared relation.
+  `heap_bij_inv_init` allocates both sets in a basic update. It uses
+  `hb_shared_s_hb_update_const_i_big` and `hb_shared_s_empty` for
+  disjointness, then the two bulk provenance laws to show that all
+  implementation blocks are present. The shared relation is empty.
 * 1482–1701. The event wrapper, iteration, call and return
   obligations, `rec_heap_bij_proof` and `rec_heap_bij_combine`
   follow the same source derivation as the second wrapper,
