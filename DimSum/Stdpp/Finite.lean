@@ -126,4 +126,42 @@ theorem lookup_alter_is_Some {K : Type _} {M : Type _ → Type _} [LawfulPartial
     rw [lookup_alter_eq,Option.isSome_map]
   rw [lookup_alter_ne _ _ he]
 
+section MapFold
+
+variable {K A B : Type _} {M : Type _ → Type _} [LawfulFiniteMap M K]
+
+@[rocq_alias stdpp.fin_maps.map_fold]
+def map_fold (f : K → A → B → B) (b : B) (m : M A) : B :=
+  (LawfulFiniteMap.toList m).foldr (fun x => f x.1 x.2) b
+
+@[rocq_alias stdpp.fin_maps.map_fold_empty]
+theorem map_fold_empty (f : K → A → B → B) (b : B) : map_fold f b (∅ : M A) = b := by
+  rw [map_fold,LawfulFiniteMap.toList_empty,List.foldr_nil]
+
+@[rocq_alias stdpp.fin_maps.map_fold_weak_ind]
+theorem map_fold_weak_ind (P : B → M A → Prop) (f : K → A → B → B) (b : B)
+    (he : P b ∅) (hi : ∀ i x m r, m !! i = none → P r m → P (f i x r) (<[i := x]>m))
+    (m : M A) : P (map_fold f b m) m := by
+  exact map_list_ind (M := M) (A := A) (fun m xs => P (xs.foldr (fun (x : K × A) => f x.1 x.2) b) m) he
+    (fun i x m _ hn ih => hi i x m _ hn ih) m
+
+@[rocq_alias stdpp.fin_maps.map_fold_insert_L]
+theorem map_fold_insert_L (f : K → A → B → B) (b : B) (i : K) (x : A) (m : M A)
+    (hc : ∀ j₁ j₂ z₁ z₂ y, j₁ ≠ j₂ → <[i := x]>m !! j₁ = some z₁ → <[i := x]>m !! j₂ = some z₂ →
+      f j₁ z₁ (f j₂ z₂ y) = f j₂ z₂ (f j₁ z₁ y))
+    (hn : m !! i = none) : map_fold f b (<[i := x]>m) = f i x (map_fold f b m) := by
+  unfold map_fold
+  rw [(LawfulFiniteMap.toList_insert (v := x) hn).foldr_eq' (f := fun a => f a.1 a.2) _ b]
+  · rfl
+  rintro ⟨j₂,z₂⟩ h₂ ⟨j₁,z₁⟩ h₁ y
+  have e₁ := toList_get.mp h₁
+  have e₂ := toList_get.mp h₂
+  by_cases he : j₁ = j₂
+  · subst j₂
+    cases Option.some.inj (e₁.symm.trans e₂)
+    rfl
+  exact hc _ _ _ _ _ he e₁ e₂
+
+end MapFold
+
 end DimSum

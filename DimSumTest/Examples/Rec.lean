@@ -82,4 +82,41 @@ example (b : GMap Prov (GMap Int RecVal)) :
 #print axioms DimSum.Examples.h_blocks_heap_from_blocks
 #print axioms DimSum.Examples.heap_from_blocks_h_blocks
 
+example (h : HeapState) (bs : GSet block_id) (xs : List Int) :
+    xs.length = (heap_fresh_list xs bs h).length := by
+  obtain ⟨_,ha⟩ := heap_alloc_list_fresh xs bs h
+  exact heap_alloc_list_length _ _ _ _ ha
+
+example (f : Ident) (s : Ident × Int) :
+    fds_init_heap (<[f := [s]]>∅) !! ProvStatic f 0 = some (zero_block s.2) := by
+  rw [fds_init_heap_insert _ _ _ (get?_empty _),fds_init_heap_empty,map_union_empty,
+    fd_init_heap_lookup_Some]
+  exact ⟨0,s,rfl,rfl,rfl⟩
+
+example (l : Loc) (ι : label) (z : Int) :
+    eval_binop OffsetOp (ValLoc l ι) (ValNum z) = some (ValLoc (l +ₗ z) ι) := rfl
+
+example (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) (v : RecVal) :
+    event_set_vals_heap (ERReturn v h ς) [] h = ERReturn (ValNum 0) h ς ∧
+    vals_of_event (event_set_vals_heap (ERCall f [] h ς) vs h) = vs := ⟨rfl,rfl⟩
+
+example (K : List ExprEctx) (h : HeapState) (ς : label_state) (fns : GMap Ident FnDef)
+    (v : RecVal) (P : RecState.{1} → Prop) (ev : Option rec_event)
+    (hp : prim_step (Rec (expr_fill K (ReturnExt false (Val v))) h ς fns) ev P) :
+    ev = (¡ERReturn v h ς) ∧ P (Rec (expr_fill K (Waiting false)) h ς fns) := by
+  obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+  cases hs
+  exact ⟨rfl,_,_,_,_,rfl,rfl⟩
+
+#print axioms DimSum.map_fold_insert_L
+#print axioms DimSum.Examples.heap_alloc_list_fresh
+#print axioms DimSum.Examples.heap_range_dom_h_block
+#print axioms DimSum.Examples.heap_preserved_alloc
+#print axioms DimSum.Examples.fds_init_heap_lookup_Some
+#print axioms DimSum.Examples.fds_init_heap_union
+#print axioms DimSum.Examples.fds_init_heap_disj
+#print axioms DimSum.Examples.step_by_val
+#print axioms DimSum.Examples.prim_step_inv_head
+#print axioms DimSum.Examples.rec_vis_no_all
+
 end DimSumTest.Rec

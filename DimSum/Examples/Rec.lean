@@ -1654,6 +1654,688 @@ theorem h_blocks_heap_merge_block (p : Prov) (b : GMap Int RecVal) (h : HeapStat
     rw [h_provs_heap_merge,mem_union,singleton_prov,eq_comm (a := q)]
   exact fun q => h_block_heap_merge_block p q b h hp
 
+/-! ## Allocation lists and heap ranges (1261–1402) -/
+
+@[rocq_alias dimsum.examples.rec.heap_fresh_list]
+def heap_fresh_list : List Int → GSet block_id → HeapState → List Loc
+  | [], _, _ => []
+  | x::xs, bs, h =>
+    let l := heap_fresh bs h
+    l :: heap_fresh_list xs bs (heap_alloc h l x)
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_list]
+def heap_alloc_list : List Int → List Loc → HeapState → HeapState → Prop
+  | [], ls, h, h' => ls = [] ∧ h' = h
+  | x::xs, ls, h, h' => ∃ l ls', ls = l::ls' ∧ heap_is_fresh h l ∧
+      heap_alloc_list xs ls' (heap_alloc h l x) h'
+
+@[rocq_alias dimsum.examples.rec.heap_free_list]
+def heap_free_list : List (Loc × Int) → HeapState → HeapState → Prop
+  | [], h, h' => h' = h
+  | x::xs, h, h' => is_ProvBlock x.1.1 ∧ heap_range h x.1 x.2 ∧
+      heap_free_list xs (heap_free h x.1) h'
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_list_length]
+theorem heap_alloc_list_length (xs : List Int) (ls : List Loc) (h h' : HeapState)
+    (ha : heap_alloc_list xs ls h h') : xs.length = ls.length := by
+  induction xs generalizing ls h with
+  | nil => rw [heap_alloc_list] at ha; rw [ha.1]; rfl
+  | cons x xs ih =>
+    obtain ⟨l,ls',rfl,_,ht⟩ := ha
+    exact congrArg Nat.succ (ih ls' _ ht)
+
+private theorem allocated_loc (vs : List Int) (ls : List Loc) (h₁ h₂ : HeapState) (i : Nat) (l : Loc)
+    (ha : heap_alloc_list vs ls h₁ h₂) (hl : ls[i]? = some l) : is_ProvBlock l.1 ∧ l.2 = 0 := by
+  induction vs generalizing i ls h₁ with
+  | nil => rw [heap_alloc_list] at ha; simp [ha.1] at hl
+  | cons x xs ih =>
+    obtain ⟨a,ls',rfl,⟨_,ho,hb⟩,ht⟩ := ha
+    cases i with
+    | zero => cases Option.some.inj hl; exact ⟨hb,ho⟩
+    | succ i => exact ih ls' _ i ht hl
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_list_is_block]
+theorem heap_alloc_list_is_block (vs : List Int) (ls : List Loc) (h₁ h₂ : HeapState) (i : Nat) (l : Loc)
+    (ha : heap_alloc_list vs ls h₁ h₂) (hl : ls[i]? = some l) : is_ProvBlock l.1 :=
+  (allocated_loc vs ls h₁ h₂ i l ha hl).1
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_list_offset_zero]
+theorem heap_alloc_list_offset_zero (vs : List Int) (ls : List Loc) (h₁ h₂ : HeapState) (i : Nat) (l : Loc)
+    (ha : heap_alloc_list vs ls h₁ h₂) (hl : ls[i]? = some l) : l.2 = 0 :=
+  (allocated_loc vs ls h₁ h₂ i l ha hl).2
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_list_fresh]
+theorem heap_alloc_list_fresh (xs : List Int) (bs : GSet block_id) (h : HeapState) :
+    ∃ h', heap_alloc_list xs (heap_fresh_list xs bs h) h h' := by
+  induction xs generalizing h with
+  | nil => exact ⟨h,rfl,rfl⟩
+  | cons x xs ih =>
+    obtain ⟨h',ht⟩ := ih (heap_alloc h (heap_fresh bs h) x)
+    exact ⟨h',_,_,rfl,heap_fresh_is_fresh bs h,ht⟩
+
+@[rocq_alias dimsum.examples.rec.heap_range_alloc]
+theorem heap_range_alloc (h : HeapState) (l : Loc) (z : Int) (hf : heap_is_fresh h l) :
+    heap_range (heap_alloc h l z) l z := by
+  intro l' he
+  dsimp only [heap_alloc]
+  rw [heap_alloc_h_is_Some,hf.2.1,Int.zero_add,he,and_iff_right rfl,or_iff_right]
+  exact fun hi => hf.1 (he ▸ h.heap_wf l' hi)
+
+@[rocq_alias dimsum.examples.rec.heap_range_alloc_other]
+theorem heap_range_alloc_other (h : HeapState) (l : Loc) (z : Int) (l' : Loc) (z' : Int)
+    (hne : l.1 ≠ l'.1) (hr : heap_range h l' z') : heap_range (heap_alloc h l z) l' z' := by
+  intro k hk
+  dsimp only [heap_alloc]
+  rw [heap_alloc_h_is_Some,← hr k hk,or_iff_left]
+  exact fun he => hne (he.1.symm.trans hk)
+
+@[rocq_alias dimsum.examples.rec.heap_range_update]
+theorem heap_range_update (h : HeapState) (l : Loc) (z : Int) (l' : Loc) (v : RecVal) :
+    heap_range h l z ↔ heap_range (heap_update h l' v) l z := by
+  simp only [heap_range,heap_update,lookup_alter_is_Some]
+
+@[rocq_alias dimsum.examples.rec.heap_range_free_other]
+theorem heap_range_free_other (h : HeapState) (l : Loc) (z : Int) (l' : Loc)
+    (hne : l.1 ≠ l'.1) (hr : heap_range h l z) : heap_range (heap_free h l') l z := by
+  intro k hk
+  dsimp only [heap_free]
+  rw [heap_filter_lookup _ (· ≠ l'.1),ite_eq_left (hk.symm ▸ hne),hr k hk]
+
+@[rocq_alias dimsum.examples.rec.heap_range_dom_h_block]
+theorem heap_range_dom_h_block (hs : HeapState) (ls : Loc) (n : Int) (ho : ls.2 = 0) :
+    heap_range hs ls n ↔ (FiniteMap.dom_set (h_block hs ls.1) : GSet Int) =
+      FiniteMap.dom_set (zero_block n) := by
+  constructor
+  · intro hr
+    apply LawfulSet.ext
+    intro i
+    rw [elem_of_dom_zero_block,mem_dom_set,h_block_lookup,hr (ls.1,i) rfl,ho,Int.zero_add]
+  intro he ⟨p,i⟩ hp
+  change p = ls.1 at hp
+  subst p
+  rw [← h_block_lookup,← mem_dom_set (S := GSet Int),he,elem_of_dom_zero_block,ho,Int.zero_add]
+
+@[rocq_alias dimsum.examples.rec.heap_range_dom_h_block1]
+theorem heap_range_dom_h_block1 (hs : HeapState) (ls : Loc) (n : Int) (ho : ls.2 = 0)
+    (hr : heap_range hs ls n) : (FiniteMap.dom_set (h_block hs ls.1) : GSet Int) =
+      FiniteMap.dom_set (zero_block n) :=
+  (heap_range_dom_h_block hs ls n ho).mp hr
+
+/-! ## Preservation (1405–1461) -/
+
+@[rocq_alias dimsum.examples.rec.heap_preserved]
+def heap_preserved (m : GMap Prov (GMap Int RecVal)) (h : HeapState) : Prop :=
+  ∀ (l : Loc) h', m !! l.1 = some h' → h.h_heap !! l = h' !! l.2
+
+@[rocq_alias dimsum.examples.rec.heap_preserved_mono]
+theorem heap_preserved_mono (m₁ m₂ : GMap Prov (GMap Int RecVal)) (h : HeapState)
+    (hp : heap_preserved m₁ h) (hs : m₂ ⊆ m₁) : heap_preserved m₂ h :=
+  fun l b hb => hp l b (hs _ _ hb)
+
+@[rocq_alias dimsum.examples.rec.heap_preserved_union]
+theorem heap_preserved_union (m₁ m₂ : GMap Prov (GMap Int RecVal)) (h : HeapState)
+    (h₁ : heap_preserved m₁ h) (h₂ : heap_preserved m₂ h) : heap_preserved (m₁ ∪ₘ m₂) h := by
+  intro l b hb
+  rcases (lookup_union_Some_raw _ _ _ _).mp hb with h | ⟨_,h⟩
+  · exact h₁ l b h
+  exact h₂ l b h
+
+@[rocq_alias dimsum.examples.rec.heap_preserved_lookup_r]
+theorem heap_preserved_lookup_r (m : GMap Prov (GMap Int RecVal)) (h : HeapState) (h' : GMap Int RecVal)
+    (l : Loc) (v : Option RecVal) (hl : h.h_heap !! l = v)
+    (hp : heap_preserved m h) (hb : m !! l.1 = some h') : h' !! l.2 = v :=
+  (hp l h' hb).symm.trans hl
+
+@[rocq_alias dimsum.examples.rec.heap_preserved_update]
+theorem heap_preserved_update (l : Loc) (v : RecVal) (h : HeapState) (m : GMap Prov (GMap Int RecVal))
+    (hp : heap_preserved m h) (hn : m !! l.1 = none) : heap_preserved m (heap_update h l v) := by
+  intro k b hb
+  have he : l ≠ k := by rintro rfl; rw [hn] at hb; contradiction
+  dsimp only [heap_update]
+  rw [lookup_alter_ne _ _ he,hp k b hb]
+
+@[rocq_alias dimsum.examples.rec.heap_preserved_alloc]
+theorem heap_preserved_alloc (l : Loc) (n : Int) (h : HeapState) (m : GMap Prov (GMap Int RecVal))
+    (hp : heap_preserved m h) (hn : m !! l.1 = none) : heap_preserved m (heap_alloc h l n) := by
+  intro k b hb
+  have he : l.1 ≠ k.1 := by intro e; rw [← e,hn] at hb; contradiction
+  dsimp only [heap_alloc]
+  unfold heap_alloc_h
+  rw [lookup_union_r _ _ _ (by rw [lookup_kmap_block,ite_eq_right he]),hp k b hb]
+
+@[rocq_alias dimsum.examples.rec.heap_preserved_free]
+theorem heap_preserved_free (l : Loc) (h : HeapState) (m : GMap Prov (GMap Int RecVal))
+    (hp : heap_preserved m h) (hn : m !! l.1 = none) : heap_preserved m (heap_free h l) := by
+  intro k b hb
+  have he : k.1 ≠ l.1 := by intro e; rw [e,hn] at hb; contradiction
+  dsimp only [heap_free]
+  rw [heap_filter_lookup _ (· ≠ l.1),ite_eq_left he,hp k b hb]
+
+@[rocq_alias dimsum.examples.rec.heap_preserved_insert_const]
+theorem heap_preserved_insert_const (p : Prov) (m : GMap Prov (GMap Int RecVal)) (h : HeapState)
+    (hp : heap_preserved (delete m p) h) : heap_preserved (<[p := h_block h p]>m) h := by
+  intro l b hb
+  by_cases he : p = l.1
+  · rw [get?_insert_eq he] at hb
+    rw [← Option.some.inj hb,he,h_block_lookup2]
+  rw [get?_insert_ne he] at hb
+  apply hp
+  rw [get?_delete_ne he,hb]
+
+/-! ## Initial heap (1463–1587) -/
+
+@[rocq_alias dimsum.examples.rec.fd_init_heap]
+def fd_init_heap (f : Ident) (statics : List (Ident × Int)) : GMap Prov (GMap Int RecVal) :=
+  ofList (List.zipWith (fun p sv => (p,zero_block sv.2)) (static_provs f statics) statics)
+
+@[rocq_alias dimsum.examples.rec.fd_init_heap_lookup_Some]
+theorem fd_init_heap_lookup_Some (f : Ident) (statics : List (Ident × Int)) (p : Prov) (h : GMap Int RecVal) :
+    fd_init_heap f statics !! p = some h ↔
+      ∃ (i : Nat) (s : Ident × Int), statics[i]? = some s ∧ (static_provs f statics)[i]? = some p ∧ h = zero_block s.2 := by
+  rw [fd_init_heap,list_to_map_lookup_Some_NoDup]
+  · apply exists_congr
+    intro i
+    rw [List.getElem?_zipWith]
+    cases (static_provs f statics)[i]? <;> cases statics[i]? <;> simp [eq_comm]
+  rw [List.map_zipWith]
+  have hk := List.map_fst_zip (l₁ := static_provs f statics) (l₂ := statics)
+    (Nat.le_of_eq (static_provs_length _ f statics))
+  rw [List.zip,List.map_zipWith] at hk
+  rw [hk]
+  exact NoDup_static_provs _ _
+
+@[rocq_alias dimsum.examples.rec.fds_init_heap]
+def fds_init_heap (fns : GMap Ident (List (Ident × Int))) : GMap Prov (GMap Int RecVal) :=
+  map_fold (fun f fn h => fd_init_heap f fn ∪ₘ h) ∅ fns
+
+@[rocq_alias dimsum.examples.rec.fds_init_heap_empty]
+theorem fds_init_heap_empty : fds_init_heap ∅ = ∅ := map_fold_empty _ _
+
+private theorem fd_static_disjoint (f₁ f₂ : Ident) (s₁ s₂ : List (Ident × Int))
+    (hne : f₁ ≠ f₂) : fd_init_heap f₁ s₁ ##ₘ fd_init_heap f₂ s₂ := by
+  intro p h
+  obtain ⟨b₁,h₁⟩ := Option.isSome_iff_exists.mp h.1
+  obtain ⟨b₂,h₂⟩ := Option.isSome_iff_exists.mp h.2
+  obtain ⟨i,_,_,hp,_⟩ := (fd_init_heap_lookup_Some _ _ _ _).mp h₁
+  obtain ⟨j,_,_,hq,_⟩ := (fd_init_heap_lookup_Some _ _ _ _).mp h₂
+  rw [static_provs_lookup_Some] at hp hq
+  exact hne (Prov.ProvStatic.inj (hp.1.symm.trans hq.1)).1
+
+@[rocq_alias dimsum.examples.rec.fds_init_heap_insert]
+theorem fds_init_heap_insert (f : Ident) (fn : List (Ident × Int)) (fns : GMap Ident (List (Ident × Int)))
+    (hn : fns !! f = none) :
+    fds_init_heap (<[f := fn]>fns) = fd_init_heap f fn ∪ₘ fds_init_heap fns := by
+  unfold fds_init_heap
+  apply map_fold_insert_L _ _ _ _ _ _ hn
+  intro f₁ f₂ s₁ s₂ y hne _ _
+  rw [map_union_assoc,map_union_assoc,map_union_comm _ _ (fd_static_disjoint f₁ f₂ s₁ s₂ hne)]
+
+@[rocq_alias dimsum.examples.rec.fd_init_heap_map_disjoint]
+theorem fd_init_heap_map_disjoint (f₁ f₂ : Ident) (s₁ s₂ : List (Ident × Int))
+    (hne : f₁ ≠ f₂) : fd_init_heap f₁ s₁ ##ₘ fd_init_heap f₂ s₂ :=
+  fd_static_disjoint f₁ f₂ s₁ s₂ hne
+
+@[rocq_alias dimsum.examples.rec.fds_init_heap_map_disjoint]
+theorem fds_init_heap_map_disjoint (f : Ident) (s : List (Ident × Int)) (fns : GMap Ident (List (Ident × Int))) :
+    fns !! f = none → fd_init_heap f s ##ₘ fds_init_heap fns := by
+  apply map_fold_weak_ind (fun x m => m !! f = none → fd_init_heap f s ##ₘ x)
+    (fun g gs h => fd_init_heap g gs ∪ₘ h) ∅ _ _ fns
+  · exact fun _ => LawfulPartialMap.disjoint_empty_right _
+  intro g gs m x _ ih hn p h
+  obtain ⟨he,hne⟩ := get?_insert_none_iff.mp hn
+  rcases (lookup_union_is_Some _ _ _).mp h.2 with hg | hx
+  · exact fd_init_heap_map_disjoint _ _ _ _ (Ne.symm hne) p ⟨h.1,hg⟩
+  exact ih he p ⟨h.1,hx⟩
+
+@[rocq_alias dimsum.examples.rec.fds_init_heap_lookup_Some]
+theorem fds_init_heap_lookup_Some (fns : GMap Ident (List (Ident × Int))) (p : Prov) (h : GMap Int RecVal) :
+    fds_init_heap fns !! p = some h ↔
+      ∃ f statics, fns !! f = some statics ∧ fd_init_heap f statics !! p = some h := by
+  apply map_fold_weak_ind (fun x m => x !! p = some h ↔
+    ∃ f statics, m !! f = some statics ∧ fd_init_heap f statics !! p = some h)
+    (fun g gs y => fd_init_heap g gs ∪ₘ y) ∅ _ _ fns
+  · simp only [get?_empty,reduceCtorEq,false_and,exists_false]
+  intro g gs m x hn ih
+  rw [lookup_union_Some_raw,ih]
+  constructor
+  · rintro (hh | ⟨_,f,ss,hf,hb⟩)
+    · exact ⟨g,gs,get?_insert_eq rfl,hh⟩
+    have hne : g ≠ f := by rintro rfl; rw [hn] at hf; contradiction
+    exact ⟨f,ss,(get?_insert_ne hne).trans hf,hb⟩
+  rintro ⟨f,ss,hf,hb⟩
+  rcases get?_insert_some_iff.mp hf with ⟨rfl,rfl⟩ | ⟨hne,hf⟩
+  · exact .inl hb
+  refine .inr ⟨?_,f,ss,hf,hb⟩
+  cases he : fd_init_heap g gs !! p with
+  | none => rfl
+  | some b => exact False.elim (fd_init_heap_map_disjoint _ _ _ _ hne p
+      ⟨Option.isSome_of_eq_some he,Option.isSome_of_eq_some hb⟩)
+
+private theorem static_lookup (f : Ident) (ss : List (Ident × Int)) (p : Prov) (b : GMap Int RecVal) :
+    fd_init_heap f ss !! p = some b ↔
+      ∃ (i : Nat) (z : Int), (ss.map Prod.snd)[i]? = some z ∧ p = ProvStatic f i ∧ b = zero_block z := by
+  simp only [fd_init_heap_lookup_Some,static_provs_lookup_Some,List.getElem?_map,Option.map_eq_some_iff]
+  constructor
+  · rintro ⟨i,s,hs,⟨rfl,_⟩,rfl⟩
+    exact ⟨i,s.2,⟨s,hs,rfl⟩,rfl,rfl⟩
+  rintro ⟨i,_,⟨s,hs,rfl⟩,rfl,rfl⟩
+  exact ⟨i,s,hs,⟨rfl,List.getElem?_eq_some_iff.mp hs |>.choose⟩,rfl⟩
+
+@[rocq_alias dimsum.examples.rec.fd_init_heap_snoc]
+theorem fd_init_heap_snoc (f : Ident) (statics : List (Ident × Int)) (s : Ident × Int) :
+    fd_init_heap f (statics ++ [s]) =
+      <[ProvStatic f statics.length := zero_block s.2]>(fd_init_heap f statics) := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro p
+  apply Option.ext
+  intro b
+  rw [get?_insert_some_iff,static_lookup,static_lookup,List.map_append,List.map_singleton]
+  constructor
+  · rintro ⟨i,z,hi,rfl,rfl⟩
+    by_cases hl : i < statics.length
+    · rw [List.getElem?_append_left (by simpa)] at hi
+      exact .inr ⟨fun he => (by have := (Prov.ProvStatic.inj he).2; omega),i,z,hi,rfl,rfl⟩
+    rw [List.getElem?_append_right (by simpa using Nat.le_of_not_lt hl),List.length_map] at hi
+    have hi' := (List.getElem?_eq_some_iff.mp hi).choose
+    simp only [List.length_singleton] at hi'
+    have he : i = statics.length := by omega
+    simp [he] at hi
+    subst z
+    exact .inl ⟨by rw [he],rfl⟩
+  rintro (⟨rfl,rfl⟩ | ⟨_,i,z,hi,rfl,rfl⟩)
+  · exact ⟨_,_,by rw [List.getElem?_append_right (by simp),List.length_map,Nat.sub_self]; rfl,rfl,rfl⟩
+  exact ⟨i,z,by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).choose,hi],rfl,rfl⟩
+
+@[rocq_alias dimsum.examples.rec.fd_init_heap_ext]
+theorem fd_init_heap_ext (f : Ident) (s₁ s₂ : List (Ident × Int)) (he : s₁.map Prod.snd = s₂.map Prod.snd) :
+    fd_init_heap f s₁ = fd_init_heap f s₂ := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro p
+  apply Option.ext
+  intro b
+  rw [static_lookup,static_lookup,he]
+
+@[rocq_alias dimsum.examples.rec.fds_init_heap_union]
+theorem fds_init_heap_union (fns₁ fns₂ : GMap Ident (List (Ident × Int))) :
+    fns₁ ##ₘ fns₂ → fds_init_heap (fns₁ ∪ₘ fns₂) = fds_init_heap fns₁ ∪ₘ fds_init_heap fns₂ := by
+  induction fns₁ using LawfulFiniteMap.induction_on with
+  | hemp => intro _; rw [map_empty_union,fds_init_heap_empty,map_empty_union]
+  | hins f s m hn ih =>
+    intro hd
+    obtain ⟨hf,hm⟩ := (disjoint_insert_left_iff hn).mp hd
+    rw [← insert_union_l,fds_init_heap_insert _ _ _ ((lookup_union_None _ _ _).mpr ⟨hn,hf⟩),
+      fds_init_heap_insert _ _ _ hn,ih hm,map_union_assoc]
+
+@[rocq_alias dimsum.examples.rec.fds_init_heap_disj]
+theorem fds_init_heap_disj (fns₁ fns₂ : GMap Ident (List (Ident × Int))) :
+    fns₁ ##ₘ fns₂ → fds_init_heap fns₁ ##ₘ fds_init_heap fns₂ := by
+  induction fns₁ using LawfulFiniteMap.induction_on with
+  | hemp => intro _; rw [fds_init_heap_empty]; exact LawfulPartialMap.disjoint_empty_left _
+  | hins f s m hn ih =>
+    intro hd
+    obtain ⟨hf,hm⟩ := (disjoint_insert_left_iff hn).mp hd
+    rw [fds_init_heap_insert _ _ _ hn]
+    intro p h
+    rcases (lookup_union_is_Some _ _ _).mp h.1 with h₁ | h₁
+    · exact fds_init_heap_map_disjoint f s _ hf p ⟨h₁,h.2⟩
+    exact ih hm p ⟨h₁,h.2⟩
+
+/-! ## State and events (1589–1678) -/
+
+@[rocq_alias dimsum.examples.rec.rec_state]
+structure RecState : Type s where
+  Rec ::
+  st_expr : RecExpr
+  st_heap : HeapState
+  st_label : label_state
+  st_fns : GMap Ident FnDef
+
+attribute [rocq_alias dimsum.examples.rec.Rec] RecState.Rec
+attribute [rocq_alias dimsum.examples.rec.st_expr] RecState.st_expr
+attribute [rocq_alias dimsum.examples.rec.st_heap] RecState.st_heap
+attribute [rocq_alias dimsum.examples.rec.st_label] RecState.st_label
+attribute [rocq_alias dimsum.examples.rec.st_fns] RecState.st_fns
+export RecState (Rec st_expr st_heap st_label st_fns)
+
+@[rocq_alias dimsum.examples.rec.rec_state_inhabited]
+instance rec_state_inhabited : Inhabited RecState.{s} := ⟨Rec default ∅ initial_label_state ∅⟩
+
+@[rocq_alias dimsum.examples.rec.rec_init]
+def rec_init (fns : GMap Ident FnDef) : RecState.{s} :=
+  Rec (Waiting false) ∅ initial_label_state fns
+
+@[rocq_alias dimsum.examples.rec.rec_ev]
+inductive RecEvent where
+  | ERCall (fn : Ident) (args : List RecVal) (h : HeapState) (ς : label_state)
+  | ERReturn (ret : RecVal) (h : HeapState) (ς : label_state)
+
+attribute [rocq_alias dimsum.examples.rec.ERCall] RecEvent.ERCall
+attribute [rocq_alias dimsum.examples.rec.ERReturn] RecEvent.ERReturn
+export RecEvent (ERCall ERReturn)
+
+@[rocq_alias dimsum.examples.rec.rec_ev_inhabited]
+instance rec_ev_inhabited : Inhabited RecEvent := ⟨ERReturn default ∅ initial_label_state⟩
+
+@[rocq_alias dimsum.examples.rec.rec_event]
+abbrev rec_event := io_event RecEvent
+
+@[rocq_alias dimsum.examples.rec.vals_of_event]
+def vals_of_event : RecEvent → List RecVal
+  | ERCall _ vs _ _ => vs
+  | ERReturn v _ _ => [v]
+
+@[rocq_alias dimsum.examples.rec.heap_of_event]
+def heap_of_event : RecEvent → HeapState
+  | ERCall _ _ h _ | ERReturn _ h _ => h
+
+@[rocq_alias dimsum.examples.rec.label_state_of_event]
+def label_state_of_event : RecEvent → label_state
+  | ERCall _ _ _ ς | ERReturn _ _ ς => ς
+
+@[rocq_alias dimsum.examples.rec.event_set_vals_heap_label_state]
+def event_set_vals_heap_label_state (e : RecEvent) (vs : List RecVal) (h : HeapState) (ς : label_state) :
+    RecEvent :=
+  match e with
+  | ERCall f _ _ _ => ERCall f vs h ς
+  | ERReturn _ _ _ => ERReturn (vs[0]?.getD default) h ς
+
+@[rocq_alias dimsum.examples.rec.heap_of_event_event_set_vals_heap_label_state]
+theorem heap_of_event_event_set_vals_heap_label_state (e : RecEvent) (vs : List RecVal)
+    (h : HeapState) (ς : label_state) : heap_of_event (event_set_vals_heap_label_state e vs h ς) = h := by
+  cases e <;> rfl
+
+@[rocq_alias dimsum.examples.rec.vals_of_event_event_set_vals_heap_label_state]
+theorem vals_of_event_event_set_vals_heap_label_state (e : RecEvent) (vs : List RecVal)
+    (h : HeapState) (ς : label_state) (hl : vs.length = (vals_of_event e).length) :
+    vals_of_event (event_set_vals_heap_label_state e vs h ς) = vs := by
+  cases e with
+  | ERCall => rfl
+  | ERReturn =>
+    obtain ⟨_,rfl⟩ := List.length_eq_one_iff.mp hl
+    rfl
+
+@[rocq_alias dimsum.examples.rec.label_state_of_event_event_set_vals_heap_label_state]
+theorem label_state_of_event_event_set_vals_heap_label_state (e : RecEvent) (vs : List RecVal)
+    (h : HeapState) (ς : label_state) : label_state_of_event (event_set_vals_heap_label_state e vs h ς) = ς := by
+  cases e <;> rfl
+
+@[rocq_alias dimsum.examples.rec.event_set_vals_heap_label_state_idemp]
+theorem event_set_vals_heap_label_state_idemp (e : RecEvent)
+    (vs₁ : List RecVal) (h₁ : HeapState) (ς₁ : label_state)
+    (vs₂ : List RecVal) (h₂ : HeapState) (ς₂ : label_state) :
+    event_set_vals_heap_label_state (event_set_vals_heap_label_state e vs₁ h₁ ς₁) vs₂ h₂ ς₂ =
+      event_set_vals_heap_label_state e vs₂ h₂ ς₂ := by cases e <;> rfl
+
+@[rocq_alias dimsum.examples.rec.event_set_vals_heap_label_state_split_assume_inj]
+instance event_set_vals_heap_label_state_split_assume_inj (e : RecEvent) :
+    SplitAssumeInj3 Eq Eq Eq Eq (event_set_vals_heap_label_state e) := ⟨trivial⟩
+
+@[rocq_alias dimsum.examples.rec.event_set_vals_heap]
+def event_set_vals_heap (e : RecEvent) (vs : List RecVal) (h : HeapState) : RecEvent :=
+  match e with
+  | ERCall f _ _ ς => ERCall f vs h ς
+  | ERReturn _ _ ς => ERReturn (vs[0]?.getD default) h ς
+
+@[rocq_alias dimsum.examples.rec.heap_of_event_event_set_vals_heap]
+theorem heap_of_event_event_set_vals_heap (e : RecEvent) (vs : List RecVal) (h : HeapState) :
+    heap_of_event (event_set_vals_heap e vs h) = h := by cases e <;> rfl
+
+@[rocq_alias dimsum.examples.rec.vals_of_event_event_set_vals_heap]
+theorem vals_of_event_event_set_vals_heap (e : RecEvent) (vs : List RecVal)
+    (h : HeapState) (hl : vs.length = (vals_of_event e).length) :
+    vals_of_event (event_set_vals_heap e vs h) = vs := by
+  cases e with
+  | ERCall => rfl
+  | ERReturn =>
+    obtain ⟨_,rfl⟩ := List.length_eq_one_iff.mp hl
+    rfl
+
+@[rocq_alias dimsum.examples.rec.label_state_of_event_event_set_vals_heap]
+theorem label_state_of_event_event_set_vals_heap (e : RecEvent) (vs : List RecVal) (h : HeapState) :
+    label_state_of_event (event_set_vals_heap e vs h) = label_state_of_event e := by cases e <;> rfl
+
+@[rocq_alias dimsum.examples.rec.event_set_vals_heap_idemp]
+theorem event_set_vals_heap_idemp (e : RecEvent) (vs₁ : List RecVal) (h₁ : HeapState)
+    (vs₂ : List RecVal) (h₂ : HeapState) :
+    event_set_vals_heap (event_set_vals_heap e vs₁ h₁) vs₂ h₂ = event_set_vals_heap e vs₂ h₂ := by
+  cases e <;> rfl
+
+@[rocq_alias dimsum.examples.rec.event_set_vals_heap_split_assume_inj]
+instance event_set_vals_heap_split_assume_inj (e : RecEvent) :
+    SplitAssumeInj2 Eq Eq Eq (event_set_vals_heap e) := ⟨trivial⟩
+
+/-! ## Operational semantics (1680–1837) -/
+
+@[rocq_alias dimsum.examples.rec.eval_binop]
+def eval_binop (op : RecBinOp) (v₁ v₂ : RecVal) : Option RecVal := do
+  match op with
+  | AddOp => return ValNum ((← val_to_Z v₁) + (← val_to_Z v₂))
+  | OffsetOp =>
+    let l ← val_to_loc v₁
+    let ι ← val_to_label v₁
+    return ValLoc (l +ₗ (← val_to_Z v₂)) ι
+  | EqOp =>
+    match v₁ with
+    | ValNum z₁ => return ValBool (decide (z₁ = (← val_to_Z v₂)))
+    | ValBool b₁ => return ValBool (decide (b₁ = (← val_to_bool v₂)))
+    | _ => none
+  | LeOp => return ValBool (decide ((← val_to_Z v₁) ≤ (← val_to_Z v₂)))
+  | LtOp => return ValBool (decide ((← val_to_Z v₁) < (← val_to_Z v₂)))
+
+@[rocq_alias dimsum.examples.rec.subst_static]
+def subst_static (f : Ident) (static_vars : List (Ident × Int)) (labels : List label) : RecExpr → RecExpr :=
+  subst_l (static_vars.map Prod.fst) (List.zipWith ValLoc (static_locs f static_vars) labels)
+
+@[rocq_alias dimsum.examples.rec.head_step]
+inductive head_step : RecState.{s} → Option rec_event → (RecState.{s} → Prop) → Prop where
+  | BinOpS {v₁ op v₂ h ς fns} :
+    head_step (Rec (BinOp (Val v₁) op (Val v₂)) h ς fns) none
+      (fun σ => ∃ v, eval_binop op v₁ v₂ = some v ∧ σ = Rec (Val v) h ς fns)
+  | LoadS {v₁ h ς fns} :
+    head_step (Rec (Load (Val v₁)) h ς fns) none
+      (fun σ => ∃ l v, val_to_loc v₁ = some l ∧ h.h_heap !! l = some v ∧ σ = Rec (Val v) h ς fns)
+  | StoreS {v₁ v h ς fns} :
+    head_step (Rec (Store (Val v₁) (Val v)) h ς fns) none
+      (fun σ => ∃ l, val_to_loc v₁ = some l ∧ heap_alive h l ∧ σ = Rec (Val v) (heap_update h l v) ς fns)
+  | IfS {v fns e₁ e₂ h ς} :
+    head_step (Rec (If (Val v) e₁ e₂) h ς fns) none
+      (fun σ => ∃ b, val_to_bool v = some b ∧ σ = Rec (if b then e₁ else e₂) h ς fns)
+  | LetS {x v e fns h ς} :
+    head_step (Rec (LetE x (Val v) e) h ς fns) none (· = Rec (subst x v e) h ς fns)
+  | VarES {fns h ς v} :
+    head_step (Rec (Var v) h ς fns) none (fun _ => False)
+  | AllocAS {h h' ς ς' fns ls ιs} {xs : List (Ident × Int)} {e} :
+    heap_alloc_list (xs.map Prod.snd) ls h h' →
+    label_state_alloc_list (xs.map Prod.snd) ls ιs ς ς' →
+    head_step (Rec (AllocA xs e) h ς fns) none (fun σ =>
+      (∀ x ∈ xs.map Prod.snd, 0 < x) ∧
+      σ = Rec (FreeA (ls.zip (xs.map Prod.snd)) (subst_l (xs.map Prod.fst) (List.zipWith ValLoc ls ιs) e))
+        h' ς' fns)
+  | FreeAS {h ς fns ls v} :
+    head_step (Rec (FreeA ls (Val v)) h ς fns) none (fun σ =>
+      ∃ h' ς', heap_free_list ls h h' ∧ label_state_free_list ls ς ς' ∧ σ = Rec (Val v) h' ς' fns)
+  | CallUbS {v fns} {vs : List RecVal} {h ς} :
+    val_to_fn v = none →
+    head_step (Rec (Call (Val v) (vs.map Val)) h ς fns) none (fun _ => False)
+  | CallInternalS {f fn} {fns : GMap Ident FnDef} {vs : List RecVal} {h ς ς'} :
+    fns !! f = some fn → label_state_call f ς ς' →
+    head_step (Rec (Call (Val (ValFn f)) (vs.map Val)) h ς fns) none (fun σ =>
+      vs.length = fn.fd_args.length ∧
+      σ = Rec (AllocA fn.fd_vars (subst_static f fn.fd_static_vars
+        (static_labels f (fn.fd_static_vars.map Prod.snd) ς') (subst_l fn.fd_args vs fn.fd_body))) h ς' fns)
+  | CallExternalS {f} {fns : GMap Ident FnDef} {vs : List RecVal} {h ς} :
+    fns !! f = none →
+    head_step (Rec (Call (Val (ValFn f)) (vs.map Val)) h ς fns) (¡ERCall f vs h ς)
+      (· = Rec (Waiting true) h ς fns)
+  | ReturnS {fns v b h ς} :
+    head_step (Rec (ReturnExt b (Val v)) h ς fns) (¡ERReturn v h ς) (· = Rec (Waiting b) h ς fns)
+  | RecvCallS {fns : GMap Ident FnDef} {f fn vs b h h' ς ς'} :
+    fns !! f = some fn →
+    head_step (Rec (Waiting b) h ς fns) (¿ERCall f vs h' ς')
+      (· = Rec (ReturnExt b (Call (Val (ValFn f)) (vs.map Val))) h' ς' fns)
+  | RecvReturnS {fns v h h' ς ς'} :
+    head_step (Rec (Waiting true) h ς fns) (¿ERReturn v h' ς') (· = Rec (Val v) h' ς' fns)
+
+attribute [rocq_alias dimsum.examples.rec.BinOpS] head_step.BinOpS
+attribute [rocq_alias dimsum.examples.rec.LoadS] head_step.LoadS
+attribute [rocq_alias dimsum.examples.rec.StoreS] head_step.StoreS
+attribute [rocq_alias dimsum.examples.rec.IfS] head_step.IfS
+attribute [rocq_alias dimsum.examples.rec.LetS] head_step.LetS
+attribute [rocq_alias dimsum.examples.rec.VarES] head_step.VarES
+attribute [rocq_alias dimsum.examples.rec.AllocAS] head_step.AllocAS
+attribute [rocq_alias dimsum.examples.rec.FreeAS] head_step.FreeAS
+attribute [rocq_alias dimsum.examples.rec.CallUbS] head_step.CallUbS
+attribute [rocq_alias dimsum.examples.rec.CallInternalS] head_step.CallInternalS
+attribute [rocq_alias dimsum.examples.rec.CallExternalS] head_step.CallExternalS
+attribute [rocq_alias dimsum.examples.rec.ReturnS] head_step.ReturnS
+attribute [rocq_alias dimsum.examples.rec.RecvCallS] head_step.RecvCallS
+attribute [rocq_alias dimsum.examples.rec.RecvReturnS] head_step.RecvReturnS
+export head_step (BinOpS LoadS StoreS IfS LetS VarES AllocAS FreeAS CallUbS CallInternalS CallExternalS ReturnS RecvCallS RecvReturnS)
+
+@[rocq_alias dimsum.examples.rec.sub_redexes_are_values]
+def sub_redexes_are_values (e : RecExpr) : Prop :=
+  ∀ K e', e = expr_fill K e' → to_val e' = none → K = []
+
+@[rocq_alias dimsum.examples.rec.sub_redexes_are_values_item]
+theorem sub_redexes_are_values_item (e : RecExpr)
+    (hi : ∀ Ki e', e = expr_fill_item Ki e' → (to_val e').isSome) : sub_redexes_are_values e := by
+  intro K e' he hn
+  cases K using FromMathlib.List.reverseRec with
+  | nil => rfl
+  | append_singleton K Ki =>
+    rw [expr_fill_app] at he
+    have hv := fill_val K e' (hi Ki _ he)
+    rw [hn] at hv
+    contradiction
+
+macro "solve_sub_redexes_are_values" : tactic =>
+  `(tactic| (apply sub_redexes_are_values_item
+             intro Ki e' he
+             cases Ki <;> simp [expr_fill_item] at he <;> grind [to_val]))
+
+@[rocq_alias dimsum.examples.rec.expr_fill_inj]
+instance expr_fill_inj (K : List ExprEctx) : Inj Eq Eq (expr_fill K) where
+  inj x y h := by
+    induction K generalizing x y with
+    | nil => exact h
+    | cons Ki K ih => exact (expr_fill_item_inj Ki).inj x y (ih _ _ h)
+
+@[rocq_alias dimsum.examples.rec.val_head_stuck]
+theorem val_head_stuck (e₁ : RecExpr) (h : HeapState) (ς : label_state) (σ₁ : GMap Ident FnDef)
+    (κ : Option rec_event) (P : RecState.{s} → Prop) (hs : head_step (Rec e₁ h ς σ₁) κ P) :
+    to_val e₁ = none := by cases hs <;> rfl
+
+@[rocq_alias dimsum.examples.rec.head_ctx_step_val]
+theorem head_ctx_step_val (Ki : ExprEctx) (e : RecExpr) (h : HeapState) (ς : label_state)
+    (σ₁ : GMap Ident FnDef) (κ : Option rec_event) (P : RecState.{s} → Prop)
+    (hs : head_step (Rec (expr_fill_item Ki e) h ς σ₁) κ P) : (to_val e).isSome := by
+  cases Ki <;> dsimp only [expr_fill_item] at hs
+  case CallCtx v vl el =>
+    generalize he : vl.map Val ++ e :: el = es at hs
+    cases hs <;> exact list_expr_val_inv _ _ _ _ he.symm
+  all_goals cases hs <;> rfl
+
+@[rocq_alias dimsum.examples.rec.head_fill_step_val]
+theorem head_fill_step_val (K : List ExprEctx) (e : RecExpr) (h : HeapState) (ς : label_state)
+    (σ₁ : GMap Ident FnDef) (κ : Option rec_event) (P : RecState.{s} → Prop) (hn : to_val e = none)
+    (hs : head_step (Rec (expr_fill K e) h ς σ₁) κ P) : K = [] := by
+  cases K using FromMathlib.List.reverseRec with
+  | nil => rfl
+  | append_singleton K Ki =>
+    rw [expr_fill_app] at hs
+    have hv := fill_val K e (head_ctx_step_val Ki _ _ _ _ _ _ hs)
+    rw [hn] at hv
+    contradiction
+
+@[rocq_alias dimsum.examples.rec.step_by_val]
+theorem step_by_val (K K' : List ExprEctx) (e₁' redex : RecExpr) (h : HeapState) (ς : label_state)
+    (σ₁ : GMap Ident FnDef) (κ : Option rec_event) (P : RecState.{s} → Prop)
+    (he : expr_fill K e₁' = expr_fill K' redex) (hn : to_val e₁' = none)
+    (hs : head_step (Rec redex h ς σ₁) κ P) : ∃ K'', K' = K'' ++ K := by
+  have fill_not_val (L : List ExprEctx) (x : RecExpr) (hx : to_val x = none) :
+      to_val (expr_fill L x) = none := by
+    apply Classical.byContradiction
+    intro ne
+    have hv := fill_val L x (Option.isSome_iff_ne_none.mpr ne)
+    rw [hx] at hv
+    contradiction
+  induction K using FromMathlib.List.reverseRec generalizing K' with
+  | nil => exact ⟨K',(List.append_nil K').symm⟩
+  | append_singleton K Ki ih =>
+    cases K' using FromMathlib.List.reverseRec with
+    | nil =>
+      change _ = redex at he
+      subst redex
+      have hk := head_fill_step_val _ _ _ _ _ _ _ hn hs
+      simp at hk
+    | append_singleton K' Ki' =>
+      rw [expr_fill_app,expr_fill_app] at he
+      have hi := expr_fill_item_no_val_inj Ki Ki' _ _ (fill_not_val K e₁' hn)
+        (fill_not_val K' redex (val_head_stuck _ _ _ _ _ _ hs)) he
+      subst Ki'
+      obtain ⟨L,rfl⟩ := ih K' ((expr_fill_item_inj Ki).inj _ _ he)
+      exact ⟨L,List.append_assoc _ _ _⟩
+
+@[rocq_alias dimsum.examples.rec.prim_step]
+inductive prim_step : RecState.{s} → Option rec_event → (RecState.{s} → Prop) → Prop where
+  | Ectx_step {K e e' fns κ} {P : RecState.{s} → Prop} {h ς} :
+    e = expr_fill K e' →
+    head_step (Rec e' h ς fns) κ P →
+    prim_step (Rec e h ς fns) κ (fun σ =>
+      ∃ e₂ h₂ ς₂ fns₂, P (Rec e₂ h₂ ς₂ fns₂) ∧ σ = Rec (expr_fill K e₂) h₂ ς₂ fns₂)
+
+attribute [rocq_alias dimsum.examples.rec.Ectx_step] prim_step.Ectx_step
+export prim_step (Ectx_step)
+
+@[rocq_alias dimsum.examples.rec.prim_step_inv]
+theorem prim_step_inv (K : List ExprEctx) (e : RecExpr) (fns : GMap Ident FnDef) (κ : Option rec_event)
+    (h : HeapState) (ς : label_state) (P : RecState.{s} → Prop)
+    (hp : prim_step (Rec (expr_fill K e) h ς fns) κ P) (hn : to_val e = none) :
+    ∃ K' e', ∃ P' : RecState.{s} → Prop, e = expr_fill K' e' ∧ head_step (Rec e' h ς fns) κ P' ∧
+      P = (fun σ => ∃ e₂ h₂ ς₂ fns₂, P' (Rec e₂ h₂ ς₂ fns₂) ∧ σ = Rec (expr_fill (K' ++ K) e₂) h₂ ς₂ fns₂) := by
+  cases hp with
+  | Ectx_step he hs =>
+    obtain ⟨L,rfl⟩ := step_by_val _ _ _ _ _ _ _ _ _ he hn hs
+    rw [expr_fill_app] at he
+    exact ⟨L,_,_,(expr_fill_inj K).inj _ _ he,hs,rfl⟩
+
+@[rocq_alias dimsum.examples.rec.prim_step_inv_head]
+theorem prim_step_inv_head (K : List ExprEctx) (e : RecExpr) (fns : GMap Ident FnDef) (h : HeapState)
+    (ς : label_state) (κ : Option rec_event) (P : RecState.{s} → Prop)
+    (hp : prim_step (Rec (expr_fill K e) h ς fns) κ P)
+    (hsub : sub_redexes_are_values e) (hn : to_val e = none) :
+    ∃ P' : RecState.{s} → Prop, head_step (Rec e h ς fns) κ P' ∧
+      P = (fun σ => ∃ e₂ h₂ ς₂ fns₂, P' (Rec e₂ h₂ ς₂ fns₂) ∧ σ = Rec (expr_fill K e₂) h₂ ς₂ fns₂) := by
+  obtain ⟨K',e',P',he,hs,rfl⟩ := prim_step_inv _ _ _ _ _ _ _ hp hn
+  obtain rfl := hsub K' e' he (val_head_stuck _ _ _ _ _ _ hs)
+  subst e
+  exact ⟨P',hs,rfl⟩
+
+@[rocq_alias dimsum.examples.rec.rec_trans, instance_reducible]
+def rec_trans : ModTrans.{s,0} rec_event := ⟨prim_step⟩
+
+@[rocq_alias dimsum.examples.rec.rec_mod]
+abbrev rec_mod (fns : GMap Ident FnDef) : Module.{s,0} rec_event := ⟨rec_trans,rec_init fns⟩
+
+@[rocq_alias dimsum.examples.rec.rec_vis_no_all]
+instance rec_vis_no_all : VisNoAng rec_trans.{s} where
+  vis_no_all σ ev P hp := by
+    cases hp with
+    | @Ectx_step K _ _ _ _ _ _ _ he hs =>
+      have unique (e : RecExpr) (h : HeapState) (ς : label_state) (fns : GMap Ident FnDef) :
+          ∃ y : RecState.{s}, ∀ x,
+            (∃ e₂ h₂ ς₂ fns₂, Rec.{s} e₂ h₂ ς₂ fns₂ = Rec e h ς fns ∧
+              x = Rec (expr_fill K e₂) h₂ ς₂ fns₂) ↔ x = y := by
+        refine ⟨Rec (expr_fill K e) h ς fns,?_⟩
+        intro x
+        constructor
+        · rintro ⟨_,_,_,_,he,rfl⟩
+          cases he
+          rfl
+        rintro rfl
+        exact ⟨_,_,_,_,rfl,rfl⟩
+      cases hs <;> exact unique _ _ _ _
+
 end Rec
 
 end DimSum.Examples

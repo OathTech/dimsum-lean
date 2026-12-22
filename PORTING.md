@@ -48,7 +48,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
 
 33 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `heap_fresh_list` in `dimsum_examples/rec.v` line 1261.
+are complete. Next is `static_val` in `dimsum_examples/rec.v` line 1840.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1890,3 +1890,41 @@ the correspondence claims for `refines_meta.v`.
   `irreducible` attribute to mirror opacity at simplification sites.
   The identity and associativity instances use Lean's `Std` classes,
   with associativity stated in the orientation of `Std.Associative`.
+
+### Allocation, events and primitive steps
+
+* Lines 1261–1402. Induction over allocation returns both the block
+  and zero-offset properties used at `iris/rec.v` lines 486 and 501.
+  Heap lookup after allocation, alteration and filtering yields the
+  range laws. `heap_range_dom_h_block1` passes the zero-offset proof
+  into the domain equation at `heapUR.v` line 597.
+* Lines 1405–1587. `heap_preserved` is cellwise agreement at every
+  listed provenance. Static allocation zips function-indexed provenances
+  with zero blocks. The insert proof uses commutation by disjointness
+  for distinct functions. Lookup uses weak fold induction and the
+  union and disjointness results use finite map induction. See
+  `rec_heap_bij2.v` lines 734 and 1298–1300.
+* Lines 1589–1678. The event setters preserve the call name or
+  select the first return value with default zero. The values
+  equation needs the length condition as at `rec_heap_bij2.v`
+  lines 964–978. Both `SplitAssumeInj` instances are markers.
+* Lines 1680–1837. `head_step` keeps all fourteen constructors.
+  In particular allocation selects a heap and label state before
+  checking positivity in the postcondition. `head_ctx_step_val`
+  uses `list_expr_val_inv` on calls. Reverse context induction and
+  `expr_fill_item_no_val_inj` give `step_by_val`. Both primitive
+  inversion lemmas retain the postcondition, as required at
+  `iris/rec.v` lines 140 and 215. `rec_vis_no_all` inverts the
+  primitive and head steps and packages the unique filled successor.
+  The Lean client inverts an external return under arbitrary contexts.
+
+### Encoding differences
+
+* (4) Lines 1479–1536. `Stdpp.Finite.map_fold` (in namespace
+  `DimSum`) follows the std++ right fold. Its weak induction
+  rule carries the actual enumeration tail. `map_fold_insert_L`
+  uses `List.Perm.foldr_eq'` and uniqueness of lookup for equal keys.
+* (2) Lines 1590–1837. `RecState.{s}` has an explicit state level,
+  like `AsmState`. The expression, heap, label data and events are
+  small. The positivity condition uses list membership. The proof
+  tactic for simple subredexes is a scoped Lean macro.
