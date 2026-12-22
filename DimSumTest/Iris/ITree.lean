@@ -35,7 +35,7 @@ theorem choose_visible (π : DSHandler GF true Src (mtrans (Lang Unit)))
   iapply sim_src_angelic (gs := interpret GF) Nat π
   iintro %n
   sim_norm
-  iapply sim_gen_visible (gs := interpret GF) π
+  iapply sim_gen_visible (gs := interpret GF) Src π
   simp only [ts_ord_later]
   iapply h $$ %n
 
@@ -43,7 +43,7 @@ theorem write_unit (π : DSHandler GF true Tgt (mtrans (Lang Unit)))
     (Φ : itree E Unit → IProp GF) :
     ⊢ (▷ₒ Φ (Ret ())) -∗ TGT (modify_state (fun _ : Unit => ())) @ π {{ Φ }} := by
   iintro h
-  iapply sim_gen_modify_state (gs := interpret GF) π
+  iapply sim_gen_modify_state (gs := interpret GF) Tgt π
   iintro %s hs
   imodintro
   isplitl [hs]

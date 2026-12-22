@@ -55,10 +55,10 @@ export ITreeGS (itreegs_interp itreegs_visibleE itreegs_choiceE itreegs_stateE i
   itreegs_set_state_interp itree_state_interp)
 
 variable {GF : BundledGFunctors.{(max (b+1) e)+1,(max (b+1) e)+1,(max (b+1) e)+1}}
-  {EV : Type e} {S : Type b} {E : Type b → Type v} {R : Type r} {U : Type w}
 
 @[instance_reducible, rocq_alias dimsum.core.iris.itree.itree_mod_lang]
-def itree_mod_lang (R : Type r) [gs : ITreeGS GF EV S E] : ModLang EV GF where
+def itree_mod_lang {EV : Type e} {S : Type b} {E : Type b → Type v}
+    (R : Type r) [gs : ITreeGS GF EV S E] : ModLang EV GF where
   mexpr := itree E R
   mectx := R → itree (moduleE EV S) void
   mfill _ := id
@@ -68,7 +68,8 @@ def itree_mod_lang (R : Type r) [gs : ITreeGS GF EV S E] : ModLang EV GF where
   mstate_interp σ := gs.itree_state_interp σ.2
   mfill_comp _ _ _ _ := Iff.rfl
 
-variable [DimsumGS GF] [gs : ITreeGS GF EV S E] {ts : TgtSrc}
+variable [DimsumGS GF] {EV : Type e} {S : Type b} {E : Type b → Type v}
+  [gs : ITreeGS GF EV S E] {ts : TgtSrc} {R : Type r} {U : Type w}
 local bi (IProp GF)
 local notation "Lang" => itree_mod_lang (GF := GF) (EV := EV) (S := S) (E := E)
 local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
@@ -76,6 +77,7 @@ local notation "Post" R:max => itree E R → IProp GF
 local notation "Tree" => itree (moduleE EV S) void
 local notation "Interp" => interp gs.itreegs_interp
 
+variable (ts R) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_expr_itree_proper]
 theorem sim_gen_expr_itree_proper (π : Handle R) {t t' : itree E R} (he : t ≅ t')
     {Φ Ψ : Post R} (hp : Φ = Ψ) : WP t @ π {{ Φ }} ⊣⊢ WP t' @ π {{ Ψ }} := by
@@ -88,10 +90,11 @@ theorem sim_gen_expr_itree_proper (π : Handle R) {t t' : itree E R} (he : t ≅
   simp only [hr]
   exact .rfl
 
+variable (ts R) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_itree_norm]
 theorem sim_gen_itree_norm (π : Handle R) (Φ : Post R) (t t' : itree E R)
-    [ht : ITreeTStepEq true t t'] : WP t' @ π {{ Φ }} ⊢ WP t @ π {{ Φ }} :=
-  (sim_gen_expr_itree_proper π ht.itree_tstep_eq_proof rfl).mpr
+    (ht : ITreeTStepEq true t t') : WP t' @ π {{ Φ }} ⊢ WP t @ π {{ Φ }} :=
+  (sim_gen_expr_itree_proper ts R π ht.itree_tstep_eq_proof rfl).mpr
 
 omit [DimsumGS GF] in
 private theorem bind_rel (σ : ITreeState EV S) (t : itree E R) (K : R → itree E U)
@@ -104,13 +107,17 @@ private theorem bind_rel (σ : ITreeState EV S) (t : itree E R) (K : R → itree
 
 local instance : OFE (itree E R) := OFE.ofDiscrete _
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_itree_bind]
-theorem sim_gen_itree_bind (π : Handle U) (Φ : Post U) (t : itree E R) (K : R → itree E U) :
-    ⊢ sim_gen_expr (Λ := Lang R) π t (fun t' => WP (ITree.bind t' K) @ π {{ Φ }}) -∗
-      WP (ITree.bind t K) @ π {{ Φ }} := by
+theorem sim_gen_itree_bind (π : DSHandler GF true ts (itree_trans EV S))
+    (R : Type r) (U : Type w) (Φ : Post U) (t : itree E R) (K : R → itree E U) :
+    ⊢ sim_gen_expr (Λ := Lang R) π t (fun t' =>
+        sim_gen_expr (Λ := Lang U) π (ITree.bind t' K) Φ) -∗
+      sim_gen_expr (Λ := Lang U) π (ITree.bind t K) Φ := by
   let F (x : itree E R) (p : Post R) :=
-    iprop(∀ q : Post U, (∀ b, p b -∗ WP (ITree.bind b K) @ π {{ q }}) -∗
-      WP (ITree.bind x K) @ π {{ q }})
+    iprop(∀ q : Post U,
+      (∀ b, p b -∗ sim_gen_expr (Λ := Lang U) π (ITree.bind b K) q) -∗
+      sim_gen_expr (Λ := Lang U) π (ITree.bind x K) q)
   have hn : NonExpansive₂ F := by
     constructor
     intro n x y e p p' hp
@@ -124,7 +131,7 @@ theorem sim_gen_itree_bind (π : Handle U) (Φ : Post U) (t : itree E R) (K : R 
     iintro !> %x %p' h
     unfold F
     iintro %q hc
-    iapply (sim_gen_expr_unfold (ITree.bind x K) π q).mpr
+    iapply (sim_gen_expr_unfold (Λ := Lang U) (ITree.bind x K) π q).mpr
     unfold sim_gen_expr_pre
     iintro %σ %L %hf hs
     rw [bind_rel] at hf
@@ -135,7 +142,7 @@ theorem sim_gen_itree_bind (π : Handle U) (Φ : Post U) (t : itree E R) (K : R 
     iintro %κ %z (⟨%b,%hk,%hb,hs,hp⟩|h)
     · iright
       ihave hc := hc $$ %b hp
-      ihave hc := (sim_gen_expr_unfold (ITree.bind b K) π q).mp $$ hc
+      ihave hc := (sim_gen_expr_unfold (Λ := Lang U) (ITree.bind b K) π q).mp $$ hc
       unfold sim_gen_expr_pre
       isplit
       · ipureintro
@@ -177,13 +184,13 @@ def applyITreeRule (norm : Bool) : TacticM Unit := withMainContext do
     let y ← mkFreshExprMVar (← inferType x)
     let cls ← mkAppOptM ``ITreeTStepEq #[l[3]!,l[4]!,mkConst ``Bool.true,x,y]
     let ht ← synthInstance cls
-    mkAppOptM ``sim_gen_itree_norm #[l[0]!,l[1]!,l[2]!,l[3]!,l[4]!,a[3]!,l[5]!,a[4]!,
+    mkAppOptM ``sim_gen_itree_norm #[l[0]!,a[3]!,l[1]!,l[2]!,l[3]!,l[5]!,a[4]!,l[4]!,
       a[5]!,a[7]!,x,← instantiateMVars y,ht]
   else do
     let some t ← whnfUntil x ``ITree.bind | throwError "expected an interaction-tree bind"
     let b := t.getAppArgs
-    mkAppOptM ``sim_gen_itree_bind #[l[0]!,l[1]!,l[2]!,l[3]!,b[1]!,l[4]!,a[3]!,l[5]!,a[4]!,
-      a[5]!,a[7]!,b[3]!,b[4]!]
+    mkAppOptM ``sim_gen_itree_bind #[l[0]!,a[3]!,l[1]!,l[2]!,l[3]!,l[5]!,a[4]!,a[5]!,
+      b[1]!,l[4]!,a[7]!,b[3]!,b[4]!]
   let proof ← Term.exprToSyntax pf
   evalTactic (← `(tactic| iapply ($proof)))
 
@@ -208,6 +215,7 @@ private theorem ts_itree_Tau {t : Small} {s : S} {u : Tree} (ht : t ≈ ↓ᵢ(T
       obtain ⟨hκ,hq⟩ := itree_step_inv_Tau ht hp
       exact ⟨(↓ᵢu,s),hκ,⟨Std.Refl.refl _,rfl⟩,hq⟩)
 
+variable (ts R) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_Tau]
 theorem sim_gen_Tau (π : Handle R) (Φ : Post R) (t : itree E R) :
     ⊢ (▷ₒ? ts WP t @ π {{ Φ }}) -∗ WP (Tau t) @ π {{ Φ }} := by
@@ -240,6 +248,7 @@ private theorem interp_effect {X : Type b} (a : E X) (v : itree (moduleE EV S) X
   rw [eq_itree_eq (interp_trigger_eq _ _),hv,ITree.bind_bind]
   simp only [interp_tau,interp_ret]
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_visible_strong]
 theorem sim_gen_visible_strong (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (e : EV) :
     ⊢ (∀ (σ : St) (K : PUnit.{b+1} → Tree),
@@ -275,6 +284,7 @@ theorem sim_gen_visible_strong (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1})
   simp only [ds_handler_lift]
   iexact h
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_visible]
 theorem sim_gen_visible (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (e : EV) :
     ⊢ (▷ₒ? ts (|~[(some e) @ π]~> Φ (Ret .unit))) -∗
@@ -307,6 +317,7 @@ private theorem ts_itree_get_state {t : Small} {s : S} {k : S → Tree}
       obtain ⟨he,hq⟩ := itree_step_inv_get_state (itree_step_mono _ (_,s) _ _ hp ht rfl)
       exact ⟨(↓ᵢ(k s),s),he,⟨Std.Refl.refl _,rfl⟩,hq⟩)
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_get_state]
 theorem sim_gen_get_state (π : Handle S) (Φ : Post S) :
     ⊢ (∀ s, StateI s ==∗ (StateI s ∗ ▷ₒ? ts Φ (Ret s))) -∗
@@ -353,6 +364,7 @@ private theorem ts_itree_set_state {t : Small} {s s' : S} {k : PUnit.{b+1} → T
       obtain ⟨he,hq⟩ := itree_step_inv_set_state (itree_step_mono _ (_,s) _ _ hp ht rfl)
       exact ⟨(↓ᵢ(k .unit),s'),he,⟨Std.Refl.refl _,rfl⟩,hq⟩)
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_set_state]
 theorem sim_gen_set_state (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (s' : S) :
     ⊢ (∀ s, StateI s ==∗ (StateI s' ∗ ▷ₒ? ts Φ (Ret .unit))) -∗
@@ -386,6 +398,7 @@ theorem sim_gen_set_state (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (s' 
   iapply sim_gen_expr_stop
   iexact h
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_modify_state]
 theorem sim_gen_modify_state (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (f : S → S) :
     ⊢ (∀ s, StateI s ==∗ (StateI (f s) ∗ ▷ₒ? ts Φ (Ret .unit))) -∗
@@ -450,6 +463,7 @@ theorem sim_gen_modify_state (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (
 local notation "Target" R:max => DSHandler GF true Tgt (mtrans (Lang R))
 local notation "Source" R:max => DSHandler GF true Src (mtrans (Lang R))
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_angelic]
 theorem sim_gen_angelic (X : Type b) (π : Handle X) (Φ : Post X) :
     ⊢ (∃/∀{ts} x : X, ▷ₒ? ts Φ (Ret x)) -∗ WP (@angelic E gs.itreegs_choiceE X) @ π {{ Φ }} := by
@@ -520,6 +534,7 @@ theorem sim_src_angelic (X : Type b) (π : Source X) (Φ : Post X) :
   simp only [ts_ex_all,ts_ord_later]
   iexact h
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_demonic]
 theorem sim_gen_demonic (X : Type b) (π : Handle X) (Φ : Post X) :
     ⊢ (∀/∃{ts} x : X, ▷ₒ? ts Φ (Ret x)) -∗ WP (@demonic E gs.itreegs_choiceE X) @ π {{ Φ }} := by
@@ -632,6 +647,7 @@ theorem sim_src_assume (P : Prop) (π : Source PUnit.{b+1}) (Φ : Post PUnit.{b+
   iapply sim_gen_expr_stop
   iapply h $$ %x.down.down
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_assume]
 theorem sim_gen_assume (P : Prop) (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) :
     ⊢ (⌜P⌝ ∗/-∗{ts} ▷ₒ? ts Φ (Ret .unit)) -∗ WP (@assume E gs.itreegs_choiceE P) @ π {{ Φ }} := by
@@ -666,6 +682,7 @@ theorem sim_src_assert (P : Prop) (π : Source PUnit.{b+1}) (Φ : Post PUnit.{b+
   iapply sim_gen_expr_stop
   iexact h
 
+variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_assert]
 theorem sim_gen_assert (P : Prop) (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) :
     ⊢ (⌜P⌝ -∗/∗{ts} ▷ₒ? ts Φ (Ret .unit)) -∗ WP (@assert E gs.itreegs_choiceE P) @ π {{ Φ }} := by

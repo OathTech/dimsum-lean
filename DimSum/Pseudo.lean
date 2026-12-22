@@ -103,14 +103,14 @@ theorem sim_gen_sel_check (sel : X → A → Prop) (π : Handle A) (e : X) (Φ :
   iintro h
   unfold sel_check
   sim_bind
-  iapply sim_gen_angelic (gs := gs) A π
+  iapply sim_gen_angelic (gs := gs) ts A π
   unfold sel_checkI
   iapply ts_ex_all_wand $$ h
   iintro %x hx
   imodintro
   sim_norm
   sim_bind
-  iapply sim_gen_assume (gs := gs) _ π
+  iapply sim_gen_assume (gs := gs) ts _ π
   iapply ts_star_wand_wand $$ hx
   iintro h
   imodintro
@@ -127,7 +127,7 @@ theorem sim_gen_sel_select (sel : X → A → Prop) (π : Handle (Option A)) (e 
   iintro h
   unfold sel_select
   sim_bind
-  iapply sim_gen_angelic (gs := gs) (ULift.{b} Bool) π
+  iapply sim_gen_angelic (gs := gs) ts (ULift.{b} Bool) π
   iapply ts_ex_all_lift_bool
   iapply ts_or_and_wand $$ h
   isplit
@@ -147,7 +147,7 @@ theorem sim_gen_sel_select (sel : X → A → Prop) (π : Handle (Option A)) (e 
     sim_norm
     simp only [Bool.false_eq_true,↓reduceIte]
     sim_bind
-    iapply sim_gen_assume (gs := gs) _ π
+    iapply sim_gen_assume (gs := gs) ts _ π
     iapply ts_star_wand_wand $$ hs
     iintro h
     imodintro
@@ -553,7 +553,7 @@ theorem sim_gen_getInS (π : Handle T) (Φ : Post T) (t : T) [hs : Interp] :
   iintro ht h
   unfold getInS
   sim_bind
-  iapply sim_gen_get_state (gs := gs) π
+  iapply sim_gen_get_state (gs := gs) ts π
   iintro %s hs'
   rw [hs.has_ins_state_interp]
   ihave %he := ins_interp_get I n INV s t $$ hs' ht
@@ -572,7 +572,7 @@ theorem sim_gen_getInS' (π : Handle T) (Φ : Post T) [hs : Interp] :
   iintro h
   unfold getInS
   sim_bind
-  iapply sim_gen_get_state (gs := gs) π
+  iapply sim_gen_get_state (gs := gs) ts π
   iintro %s hs'
   rw [hs.has_ins_state_interp]
   imodintro
@@ -588,7 +588,7 @@ theorem sim_gen_setInS (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (t t' :
       WP (@setInS S T E gs.itreegs_stateE I t') @ π {{ Φ }} := by
   iintro ht h
   unfold setInS
-  iapply sim_gen_modify_state (gs := gs) π
+  iapply sim_gen_modify_state (gs := gs) ts π
   iintro %s hs'
   rw [hs.has_ins_state_interp]
   imod ins_interp_set I n INV t' s t $$ hs' ht with ⟨hs',ht⟩
@@ -721,14 +721,14 @@ theorem sim_gen_pseudo_call (π : Handle EV) (e : EV × Bool) (Φ : Post EV) :
   iintro h
   letI := IG
   iapply sim_gen_pseudo_call' F π
-  iapply sim_gen_Tau (gs := IG) π
+  iapply sim_gen_Tau (gs := IG) ts _ π
   imodintro
   sim_bind
   iapply sim_gen_expr_wand $$ h
   iintro %v ⟨%r,%he,hr⟩
   subst v
   sim_norm
-  iapply sim_gen_Tau (gs := IG) π
+  iapply sim_gen_Tau (gs := IG) ts _ π
   imodintro
   iapply sim_gen_expr_stop
   iexact hr
@@ -782,18 +782,18 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
   sim_bind
   conv => rhs; arg -2; unfold pseudo_wait_body
   sim_bind
-  iapply sim_gen_demonic (gs := IG) EV π
+  iapply sim_gen_demonic (gs := IG) ts EV π
   iapply ts_all_ex_wand $$ h
   iintro %e he
   imod he with he
   sim_norm
   sim_bind
-  iapply sim_gen_visible (gs := IG) π
+  iapply sim_gen_visible (gs := IG) ts π
   imodintro
   imod he with he
   sim_norm
   sim_bind
-  iapply sim_gen_angelic (gs := IG) (ULift.{b} Bool) π
+  iapply sim_gen_angelic (gs := IG) ts (ULift.{b} Bool) π
   iapply ts_ex_all_lift_bool
   iapply ts_or_and_wand $$ he
   isplit
@@ -814,7 +814,7 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
     sim_norm
     simp only [Bool.false_eq_true,↓reduceIte]
     sim_bind
-    iapply sim_gen_assume (gs := IG) accept π
+    iapply sim_gen_assume (gs := IG) ts accept π
     iapply ts_star_wand_wand $$ h
     iintro h
     imodintro
@@ -830,14 +830,14 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
     subst v
     sim_norm
     sim_bind
-    iapply sim_gen_visible (gs := IG) π
+    iapply sim_gen_visible (gs := IG) ts π
     imodintro
     imod hr with hr
     sim_norm
     iapply sim_gen_expr_stop
     sim_norm
     simp only [ITree.onLeft]
-    iapply sim_gen_Tau (gs := IG) π
+    iapply sim_gen_Tau (gs := IG) ts _ π
     imodintro
     unfold pseudo_waiting pseudo_wait
     iexact hr
@@ -858,7 +858,7 @@ theorem sim_gen_pcall_ext (sel : EV → A → Prop) (π : Handle A) (accept : Bo
   sim_norm
   dsimp only
   sim_bind
-  iapply sim_gen_visible (gs := IG) π
+  iapply sim_gen_visible (gs := IG) ts π
   imodintro
   imod h with h
   sim_norm

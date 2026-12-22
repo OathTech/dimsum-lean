@@ -1481,7 +1481,7 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   iintro %t ⟨%r,%h',%he,⟨ht,hi⟩,hw⟩
   subst t
   sim_norm
-  iapply sim_gen_Tau (gs := IG) π
+  iapply sim_gen_Tau (gs := IG) Src _ π
   simp only [ts_ord_later]
   iapply sim_gen_expr_None
   imod hw $$ hi hv with hw

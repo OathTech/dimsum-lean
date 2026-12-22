@@ -3611,8 +3611,10 @@ and do not count toward the 79 sources.
   equation `max (b+1) e = 1` cannot recover `e`. Concrete programs
   still use normal subevent inference. Annotating `mtrans` by
   `itree_mod_lang` recovers the expression language for `WP`.
-  `sim_gen_itree_bind` specifies the input language separately because
-  the input and output have different return types.
+  In `sim_gen_itree_bind` the handler precedes both return types,
+  so its type uses `itree_trans EV S` directly. The two judgments
+  specify `itree_mod_lang R` and `itree_mod_lang U` explicitly.
+  Both are instances of `sim_gen_expr`, the expansion of `WP`.
 
 ## dimsum/pseudo.v → Pseudo
 

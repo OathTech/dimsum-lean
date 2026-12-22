@@ -343,7 +343,7 @@ theorem sim_gen_rec_call_ext (π : Handle RecVal) (f : Ident) (R : HeapState →
   rcases x with ⟨v,h'⟩
   sim_norm
   sim_bind
-  iapply sim_gen_assume (gs := IG) (R h h') π
+  iapply sim_gen_assume (gs := IG) ts (R h h') π
   iapply ts_star_wand_wand $$ hr
   iintro hw
   imodintro
@@ -396,7 +396,7 @@ theorem sim_gen_rec_call_int (π : Handle RecVal) (f : Ident) (vs : List RecVal)
   iapply sel_checkI_true (v,h') ts erreturn_sel (ERReturn v h' ()) _ (erreturn_sel_inj _) rfl
   sim_norm
   sim_bind
-  iapply sim_gen_assume (gs := IG) (R h h') π
+  iapply sim_gen_assume (gs := IG) ts (R h h') π
   iapply ts_star_wand_wand $$ hr
   iintro hw
   imodintro
@@ -1172,7 +1172,7 @@ theorem sim_echo_itree_spec (π : DSHandler GF true Src (mtrans (Lang void))) (�
   iapply sim_src_demonic (gs := IT) RecEvent π _ e
   sim_norm
   sim_bind
-  iapply sim_gen_visible (gs := IT) π
+  iapply sim_gen_visible (gs := IT) Src π
   simp only [ts_ord_later]
   imod hw with hw
   sim_norm
@@ -1193,7 +1193,7 @@ theorem sim_echo_itree_spec (π : DSHandler GF true Src (mtrans (Lang void))) (�
     subst f vs
     iapply sim_gen_expr_None
     imod hw $$ %h %rfl with hw
-    iapply sim_gen_visible (gs := IT) π
+    iapply sim_gen_visible (gs := IT) Src π
     simp only [ts_ord_later]
     imod hw with ⟨%e,hw⟩
     sim_norm
@@ -1201,7 +1201,7 @@ theorem sim_echo_itree_spec (π : DSHandler GF true Src (mtrans (Lang void))) (�
     iapply sim_src_demonic (gs := IT) RecEvent π _ e
     sim_norm
     sim_bind
-    iapply sim_gen_visible (gs := IT) π
+    iapply sim_gen_visible (gs := IT) Src π
     simp only [ts_ord_later]
     imod hw with hw
     sim_norm
@@ -1222,7 +1222,7 @@ theorem sim_echo_itree_spec (π : DSHandler GF true Src (mtrans (Lang void))) (�
       sim_bind
       iapply sim_gen_expr_None
       imod hw $$ %v %rfl with hw
-      iapply sim_gen_visible (gs := IT) π
+      iapply sim_gen_visible (gs := IT) Src π
       simp only [ts_ord_later]
       imod hw with ⟨%e,hw⟩
       sim_norm
@@ -1230,7 +1230,7 @@ theorem sim_echo_itree_spec (π : DSHandler GF true Src (mtrans (Lang void))) (�
       iapply sim_src_demonic (gs := IT) RecEvent π _ e
       sim_norm
       sim_bind
-      iapply sim_gen_visible (gs := IT) π
+      iapply sim_gen_visible (gs := IT) Src π
       simp only [ts_ord_later]
       imod hw with hw
       sim_norm
@@ -1251,13 +1251,13 @@ theorem sim_echo_itree_spec (π : DSHandler GF true Src (mtrans (Lang void))) (�
         sim_bind
         iapply sim_gen_expr_None
         imod hw $$ %w %rfl with hw
-        iapply sim_gen_visible (gs := IT) π
+        iapply sim_gen_visible (gs := IT) Src π
         simp only [ts_ord_later]
         imod hw with hw
         sim_norm
         iapply sim_gen_expr_stop
         sim_norm
-        iapply sim_gen_Tau (gs := IT) π
+        iapply sim_gen_Tau (gs := IT) Src _ π
         simp only [ts_ord_later]
         unfold echo_itree
         iexact hw
