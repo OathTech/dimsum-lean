@@ -20,9 +20,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/module.v | Module | opponent |
 | dimsum/trefines.v | TRefines | steps_impl_submodule and trace tactics |
 | dimsum/proof_techniques.v | ProofTechniques | trefines1_implies_trefines2 |
+| dimsum/srefines.v | SRefines | srefines_preorder |
+| dimsum/filter.v | Filter | mod_filter_trefines' |
 
-7 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `event` at `dimsum/srefines.v` line 7.
+9 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `product_step` at `dimsum/product.v` line 6.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -411,3 +413,54 @@ remains open. Comments and aborted proofs supply no results.
   definitional simplification. The mirror tactic abstracts the chosen
   module and state with Lean's `kabstract` and leaves silent and
   visible cases, with Lean-generated local names.
+## dimsum/srefines.v
+
+* Lines 7–32. `Event` keeps `Nb`, `Ub` and visible events distinct.
+  `STraceEnd` requires both the empty list and `[Nb]`. `STraceStep`
+  checks the empty list and the optional visible prefix, then
+  prepends the prefix to every successor list. The alternative in
+  the comment on lines 27–28 is inactive.
+* Lines 34–64. Derivation induction gives `shas_trace_proper`.
+  `shas_trace_mono` supplies the existential, disjunction and universal
+  rules. See `filter_srefines.v` line 169 and `product_srefines.v`
+  lines 258–264.
+* Lines 66–93. `srefines_equiv_equiv` proves mutual inclusion from
+  pointwise equivalence, used by `refinement_examples.v` line 483.
+  `srefines_preserves_safe` applies the specification property after
+  inclusion. [Tests](DimSumTest/SRefines.lean) distinguish a stopped
+  module from a silent step with no successors at empty event type.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 26–40 and 88–93.** `Option.toList` realizes
+  std++'s `option_list`. The named Proper lemma and explicit preorder,
+  reflexivity and transitivity instances follow the tree trace port.
+
+## dimsum/filter.v
+
+* Lines 7–24. `FilterStep` requires silence on a silent input. A
+  visible input can map to any optional output admitted by the
+  relation. `filter_vis_no_all` reduces a visible result to the input
+  module's visible singleton rule.
+* Lines 27–105. `trace_bind_mono` inducts on the subtrace derivation.
+  `filtered_trace` branches universally over all admitted outputs.
+  `tmod_filter_to_mod` chooses traces for the successors and uses the
+  actual filtered step to select one branch. `tmod_to_mod_filter`
+  constructs every branch instead. Both inductions keep the final
+  state predicate. See `product.v` line 346 for the silent case.
+* Lines 106–131. `filter_mod_trefines` composes the two translations
+  around the original inclusion, as used by `map_mod_trefines` at
+  `product.v` line 336. `mod_filter_trefines'` separately instantiates
+  `trefines1_implies_trefines2` with two equality invariants.
+  [Tests](DimSumTest/Filter.lean) cover erasure, relabelling, a blocked
+  event and both refinement proofs.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 48–112.** The output subtype can live
+  below the choice universe. `filtered_trace` indexes `tall` by an
+  explicit `ULift`, with the same branches via `up` and `down`.
+  `tall_ulift_equiv` proves both inclusions where the unlifted
+  expression is also well typed. As in `mod_to_trace` the state level
+  is `max s e₂` here. The alternative proof at lines 115–131 needs
+  no such bound and is tested with type-valued output events.
