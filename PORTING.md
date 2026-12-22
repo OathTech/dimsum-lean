@@ -48,7 +48,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
 
 33 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `dimsum_examples/rec.v`.
+are complete. Next is `heap_state` in `dimsum_examples/rec.v` line 554.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1809,3 +1809,48 @@ the correspondence claims for `refines_meta.v`.
   `DimSum.Stdpp` derives the std++ equations on that implementation.
   The cons equation is propositional. The client checks address
   −2 at a starting address of −3.
+
+## dimsum_examples/rec.v
+
+### Provenance and syntax
+
+* Lines 6–139. `Prov` separates dynamic blocks and statics indexed
+  by function and offset. `prov_countable` encodes through a sum,
+  `prov_infinite` uses `inj_infinite` with `prov_to_block`, and
+  `fresh_map_is_Block` inverts a zip before induction on `fresh_list`.
+  The static provenance lookup equivalence is used in
+  `rec_heap_bij2.v` lines 719–722 and `compiler/codegen.v` line 1540.
+* Lines 141–267. `RecLabelParams` retains the separate countable
+  value labels, state, allocation, free and call relations, and
+  static labels. `expr_ind` handles the nested list in `Call`.
+  `assigned_vars` traverses it in order as required by
+  `compiler/ssa.v` lines 89–100 and `compiler/linearize.v` lines 311–323.
+* Lines 269–356. `subst_map_subst` removes a binding under `LetE`.
+  `subst_map_subst_map` uses finite map induction, then the list
+  result uses first-entry precedence. See `rec_heap_bij2.v` lines
+  1166–1175. The [Lean client](DimSumTest/Examples/Rec.lean) checks
+  shadowing, duplicate substitution names and fresh provenance.
+* Lines 358–551. Inverting the prefix of values in `CallCtx` gives
+  `expr_fill_item_no_val_inj`, used by `expr_fill_Waiting_inj` and
+  at line 1797. The static expression and substitution results
+  feed the link invariant at lines 2836–2877. The second induction
+  principle is on expression depth, which substitution preserves.
+  `FnDef` includes the static-body proof.
+
+### Encoding differences
+
+* (4) Lines 12–53. Iris-Lean supplies `Pos.Countable`. The
+  `Stdpp.Countable` support file adds missing instances for bytes,
+  unit, sums and pairs, integer freshness by the std++ maximum fold
+  and both injections. `Prov` uses comparison on its injective
+  encoding and location keys use `lexOrd`. The order of entries
+  returned by finite set enumeration is implementation-dependent.
+* (2) Lines 222–305 and 450–519. The nested recursor proves
+  the upstream expression induction principle with a membership
+  hypothesis on all arguments. Direct recursion under `List.map`
+  gives well-founded definitions with poor reduction. Structural
+  list helpers give the same constructor reductions, with equations
+  to `List.map` and `List.all` on open lists.
+* (4) Lines 331–348. `∪ₘ` names `PartialMap.union` explicitly.
+  `Stdpp.Union` includes lookup and insert laws that rewrite on
+  this operation even for a concrete tree map.
