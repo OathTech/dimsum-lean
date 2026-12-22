@@ -226,7 +226,14 @@ theorem int_to_ptr_asm_refines_spec :
     ihave hv := r2a_args_intro 0 _ _ _ ha $$ hv
     rw [(r2a_args_cons 0 _ _ _ R0 rfl).to_eq,(r2a_args_nil _ _).to_eq,r2a_val_rel]
     icases hv with ⟨⟨%z,%hr,#hz⟩,-⟩
-    ihave %heq := r2a_shared_agree_big _ _ _ $$ hps hz
+    ihave %heq : ⌜z = (ps !! l.1).getD z⌝ $$ [hps hz]
+    · cases hp : ps !! l.1 with
+      | none => ipureintro; rfl
+      | some z' =>
+        ihave hbase := bigSepM_lookup hp $$ hps
+        ihave %h := r2a_shared_agree l.1 z' z $$ hbase hz
+        ipureintro
+        exact h.symm
     iSatStop hs'
     tstep_s
     refine ⟨z,?_⟩

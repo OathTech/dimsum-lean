@@ -3622,7 +3622,7 @@ and do not count toward the 79 sources.
   rule uses the additive conjunction to learn a register predicate
   while retaining ownership for the update. Both memory rules invert
   `asm_step`, including the uninitialized case. `sim_tgt_asm_Syscall`
-  switches twice and updates R0 on return.
+  uses `sim_gen_step_end` for both switches and updates R0 on return.
 * 740–894. Dispatch is left-biased for jumps and remembers the calling
   side for system calls. See `iris/echo/echo_asm_speclang.v` 53–55,
   159 and 247. `DimSumTest.Hotpot.Asm` checks inference of a two-register
@@ -3662,9 +3662,10 @@ and do not count toward the 79 sources.
   and passes the shorter list's uniqueness proof to the induction
   hypothesis.
 * 254–435. `probe_stack` and `release_stack` perform the memory trades
-  inside the expression proofs. On success the prologue uses
-  `sim_gen_stop` to restore the state interpretation before applying
-  `sim_gen_asm_ReadMem`. On a guard hit the target takes `SReadMem` to
+  inside the expression proofs. On success `probe_stack` retains the
+  memory lookup witness. The prologue uses `sim_gen_step_end` and
+  `ts_step_det` for `SReadMem` and updates R9 with
+  `asm_reg_mapsto_update`. On a guard hit the target takes `SReadMem` to
   `AHalted` and the next step is impossible. The register rules then
   implement the two PC increments and stack adjustment on the live
   path. The three code segments are submaps of the same `asm_fn`.
@@ -3682,13 +3683,15 @@ and do not count toward the 79 sources.
   `split_touched` applies `reg_col_app` and `reg_col_split` to separate
   R0, R30 and PC from the temporaries. The outgoing call checks each
   argument lookup against `r2a_args_pure`, including the register
-  index. See `iris/wrapper_test.v` 362, 422, 496.
+  index. The return proof uses `bigSepL_mono` and
+  `map_preserved_elem_of_eq` on each saved register. See
+  `iris/wrapper_test.v` 362, 422, 496.
 * 607–776. Stack conversion trades the guard map and the live sequence
   separately. A failed bound in `asm_mem_stack_alloc` opens the guard
   entry via `bigSepM_lookup_acc` and contradicts `memUR_lookup`.
   `asm_mem_stack_store_below_sp` uses the same halted branch
-  as the probe and `sim_gen_asm_WriteMem` on the live branch. See
-  `iris/buffer.v` 381, 400 and 437.
+  as the probe. The live branch uses `ts_step_det` for `SWriteMem`
+  and `memUR_update`. See `iris/buffer.v` 381, 400 and 437.
 * The extra `initialize_stack` client allocates Rec and Asm with
   `recgs_alloc` and `asmgs_alloc`, uses `sat_alloc_open` on
   `r2a_res_init` and transfers the initialized stack into assembly.
@@ -4420,10 +4423,11 @@ and do not count toward the 79 sources.
   `Tau`, the table and the shared base for each exposed provenance.
   `r2a_f2i_incl_in_ins` distinguishes 400 from 401. The first
   branch uses `bigSepM_lookup` to justify the angelically chosen
-  location. The second exposes the base via `r2a_args_intro`,
-  `r2a_shared_agree_big` (the lookup and agreement argument at
-  137–141) and `bigSepM_insert_elim`. Both return with the assembly
-  argument register unchanged.
+  location. The second exposes the base via `r2a_args_intro`. It
+  splits on the table lookup, applies `bigSepM_lookup` and
+  `r2a_shared_agree` in the present case (137–141), then extends
+  the table with `bigSepM_insert_elim`. Both return with the
+  assembly argument register unchanged.
 * 173–257. `main_int_to_ptr_refines_spec` allocates a fresh cell,
   stores 1 and follows the two hidden transfers. The first cast
   takes an arbitrary base. The second chooses the original location,
@@ -4565,6 +4569,11 @@ for the same example.
   `heap_in_bij` relates definedness and contents at every shared
   offset. Paired updates and deallocation use `same_shared`.
   The one-sided rules exclude a shared specification block.
+  At 1070 `heap_in_bij_share` also derives an inequality from
+  `elem_of_hb_provs_i`. The old-entry branch applies the previous
+  heap relation to the existing lookup. That application needs no
+  inequality. Lean omits the unused local fact. The freshness premise
+  of `hb_share` remains in both statements.
 * 1125–1395. `heap_bij_inv` packages both provenance bounds,
   preservation of the private blocks, the shared fragments, both
   authorities, `heap_in_bij` and static agreement on each heap.

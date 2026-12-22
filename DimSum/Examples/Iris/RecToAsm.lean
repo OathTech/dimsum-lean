@@ -449,7 +449,7 @@ private theorem probe_stack (γ : SatName rec_to_asmUR) (n sp : Int) (ssz : Nat)
     (mem : GMap Int (Option Int)) (hn : 0 < n ∧ n ≤ GUARD_PAGE_SIZE) :
     ⊢ r2a_exchange γ ls -∗ ⌈r2a_mem_stack sp ssz @ᵂ sat γ⌉ -∗ asm_mem_inv mem ==∗
       ⌜mem !! (sp - n) = some none⌝ ∨
-      (⌜n ≤ (ssz : Int)⌝ ∗ r2a_exchange γ ls ∗
+      (⌜∃ z, mem !! (sp - n) = some (some z)⌝ ∗ ⌜n ≤ (ssz : Int)⌝ ∗ r2a_exchange γ ls ∗
         ⌈r2a_mem_stack (sp - n) (ssz - n.toNat) @ᵂ sat γ⌉ ∗ asm_mem_inv mem ∗
         [∗list] a ∈ seqZ (sp - n) n, ∃ z, a ↦ₐ z) := by
   unfold r2a_exchange r2a_exchange_rem
@@ -484,6 +484,8 @@ private theorem probe_stack (γ : SatName rec_to_asmUR) (n sp : Int) (ssz : Nat)
   ieval (simp only [weak_embed_id,weak_embed_id_embed,id_eq]) at ha
   iframe hm ha hstk
   isplitr
+  · ipureintro; exact ⟨v,hv⟩
+  isplitr
   · ipureintro; exact hsize
   iexists rem
   iframe hbr hi ht hγ hl
@@ -516,9 +518,11 @@ theorem tgt_asm_fn_prologue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)
   ieval (simp only [asm_mod_lang,asm_state_interp]) at hs'
   icases hs' with ⟨#hi,hm,ha⟩
   iapply bupd_sim_gen
+  ihave %hr := asm_reg_mapsto_lookup _ _ _ $$ ha hr
+  subst v₁
+  ihave %hsp := asm_reg_mapsto_lookup _ _ _ $$ ha hsp
   imod probe_stack γ n sp ssz ls mem hn $$ hex hstk hm with (hf|hs)
   · icases hf with %hf
-    ihave %hsp := asm_reg_mapsto_lookup _ _ _ $$ ha hsp
     imodintro
     iapply sim_gen_bind
     iapply sim_tgt_step_end
@@ -537,14 +541,29 @@ theorem tgt_asm_fn_prologue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)
     iapply sim_tgt_step_end
     iintro %κ %p %h
     cases h
-  icases hs with ⟨%hsize,hex,hstk,hm,hmem⟩
+  icases hs with ⟨%hv,%hsize,hex,hstk,hm,hmem⟩
+  obtain ⟨z,hv⟩ := hv
   have hmem : sp - (n : Int) ∈ seqZ (sp - n) n :=
     List.mem_iff_getElem?.mpr ⟨0,(lookup_seqZ _ _ _ _).mpr (by omega)⟩
-  ihave ⟨⟨%z,hz⟩,hacc⟩ := bigSepL_mem_acc hmem $$ hmem
+  ihave ⟨⟨%w,hw⟩,hacc⟩ := bigSepL_mem_acc hmem $$ hmem
   imodintro
-  iapply sim_gen_stop
+  iapply sim_gen_step_end
+  have hl : mem !! (regs !!! SP + -(n : Int)) = some (some z) := by
+    rwa [hsp,← Int.sub_eq_add_neg]
+  let es : asm_instr := [WriteReg PC (fun rs => rs !!! PC + 1)]
+  iapply ts_step_det Tgt asm_trans _ none ⟨ARunning es,<[RNine := z]>regs,mem,instrs⟩ _ _
+    (SReadMem (r₁ := RNine) (r₂ := SP) (f := fun x => x + -(n : Int)))
+    (by
+      rintro _ ⟨u,hu,he⟩
+      rw [hl] at hu
+      cases hu
+      exact he)
+    (by intro κ p hp; cases hp; exact ⟨rfl,some z,hl,rfl⟩)
+  imodintro
+  imod asm_reg_mapsto_update regs RNine _ z $$ ha hr with ⟨ha,hr⟩
+  imodintro
   simp only [ds_handler_lift]
-  iexists (deep_to_asm_instr (Aload RNine SP (-(n : Int))))
+  iexists es
   isplitr
   · ipureintro; trivial
   isplitr
@@ -553,10 +572,7 @@ theorem tgt_asm_fn_prologue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)
   · simp only [asm_mod_lang,asm_state_interp]
     iframe
     iexact hi
-  simp only [deep_to_asm_instr]
-  rw [show sp - (n : Int) = sp + -(n : Int) from Int.sub_eq_add_neg]
-  iapply sim_gen_asm_ReadMem π _ _ (fun v => v + -(n : Int)) _ _ _ _ $$ hr hsp hz
-  iintro !> hr hsp hz
+  unfold es
   iapply sim_gen_asm_WriteReg
   isplit
   · learn_reg_list! [PC]
@@ -582,8 +598,8 @@ theorem tgt_asm_fn_prologue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)
   rw [show addr + 1 + 1 = addr + 2 by omega,← Int.sub_eq_add_neg,Int.toNat_natCast]
   iapply hend $$ %z %(by omega) hex hstk hr hsp hpc
   iapply hacc
-  iexists z
-  iexact hz
+  iexists w
+  iexact hw
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.asm_fn_epilogue]
 def asm_fn_epilogue (addr : Int) (n : Nat) : GMap Int asm_instr :=
@@ -1031,7 +1047,9 @@ theorem r2a_tgt_out_Return {π : Target} (regs' old_regs : GMap Ident Int) (r30 
   rw [hr0]
   iapply hk $$ %regs %mem %ssz %av %x' hpc h0 [hlr] htmp [hsaved] hm ha hstk hex hv hx
   · iexists (regs !!! LR); iexact hlr
-  iapply reg_col_preserved_inv _ _ _ hkeep $$ hsaved
+  unfold reg_col
+  iapply (bigSepL_mono (fun {k r} h => ?_)) $$ hsaved
+  rw [map_preserved_elem_of_eq r _ _ _ (List.mem_iff_getElem?.mpr ⟨k,h⟩) hkeep]
 
 attribute [irreducible] r2a_exchange r2a_closed
 
@@ -1198,6 +1216,8 @@ theorem asm_mem_stack_store_below_sp (R : Ident) (π : DSHandler (GF := GF) true
   subst x
   ieval (simp only [asm_mod_lang,asm_state_interp]) at hs'
   icases hs' with ⟨#hi,hm,ha⟩
+  ihave %hr := asm_reg_mapsto_lookup _ _ _ $$ ha hr
+  subst v
   ihave %hsp := asm_reg_mapsto_lookup _ _ _ $$ ha hsp
   ihave %hv := asm_mem_exists 1 sp ssz mem (by decide) $$ hm hstk
   obtain ⟨_ | z,hv⟩ := hv
@@ -1221,9 +1241,24 @@ theorem asm_mem_stack_store_below_sp (R : Ident) (π : DSHandler (GF := GF) true
   ihave ⟨%hle,hm,hstk,hl⟩ := asm_mem_stack_alloc 1 sp ssz mem z hv (by decide) $$ hm hstk
   have hl : (seqZ (sp - 1) 1)[0]? = some (sp - 1) := (lookup_seqZ _ _ _ _).mpr (by omega)
   ihave ⟨%w,hw⟩ := bigSepL_lookup hl $$ hl
-  iapply sim_gen_stop
+  iapply sim_gen_step_end
+  have ha' : regs !!! SP + -1 = sp - 1 := by rw [hsp,Int.sub_eq_add_neg]
+  have hx : mem !! (regs !!! SP + -1) = some (some z) := by rwa [ha']
+  iapply ts_step_det Tgt asm_trans _ none
+    ⟨ARunning es,regs,<[sp - 1 := some (regs !!! R)]>mem,instrs⟩ _ _
+    (SWriteMem (r₁ := R) (r₂ := SP) (f := fun x => x + -1))
+    (by
+      rintro _ ⟨u,hu,he⟩
+      rw [hx] at hu
+      cases hu
+      rw [ha'] at he
+      exact he)
+    (by intro κ p hp; cases hp; exact ⟨rfl,some z,hx,by rw [← ha']⟩)
+  imodintro
+  imod memUR_update asm_mem_own (some (regs !!! R)) mem _ _ $$ hm hw with ⟨hm,hw⟩
+  imodintro
   simp only [ds_handler_lift]
-  iexists (WriteMem R SP (fun z => z + -1) :: es)
+  iexists es
   isplitr
   · ipureintro; trivial
   isplitr
@@ -1232,9 +1267,6 @@ theorem asm_mem_stack_store_below_sp (R : Ident) (π : DSHandler (GF := GF) true
   · simp only [asm_mod_lang,asm_state_interp]
     iframe
     iexact hi
-  rw [show sp - 1 = sp + -1 from Int.sub_eq_add_neg]
-  iapply sim_gen_asm_WriteMem π R SP (fun z => z + -1) v sp w es $$ hr hsp hw
-  iintro !> hr hsp hw
   rw [show Int.toNat 1 = 1 from rfl]
   iapply hend $$ %(by omega) hstk hr hsp hw
 

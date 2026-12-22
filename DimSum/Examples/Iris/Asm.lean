@@ -1064,7 +1064,8 @@ theorem sim_tgt_asm_Syscall [AsmGS GF] (π : DSHandler (GF := GF) true Tgt (mtra
   subst x
   ieval (simp only [asm_mod_lang,asm_state_interp]) at hs'
   icases hs' with ⟨#hi,hm,ha⟩
-  iapply sim_tgt_step_end
+  iapply sim_gen_step_end
+  simp only [ts_step,ts_all_ex,ts_wand_star,ts_ex_all,ts_star_wand,ts_ord_later]
   iintro %κ %p %h
   cases h
   imodintro
@@ -1087,7 +1088,8 @@ theorem sim_tgt_asm_Syscall [AsmGS GF] (π : DSHandler (GF := GF) true Tgt (mtra
   iintro %σ' hγ ⟨%ret₀,hr,hs⟩
   icases mstate_var_merge _ $$ hγ hw with ⟨%he,hγ⟩
   subst σ'
-  iapply sim_tgt_step_end
+  iapply sim_gen_step_end
+  simp only [ts_step,ts_all_ex,ts_wand_star,ts_ex_all,ts_star_wand,ts_ord_later]
   iintro %κ %p %h
   cases h with
   | @SSyscallRet _ _ _ _ mem' ret =>
