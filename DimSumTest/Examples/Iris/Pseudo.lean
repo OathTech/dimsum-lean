@@ -36,5 +36,12 @@ theorem write_read {ts : TgtSrc} (π : DSHandler GF true ts (mtrans Lang)) (l : 
 #print axioms sim_src_rec_scramble_heap
 #print axioms sim_src_rec_valid
 #print axioms write_read
+#print axioms echo_pseudo_refines_echo_itree
+#print axioms echo_itree_refines_echo_pseudo
+#print axioms sim_tgt_echo_spec
+#print axioms sim_src_echo_spec
+#print axioms sim_echo_itree_spec
+#print axioms echo_pseudo_refines_echo_pseudo_spec
+#print axioms echo_pseudo_refines_echo_pseudo
 
 end DimSumTest.Hotpot.Pseudo

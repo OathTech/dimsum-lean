@@ -74,9 +74,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/itree_mod.v | ITreeMod | itree_test.test_itree (986) |
 | dimsum/iris/itree.v | Iris.ITree | sim_gen_assert (388) |
 | dimsum/pseudo.v | Pseudo | sim_gen_pcall_int (563) |
+| dimsum_examples/iris/pseudo.v | Examples.Iris.Pseudo | echo_pseudo_refines_echo_pseudo (748) |
 
-61 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `echo_pseudo` in `dimsum_examples/iris/pseudo.v` line 352.
+62 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `echo_rec` in `dimsum_examples/iris/echo/echo_progs.v` line 13.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3618,3 +3619,35 @@ and do not count toward the 79 sources.
   heap replacement and a validity assertion. The test `write_read`
   passes the invariant and updated cell to a second expression in
   both polarities.
+* 352–557. Both trace proofs use `tsim_remember` on the two directed
+  comparisons to the loop heads. The implementation makes the
+  existential choices. In the reverse proof `echo_external` excludes
+  both internal dispatches, and the source cannot reenter while
+  awaiting a result. Only the last return goes back to the induction
+  hypothesis. These proofs compare the variant with equal heaps and
+  `ub = false` to `echo_itree`.
+* 563–682. `sim_tgt_echo_spec` and `sim_src_echo_spec` apply the
+  external-call rule twice. The source can replace its heap before
+  each call. Its final `UB` explains the unrestricted postcondition.
+  `sim_echo_itree_spec` unfolds one iteration under the plain trigger
+  interpretation and consumes the guarded recursive continuation.
+* 690–776. `echo_pseudo_refines_echo_pseudo_spec` switches suspended
+  handlers on each event. The two component tokens are distinct and
+  the heap invariant uses one shared name. `echo_io` allocates them
+  with `heapUR_init_own` and two uses of `ins_init`.
+  `echo_pseudo_refines_echo_pseudo` uses `sim_io_adequacy'` on
+  `dimsumΣ ++ recΣ`. This last comparison has an I/O wrapper on the
+  target. The target imposes no heap relation, the source checks
+  equality after each call and ends in `UB`.
+
+### Encoding differences
+
+* (2) 403–472, 487–555. Rocq step search unfolds definitions under an
+  interpreter. In Lean the first `tstep_i` on the named program chose
+  the generic fallback. The local `echo_wait_step`, `echo_dispatch_step`,
+  `echo_call_step` and companion instances expose the same heads by
+  proving `≳` from `interp_bind`, `ITreeToTranslate` and the recursive
+  call equation. They group silent reductions and leave the event,
+  choice, state and assumption steps to `tstep_i` and `tstep_s`.
+  `echo_clear` specializes `clear_itree` to reduce the chosen Boolean.
+  No new semantic rule is assumed.
