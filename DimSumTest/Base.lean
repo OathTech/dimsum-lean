@@ -303,4 +303,72 @@ example (Φ : Nat → Nat → Nat → PROP) (m n : NatMap Nat) (k : Nat)
 
 end Logic
 
+-- Check that a rejected callback actually works when chosen explicitly.
+local macro "manual_split " tac:tactic : tactic =>
+  `(tactic| ((fail_if_success split_step ($tac:tactic)); $tac:tactic))
+local macro "manual_isplit " tac:tactic : tactic =>
+  `(tactic| ((fail_if_success iSplit_step ($tac:tactic)); $tac:tactic))
+
+section
+variable (P Q : Prop)
+
+example (h : P → Q) (p : P) : Q ∧ (True → Q) := by
+  split_tac (apply h)
+
+example (h : P → Q) (p : P) : Q ∧ True := by
+  constructor
+  split_step (apply h)
+  exact p
+  exact True.intro
+
+example (h : P → Q) (p : P) : Q ∧ Q := by
+  constructor
+  split_tac (all_goals exact h p)
+  exact h p
+
+example (h : P → Q) (p : P) : Q := by
+  fail_if_success split_step (skip)
+  fail_if_success split_step (apply id)
+  split_tac skip
+  exact h p
+
+example (n : Nat) (f : Nat → Prop) (h : f n) : ∃ m, f m ∧ m = n := by
+  split_tac fail
+
+example (f : Nat → Prop) (h : f 4) : ∃ m, f m ∧ True := by
+  split_tac (exact h)
+
+example (R : Prop) (h : P → Q) (p : P) : Q ∨ R := by
+  manual_split (left; apply h)
+  exact p
+
+end
+
+section
+open Iris Iris.BI
+variable {PROP : Type _} [BI PROP] [BIAffine PROP] (P Q : PROP)
+local bi PROP
+
+example (n : Nat) (h : P ⊢ Q) : P ⊢ ∃ m : Nat, ⌜n = m⌝ ∗ Q := by
+  iintro hp
+  iSplit_tac (iapply h $$ hp)
+
+example : P ∗ Q ⊢ Q ∗ P := by
+  iintro h
+  manual_isplit (icases h with ⟨hp,hq⟩; iframe)
+
+example (h : P ⊢ Q) : (P ⊢ Q) ∧ (P ⊢ Q) := by
+  constructor
+  iintro hp
+  iSplit_tac (all_goals iapply h $$ hp)
+  exact h
+
+example (h : P ⊢ Q) : P ⊢ Q := by
+  iintro hp
+  fail_if_success iSplit_step (skip)
+  iSplit_tac skip
+  iapply h $$ hp
+
+end
+
 end DimSumTest.Base

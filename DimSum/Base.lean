@@ -95,11 +95,11 @@ scoped elab "split_step" : tactic => withMainContext do
     let p := target.bindingDomain!.consumeMData
     if p.isConstOf ``True || p.eq?.any fun (_,x,y) => x == y then
       return ← evalTactic (← `(tactic| intro _))
+  if target.isAppOf ``Or then
+    return ← evalTactic (← `(tactic| split_or))
   unless ← isProp target do failure
   unless target.hasExprMVar do
     if ← tryTactic (evalTactic (← `(tactic| first | assumption | rfl | exact True.intro))) then return
-  if target.isAppOf ``Or then
-    return ← evalTactic (← `(tactic| split_or))
   let some (_,x,y) := target.eq? | failure
   if x.isMVar || y.isMVar then return ← evalTactic (← `(tactic| rfl))
   if target.hasExprMVar && x.getAppFn == y.getAppFn && (← isConstructorApp x) then
@@ -112,11 +112,31 @@ scoped elab "split_step" : tactic => withMainContext do
     | apply SplitAssumeInj2.congr
     | apply SplitAssumeInj.congr))
 
+/-- A no-op must stop repetition. Keep sibling goals out of the callback. -/
+def withProgress (fallback : Syntax) : TacticM Unit := focus do
+  let g ← getMainGoal
+  let ty ← instantiateMVars (← g.getType)
+  evalTactic fallback
+  for next in ← getGoals do
+    if next == g then failure
+    if ty == (← instantiateMVars (← next.getType)) &&
+        (← g.getDecl).lctx.getFVarIds == (← next.getDecl).lctx.getFVarIds then failure
+
+def splitStep (tac : Syntax) : TacticM Unit := withMainContext do
+  if ← tryTactic (evalTactic (← `(tactic| split_step))) then return
+  -- At a disjunction the source commits to split_or, even when neither side is impossible.
+  if (← instantiateMVars (← getMainTarget)).consumeMData.isAppOf ``Or then failure
+  withProgress tac
+
+scoped elab "split_step " "(" tac:tacticSeq ")" : tactic => splitStep tac
+
 end
 
+scoped macro "split_tac " tac:tactic : tactic =>
+  `(tactic| focus repeat repeat1' split_step ($tac:tactic))
+
 /-- Repeat after later conjuncts have determined earlier existential witnesses. -/
-scoped macro "split!" : tactic =>
-  `(tactic| focus repeat repeat1' split_step)
+scoped macro "split!" : tactic => `(tactic| split_tac fail)
 
 /-! ## Total lookup and map simplification (171–202) -/
 
@@ -225,17 +245,25 @@ scoped elab "iDestructSome" : tactic => withMainContext do
 
 /-- Delegate separation to `FromAnd`. The caller supplies a resource
 partition when the two subgoals cannot share the context. -/
-scoped elab "iSplit_step" : tactic => withMainContext do
+def iSplitStep (fallback : Syntax) : TacticM Unit := withMainContext do
   let target ← instantiateMVars (← getMainTarget)
-  let some ctx := parseIrisGoal? target | return ← evalTactic (← `(tactic| split_step))
+  let some ctx := parseIrisGoal? target | return ← splitStep fallback
   let ty := ctx.goal.consumeMData
   if ty.isAppOf ``Iris.BI.BIBase.exists then return ← evalTactic (← `(tactic| iexists _))
   if ty.isAppOf ``Iris.BI.BIBase.sep then return ← evalTactic (← `(tactic| isplit))
   if ty.isAppOf ``Iris.BI.BIBase.pure then return ← evalTactic (← `(tactic| ipureintro))
-  unless target.hasExprMVar do return ← evalTactic (← `(tactic| itrivial))
-  failure
+  unless target.hasExprMVar do
+    if ← tryTactic (evalTactic (← `(tactic| itrivial))) then return
+  withProgress fallback
+
+scoped elab "iSplit_step" : tactic => do iSplitStep (← `(tactic| fail))
+
+scoped elab "iSplit_step " "(" tac:tacticSeq ")" : tactic => do iSplitStep tac
 
 end
+
+scoped macro "iSplit_tac " tac:tactic : tactic =>
+  `(tactic| focus repeat repeat1' iSplit_step ($tac:tactic))
 
 scoped macro "iDestruct?" : tactic => `(tactic| focus repeat iDestructSome)
 scoped macro "iDestruct!" : tactic =>
@@ -243,7 +271,7 @@ scoped macro "iDestruct!" : tactic =>
     iDestruct? <;> simplify_some <;> injections <;> subst_vars
     all_goals repeat (iDestructSome <;> simplify_some <;> injections <;> subst_vars))
 scoped macro "iIntros!" : tactic => `(tactic| (iintro ** <;> iDestruct!))
-scoped macro "iSplit!" : tactic => `(tactic| focus repeat repeat1' iSplit_step)
+scoped macro "iSplit!" : tactic => `(tactic| iSplit_tac fail)
 
 /-! ## SqSupsetEq (260–277) -/
 

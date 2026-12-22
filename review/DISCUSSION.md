@@ -166,6 +166,25 @@ uses the yielding transition and identity iteration to check
 the inferred fields. Zero steps are allowed at line 245 of the
 pinned `language.v`.
 
+## Splitting with a local rule
+
+A closed proof using `split!` conceals a missing argument of
+`split_step` at `base.v` lines 123–169. The linking proof defines
+a local tactic, passes it to `split_tac` and uses the resulting
+`r2a_split!` for both calls and returns. See
+[RecToAsm2](../DimSum/Examples/RecToAsm2.lean) for the same use in
+Lean. The callback can determine a witness from a hypothesis when
+an ordinary ground assumption test cannot.
+
+[Tactics.v](Tactics.v) and [Tactics.lean](Tactics.lean) check
+the pure and Iris forms. Order matters. If neither disjunct is
+impossible, `split_or` leaves the choice to the caller. If the Iris
+context cannot be shared, `iSplit_step` fails at the separating
+conjunction. In each case the manual proof works. An earlier version that
+retried the callback in these branches accepted both negative tests.
+[Base](../DimSumTest/Base.lean) also supplies callbacks that use
+`all_goals`, checks the untouched sibling and tests a no-op.
+
 ## The linearizer's error sort
 
 Rocq infers `Prop` for the empty inductive at

@@ -195,6 +195,9 @@ unavailable, while its full statement can be used for rewriting.
 
 * Lines 111–169. `split!` splits logical goals and revisits them
   after later equalities determine earlier existential witnesses.
+  Use `split_step (tac)` to supply the last branch and `split_tac tac`
+  to repeat it. In `rec_to_asm2.v` lines 1346–1353 `r2a_split_go`
+  selects register and map rules during the linking proof.
   The markers `SplitAssumeInj`, `SplitAssumeInj2` and `SplitAssumeInj3`
   select congruence on equalities of applications. They never prove
   the converse. The [Rec client](DimSumTest/Examples/Rec.lean) checks
@@ -218,7 +221,8 @@ unavailable, while its full statement can be used for rewriting.
   simplifies equalities. `iIntros!` first introduces binders and
   premises. `iSplit!` introduces witnesses, uses `isplit` for
   separating conjunction and hands pure goals to the same `split_step`
-  as `split!`. See `rec_heap_bij_init_union` and `rec_heap_bij_combine`
+  as `split!`. Both `iSplit_step (tac)` and `iSplit_tac tac` keep
+  the outer Iris choice of rule. See `rec_heap_bij_init_union` and `rec_heap_bij_combine`
   in both heap bijections and `r2a_args_cons1` and `r2a_args_cons` in
   [RecToAsm2](DimSum/Examples/RecToAsm2.lean). The last proof uses
   `Option.some.inj` on two results of one register lookup.
@@ -348,7 +352,11 @@ unavailable, while its full statement can be used for rewriting.
   syntactic comparison of the left sides in successful lookups.
   See the [positive and negative tests](DimSumTest/Base.lean).
   A split that needs a partition of spatial ownership still requires
-  `isplitl` or `isplitr`.
+  `isplitl` or `isplitr`. As in `iSplit_step` at the pin, a failed
+  partition does not invoke the fallback. The tactic runs on the
+  current goal. A callback leaving this goal intact or reproducing
+  its type in the same local context stops the repetition. See
+  [Rocq](review/Tactics.v) and [Lean](review/Tactics.lean).
 * **Lean idiom (2), lines 281–714.** Iris-Lean splits `FinMap` into
   `PartialMap`, `FiniteMap` and their laws. Concrete `gmap` and `gset`
   statements here work for lawful finite maps and sets. `bindAlter`
@@ -2786,10 +2794,16 @@ the correspondence claims for `refines_meta.v`.
   remains arbitrary. The total return-value lookup is
   `avs[0]?.getD default`.
 * (2) Lines 1340–1353 and 1386–1500. The local Rocq destructuring
-  and splitting hints become explicit witness terms, transitivity
-  of scrambling and three private stack inversions (`popEnv`,
-  `popLeft`, `popRight`). Each inversion permits exactly the other
-  two callers. `routedOutside` eliminates both positive PC tests.
+  hints become three private stack inversions (`popEnv`, `popLeft`,
+  `popRight`). Each permits exactly the other two callers.
+  `routedOutside` eliminates both positive PC tests. The local
+  `r2a_split!` delegates unresolved steps to `r2a_split_go`.
+  In `leaveLeft` and `leaveRight` the call case recovers the argument
+  list from `r2a_args_pure` and the return case obtains the saved
+  registers from `r2a_regs_ret`. These and both cross-component
+  proofs chain `map_scramble` only on ground requests. Lean
+  supplies the event, stack tail and resource witnesses explicitly
+  and unfolds `pp_to_ex` with a targeted `simp only`.
 
 ### The Rec-to-Asm proof rule
 
