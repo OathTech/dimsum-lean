@@ -72,5 +72,6 @@ import DimSumTest.Examples.Iris.RecSrcLinkingExample
 import DimSumTest.Examples.Iris.WrapperTest
 import DimSumTest.Examples.Iris.Buffer
 import DimSumTest.Examples.Coroutine
+import DimSumTest.Examples.Print
 
 /-! Additional Lean clients of the translated modules. -/

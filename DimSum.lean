@@ -74,5 +74,6 @@ public import DimSum.Examples.Iris.RecSrcLinkingExample
 public import DimSum.Examples.Iris.WrapperTest
 public import DimSum.Examples.Iris.Buffer
 public import DimSum.Examples.Coroutine
+public import DimSum.Examples.Print
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

@@ -83,9 +83,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/wrapper_test.v | Examples.Iris.WrapperTest | test_refines_spec (274) |
 | dimsum_examples/iris/buffer.v | Examples.Iris.Buffer | buffer_example_compiled_trefines_spec (877) |
 | dimsum_examples/coroutine.v | Examples.Coroutine | coro_spec (526–961) |
+| dimsum_examples/print.v | Examples.Print | print_asm_refines_spec (45–79) |
 
-70 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `__NR_PRINT` in `dimsum_examples/print.v` line 9.
+71 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `stream_addr` in `dimsum_examples/coroutine_example.v` line 10.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -4018,3 +4019,17 @@ and do not count toward the 79 sources.
   new environment call. The two running cases dispatch invalid
   lengths, illegal crossings and the right return to undefined
   behavior on the specification side.
+
+## Print syscall (`dimsum_examples/print.v`)
+
+* 9–36. `NR_PRINT` is syscall 8. The three instructions at 500
+  write R8, invoke the syscall, then return. `print_args`
+  constrains the argument count and positions 0 and 8.
+  `print_spec` permits a different memory on syscall return.
+* 38–79. `print_asm_refines_spec` uses `tsim_remember` over
+  `print_inv`, equivalence to the repeating Spec program, a waiting
+  instruction and the original code. `tstep_i` executes the three
+  instructions. `tstep_s` and `clear_spec` choose the actual syscall
+  argument list and return pair. After jumping outside the code,
+  commuting the PC and R0 inserts restores the invariant. The
+  subsequent coroutine client adds its own unchanged-memory assumption.
