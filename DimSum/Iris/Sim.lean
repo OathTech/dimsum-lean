@@ -1345,7 +1345,7 @@ theorem sim_tgt_elim (m : ModTrans.{s,e} EV) (E : CoPset) (σ : m.m_state)
       cases κ with
       | some k =>
         iapply fupd_finally_mono (pure_mono (fun ht' =>
-          thas_trace_mono' _ _ _ _ ht' hsub))
+          thas_trace_mono _ _ _ _ _ ht' hsub (fun _ => id)))
         iapply hc $$ %(some k) %y %j %ws hs %hj ha
       | none =>
         have hy' := tnhas_trace_mono _ _ _ _ _ _ _ hj hsub (o_le.refl j) (fun _ => id)

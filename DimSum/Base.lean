@@ -1136,7 +1136,7 @@ theorem prop_least_fixpoint_strong_mono (G : (A → Prop) → A → Prop) [MonoP
     (∀ Φ x, F Φ x → G Φ x) → ∀ x, prop_least_fixpoint F x → prop_least_fixpoint G x := by
   intro h
   apply prop_least_fixpoint_ind
-  exact fun y ih => prop_least_fixpoint_unfold_2 G y (h _ y ih)
+  exact fun y ih => (prop_least_fixpoint_unfold G y).mpr (h _ y ih)
 
 end Least
 

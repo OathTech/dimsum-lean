@@ -934,7 +934,8 @@ theorem sim_tgt_prepost_Recv1 [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCance
   isplit
   · ipureintro
     rfl
-  iapply sim_tgt_step_end
+  iapply sim_gen_step_end
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
   iintro %k %Q %step
   cases step
   imodintro
@@ -989,7 +990,8 @@ theorem sim_tgt_prepost_Inside [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCanc
   iintro ⟨hc,h⟩
   iapply sim_gen_bind
   iapply sim_gen_seq_map_filter_recv
-  iapply sim_tgt_step_end
+  iapply sim_gen_step_end
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
   iintro %κ %P %step
   cases step with
   | @PPInsideS _ _ k =>
@@ -1000,7 +1002,7 @@ theorem sim_tgt_prepost_Inside [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCanc
       rfl
     iapply ord_later_intro
     imodintro
-    simp only [ds_handler_lift,ts_wand_star]
+    simp only [ds_handler_lift]
     iintro %he
     obtain rfl := SMEvent.SMERecv.inj he
     iright

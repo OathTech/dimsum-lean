@@ -1275,11 +1275,14 @@ the correspondence claims for `refines_meta.v`.
   strict decrease across both bounds. `ord_max_lt_ind` first
   eliminates the maximum, then applies `o_lt_ind` to a tree.
   See `iris/ord_later.v` lines 197–258 for both uses.
-* Lines 111–186. `min_ord_included_mk` takes the frame apart and
+* Lines 111–186. `min_ord_included` takes the frame apart and
   uses `ord_max_min_le_l` in one direction. The other uses the
-  smaller ordinal itself as frame and `ord_max_min_r`. Thus
-  `min_ord_included` reverses the order. `min_ord_local_update`
-  instantiates the frame proof in `OrdCommMonoidLike.idem_local_update`.
+  smaller ordinal itself as frame and `ord_max_min_r`. The corollary
+  `min_ord_included_mk` transports this through `min_ord_car_MinOrd`.
+  `min_ord_local_update` uses `LocalUpdate.discrete` and splits on
+  the optional frame. With a frame, the old equality and
+  `ord_max_min_le_r` put the new bound below that frame. Then
+  `ord_max_min_l` and `ord_max_min_le_l` give both inclusions.
   The minimum with zero absorbs on either side.
 * Lines 188–285. `mono_ord_auth` includes its own fragment.
   `mono_ord_auth_frac_op_valid` groups the authorities, projects their

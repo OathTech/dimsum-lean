@@ -243,17 +243,23 @@ abbrev min_ordR := min_ord
 theorem min_ord_op_min (x y : OrdinalMax) :
     MinOrd x • MinOrd y = MinOrd (ord_max_min x y) := rfl
 
-theorem min_ord_included_mk (x y : OrdinalMax) : MinOrd x ≼ MinOrd y ↔ y ⊆ x := by
-  constructor
-  · rintro ⟨z,h⟩
-    rw [← MinOrd_car z, min_ord_op_min, MinOrd_eq_iff] at h
-    exact Trans.trans h.1 (ord_max_min_le_l _ _)
-  · intro h
-    exact ⟨MinOrd y, (MinOrd_eq_iff.mpr (ord_max_min_r x y h)).symm⟩
-
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_included]
 theorem min_ord_included (x y : min_ord) : x ≼ y ↔ min_ord_car y ⊆ min_ord_car x := by
-  rw [← min_ord_included_mk, MinOrd_car, MinOrd_car]
+  constructor
+  · rintro ⟨z,h⟩
+    rw [← MinOrd_car y,← MinOrd_car x,← MinOrd_car z,min_ord_op_min,MinOrd_eq_iff] at h
+    exact Trans.trans h.1 (ord_max_min_le_l _ _)
+  · intro h
+    refine ⟨y,?_⟩
+    rw [← MinOrd_car x,← MinOrd_car y,min_ord_op_min]
+    exact (MinOrd_eq_iff.mpr (ord_max_min_r _ _ h)).symm
+
+theorem min_ord_included_mk (x y : OrdinalMax) : MinOrd x ≼ MinOrd y ↔ y ⊆ x := by
+  rw [min_ord_included]
+  have hx := min_ord_car_MinOrd x
+  have hy := min_ord_car_MinOrd y
+  exact ⟨fun h => Trans.trans hy.2 (Trans.trans h hx.1),
+    fun h => Trans.trans hy.1 (Trans.trans h hx.2)⟩
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_ucmra_mixin]
 instance min_ord_ucmra_mixin : UCMRA min_ord := UORA.ofUCMRAData {
@@ -276,8 +282,17 @@ instance min_ord_core_id (x : min_ord) : CoreId x := OrdCommMonoidLike.instCoreI
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_local_update]
 theorem min_ord_local_update (x y x' : min_ord) (h : min_ord_car x' ⊆ min_ord_car x) :
-    (x,y) ~l~> (x',x') :=
-  OrdCommMonoidLike.idem_local_update ((min_ord_included x x').mpr h)
+    (x,y) ~l~> (x',x') := by
+  rw [LocalUpdate.discrete]
+  rintro (_|z) _ he
+  · exact ⟨trivial,rfl⟩
+  · change x = y • z at he
+    rw [← MinOrd_car x,← MinOrd_car y,← MinOrd_car z,min_ord_op_min,MinOrd_eq_iff] at he
+    have hz := Trans.trans h (Trans.trans he.1 (ord_max_min_le_r _ _))
+    refine ⟨trivial,?_⟩
+    change x' = x' • z
+    rw [← MinOrd_car x',← MinOrd_car z,min_ord_op_min,MinOrd_eq_iff]
+    exact ⟨(ord_max_min_l _ _ hz).2,ord_max_min_le_l _ _⟩
 
 theorem min_ord_zero_l (x : min_ord) : MinOrd (OrdMax oO) • x = MinOrd (OrdMax oO) := by
   refine Quotient.inductionOn x fun a => MinOrd_eq_iff.mpr (ord_max_min_l _ a ?_)
