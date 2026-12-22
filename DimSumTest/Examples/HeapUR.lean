@@ -16,7 +16,12 @@ local bi (UPred heapUR)
 abbrev own := DimSumTest.BiOwn.baseOwn heapUR
 
 -- Exactly the small sorts needed by the Rec wrapper and the shared-location view.
+example : Shrink.{0,0} (HeapView Loc (Agree RecVal) (GMap Loc)) := inferInstance
+example : Shrink.{0,0} (HeapView Prov (Agree (GSet Int)) (GMap Prov)) := inferInstance
 example : Shrink.{0,0} heapUR := inferInstance
+
+#print axioms heapUR_cells_shrink
+#print axioms heapUR_domains_shrink
 example : UCMRA (HeapView Prov (Agree Loc) (GMap Prov) × heapUR × heapUR) := UCMRA.ofIsInc
 example : ORA.Discrete (HeapView Prov (Agree Loc) (GMap Prov) × heapUR × heapUR) := inferInstance
 

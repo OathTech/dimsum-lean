@@ -355,7 +355,8 @@ theorem min_ord_zero_l (x : min_ord) : MinOrd (OrdMax oO) • x = MinOrd (OrdMax
   · exact o_le.O
   · exact True.intro
 
-instance : Iris.Std.LeftAbsorb Eq (MinOrd (OrdMax oO)) (· • ·) where
+@[rocq_alias dimsum.core.iris.mono_ord.LeftAbsorb_instance_0]
+instance min_ord_left_absorb : Iris.Std.LeftAbsorb Eq (MinOrd (OrdMax oO)) (· • ·) where
   left_absorb := min_ord_zero_l _
 
 theorem min_ord_zero_r (x : min_ord) : x • MinOrd (OrdMax oO) = MinOrd (OrdMax oO) := by
@@ -368,10 +369,12 @@ theorem min_ord_zero_r (x : min_ord) : x • MinOrd (OrdMax oO) = MinOrd (OrdMax
   · exact o_le.O
   · exact True.intro
 
-instance : Iris.Std.RightAbsorb Eq (MinOrd (OrdMax oO)) (· • ·) where
+@[rocq_alias dimsum.core.iris.mono_ord.RightAbsorb_instance_0]
+instance min_ord_right_absorb : Iris.Std.RightAbsorb Eq (MinOrd (OrdMax oO)) (· • ·) where
   right_absorb := min_ord_zero_r _
 
-instance : Iris.Std.Idempotent (α := min_ord) Eq (· • ·) where
+@[rocq_alias dimsum.core.iris.mono_ord.IdemP_instance_0]
+instance min_ord_idemp : Iris.Std.Idempotent (α := min_ord) Eq (· • ·) where
   idem {x} := Quotient.inductionOn x fun a => by
     change MinOrd a • MinOrd a = MinOrd a
     rw [min_ord_op_min]

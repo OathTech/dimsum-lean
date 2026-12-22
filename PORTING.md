@@ -126,14 +126,22 @@ The remaining seven source entries are `sqsupseteq_rewrite`,
 `o_le_rewrite`, `subtrace_rewrite`, `eta_state` and the local
 specializations `map_img`, `kmap` and `M`. See the encoding notes for
 `base.v`, `ordinal.v`, `trefines.v`, `compiler/codegen.v` and
-`compiler/monad.v`. The 4,269 aliases include 93 names outside
+`compiler/monad.v`. The 4,274 aliases include 98 names outside
 these record kinds. In particular, the compiler assigns 41 record
 constructors names starting with `Build_`. These name the corresponding
 Lean `.mk` constructors, including `Build_fndef` and `Build_TStepI`.
-The other names include explicit record constructors, `wp_ind`, all
-seven results exported by `UIPM` and the tactic `r2a_compile`.
-Names and ordering alone say nothing about proof dependencies.
-The reviews below trace their uses.
+Other names include explicit record constructors, `wp_ind`, all
+seven results exported by `UIPM`, the tactic `r2a_compile` and five
+instances assigned names by Rocq. The compiled comparison
+checks both directions, including all inductive types and constructors.
+
+Seven other compiled names are registrations for Rocq automation (2).
+The three `Params_instance_0` constants set the arity for setoid
+rewriting of `sqsupseteq` (`base.v` 263), `CoreCancelable`
+(`iris/sat.v` 68) and `weak_embed` (`iris/weak_embed.v` 16).
+The three `RewriteRelation` registrations and `eta_state` are listed
+above. Lean uses relation-specific congruence lemmas and record updates.
+There are no Lean registration objects for those two Rocq facilities.
 
 ### Imports and visibility
 
@@ -1500,6 +1508,9 @@ the correspondence claims for `refines_meta.v`.
   `ord_max_min_l` and `ord_max_min_le_l` give both inclusions.
   Both zero absorption instances and idempotence use `min_ord_op_min`
   and the respective minimum law on representatives.
+  `min_ord_left_absorb`, `min_ord_right_absorb` and `min_ord_idemp`
+  carry the generated names `LeftAbsorb_instance_0`,
+  `RightAbsorb_instance_0` and `IdemP_instance_0`.
 * Lines 188–285. `mono_ord_auth` includes its own fragment.
   `mono_ord_auth_frac_op_valid` groups the authorities, projects their
   validity and obtains agreement, then recombines the fractions using
@@ -2402,7 +2413,10 @@ the correspondence claims for `refines_meta.v`.
   fractions, and the point and domain fragments take a `DFrac`.
   The domain entry can describe an empty live block. `heapUR_inv`
   combines both authorities with the domain projected from each entry
-  of `h_blocks`. The Shrink instances use the actual small carriers.
+  of `h_blocks`. The `Shrink` instances use the actual small carriers.
+  At 22–28, `heapUR_cells_shrink` (`Shrink_instance_0`),
+  `heapUR_domains_shrink` (`Shrink_instance_1`) and their product
+  `heapUR_shrink` are opaque as in Rocq.
   [Heap tests](DimSumTest/Examples/HeapUR.lean) instantiate the exact
   product of two heaps and the shared location view in
   `rec_heap_bij2.v` lines 18–27. For this larger product the test gives
@@ -3409,7 +3423,10 @@ the correspondence claims for `refines_meta.v`.
   a success premise discharged by computation for concrete programs.
   `r2a_compile_success` proves the projected code equals the successful
   result. The compiler itself preserves every failure. Callers of
-  the helper must use `compile` to examine a failure.
+  the helper must use `compile` to examine a failure. The separate
+  [Rocq](review/Compiler.v) and [Lean](review/Compiler.lean) clients
+  exercise the unresolved call and the 55-instruction sum. Lean
+  checks that the failed projection would require a proof of `False`.
 
 ## Hotpot Rec resources
 
