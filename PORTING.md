@@ -54,9 +54,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/rec_heap_bij2.v | Examples.RecHeapBij2 | `rec_heap_bij_example.bij_alloc_ctx_refines` after closure and contextual adequacy |
 | dimsum_examples/rec_heap_bij_vertical2.v | Examples.RecHeapBijVertical2 | `rec_heap_bij_vertical` for arbitrary modules with `VisNoAng` |
 | dimsum_examples/r2a_bij_vertical2.v | Examples.R2ABijVertical2 | `r2a_bij_vertical_N` with memory, heap and function-table resources |
+| dimsum_examples/compiler/monad.v | Examples.Compiler.Monad | `compiler_test.test_fn2` (299) |
+| dimsum_examples/compiler/linear_rec.v | Examples.Compiler.LinearRec | `linear_rec_mod` (113) |
 
-41 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `compiler_monoid` in `dimsum_examples/compiler/monad.v` line 9.
+43 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `ssa_var` in `dimsum_examples/compiler/ssa.v` line 13.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2664,3 +2666,35 @@ the correspondence claims for `refines_meta.v`.
   borrowed source permissions and `growResidual` uses
   `r2av_core_b_proj_fresh`, as at lines 706–715 and 737–746.
   Neither initial memory nor the table is specialized.
+## Compiler monad and Linear Rec
+
+* `compiler/monad.v` lines 9–139. `CompilerMonoid` packages the
+  writer laws. Both list concatenation and composition preserve the
+  order in `cbind`. A failure retains the current state and accumulated
+  output. `cscope` keeps the state but resets output even on error.
+* Lines 141–256. `run_cbind_cbind` uses the associativity field.
+  `cmap_S` shifts the index by extensionality. `simplify_crun_eq`
+  consumes the success equivalences and keeps opaque runs available
+  for induction. The test `step` uses it around an arbitrary computation.
+  The three computations at 259–299 end in `Abort`. Anonymous Lean tests
+  check all three by reduction and exercise a failure inside a scope.
+* `compiler/linear_rec.v` lines 6–113. Both forms of lookup feed
+  substitution, including a `List.Forall₂` derivation for arguments.
+  `var_val_is_static` feeds `lexpr_op_is_static` and `lexpr_is_static`
+  discharges the function body obligation. `linear_rec_mod` uses
+  `rec_trans` with mapped functions. The client checks this definition
+  against `rec_mod` and substitutes an entire application.
+
+### Encoding differences
+
+* (2) `monad.v` lines 9–41, 63–108, 139–143. Lean supplies the
+  identity and associativity classes, `Functor`, `Bind` and `Pure`.
+  The unbundled operations are instances at a common return universe.
+  `S`, the output monoid and `E` have independent levels.
+  A `CoeSort` projects the carrier. The monoid is supplied by context
+  in place of inference by canonical structure. The local abbreviation
+  at 143 is written out in the lemmas.
+* (2) Lines 227–256. The scoped Lean tactic matches heads and uses
+  equality substitution on local hypotheses. The caller unfolds
+  pass-specific definitions. Tactic syntax, hypothesis names and
+  reduction heuristics are Lean-specific.
