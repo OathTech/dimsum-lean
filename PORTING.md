@@ -51,7 +51,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
 
 36 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `args_registers` in `dimsum_examples/rec_to_asm2.v` line 17.
+are complete. Next is `r2a_val_rel` in `dimsum_examples/rec_to_asm2.v` line 481.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2203,3 +2203,46 @@ the correspondence claims for `refines_meta.v`.
   and `PartialMap.difference` select the Iris finite-map operations.
   All 39 source names have aliases, including the asymmetric name
   `memUR_ptsto_auth_free_big` at line 131.
+
+## dimsum_examples/rec_to_asm2.v
+
+* Lines 16–115. `Examples.RecToAsm2` keeps the exact register lists,
+  including the gap at R18. Return values use the total register
+  lookup. The right-associated product has four components, with
+  `r2a_heap` and `r2a_mem` injecting ownership by filling all other
+  components with units. The stored function table has one agreement
+  value for the **whole** map. The shared address view is per key.
+  `r2a_mem_uninit` requires an existing `some z` at each address.
+* Lines 117–230. `r2a_shared_alloc_big_raw` inducts on the disjoint
+  difference, using `r2a_shared_alloc` for each new key.
+  `r2a_shared_lookup_big` proves inclusion by the reverse calculation
+  from persistent fragments and the authority. `r2a_mem_map_union`
+  separates disjoint address maps.
+* Lines 231–368. Inclusion in the full table also requires its
+  restriction to protected addresses to be present. Both cross-map
+  hypotheses in `r2a_f2i_incl_union` are used. The right inclusion
+  needs `map_union_subseteq_agree_r` from `base.v`. The reverse proof
+  uses full agreement, `map_union_least` and `lookup_union_Some_agree`.
+  [Submap](DimSum/Stdpp/Submap.lean) supplies the missing std++ laws.
+* Lines 370–478. The trader keeps the same complete table in each
+  embedding. `trade_lookup` in the [client](DimSumTest/Examples/RecToAsm2.lean)
+  transfers an entry between two satisfiability embeddings before
+  matching it against the second full table. The two membership
+  implications use precision and agreement respectively. The first
+  occurs in the link proof at lines 1395, 1417, 1433 and 1469.
+
+### Encoding differences
+
+* (2) Lines 37–47 and 79. `f2i_dist_eq` proves at every step index
+  that the lifted map distance is Leibniz equality. The same client
+  tests the small product camera with the large Hotpot signature,
+  closing and reopening its satisfiability embedding. Lean instance
+  synthesis stalls at `∀ x : heapUR × memUR, CoreCancelable x`.
+  `wrapper_cancel` explicitly applies `prod_total_core_cancelable`
+  three times using the existing component instances.
+* (2) Lines 84–91, 96–99 and 412–413. Scoped notation covers full
+  and arbitrary fractions. An explicit persistence instance unfolds
+  `r2a_shared` and its injection, which instance search does not
+  unfold by default. Ordinary definitions already have that
+  transparency for the two table predicates. The trader becomes
+  irreducible after the switch lemma.
