@@ -80,4 +80,37 @@ theorem return_out_of_order (p q : Prov) (a b : Int) (rem : List Prov)
 
 end Blocks
 
+section Stack
+local bi (UPred rec_to_asmUR)
+
+-- Guard length stays folded until the explicit unlock step.
+example : locked Int.toNat GUARD_PAGE_SIZE = 4096 := by
+  fail_if_success rfl
+  rw [← lock]
+  rfl
+
+example (sp : Int) (mem : GMap Int (Option Int)) :
+    ⊢ r2a_mem_inv sp 0 mem -∗ ⌜mem !! (sp - GUARD_PAGE_SIZE) = some none⌝ :=
+  r2a_guard_page_lookup _ _ _ _ (by unfold GUARD_PAGE_SIZE; omega)
+
+theorem alloc_delete (n sp : Int) (ssz : Nat) (mem : GMap Int (Option Int)) (v : Int)
+    (he : mem !! (sp - n) = some (some v)) (hn : 0 ≤ n ∧ n ≤ GUARD_PAGE_SIZE) :
+    ⊢ r2a_mem_inv sp ssz mem ==∗ r2a_mem_inv sp ssz mem := by
+  iintro hi
+  imod r2a_mem_alloc n sp ssz mem v he hn $$ hi with ⟨%h,hi,ht⟩
+  imod r2a_mem_delete n mem (sp - n) (ssz - n.toNat) hn.1 $$ hi ht with hi
+  rw [show sp - n + n = sp by omega,show ssz - n.toNat + n.toNat = ssz by omega]
+  imodintro
+  iexact hi
+
+#print axioms alloc_delete
+#print axioms DimSum.Examples.r2a_mem_stack_trade
+#print axioms DimSum.Examples.r2a_mem_uninit_alt1
+#print axioms DimSum.Examples.r2a_mem_uninit_alt2
+#print axioms DimSum.Examples.r2a_mem_range
+#print axioms DimSum.Examples.r2a_mem_update_big
+#print axioms DimSum.Examples.r2a_mem_delete_big
+
+end Stack
+
 end DimSumTest.RecToAsm2

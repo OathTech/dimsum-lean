@@ -6,6 +6,8 @@ module
 
 public import DimSum.ProofTechniques
 public import DimSum.Stdpp.Submap
+public import DimSum.Stdpp.SeqZ
+public import DimSum.Stdpp.Locked
 public import DimSum.Prepost
 import DimSum.Link
 import DimSum.Axioms
@@ -839,5 +841,313 @@ theorem r2a_in_inj_free (h : HeapState) (l : Loc) (a : Int) (rem : List Prov) (n
   iexact hv
 
 end Injections
+
+/-! ## Guard page, stack, arguments and partitions (695–751) -/
+
+section Stack
+local bi (UPred rec_to_asmUR)
+
+@[rocq_alias dimsum.examples.rec_to_asm2.GUARD_PAGE_SIZE]
+def GUARD_PAGE_SIZE : Int := 4096
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_guard_page]
+def r2a_guard_page (gp : Int) : UPred rec_to_asmUR :=
+  r2a_mem_map (FiniteMap.map_seqZ gp (List.replicate (locked Int.toNat GUARD_PAGE_SIZE) none))
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_stack]
+def r2a_mem_stack (sp : Int) (ssz : Nat) : UPred rec_to_asmUR :=
+  iprop(r2a_guard_page (sp - ssz - GUARD_PAGE_SIZE) ∗ r2a_mem_uninit (sp - ssz) ssz)
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_inv]
+def r2a_mem_inv (sp : Int) (ssz : Nat) (mem : GMap Int (Option Int)) : UPred rec_to_asmUR :=
+  iprop(r2a_mem_stack sp ssz ∗ r2a_memUR_inv mem)
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_inv]
+def r2a_heap_inv (h : HeapState) : UPred rec_to_asmUR :=
+  iprop(r2a_heapUR_inv h ∗ r2a_in_inj [])
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args]
+def r2a_args (o : Nat) (vs : List RecVal) (rs : GMap Ident Int) : UPred rec_to_asmUR :=
+  iprop([∗list] i ↦ v ∈ vs, ∃ r, ⌜args_registers[o + i]? = some r⌝ ∗ r2a_val_rel v (rs !!! r))
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_pure]
+def r2a_args_pure (o : Nat) (vs : List Int) (rs : GMap Ident Int) : Prop :=
+  ∀ i v, vs[i]? = some v → ∃ r, args_registers[o + i]? = some r ∧ rs !!! r = v
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_uninit_split]
+theorem r2a_mem_uninit_split (n a l : Int) (hn : 0 ≤ n ∧ n ≤ l) :
+    r2a_mem_uninit a l ⊣⊢ r2a_mem_uninit a n ∗ r2a_mem_uninit (a + n) (l - n) := by
+  unfold r2a_mem_uninit
+  conv => lhs; rw [show l = n + (l - n) by omega,seqZ_app a n (l - n) hn.1 (by omega)]
+  exact bigSepL_append
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_uninit_alt1]
+theorem r2a_mem_uninit_alt1 (a l : Int) (hl : 0 ≤ l) :
+    ⊢ r2a_mem_uninit a l -∗ ∃ vs : List Int, ⌜vs.length = l.toNat⌝ ∗
+      r2a_mem_map (FiniteMap.map_seqZ a (vs.map some)) := by
+  conv => enter [1,1]; rw [← Int.toNat_of_nonneg hl]
+  generalize l.toNat = n
+  induction n generalizing a with
+  | zero =>
+    iintro -
+    iexists []
+    unfold r2a_mem_map
+    rw [List.map_nil,map_seqZ_nil,bigSepM_empty.to_eq]
+    isplit
+    · ipureintro; rfl
+    itrivial
+  | succ n ih =>
+    unfold r2a_mem_uninit at ih ⊢
+    rw [seqZ_cons a _ (by omega),show ((n+1 : Nat) : Int) - 1 = n by omega,bigSepL_cons.to_eq]
+    iintro ⟨⟨%v,hv⟩,hs⟩
+    ihave ⟨%vs,%he,hm⟩ := ih (a+1) $$ hs
+    iexists v::vs
+    unfold r2a_mem_map
+    rw [List.map_cons,map_seqZ_cons,
+      (bigSepM_insert ((lookup_map_seqZ_None _ _ _).mpr (.inl (by omega)))).to_eq]
+    iframe
+    ipureintro
+    simp [he]
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_uninit_alt2]
+theorem r2a_mem_uninit_alt2 (a : Int) (vs : List Int) :
+    ⊢ r2a_mem_map (FiniteMap.map_seqZ a (vs.map some)) -∗ r2a_mem_uninit a vs.length := by
+  induction vs generalizing a with
+  | nil =>
+    iintro -
+    unfold r2a_mem_uninit
+    rw [List.length_nil,seqZ_nil _ _ (by omega),bigSepL_nil.to_eq]
+    itrivial
+  | cons v vs ih =>
+    unfold r2a_mem_map
+    rw [List.map_cons,map_seqZ_cons,
+      (bigSepM_insert ((lookup_map_seqZ_None _ _ _).mpr (.inl (by omega)))).to_eq]
+    iintro ⟨hv,hm⟩
+    ihave hs := ih (a+1) $$ hm
+    unfold r2a_mem_uninit
+    rw [List.length_cons,seqZ_cons a _ (by omega),
+      show ((vs.length+1 : Nat) : Int) - 1 = vs.length by omega,bigSepL_cons.to_eq]
+    iframe hs
+    iexists v
+    iexact hv
+
+end Stack
+
+section StackTrader
+variable {PROP : Type _} [BI PROP] (W₁ W₂ : BiWeakEmbed (UPred rec_to_asmUR) PROP)
+  [BIUpdate PROP] [BIAffine PROP] [BiWeakEmbedBUpd W₁] [BiWeakEmbedBUpd W₂]
+local bi PROP
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_uninit_trade]
+theorem r2a_mem_uninit_trade (a len : Int) (mem : GMap Int (Option Int)) :
+    ⊢ memUR_trader W₁ W₂ r2a_mem r2a_mem -∗ ⌈memUR_inv r2a_mem mem @ᵂ W₂⌉ -∗
+      ⌈r2a_mem_uninit a len @ᵂ W₂⌉ ==∗⌈W₁⌉
+      memUR_trader W₁ W₂ r2a_mem r2a_mem ∗ ⌈memUR_inv r2a_mem mem @ᵂ W₂⌉ ∗
+      ⌈r2a_mem_uninit a len @ᵂ W₁⌉ := by
+  unfold r2a_mem_uninit
+  rw [(weak_embed_big_sepL W₂ _ _).to_eq,(weak_embed_big_sepL W₁ _ _).to_eq]
+  iintro ht hi hl
+  imod big_sepL_impl_weak_bupd_frame W₁
+    (fun _ k => iprop(⌈∃ v, k ↦m (some v) @ᵂ W₂⌉))
+    (fun _ k => iprop(⌈∃ v, k ↦m (some v) @ᵂ W₁⌉)) (seqZ a len)
+    iprop(memUR_trader W₁ W₂ r2a_mem r2a_mem ∗ ⌈memUR_inv r2a_mem mem @ᵂ W₂⌉) $$
+    hl [] [$ht $hi] with ⟨hl,ht,hi⟩
+  · iintro !> %k %i %_ ⟨ht,hi⟩ ⟨%v,hv⟩
+    imod memUR_trade_ptsto W₁ W₂ r2a_mem r2a_mem mem i (some v) $$ ht hi hv with ⟨ht,hi,hv⟩
+    imodintro
+    iframe ht hi
+    iexists v
+    iexact hv
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_stack_trade]
+theorem r2a_mem_stack_trade (sp : Int) (ssz : Nat) (mem : GMap Int (Option Int)) :
+    ⊢ memUR_trader W₁ W₂ r2a_mem r2a_mem -∗ ⌈memUR_inv r2a_mem mem @ᵂ W₂⌉ -∗
+      ⌈r2a_mem_stack sp ssz @ᵂ W₂⌉ ==∗⌈W₁⌉
+      memUR_trader W₁ W₂ r2a_mem r2a_mem ∗ ⌈memUR_inv r2a_mem mem @ᵂ W₂⌉ ∗
+      ⌈r2a_mem_stack sp ssz @ᵂ W₁⌉ := by
+  unfold r2a_mem_stack r2a_guard_page
+  iintro ht hi ⟨hg,hs⟩
+  imod memUR_trade_ptsto_big W₁ W₂ r2a_mem r2a_mem mem _ $$ ht hi hg with ⟨ht,hi,hg⟩
+  imod r2a_mem_uninit_trade W₁ W₂ _ _ mem $$ ht hi hs with ⟨ht,hi,hs⟩
+  imodintro
+  iframe
+
+end StackTrader
+
+local bi (UPred rec_to_asmUR)
+
+/-! ## Memory access and stack management (788–946) -/
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_guard_page_lookup]
+theorem r2a_guard_page_lookup (a sp : Int) (ssz : Nat) (mem : GMap Int (Option Int))
+    (ha : sp - ssz - GUARD_PAGE_SIZE ≤ a ∧ a < sp - ssz) :
+    ⊢ r2a_mem_inv sp ssz mem -∗ ⌜mem !! a = some none⌝ := by
+  unfold r2a_mem_inv r2a_mem_stack r2a_guard_page
+  iintro ⟨⟨hg,-⟩,hm⟩
+  ihave %hs := memUR_lookup_big r2a_mem _ _ _ $$ hm hg
+  ipureintro
+  refine lookup_weaken _ _ _ _ ?_ hs
+  rw [lookup_map_seqZ_Some,List.getElem?_replicate,← lock Int.toNat]
+  exact ⟨ha.1,ite_eq_left (by omega)⟩
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_lookup]
+theorem r2a_mem_lookup (a : Int) (v : Option Int) (mem : GMap Int (Option Int)) (sp : Int) (ssz : Nat) :
+    ⊢ r2a_mem_inv sp ssz mem -∗ a ↦m v -∗ ⌜mem !! a = some v⌝ := by
+  unfold r2a_mem_inv
+  iintro ⟨-,hm⟩ ha
+  iapply memUR_lookup r2a_mem mem _ _ _ $$ hm ha
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_lookup_big]
+theorem r2a_mem_lookup_big (sp : Int) (ssz : Nat) (m mem : GMap Int (Option Int)) :
+    ⊢ r2a_mem_inv sp ssz mem -∗ r2a_mem_map m -∗ ⌜PartialMap.submap m mem⌝ := by
+  unfold r2a_mem_inv
+  iintro ⟨-,hm⟩ ha
+  iapply memUR_lookup_big r2a_mem mem _ _ $$ hm ha
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_range]
+theorem r2a_mem_range (a v : Int) (mem : GMap Int (Option Int)) (sp : Int) (ssz : Nat) :
+    ⊢ r2a_mem_inv sp ssz mem -∗ a ↦m (some v) -∗ ⌜¬ (sp - ssz ≤ a ∧ a < sp)⌝ := by
+  iintro hi ha
+  by_cases h : sp - ssz - GUARD_PAGE_SIZE ≤ a ∧ a < sp
+  · ihave %he := r2a_mem_lookup a (some v) mem sp ssz $$ hi ha
+    by_cases h' : sp - ssz ≤ a
+    · unfold r2a_mem_inv r2a_mem_stack r2a_mem_uninit
+      icases hi with ⟨⟨-,hs⟩,-⟩
+      have hl := (lookup_seqZ (sp - ssz) ssz (a - (sp - ssz)).toNat a).mpr (by omega)
+      ihave ⟨%v',ha'⟩ := bigSepL_lookup hl $$ hs
+      ihave %hf := memUR_ptsto_excl r2a_mem a _ _ $$ ha ha'
+      exact hf.elim
+    ihave %he' := r2a_guard_page_lookup a sp ssz mem (by omega) $$ hi
+    simp [he] at he'
+  ipureintro
+  unfold GUARD_PAGE_SIZE at h
+  omega
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_exists]
+theorem r2a_mem_exists (n sp : Int) (ssz : Nat) (mem : GMap Int (Option Int))
+    (hn : 0 < n ∧ n ≤ GUARD_PAGE_SIZE) :
+    ⊢ r2a_mem_inv sp ssz mem -∗ ⌜∃ v, mem !! (sp - n) = some v⌝ := by
+  iintro hi
+  by_cases h : n ≤ ssz
+  · unfold r2a_mem_inv r2a_mem_stack r2a_mem_uninit
+    icases hi with ⟨⟨-,hs⟩,hm⟩
+    have hl := (lookup_seqZ (sp - ssz) ssz ((ssz : Int) - n).toNat (sp - n)).mpr (by omega)
+    ihave ⟨%v,ha⟩ := bigSepL_lookup hl $$ hs
+    ihave %he := memUR_lookup r2a_mem mem _ _ _ $$ hm ha
+    ipureintro
+    exact ⟨_,he⟩
+  ihave %he := r2a_guard_page_lookup (sp-n) sp ssz mem (by omega) $$ hi
+  ipureintro
+  exact ⟨_,he⟩
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_alloc]
+theorem r2a_mem_alloc (n sp : Int) (ssz : Nat) (mem : GMap Int (Option Int)) (v : Int)
+    (he : mem !! (sp - n) = some (some v)) (hn : 0 ≤ n ∧ n ≤ GUARD_PAGE_SIZE) :
+    ⊢ r2a_mem_inv sp ssz mem ==∗ ⌜n ≤ (ssz : Int)⌝ ∗
+      r2a_mem_inv (sp - n) (ssz - n.toNat) mem ∗ r2a_mem_uninit (sp - n) n := by
+  iintro hi
+  imodintro
+  by_cases h : n ≤ ssz
+  · unfold r2a_mem_inv r2a_mem_stack
+    icases hi with ⟨⟨hg,hs⟩,hm⟩
+    ihave ⟨hs,ht⟩ := (r2a_mem_uninit_split (ssz - n) (sp - ssz) ssz (by omega)).mp $$ hs
+    rw [show sp - ssz + (ssz - n) = sp - n by omega,show (ssz : Int) - (ssz - n) = n by omega,
+      show sp - n - ((ssz - n.toNat : Nat) : Int) = sp - ssz by omega,
+      show ((ssz - n.toNat : Nat) : Int) = ssz - n by omega]
+    iframe
+    ipureintro
+    exact h
+  ihave %he' := r2a_guard_page_lookup (sp-n) sp ssz mem (by omega) $$ hi
+  simp [he] at he'
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_update]
+theorem r2a_mem_update (v' a : Int) (v : Option Int) (mem : GMap Int (Option Int)) (sp : Int) (ssz : Nat) :
+    ⊢ r2a_mem_inv sp ssz mem -∗ a ↦m v ==∗
+      r2a_mem_inv sp ssz (<[a := some v']>mem) ∗ a ↦m (some v') := by
+  unfold r2a_mem_inv
+  iintro ⟨hs,hm⟩ ha
+  ihave %_ := memUR_lookup r2a_mem mem _ _ _ $$ hm ha
+  imod memUR_update r2a_mem (some v') mem a v $$ hm ha with ⟨hm,ha⟩
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_update_big]
+theorem r2a_mem_update_big (sp : Int) (ssz : Nat) (mem mo mo' : GMap Int (Option Int))
+    (hd : (FiniteMap.dom_set mo : GSet Int) = FiniteMap.dom_set mo') :
+    ⊢ r2a_mem_inv sp ssz mem -∗ r2a_mem_map mo ==∗
+      r2a_mem_map mo' ∗ r2a_mem_inv sp ssz (mo' ∪ₘ mem) := by
+  unfold r2a_mem_inv
+  iintro ⟨hs,hm⟩ ho
+  imod memUR_free_big r2a_mem mo mem $$ hm ho with hm
+  have he : PartialMap.difference mem mo = PartialMap.difference mem mo' :=
+    map_difference_eq_dom_L mem mo mo' hd
+  have hdisj : mo' ##ₘ PartialMap.difference mem mo := by
+    rw [he]
+    exact map_disjoint_difference_r' _ _
+  imod memUR_alloc_big r2a_mem mo' _ hdisj $$ hm with ⟨hm,ho⟩
+  imodintro
+  have hu : mo' ∪ₘ mem = mo' ∪ₘ PartialMap.difference mem mo' := map_difference_union_r _ _
+  rw [he,← hu]
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_delete]
+theorem r2a_mem_delete (n : Int) (mem : GMap Int (Option Int)) (sp : Int) (ssz : Nat) (hn : 0 ≤ n) :
+    ⊢ r2a_mem_inv sp ssz mem -∗ r2a_mem_uninit sp n ==∗
+      r2a_mem_inv (sp + n) (ssz + n.toNat) mem := by
+  unfold r2a_mem_inv r2a_mem_stack
+  iintro ⟨⟨hg,hs⟩,hm⟩ ht
+  imodintro
+  rw [show sp + n - ((ssz + n.toNat : Nat) : Int) = sp - ssz by omega,
+    show ((ssz + n.toNat : Nat) : Int) = ssz + n by omega]
+  iframe hm hg
+  iapply (r2a_mem_uninit_split ssz _ _ (by omega)).mpr
+  rw [show sp - ssz + ssz = sp by omega,show (ssz : Int) + n - ssz = n by omega]
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_delete_big]
+theorem r2a_mem_delete_big (adrs : List Int) (mem : GMap Int (Option Int)) (sp sp' : Int)
+    (ssz : Nat) (hsp : sp ≤ sp') (hall : ∀ a ∈ adrs, sp ≤ a ∧ a < sp')
+    (hlen : adrs.length = (sp' - sp).toNat) :
+    ⊢ r2a_mem_inv sp ssz mem -∗ ([∗list] a ∈ adrs, ∃ v, a ↦m (some v)) ==∗
+      r2a_mem_inv sp' (ssz + (sp' - sp).toNat) mem := by
+  iintro hi ha
+  ihave %hd : ⌜adrs.Nodup⌝ $$ [ha]
+  · rw [List.nodup_iff_eq_of_getElem_eq]
+    iintro %i %j %hi %hj %he
+    by_cases e : j = i
+    · ipureintro; exact e.symm
+    have hi' := List.getElem?_eq_getElem hi
+    have hj' := (List.getElem?_eq_getElem hj).trans (congrArg some he.symm)
+    icases (bigSepL_delete hi').mp $$ ha with ⟨⟨%v,hp⟩,hs⟩
+    icases (bigSepL_delete hj').mp $$ hs with ⟨hq,-⟩
+    ihave ⟨%w,hq⟩ := pure_imp_elim e $$ hq
+    ihave %hf := memUR_ptsto_excl r2a_mem _ _ _ $$ hp hq
+    exact hf.elim
+  ihave %hs : ⌜∀ a, a ∈ adrs → a ∈ seqZ sp (sp' - sp)⌝ $$ [hi ha]
+  · iintro %a %ha'
+    ihave ⟨%v,hv⟩ := bigSepL_mem ha' $$ ha
+    ihave %hr := r2a_mem_range a v mem sp ssz $$ hi hv
+    ipureintro
+    exact (elem_of_seqZ _ _ _).mpr (by have := hall a ha'; omega)
+  have hp := submseteq_length_Permutation _ _ (NoDup_submseteq _ _ hd hs)
+    (by rw [length_seqZ,hlen])
+  ihave ha := (bigSepL_perm hp).mp $$ ha
+  imod r2a_mem_delete (sp' - sp) mem sp ssz (by omega) $$ hi [ha] with hi
+  · unfold r2a_mem_uninit
+    iexact ha
+  rw [show sp + (sp' - sp) = sp' by omega]
+  imodintro
+  iexact hi
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_swap_stack]
+theorem r2a_mem_swap_stack (sp₁ : Int) (ssz₁ : Nat) (sp₂ : Int) (ssz₂ : Nat)
+    (mem : GMap Int (Option Int)) :
+    ⊢ r2a_mem_inv sp₁ ssz₁ mem -∗ r2a_mem_stack sp₂ ssz₂ -∗
+      r2a_mem_inv sp₂ ssz₂ mem ∗ r2a_mem_stack sp₁ ssz₁ := by
+  unfold r2a_mem_inv
+  iintro ⟨hs,hm⟩ ht
+  iframe
 
 end DimSum.Examples

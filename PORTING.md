@@ -51,7 +51,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
 
 36 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `GUARD_PAGE_SIZE` in `dimsum_examples/rec_to_asm2.v` line 696.
+are complete. Next is `r2a_heap_alloc` in `dimsum_examples/rec_to_asm2.v` line 949.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2278,3 +2278,40 @@ the correspondence claims for `refines_meta.v`.
   [IrisAdapter.bigSepM_fmap](DimSum/Iris/Adapter/BigOp.lean) uses the
   same `bigOpM_map_eq` proof at its existing two value types.
   The wrapper loses no case.
+
+### Stack and guard page
+
+* Lines 695–786. The stack has a guard of 4096 absent values below
+  its available interval of initialized cells. `r2a_args` uses Rec
+  values, while `r2a_args_pure` takes machine integers. Splitting
+  uses `seqZ_app`. Conversion to a map and back uses the two
+  inductions on the length and on the values. `r2a_mem_stack_trade`
+  transfers the guard with `memUR_trade_ptsto_big` and the other
+  interval with `r2a_mem_uninit_trade`. The latter frames the trader
+  and memory authority via `big_sepL_impl_weak_bupd_frame`.
+* Lines 788–947. Lookup distinguishes `some none` in the guard from
+  `some (some v)` in the available stack. Allocation decreases the
+  size after checking the boundary. The client exercises the bottom
+  of the guard at size zero and allocation followed by deletion.
+  Bulk update frees and allocates under equal domains. Bulk deletion
+  derives `Nodup` by extracting two cells and applying exclusivity,
+  then permutes to the sequence by `NoDup_submseteq` and
+  `submseteq_length_Permutation`. The supplied address bounds alone
+  already imply membership in that sequence, as in the source.
+  The extra `r2a_mem_range` check is retained.
+
+### Encoding differences
+
+* (2) Lines 699–705 and 796. A match on a Lean `Unit` key reduces
+  even when the key is opaque. With that translation the kernel
+  exceeded its recursion depth in `r2a_mem_alloc` and `r2a_mem_delete`
+  as it expanded the 4096 cells. [Locked](DimSum/Stdpp/Locked.lean)
+  matches SSReflect using `Sum Unit Empty`. The right summand is
+  impossible, so the only key is `.inl ()`. `lock` proves the
+  identity and the client checks that reflexivity alone fails.
+  The actual guard size and all default limits are unchanged.
+* (2) Lines 817–830. The Rocq guard case follows a premise that
+  already excludes that case. Lean splits on the entire guard and
+  stack interval first, then uses both `r2a_guard_page_lookup` and
+  cell exclusivity for the same conclusion. Sizes in `N` use `Nat`
+  with explicit integer coercions.
