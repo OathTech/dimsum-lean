@@ -19,6 +19,25 @@ example : (⊒@{A}) = (fun a b => a ⊒@{A} b) := rfl
 
 end
 
+example (x : Nat) : ∃ y z, x = y ∧ (True → y = z) ∧ True := by
+  split!
+
+example (x : Nat) (h : x ≠ 0) : x = 0 ∨ ∃ y, x = y := by
+  split!
+
+example (x : Nat) : ∃ y, (some (y,x)) = some (x,x) := by
+  split!
+
+example (f : Nat → Nat) (x y : Nat) (h : x = y) : f x = f y := by
+  fail_if_success solve | split!
+  exact congrArg f h
+
+example (f : Nat → Nat) [SplitAssumeInj Eq Eq f] (x y : Nat) (h : x = y) : f x = f y := by
+  split!
+
+example (o : Option Nat) (x y : Nat) (h : o = some x) (he : x = y) : o = some y := by
+  split!
+
 abbrev NatMap := Std.ExtTreeMap Nat
 
 example (i : Nat) : Inj Eq Eq (Prod.mk i : Bool → Nat × Bool) := inferInstance

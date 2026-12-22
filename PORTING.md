@@ -181,9 +181,15 @@ unavailable, while its full statement can be used for rewriting.
 
 ## dimsum/base.v
 
-* Lines 111–121 and 261–277. `SplitAssumeInj` and its higher arities mark
-  injectivity patterns. `dimsum_examples/rec.v` lines 1651 and 1677 supply
-  such markers explicitly. `SqSupsetEq` supplies `⊒` for the relation in
+* Lines 111–169. `split!` splits logical goals and revisits them
+  after later equalities determine earlier existential witnesses.
+  The markers `SplitAssumeInj`, `SplitAssumeInj2` and `SplitAssumeInj3`
+  select congruence on equalities of applications. They never prove
+  the converse. The [Rec client](DimSumTest/Examples/Rec.lean) checks
+  both event setters (`dimsum_examples/rec.v` 1651, 1677).
+  The [Base client](DimSumTest/Base.lean) includes an unmarked
+  function, a disjunction and a known `some` lookup.
+* Lines 261–277. `SqSupsetEq` supplies `⊒` for the relation in
   `itree/small_itree.v`.
 * In the std++ dependency, `base.v` 417–421, 493–496 and 815–816,
   `inj2_inj_1` and `inj2_inj_2` derive unary injectivity from `Inj2`.
@@ -2775,6 +2781,8 @@ the correspondence claims for `refines_meta.v`.
   saves the resources and `iSatMono` reopens them in the next
   proof obligation.
 * Lines 934–985. `rec_heap_bij_combine` invokes `prepost_link`.
+  On entry from either side, `split!` determines both witnesses
+  of `event_set_vals_heap` using its binary marker (955, 960).
   Crossing the link uses `bigSepL2_length` and
   `vals_of_event_event_set_vals_heap`. The initial resources
   split by disjoint union.
@@ -4625,7 +4633,7 @@ for the same example.
   allocation expression and the induction invariant across
   calls. As in the second wrapper, `iSatStop` saves the context
   after each argument length check. The combination proof uses
-  `prepost_link`.
+  `prepost_link` and `split!` at both entries (1670, 1675).
 * 1703–1923. Argument binding and structural simulation use the
   original load and store rules. As in the second wrapper,
   `rec_heap_bij_sim_refl_static` keeps the two `RecExprFill`

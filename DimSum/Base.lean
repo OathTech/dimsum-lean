@@ -56,6 +56,66 @@ theorem split_assume_inj3_inj3 (A B C D : Type _) (R₁ : A → A → Prop) (R�
       (A → B → C → D) → Sort _} {_h : Inj3 R₁ R₂ R₃ S f} :
     SplitAssumeInj3 R₁ R₂ R₃ S f := ⟨trivial⟩
 
+/-- These rules use the markers to select congruences, never to infer injectivity. -/
+theorem SplitAssumeInj.congr {A B : Type _} {f : A → B} [SplitAssumeInj Eq Eq f]
+    {a a' : A} (ha : a = a') : f a = f a' := congrArg f ha
+
+theorem SplitAssumeInj2.congr {A B C : Type _} {f : A → B → C} [SplitAssumeInj2 Eq Eq Eq f]
+    {a a' : A} {b b' : B} (ha : a = a') (hb : b = b') : f a b = f a' b' := by
+  cases ha
+  cases hb
+  rfl
+
+theorem SplitAssumeInj3.congr {A B C D : Type _} {f : A → B → C → D}
+    [SplitAssumeInj3 Eq Eq Eq Eq f] {a a' : A} {b b' : B} {c c' : C}
+    (ha : a = a') (hb : b = b') (hc : c = c') : f a b c = f a' b' c' := by
+  cases ha
+  cases hb
+  cases hc
+  rfl
+
+theorem split_some {A : Type _} {o : Option A} {a b : A}
+    (h : o = some a) (he : a = b) : o = some b := h.trans (congrArg some he)
+
+scoped macro "split_or" : tactic =>
+  `(tactic| first
+    | (refine (or_iff_right ?_).mpr ?_; intro; contradiction)
+    | (refine (or_iff_left ?_).mpr ?_; intro; contradiction))
+
+meta section
+open Lean Meta Elab Tactic
+
+scoped elab "split_step" : tactic => withMainContext do
+  let target := (← instantiateMVars (← getMainTarget)).consumeMData
+  if target.isAppOf ``Exists then return ← evalTactic (← `(tactic| apply Exists.intro))
+  if target.isAppOf ``And then return ← evalTactic (← `(tactic| apply And.intro))
+  if target.isForall then
+    let p := target.bindingDomain!.consumeMData
+    if p.isConstOf ``True || p.eq?.any fun (_,x,y) => x == y then
+      return ← evalTactic (← `(tactic| intro _))
+  unless ← isProp target do failure
+  unless target.hasExprMVar do
+    if ← tryTactic (evalTactic (← `(tactic| first | assumption | rfl | exact True.intro))) then return
+  if target.isAppOf ``Or then
+    return ← evalTactic (← `(tactic| split_or))
+  let some (_,x,y) := target.eq? | failure
+  if x.isMVar || y.isMVar then return ← evalTactic (← `(tactic| rfl))
+  if target.hasExprMVar && x.getAppFn == y.getAppFn && (← isConstructorApp x) then
+    return ← evalTactic (← `(tactic| congr 1))
+  if y.isAppOf ``Option.some && (← tryTactic (evalTactic (← `(tactic| (apply split_some; assumption))))) then
+    return
+  unless x.isApp && y.isApp do failure
+  evalTactic (← `(tactic| first
+    | apply SplitAssumeInj3.congr
+    | apply SplitAssumeInj2.congr
+    | apply SplitAssumeInj.congr))
+
+end
+
+/-- Repeat after later conjuncts have determined earlier existential witnesses. -/
+scoped macro "split!" : tactic =>
+  `(tactic| focus repeat repeat1' split_step)
+
 /-! ## SqSupsetEq (260–277) -/
 
 @[rocq_alias dimsum.core.base.SqSupsetEq]

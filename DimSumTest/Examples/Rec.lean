@@ -25,6 +25,15 @@ example (s X : GSet Prov) (p : Prov) (hp : p ∈ s) :
 section Generic
 variable [params : RecLabelParams]
 
+example (e : RecEvent) (vs : List RecVal) (h : HeapState) :
+    ∃ vs' h', event_set_vals_heap e vs' h' = event_set_vals_heap e vs h := by
+  split!
+
+example (e : RecEvent) (vs : List RecVal) (h : HeapState) (s : label_state) :
+    ∃ vs' h' s', event_set_vals_heap_label_state e vs' h' s' =
+      event_set_vals_heap_label_state e vs h s := by
+  split!
+
 -- One binder shadows the outer variable in the body only.
 example (x : Ident) (v : RecVal) :
     subst x v (LetE x (Call (Var x) [Var x]) (Var x)) = LetE x (Call (Val v) [Val v]) (Var x) := by

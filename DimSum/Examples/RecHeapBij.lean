@@ -2403,20 +2403,22 @@ theorem rec_heap_bij_combine (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module.{s
     cases e <;> simp only [rec_link_filter] at hr <;> grind
   · exact ⟨rfl,rec_heap_bij_init_union _ _ hd⟩
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ x₁ x₂ x cs _ _ cs' e _ ⟨rfl,hx⟩ ⟨rfl,rfl,hr⟩ vs hs x' hsat
-    refine ⟨rfl,vs,hs,event_set_vals_heap e vs hs,cs',iprop(x' ∗ x₂),true,?_,rfl,?_,fun _ => ⟨rfl,rfl⟩⟩
+    simp only [rec_heap_bij_pre,pp_to_ex,rec_link_filter,bijLinkInv]
+    split!
     · iSatMono hsat
       rw [hx.to_eq]
       iintro ⟨⟨ha,hb⟩,hy,hx⟩
       iframe
-    exact ⟨rfl,rfl,by cases e <;> exact hr⟩
+    cases e <;> exact hr
 
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ x₁ x₂ x cs _ _ cs' e _ ⟨rfl,hx⟩ ⟨rfl,rfl,hr⟩ vs hs x' hsat
-    refine ⟨rfl,vs,hs,event_set_vals_heap e vs hs,cs',iprop(x' ∗ x₁),true,?_,rfl,?_,fun _ => ⟨rfl,rfl⟩⟩
+    simp only [rec_heap_bij_pre,pp_to_ex,rec_link_filter,bijLinkInv]
+    split!
     · iSatMono hsat
       rw [hx.to_eq]
       iintro ⟨⟨ha,hb⟩,hy,hx⟩
       iframe
-    exact ⟨rfl,rfl,by cases e <;> exact hr⟩
+    cases e <;> exact hr
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ _ x₂ x cs _ e _ ⟨rfl,rfl⟩ vs hi cs' _ x' hsat ⟨rfl,rfl,hr⟩
     refine ⟨rfl,vals_of_event e,heap_of_event e,cs',iprop(x ∗ x'),true,?_,?_,fun _ => ⟨rfl,rfl⟩⟩
     · iSatMono hsat
