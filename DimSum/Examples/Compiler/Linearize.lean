@@ -540,7 +540,8 @@ omit params in
 theorem pass_fn_args (fn : StaticFnDef) (fn' : LFnDef)
     (hs : pass_fn fn = CSuccess fn') : fn'.lfd_args = fn.sfd_args := by
   unfold pass_fn at hs
-  obtain ⟨_, _, rfl⟩ := (compiler_success_fmap_success _ _ _ _).mp hs
+  rw [compiler_success_fmap_success] at hs
+  obtain ⟨_, _, rfl⟩ := hs
   rfl
 
 omit params in
@@ -548,7 +549,8 @@ omit params in
 theorem pass_fn_statics (fn : StaticFnDef) (fn' : LFnDef)
     (hs : pass_fn fn = CSuccess fn') : fn'.lfd_static_vars = fn.sfd_static_vars := by
   unfold pass_fn at hs
-  obtain ⟨_, _, rfl⟩ := (compiler_success_fmap_success _ _ _ _).mp hs
+  rw [compiler_success_fmap_success] at hs
+  obtain ⟨_, _, rfl⟩ := hs
   rfl
 
 omit params in
@@ -556,7 +558,8 @@ omit params in
 theorem pass_fn_vars (fn : StaticFnDef) (fn' : LFnDef)
     (hs : pass_fn fn = CSuccess fn') : fn'.lfd_vars = fn.sfd_vars := by
   unfold pass_fn at hs
-  obtain ⟨_, _, rfl⟩ := (compiler_success_fmap_success _ _ _ _).mp hs
+  rw [compiler_success_fmap_success] at hs
+  obtain ⟨_, _, rfl⟩ := hs
   rfl
 
 private theorem inputs (a b c : List Ident) (vs ws us : List RecVal)
@@ -594,7 +597,8 @@ theorem pass_fn_correct (f : Ident) (fn : StaticFnDef) (fn' : LFnDef)
   rcases hr : crun 0 (pass fn.sfd_body) with ⟨s, p, res⟩
   unfold pass_fn at hs
   rw [hr] at hs
-  obtain ⟨v, hres, rfl⟩ := (compiler_success_fmap_success _ _ _ _).mp hs
+  rw [compiler_success_fmap_success] at hs
+  obtain ⟨v, hres, rfl⟩ := hs
   dsimp only at hres
   subst res
   unfold linear_rec_mod linear_rec_init rec_static_mod rec_static_init

@@ -1463,7 +1463,7 @@ theorem initialize_args_correct (s : CGState) (xs : List Ident) (s' : CGState) (
     subst s₁
     iapply ih s s' q rs₁ vs (<[x := v]>vm) (Nat.succ.inj he) hd (j+1) _ $$ [ha] hp
     · apply (cbind_success _ _ _ _ _ _).mpr
-      exact ⟨_,_,_,_,heq,(cret_success _ _ _ _ _).mpr ⟨rfl,rfl,rfl⟩,
+      exact ⟨_,_,_,_,heq,(cret_success _ _ _ _ _ _).mpr ⟨rfl,rfl,rfl⟩,
         (List.append_nil q).symm⟩
     · iapply r2a_args_mono _ _ _ _ _ $$ ha
       apply map_scramble_preserved _ _ _ _ hm
@@ -1627,7 +1627,7 @@ theorem initialize_locals_correct_inv (K : List ExprEctx) (s : CGState) (vars : 
     iapply ih _ s' q rs₂ (<[v := ValLoc l ()]>vm) _ ls hd ha hpos' _ $$ hp
     · unfold initialize_locals
       apply (cbind_success _ _ _ _ _ _).mpr
-      refine ⟨_,q,vals,_,?_,(cret_success _ _ _ _ _).mpr ⟨rfl,rfl,rfl⟩,(List.append_nil q).symm⟩
+      refine ⟨_,q,vals,_,?_,(cret_success _ _ _ _ _ _).mpr ⟨rfl,rfl,rfl⟩,(List.append_nil q).symm⟩
       rw [cmap_S]
       exact heq
     iintro %rs' %adrs %hs %hlen %hoff %hb hs hp
@@ -1769,7 +1769,7 @@ theorem translate_args_correct (vs₁ : List RecVal) (s s' : CGState) (p p' : Li
     iapply ih (vs₁ ++ [v']) s s' q p' _ (m+1) _ $$ hp
     · unfold translate_args
       apply (cbind_success _ _ _ _ _ _).mpr
-      exact ⟨_,_,_,_,heq,(cret_success _ _ _ _ _).mpr ⟨rfl,rfl,rfl⟩,(List.append_nil q).symm⟩
+      exact ⟨_,_,_,_,heq,(cret_success _ _ _ _ _ _).mpr ⟨rfl,rfl,rfl⟩,(List.append_nil q).symm⟩
     iintro %rs' %vs' %hs %hm ha hp
     obtain ⟨hpre,he⟩ := argWrites m arg pc av rs rs' hg hm
     rw [List.append_assoc,List.singleton_append]
@@ -2901,7 +2901,8 @@ theorem pass_fn_correct (a : Int) (f2i : GMap Ident Int) (statics_base : Int) (f
   rcases hrun : crun (initial_state f2i statics_base)
       (pass fn.lfd_args fn.lfd_vars fn.lfd_static_vars fn.lfd_body) with ⟨s,p,res⟩
   rw [hrun] at hr
-  obtain ⟨⟨⟩,hres,rfl⟩ := (compiler_success_fmap_success _ _ _ _).mp hr
+  obtain ⟨⟨⟩,hres,rfl⟩ :=
+    (compiler_success_fmap_success Error Unit (List DeepAsmInstr) _ _ _).mp hr
   dsimp only at hres
   subst res
   exact pass_correct a f2i statics_base f s dins ins fn hrun he ha hd hf hs

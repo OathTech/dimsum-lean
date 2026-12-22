@@ -96,11 +96,12 @@ theorem compile_correct (statics_base : Int) (f2i : GMap Ident Int) (f : Ident) 
     trefines (asm_mod.{s} ins)
       (rec_to_asm (FiniteMap.dom_set ins) f2i minit hinit (rec_mod (<[f := fn]>∅))) := by
   unfold compile at hc
-  obtain ⟨x,hx,hg⟩ := (compiler_success_bind_success _ _ _).mp hc
+  obtain ⟨x,hx,hg⟩ := (compiler_success_bind_success CompileError LFnDef (List DeepAsmInstr) _ _ _).mp hc
   unfold compile_mem2reg at hx
-  obtain ⟨y,hy,rfl⟩ := (compiler_success_fmap_success _ _ _ _).mp hx
-  have hl := (compiler_success_fmap_error_success _ _ _).mp hy
-  have hcg := (compiler_success_fmap_error_success _ _ _).mp hg
+  obtain ⟨y,hy,rfl⟩ := (compiler_success_fmap_success CompileError LFnDef LFnDef _ _ _).mp hx
+  have hl := (compiler_success_fmap_error_success cr2a_linearize.Error CompileError LFnDef _ _ _).mp hy
+  have hcg := (compiler_success_fmap_error_success cr2a_codegen.Error CompileError
+    (List DeepAsmInstr) _ _ _).mp hg
   subst minit hinit
   have hd : (y.lfd_args ++ (y.lfd_static_vars.map Prod.fst ++ y.lfd_vars.map Prod.fst)).Nodup := by
     rw [cr2a_linearize.pass_fn_args _ _ hl,cr2a_linearize.pass_fn_vars _ _ hl,

@@ -63,20 +63,21 @@ instance compiler_success_fmap (E : Type e) : Functor (CompilerSuccess.{e,r} E) 
     | CError err => CError err
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_fmap_success]
-theorem compiler_success_fmap_success (E : Type e) {RA RB : Type r} (f : RA → RB)
+theorem compiler_success_fmap_success (E : Type e) (RA RB : Type r) (f : RA → RB)
     (x : CompilerSuccess E RA) (y : RB) :
     f <$> x = CSuccess y ↔ ∃ x', x = CSuccess x' ∧ y = f x' := by
   cases x <;> simp [Functor.map, eq_comm]
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_fmap_error]
-def compiler_success_fmap_error {E₁ E₂ R : Type _} (f : E₁ → E₂) (x : CompilerSuccess E₁ R) :
+def compiler_success_fmap_error {E₁ : Type e} {E₂ : Type _} {R : Type r} (f : E₁ → E₂) (x : CompilerSuccess E₁ R) :
     CompilerSuccess E₂ R :=
   match x with
   | CSuccess y => CSuccess y
   | CError err => CError (f err)
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_fmap_error_success]
-theorem compiler_success_fmap_error_success {E₁ E₂ R : Type _} (f : E₁ → E₂)
+theorem compiler_success_fmap_error_success (E₁ : Type e) (E₂ : Type _) (R : Type r)
+    (f : E₁ → E₂)
     (x : CompilerSuccess E₁ R) (y : R) :
     compiler_success_fmap_error f x = CSuccess y ↔ x = CSuccess y := by
   cases x <;> simp [compiler_success_fmap_error]
@@ -88,7 +89,8 @@ instance compiler_success_bind (E : Type e) : Bind (CompilerSuccess.{e,r} E) whe
     | CError err => CError err
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_bind_success]
-theorem compiler_success_bind_success {E : Type e} {RA RB : Type r} (f : RA → CompilerSuccess E RB)
+theorem compiler_success_bind_success (E : Type e) (RA RB : Type r)
+    (f : RA → CompilerSuccess E RB)
     (x : CompilerSuccess E RA) (y : RB) :
     x >>= f = CSuccess y ↔ ∃ x', x = CSuccess x' ∧ f x' = CSuccess y := by
   cases x <;> simp [Bind.bind]
@@ -130,7 +132,8 @@ section compiler_monad
 variable {S : Type s} {A : CompilerMonoid.{u}} {E : Type e} {R : Type r}
 
 @[rocq_alias dimsum.examples.compiler.monad.cmap]
-def cmap {B : Type _} {C : Type r} (l : List B) (n : Nat)
+def cmap {B : Type _} {C : Type r} {S : Type s} {A : CompilerMonoid.{u}} {E : Type e}
+    (l : List B) (n : Nat)
     (f : Nat → B → compiler_monad S A E C) : compiler_monad S A E (List C) :=
   match l with
   | [] => pure []
@@ -171,16 +174,17 @@ def cscope (c : compiler_monad S A E R) : compiler_monad S A E (R × A) := fun s
 @[rocq_alias dimsum.examples.compiler.monad.crun]
 def crun (s : S) (c : compiler_monad S A E R) : CompilerResult S A E R := c s
 
+local notation "M" => compiler_monad S A E
 variable {RA RB RC : Type r}
 
 @[rocq_alias dimsum.examples.compiler.monad.run_cbind_cret]
-theorem run_cbind_cret (y : RA) (f : RA → compiler_monad S A E RB) (s : S) :
+theorem run_cbind_cret (y : RA) (f : RA → M RB) (s : S) :
     crun s (pure y >>= f) = crun s (f y) := by
   simp [crun, Bind.bind, Pure.pure, Std.LawfulLeftIdentity.left_id]
 
 @[rocq_alias dimsum.examples.compiler.monad.run_cbind_cbind]
-theorem run_cbind_cbind (x : compiler_monad S A E RA) (f : RA → compiler_monad S A E RB)
-    (g : RB → compiler_monad S A E RC) (s : S) :
+theorem run_cbind_cbind (x : M RA) (f : RA → M RB)
+    (g : RB → M RC) (s : S) :
     crun s ((x >>= f) >>= g) = crun s (x >>= fun y => f y >>= g) := by
   simp only [crun, Bind.bind]
   cases hx : (x s).c_result with
@@ -189,7 +193,7 @@ theorem run_cbind_cbind (x : compiler_monad S A E RA) (f : RA → compiler_monad
     cases hf : (f v (x s).c_state).c_result <;> simp [hf, Std.Associative.assoc]
 
 @[rocq_alias dimsum.examples.compiler.monad.cmap_S]
-theorem cmap_S {B : Type _} {C : Type r} (xs : List B) (f : Nat → B → compiler_monad S A E C)
+theorem cmap_S {B : Type _} {C : Type r} (xs : List B) (f : Nat → B → M C)
     (n : Nat) : cmap xs n f = cmap xs (n + 1) (f ∘ Nat.pred) := by
   induction xs generalizing n f with
   | nil => rfl
@@ -201,13 +205,13 @@ theorem cmap_S {B : Type _} {C : Type r} (xs : List B) (f : Nat → B → compil
     rw [ih (f := f)]
 
 @[rocq_alias dimsum.examples.compiler.monad.cret_success]
-theorem cret_success (r' : R) (s s' : S) (a : A) (r : R) :
+theorem cret_success (R : Type r) (r' : R) (s s' : S) (a : A) (r : R) :
     crun (A := A) (E := E) s (pure r') = CResult s' a (CSuccess r) ↔
       s' = s ∧ a = A.cm_empty ∧ r = r' := by
   simp [crun, Pure.pure, eq_comm]
 
 @[rocq_alias dimsum.examples.compiler.monad.cbind_success]
-theorem cbind_success (x : compiler_monad S A E RA) (f : RA → compiler_monad S A E RB)
+theorem cbind_success (x : M RA) (f : RA → M RB)
     (s₁ s₃ : S) (r₃ : RB) (a₃ : A) :
     crun s₁ (x >>= f) = CResult s₃ a₃ (CSuccess r₃) ↔
       ∃ s₂ a₂ r₂ a₃',
@@ -226,7 +230,7 @@ theorem cbind_success (x : compiler_monad S A E RA) (f : RA → compiler_monad S
   · simp
 
 @[rocq_alias dimsum.examples.compiler.monad.cerror_success]
-theorem cerror_success (err : E) (s s' : S) (a : A) (r : R) :
+theorem cerror_success (R : Type r) (err : E) (s s' : S) (a : A) (r : R) :
     crun (A := A) s (cerror err) = CResult s' a (CSuccess r) ↔ False := by
   simp [crun, cerror]
 
@@ -240,7 +244,7 @@ theorem cassert_success (P : Prop) [Decidable P] (err : E) (s s' : S) (a : A) (r
   · simp [h, cerror_success]
 
 @[rocq_alias dimsum.examples.compiler.monad.cassert_opt_success]
-theorem cassert_opt_success (x : Option R) (err : E) (s s' : S) (a : A) (r : R) :
+theorem cassert_opt_success (R : Type r) (x : Option R) (err : E) (s s' : S) (a : A) (r : R) :
     crun (A := A) s (cassert_opt err x) = CResult s' a (CSuccess r) ↔
       s' = s ∧ a = A.cm_empty ∧ x = some r := by
   cases x <;> simp [cassert_opt, cret_success, cerror_success, eq_comm]
@@ -264,7 +268,7 @@ theorem cappend_success (s s' : S) (a a' : A) (r : Unit) :
   simp [crun, cappend, eq_comm]
 
 @[rocq_alias dimsum.examples.compiler.monad.cscope_success]
-theorem cscope_success (s s' : S) (c : compiler_monad S A E R) (a' : A) (r : R × A) :
+theorem cscope_success (R : Type r) (s s' : S) (c : M R) (a' : A) (r : R × A) :
     crun s (cscope c) = CResult s' a' (CSuccess r) ↔
       crun s c = CResult s' r.2 (CSuccess r.1) ∧ a' = A.cm_empty := by
   unfold crun cscope

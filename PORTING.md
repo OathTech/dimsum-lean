@@ -2746,8 +2746,9 @@ the correspondence claims for `refines_meta.v`.
   The unbundled operations are instances at a common return universe.
   `S`, the output monoid and `E` have independent levels.
   A `CoeSort` projects the carrier. The monoid is supplied by context
-  in place of inference by canonical structure. The local abbreviation
-  at 143 is written out in the lemmas.
+  in place of inference by canonical structure. `M` at 143 is local
+  notation in the success lemmas. `cmap` takes the list element and
+  result before the state, output and error parameters.
 * (2) Lines 227–256. The scoped Lean tactic matches heads and uses
   equality substitution on local hypotheses. The caller unfolds
   pass-specific definitions. Tactic syntax, hypothesis names and
