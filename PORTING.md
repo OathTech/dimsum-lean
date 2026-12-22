@@ -42,8 +42,8 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/expr.v | Iris.Expr | elim_modal_switch_mod_all_None_sim_gen_expr and opacity of sim_gen_expr |
 
 27 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. The partial `Iris.Combinators` reaches `sim_gen_seq_map_prog_recv`.
-Next is `prepost_mnames` at `dimsum/iris/combinators.v` line 425.
+are complete. The partial `Iris.Combinators` reaches `sim_src_prepost_out`.
+Next is `linking_mnames` at `dimsum/iris/combinators.v` line 801.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1586,6 +1586,30 @@ the correspondence claims for `refines_meta.v`.
   prepost filter at lines 462–562 and the link rules at 884–997.
   The [Lean test](DimSumTest/Iris/Combinators.lean) stops a filter
   through this chain.
+* Lines 425–562. A separate state name stores the wrapped program.
+  `sim_gen_prepost_Outside` handles the incoming communication.
+  The target receive and source send rules pick witnesses through
+  `pp_to_ex` and `sat_close`. The other two rules open the resource
+  with `sat_closed`, including the flag that controls whether the
+  original predicate is available. `prepost_reopen_split` packages
+  the repeated separation and reordering under `weak_embed`.
+* Lines 565–653. `prepost_runP` and `prepost_recvP` distinguish
+  a running program from one about to receive. `prepost_handler`
+  proves its silent continuation by the two sequential map rules.
+  `prepost_runP_elim` includes both `Inside` proofs and also serves
+  `sim_gen_prepost_handler_run`. The two handler rules split
+  wrapper ownership, leaving the inactive program slot at its
+  default. `sim_prepost_init` consumes `prepost_waiting`.
+* Lines 655–799. The two waiting introductions open a switch,
+  recover the exact wrapper state by agreement, then use the
+  receive rule and suspend the program. The outgoing rules and
+  `sim_prepost_None` recover the saved small predicate by
+  `uPred_shrink_inj`. See the uses of `prepost_waiting_tgt_intro`
+  at `dimsum_examples/iris/rec_to_asm.v` lines 468 and 510 and
+  `sim_tgt_prepost_out` at 546 and 584. These consume the switch
+  and the embedded heap, register and call resources. The Lean
+  client `sourceIdentity` checks the opposite direction on
+  `prepost_id` with a small resource and a `Type 1` program state.
 
 ### Encoding differences
 
@@ -1595,3 +1619,11 @@ the correspondence claims for `refines_meta.v`.
   injectivity of `seq_map_state_trans` to collect the repeated
   tuple-equality simplifications in the four rules. Imports whose
   declarations occur in public types or exposed bodies are public.
+* (2) Lines 425–799. As for `sim_io_adequacy` the module state
+  universe covers the event types. Here it also covers the wrapper
+  state and shrunk carrier. The original resource and `pp_quant`
+  argument can have separate levels. Explicit universe arguments
+  inside the generic proofs disambiguate Lean's `max` equations.
+  The filter theorems and `sim_prepost_init` spell out class
+  arguments retained by Rocq section generalization even where
+  unused, checked with `About` at the pin.

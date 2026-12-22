@@ -36,4 +36,52 @@ end
 #print axioms DimSum.sim_gen_seq_map_prog_recv
 #print axioms filterStopped
 
+section wrapper
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [SatG GF Unit]
+  {m : ModTrans.{1,0} (io_event Nat)} [VisNoAng m] [Inhabited m.m_state]
+local bi (IProp GF)
+
+abbrev identity := prepost_id.{0,0} (EV := Nat)
+
+local instance (x : Unit) : CoreCancelable x := by
+  cases x
+  exact coreid_core_cancelable unit
+
+theorem sourceIdentity (π : DSHandler GF true Src (prepost_trans identity identity m))
+    (γ : PrepostMNames m) (γs : SatName Unit) (n : Nat) :
+    ⊢ Γ_prepost_in π () iprop(True) -∗ ⌈{sat (GF := GF) γs}⌉ -∗
+      (∀ x', sat_closed γs false x' -∗ |~[(¡n) @ π]~> prepost_waiting π γ () x') -∗
+      |~[(¡n) @ prepost_handler π γ γs] := by
+  iintro hp ht h
+  iapply sim_src_prepost_out n π iprop(True) () $$ hp
+  iexists (n,()),(iprop(True) : UPred Unit)
+  isplit
+  · ipureintro
+    exact ⟨rfl,rfl⟩
+  imodintro
+  isplitl [ht]
+  · iexact ht
+  isplitr [h]
+  · rw [(weak_embed_sep _ _ _).to_eq]
+    isplit <;> iapply weak_embed_True <;> ipureintro <;> trivial
+  iexact h
+
+end wrapper
+
+#print axioms sourceIdentity
+#print axioms DimSum.sim_gen_prepost_alloc_state
+#print axioms DimSum.sim_tgt_prepost_Recv1
+#print axioms DimSum.sim_tgt_prepost_Inside
+#print axioms DimSum.sim_src_prepost_Recv1
+#print axioms DimSum.sim_src_prepost_Inside
+#print axioms DimSum.prepost_handler
+#print axioms DimSum.sim_gen_prepost_handler_run
+#print axioms DimSum.sim_gen_prepost_handler_recv
+#print axioms DimSum.sim_prepost_init
+#print axioms DimSum.prepost_waiting_tgt_intro
+#print axioms DimSum.sim_tgt_prepost_out
+#print axioms DimSum.sim_prepost_None
+#print axioms DimSum.prepost_waiting_src_intro
+#print axioms DimSum.sim_src_prepost_out
+
 end DimSumTest.Combinators

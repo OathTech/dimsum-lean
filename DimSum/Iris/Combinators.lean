@@ -818,4 +818,823 @@ theorem sim_gen_seq_map_prog_recv (σ : m.m_state) (σf : f.m_state) (e : EV₁)
 
 end seqMap
 
+/-! ## Prepost names and filter rules (425–562) -/
+
+open Iris.ORA
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_mnames]
+structure PrepostMNames {EV : Type e} (m : ModTrans (io_event EV)) where
+  mnPPσ : MName m.m_state
+
+attribute [rocq_alias dimsum.core.iris.combinators.PrepostMNames] PrepostMNames.mk
+attribute [rocq_alias dimsum.core.iris.combinators.mnPPσ] PrepostMNames.mnPPσ
+export PrepostMNames (mnPPσ)
+
+section names
+variable {GF : BundledGFunctors.{max s t b e₁ e₂+1,max s t b e₁ e₂+1,max s t b e₁ e₂+1}}
+  [DimsumGS GF] {EV₁ : Type e₁} {EV₂ : Type e₂} {S : Type t} {M : Type u}
+  [UCMRA M] [Shrink.{u,b} M]
+  {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+  {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [inh : Inhabited m.m_state]
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.combinators.Γ_prepost_in]
+def Γ_prepost_in {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+    (a : S) (x : UPred M) : IProp GF :=
+  π.ds_handler_name ⤳ ((SMProg,default),((PPInside,a),uPred_shrink x))
+
+end names
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_prepost_alloc_state]
+theorem sim_gen_prepost_alloc_state {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF]
+    {EV : Type e} (m : ModTrans.{s,e} (io_event EV)) [Inhabited m.m_state] :
+    ⊢@{IProp GF} |==> ∃ γ : PrepostMNames m, γ.mnPPσ ⤳ - := by
+  imod mstate_var_alloc m.m_state with ⟨%γ,h⟩
+  imodintro
+  iexists PrepostMNames.mk (m := m) γ
+  iexact h
+
+section outside
+variable {GF : BundledGFunctors.{max s t b e₁ e₂+1,max s t b e₁ e₂+1,max s t b e₁ e₂+1}}
+  [DimsumGS GF] {EV₁ : Type e₁} {EV₂ : Type e₂} {S : Type t} {M : Type u}
+  [UCMRA M] [Shrink.{u,b} M]
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_prepost_Outside]
+theorem sim_gen_prepost_Outside [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCancelable x]
+    {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+    {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
+    {ts : TgtSrc} {hb : Bool}
+    {π : DSHandler GF hb ts (prepost_trans i o m)} (a : S) (σ : m.m_state) (x : uPred_small M) :
+    ⊢ (∀/∃{ts} e, ▷ₒ? ts (|==> π (¿e) ((SMFilter,σ),((PPRecv1 e,a),x)))) -∗
+      ((SMFilter,σ),((PPOutside,a),x)) ≈≈> π := by
+  iintro h
+  iapply sim_gen_seq_map_filter
+  iapply sim_gen_step_end
+  cases ts <;> simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  · iintro %κ %P %step
+    cases step with
+    | @PPOutsideS _ _ e =>
+      ihave h := h $$ %e
+      imodintro
+      iexists ((PPRecv1 e,a),x)
+      isplit
+      · ipureintro
+        rfl
+      imod h with h
+      imod h with h
+      imodintro
+      simp only [ds_handler_lift]
+      iexact h
+  · icases h with ⟨%e,h⟩
+    iexists (some (SMEEmit (Incoming,e))), (fun w => w = ((PPRecv1 e,a),x))
+    isplit
+    · ipureintro
+      exact PPOutsideS
+    iintro !> %w %hw
+    subst w
+    imod h with h
+    imodintro
+    simp only [ds_handler_lift]
+    iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_tgt_prepost_Recv1]
+theorem sim_tgt_prepost_Recv1 [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCancelable x]
+    {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+    {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
+    {hb : Bool} (a : S) (σ : m.m_state) (x : UPred M)
+    (π : DSHandler GF hb Tgt (prepost_trans i o m)) (e : EV₂)
+    (γ : SatName M) :
+    ⊢ (∃ r y, ⌜pp_to_ex (i e a) (fun r' y' => r = r' ∧ y = y')⌝ ∗
+        |==> (⌈{sat (GF := GF) γ}⌉ ∗ ⌈x ∗ y @ᵂ sat (GF := GF) γ⌉ ∗
+          ∀ x', sat_closed γ false x' ==∗
+            π none ((SMProgRecv (Incoming,r.1),σ),((PPInside,r.2),uPred_shrink x')))) -∗
+      ((SMFilter,σ),((PPRecv1 e,a),uPred_shrink x)) ≈≈> π := by
+  iintro h
+  iapply sim_gen_seq_map_filter
+  iapply sim_gen_step
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  iintro %κ %P %step
+  cases step
+  icases h with ⟨%r,%y,%he,h⟩
+  imod h with ⟨ht,hp,h⟩
+  ihave ⟨%x',hs,hc⟩ := sat_close (GF := GF) γ iprop(x ∗ y) $$ hp ht
+  icases hs with %hs
+  imodintro
+  iexists ((PPRecv2 r.1,r.2),uPred_shrink x')
+  isplit
+  · ipureintro
+    refine pp_to_ex_mono _ _ _ he ?_
+    rintro _ _ ⟨rfl,rfl⟩
+    rw [uPred_expand_shrink]
+    exact ⟨x',satisfiable_mono _ _ hs sep_assoc.mp,rfl⟩
+  iapply ord_later_intro
+  imodintro
+  iright
+  isplit
+  · ipureintro
+    rfl
+  iapply sim_tgt_step_end
+  iintro %k %Q %step
+  cases step
+  imodintro
+  iexists ((PPInside,r.2),uPred_shrink x')
+  isplit
+  · ipureintro
+    rfl
+  iapply ord_later_intro
+  imod h $$ %x' hc with h
+  imodintro
+  simp only [ds_handler_lift]
+  iexact h
+
+end outside
+
+section reopen
+variable {GF : BundledGFunctors.{v,v,v}} {M : Type u} [UCMRA M]
+local bi (IProp GF)
+
+-- Reorder the reopened resource in the two universal filter rules (508, 530).
+private theorem prepost_reopen_split [SatG GF M] [ORA.Discrete M] (γ : SatName M)
+    (c : Bool) (x y x' : UPred M) :
+    ⊢ ⌈bif c then iprop((x' ∗ y) ∗ x) else iprop(x' ∗ y) @ᵂ sat (GF := GF) γ⌉ -∗
+      ⌈bif c then iprop(x ∗ y) else y @ᵂ sat (GF := GF) γ⌉ ∗ ⌈x' @ᵂ sat (GF := GF) γ⌉ := by
+  cases c <;> simp only [Bool.cond_true,Bool.cond_false]
+  · iintro ⟨hx',hy⟩
+    iframe
+  · iintro ⟨⟨hx',hy⟩,hx⟩
+    rw [(weak_embed_sep (sat (GF := GF) γ) x y).to_eq]
+    iframe
+
+end reopen
+
+section wrapper
+variable {GF : BundledGFunctors.{max s t b e₁ e₂+1,max s t b e₁ e₂+1,max s t b e₁ e₂+1}}
+  [DimsumGS GF] {EV₁ : Type e₁} {EV₂ : Type e₂} {S : Type t} {M : Type u}
+  [UCMRA M] [Shrink.{u,b} M]
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.combinators.sim_tgt_prepost_Inside]
+theorem sim_tgt_prepost_Inside [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCancelable x]
+    {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+    {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
+    {hb : Bool} (a : S) (σ : m.m_state) (x : UPred M)
+    (π : DSHandler GF hb Tgt (prepost_trans i o m)) (e : io_event EV₁)
+    (γ : SatName M) (c : Bool) :
+    ⊢ (sat_closed γ c x ∗ ∀ r y x', ⌜pp_to_ex (o e.2 a) (fun r' y' => r' = r ∧ y' = y)⌝ -∗
+        ⌈{sat (GF := GF) γ}⌉ -∗ ⌈bif c then iprop(x ∗ y) else y @ᵂ sat (GF := GF) γ⌉ -∗
+        ⌈x' @ᵂ sat (GF := GF) γ⌉ -∗ ▷ₒ (|==>
+          π (¡r.1) ((SMFilter,σ),((PPOutside,r.2),uPred_shrink x')))) -∗
+      ((SMFilterRecv e,σ),((PPInside,a),uPred_shrink x)) ≈≈> π := by
+  iintro ⟨hc,h⟩
+  iapply sim_gen_bind
+  iapply sim_gen_seq_map_filter_recv
+  iapply sim_tgt_step_end
+  iintro %κ %P %step
+  cases step with
+  | @PPInsideS _ _ k =>
+    imodintro
+    iexists ((PPSend1 k,a),uPred_shrink x)
+    isplit
+    · ipureintro
+      rfl
+    iapply ord_later_intro
+    imodintro
+    simp only [ds_handler_lift,ts_wand_star]
+    iintro %he
+    obtain rfl := SMEvent.SMERecv.inj he
+    iright
+    isplit
+    · ipureintro
+      trivial
+    iapply sim_gen_seq_map_filter
+    iapply sim_gen_step
+    simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+    iintro %κ %P %step
+    cases step with
+    | @PPSend1S _ _ _ r y x' hs he =>
+      rw [uPred_expand_shrink] at hs
+      have hs' := satisfiable_mono _ _ hs sep_assoc.mpr
+      imod hc $$ %(iprop(x' ∗ y)) %hs' with ⟨ht,hp⟩
+      ihave ⟨hy,hx'⟩ := prepost_reopen_split γ c x y x' $$ hp
+      ihave h := h $$ %r %y %x' %he ht hy hx'
+      imodintro
+      iexists ((PPSend2 r.1,r.2),uPred_shrink x')
+      isplit
+      · ipureintro
+        rfl
+      iapply ord_later_intro
+      imodintro
+      iright
+      isplit
+      · ipureintro
+        rfl
+      iapply sim_gen_step
+      simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+      iintro %κ %P %step
+      cases step
+      imodintro
+      iexists ((PPOutside,r.2),uPred_shrink x')
+      isplit
+      · ipureintro
+        rfl
+      imod h with h
+      imod h with h
+      imodintro
+      ileft
+      simp only [ds_handler_lift]
+      iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_src_prepost_Recv1]
+theorem sim_src_prepost_Recv1 [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCancelable x]
+    {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+    {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
+    {hb : Bool} (a : S) (σ : m.m_state) (x : UPred M)
+    (π : DSHandler GF hb Src (prepost_trans i o m)) (e : EV₂)
+    (γ : SatName M) (c : Bool) :
+    ⊢ (sat_closed γ c x ∗ ∀ r y x', ⌜pp_to_ex (i e a) (fun r' y' => r' = r ∧ y' = y)⌝ -∗
+        ⌈{sat (GF := GF) γ}⌉ -∗ ⌈bif c then iprop(x ∗ y) else y @ᵂ sat (GF := GF) γ⌉ -∗
+        ⌈x' @ᵂ sat (GF := GF) γ⌉ ==∗
+          π none ((SMProgRecv (Incoming,r.1),σ),((PPInside,r.2),uPred_shrink x'))) -∗
+      ((SMFilter,σ),((PPRecv1 e,a),uPred_shrink x)) ≈≈> π := by
+  iintro ⟨hc,h⟩
+  iapply sim_gen_seq_map_filter
+  iapply sim_gen_step
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  iexists none,(fun w => pp_to_ex (i e a) (fun r y =>
+    ∃ x', satisfiable iprop(uPred_expand (uPred_shrink x) ∗ y ∗ x') ∧
+      w = ((PPRecv2 r.1,r.2),uPred_shrink x')))
+  isplit
+  · ipureintro
+    exact PPRecv1S
+  iintro !> %w %hw
+  obtain ⟨r,y,⟨x',hs,rfl⟩,he⟩ := (pp_to_ex_exists _ _).mp hw
+  rw [uPred_expand_shrink] at hs
+  have hs' := satisfiable_mono _ _ hs (sep_symm.trans (sep_mono sep_symm .rfl))
+  imod hc $$ %(iprop(x' ∗ y)) %hs' with ⟨ht,hp⟩
+  ihave ⟨hy,hx'⟩ := prepost_reopen_split γ c x y x' $$ hp
+  imodintro
+  iright
+  isplit
+  · ipureintro
+    rfl
+  iapply sim_gen_step
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  iexists (some (SMEReturn (¿r.1))),(fun w => w = ((PPInside,r.2),uPred_shrink x'))
+  isplit
+  · ipureintro
+    exact PPRecv2S
+  iintro !> %w %hw
+  subst w
+  imod h $$ %r %y %x' %he ht hy hx' with h
+  imodintro
+  ileft
+  simp only [ds_handler_lift]
+  iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_src_prepost_Inside]
+theorem sim_src_prepost_Inside [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCancelable x]
+    {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+    {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
+    {hb : Bool} (a : S) (σ : m.m_state) (x : UPred M)
+    (π : DSHandler GF hb Src (prepost_trans i o m)) (e : EV₁)
+    (γ : SatName M) :
+    ⊢ (∃ r y, ⌜pp_to_ex (o e a) (fun r' y' => r' = r ∧ y' = y)⌝ ∗
+        |==> (⌈{sat (GF := GF) γ}⌉ ∗ ⌈x ∗ y @ᵂ sat (GF := GF) γ⌉ ∗
+          ∀ x', sat_closed γ false x' ==∗
+            π (¡r.1) ((SMFilter,σ),((PPOutside,r.2),uPred_shrink x')))) -∗
+      ((SMFilterRecv (Outgoing,e),σ),((PPInside,a),uPred_shrink x)) ≈≈> π := by
+  iintro h
+  iapply sim_gen_bind
+  iapply sim_gen_seq_map_filter_recv
+  iapply sim_gen_step_end
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  iexists (some (SMERecv (Outgoing,e))),(fun w => w = ((PPSend1 e,a),uPred_shrink x))
+  isplit
+  · ipureintro
+    exact PPInsideS
+  iintro !> %w %hw
+  subst w
+  icases h with ⟨%r,%y,%he,h⟩
+  imod h with ⟨ht,hp,h⟩
+  ihave ⟨%x',hs,hc⟩ := sat_close (GF := GF) γ iprop(x ∗ y) $$ hp ht
+  icases hs with %hs
+  imodintro
+  simp only [ds_handler_lift]
+  isplit
+  · ipureintro
+    trivial
+  iright
+  isplit
+  · ipureintro
+    trivial
+  iapply sim_gen_seq_map_filter
+  iapply sim_gen_step
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  iexists none,(fun w => w = ((PPSend2 r.1,r.2),uPred_shrink x'))
+  isplit
+  · ipureintro
+    apply PPSend1S _ he
+    rw [uPred_expand_shrink]
+    exact satisfiable_mono _ _ hs (sep_symm.trans (sep_mono .rfl sep_symm))
+  iintro !> %w %hw
+  subst w
+  imodintro
+  iright
+  isplit
+  · ipureintro
+    rfl
+  iapply sim_gen_step
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  iexists (some (SMEEmit (Outgoing,r.1))),(fun w => w = ((PPOutside,r.2),uPred_shrink x'))
+  isplit
+  · ipureintro
+    exact PPSend2S
+  iintro !> %w %hw
+  subst w
+  imod h $$ %x' hc with h
+  imodintro
+  ileft
+  simp only [ds_handler_lift]
+  iexact h
+
+end wrapper
+
+section prepostHandlers
+variable {GF : BundledGFunctors.{max s t b e₁ e₂+1,max s t b e₁ e₂+1,max s t b e₁ e₂+1}}
+  [DimsumGS GF] {EV₁ : Type e₁} {EV₂ : Type e₂} {S : Type t} {M : Type u}
+  [UCMRA M] [Shrink.{u,b} M] [sg : SatG GF M] [dis : ORA.Discrete M] [cc : ∀ x : M, CoreCancelable x]
+  {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+  {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [vis : VisNoAng m] [inh : Inhabited m.m_state]
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_runP]
+def prepost_runP {hb : Bool} {ts : TgtSrc} (γ : SatName M)
+    (π : DSHandler GF hb ts (prepost_trans i o m)) (a : S) (x : UPred M) : DSHandler GF false ts m :=
+  ⇑{ts,m} (fun κ σ => match κ with
+    | some e => match ts with
+      | Tgt => iprop(∃ c, sat_closed γ c x ∗ ∀ r y x',
+          ⌜pp_to_ex (o e.2 a) (fun r' y' => r' = r ∧ y' = y)⌝ -∗
+          ⌈{sat (GF := GF) γ}⌉ -∗ ⌈bif c then iprop(x ∗ y) else y @ᵂ sat (GF := GF) γ⌉ -∗
+          ⌈x' @ᵂ sat (GF := GF) γ⌉ -∗ ▷ₒ (|==>
+            π (¡r.1) ((SMFilter,σ),((PPOutside,r.2),uPred_shrink x'))))
+      | Src => iprop(⌜e.1 = Outgoing⌝ ∗
+          ∃ r y, ⌜pp_to_ex (o e.2 a) (fun r' y' => r' = r ∧ y' = y)⌝ ∗
+          |==> (⌈{sat (GF := GF) γ}⌉ ∗ ⌈x ∗ y @ᵂ sat (GF := GF) γ⌉ ∗
+            ∀ x', sat_closed γ false x' ==∗
+              π (¡r.1) ((SMFilter,σ),((PPOutside,r.2),uPred_shrink x'))))
+    | none => π none ((SMProg,σ),((PPInside,a),uPred_shrink x)))
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_recvP]
+def prepost_recvP {hb : Bool} {ts : TgtSrc}
+    (π : DSHandler GF hb ts (prepost_trans i o m)) (a : S) (x : UPred M) (e : io_event EV₁) :
+    DSHandler GF false ts m :=
+  ⇑{ts,m} (fun κ σ => match κ with
+    | some e' => iprop(⌜e = e'⌝ -∗/∗{ts} π none ((SMProg,σ),((PPInside,a),uPred_shrink x)))
+    | none => π none ((SMProgRecv e,σ),((PPInside,a),uPred_shrink x)))
+
+-- The shared last case of the handler obligation and the running rule (604–609, 630–636).
+private theorem prepost_runP_elim {ts : TgtSrc} (γ : SatName M)
+    (π : DSHandler GF true ts (prepost_trans i o m)) (a : S) (x : UPred M)
+    (κ : Option (io_event EV₁)) (σ : m.m_state) :
+    ⊢ prepost_runP.{q,u,b,s,t,e₁,e₂} γ π a x κ σ -∗
+      seq_map_prog_runP π ((PPInside,a),uPred_shrink x) κ σ := by
+  iintro h
+  simp only [prepost_runP,seq_map_prog_runP,ds_handler_lift]
+  cases κ with
+  | none => iexact h
+  | some e =>
+    obtain ⟨dir,e⟩ := e
+    iapply ds_handler_continue
+    cases ts
+    · icases h with ⟨%c,h⟩
+      iapply sim_tgt_prepost_Inside.{q,u,b,s,t,e₁,e₂} a σ x π (dir,e) γ c $$ h
+    · icases h with ⟨%hdir,h⟩
+      change dir = Outgoing at hdir
+      subst dir
+      iapply sim_src_prepost_Inside.{q,u,b,s,t,e₁,e₂} a σ x π e γ $$ h
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_handler]
+def prepost_handler {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+    (γ : PrepostMNames m) (γsat : SatName M) : DSHandler GF true ts m :=
+  DsHandler true ts γ.mnPPσ (fun κ σ =>
+    iprop(∀ oe a x, π.ds_handler_name ⤳
+      (((match oe with | some e => SMProgRecv e | none => SMProg),default),
+        ((PPInside,a),uPred_shrink x)) -∗
+      match oe with
+      | some e => prepost_recvP.{q,u,b,s,t,e₁,e₂} π a x e κ σ
+      | none => prepost_runP.{q,u,b,s,t,e₁,e₂} γsat π a x κ σ)) (by
+    simp only [ite_true]
+    intro σ
+    iintro h %oe %a %x hp
+    cases oe with
+    | some e =>
+      ieval (simp only [prepost_recvP,ds_handler_lift])
+      iapply ds_handler_continue
+      iapply sim_gen_seq_map_prog_recv
+      iapply sim_gen_wand $$ h
+      iintro %k %z h
+      simp only [ds_handler_lift]
+      ihave h := h $$ %(some e) %a %x hp
+      cases k <;> simp only [prepost_recvP,seq_map_prog_recvP,ds_handler_lift] <;> iexact h
+    | none =>
+      ieval (simp only [prepost_runP,ds_handler_lift])
+      iapply ds_handler_continue
+      iapply sim_gen_seq_map_prog_run
+      iapply sim_gen_wand $$ h
+      iintro %k %z h
+      iapply prepost_runP_elim.{q,u,b,s,t,e₁,e₂} γsat π a x
+      simp only [ds_handler_lift]
+      ihave h := h $$ %none %a %x hp
+      simp only
+      iexact h)
+
+private theorem prepost_name {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+    (γ : PrepostMNames m) (γsat : SatName M) :
+    (prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γsat).ds_handler_name = γ.mnPPσ := rfl
+
+private theorem prepost_handle {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+    (γ : PrepostMNames m) (γsat : SatName M) (κ : Option (io_event EV₁)) (σ : m.m_state) :
+    prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γsat κ σ =
+    iprop(∀ oe a x, π.ds_handler_name ⤳
+      (((match oe with | some e => SMProgRecv e | none => SMProg),default),
+        ((PPInside,a),uPred_shrink x)) -∗
+      match oe with
+      | some e => prepost_recvP.{q,u,b,s,t,e₁,e₂} π a x e κ σ
+      | none => prepost_runP.{q,u,b,s,t,e₁,e₂} γsat π a x κ σ) := by
+  simp only [prepost_handler,DsHandler]
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_prepost_handler_recv]
+theorem sim_gen_prepost_handler_recv {ts : TgtSrc}
+    (π : DSHandler GF true ts (prepost_trans i o m))
+    (γ : PrepostMNames m) (e : io_event EV₁) (a : S) (x : UPred M) (σ : m.m_state) (γs : SatName M) :
+    ⊢ π.ds_handler_name ⤳ - -∗
+      (π.ds_handler_name ⤳ ((SMProgRecv e,default),((PPInside,a),uPred_shrink x)) -∗
+        σ ≈≈> prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs) -∗
+      ((SMProgRecv e,σ),((PPInside,a),uPred_shrink x)) ≈≈> π := by
+  iintro hp h
+  iapply sim_gen_seq_map_prog_recv
+  imod mstate_var_split π.ds_handler_name
+    ((SMProgRecv e,default),((PPInside,a),uPred_shrink x)) $$ hp with ⟨hp,hp'⟩
+  ihave h := h $$ hp
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  simp only [prepost_handle]
+  ihave h := h $$ %(some e) %a %x hp'
+  cases κ <;> simp only [prepost_recvP,seq_map_prog_recvP,ds_handler_lift] <;> iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_prepost_handler_run]
+theorem sim_gen_prepost_handler_run {ts : TgtSrc}
+    (π : DSHandler GF true ts (prepost_trans i o m))
+    (γ : PrepostMNames m) (a : S) (x : UPred M) (σ : m.m_state) (γs : SatName M) :
+    ⊢ π.ds_handler_name ⤳ - -∗
+      (Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗
+        σ ≈≈> prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs) -∗
+      ((SMProg,σ),((PPInside,a),uPred_shrink x)) ≈≈> π := by
+  iintro hp h
+  iapply sim_gen_seq_map_prog_run
+  imod mstate_var_split π.ds_handler_name
+    ((SMProg,default),((PPInside,a),uPred_shrink x)) $$ hp with ⟨hp,hp'⟩
+  unfold Γ_prepost_in
+  ihave h := h $$ hp
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  simp only [prepost_handle]
+  ihave h := h $$ %none %a %x hp'
+  simp only
+  iapply prepost_runP_elim.{q,u,b,s,t,e₁,e₂} γs π a x $$ h
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_recv_switch]
+def prepost_recv_switch {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+    (γ : PrepostMNames m) (γs : SatName M) (a : S) (x : UPred M) (e : EV₁) : IProp GF :=
+  iprop(∃ P, prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs ⤆ P ∗
+    ((¿[e @ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs]~> Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x) -∗ P))
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_waiting]
+def prepost_waiting {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+    (γ : PrepostMNames m) (a : S) (x : UPred M) : IProp GF :=
+  iprop(∀ σ, γ.mnPPσ ⤳ σ -∗ π.ds_handler_name ⤳ - -∗
+    ((SMFilter,σ),((PPOutside,a),uPred_shrink x)) ≈≈> π)
+
+end prepostHandlers
+
+section prepostInit
+variable {GF : BundledGFunctors.{max s t b e₁ e₂+1,max s t b e₁ e₂+1,max s t b e₁ e₂+1}}
+  [DimsumGS GF] {EV₁ : Type e₁} {EV₂ : Type e₂} {S : Type t} {M : Type u}
+  [UCMRA M] [Shrink.{u,b} M]
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.combinators.sim_prepost_init]
+theorem sim_prepost_init [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCancelable x]
+    {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+    {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
+    {ts : TgtSrc} {γ : PrepostMNames m}
+    {π : DSHandler GF true ts (prepost_trans i o m)} (a : S) (x : UPred M) (σ : m.m_state) :
+    ⊢ γ.mnPPσ ⤳ σ -∗ π.ds_handler_name ⤳ - -∗ prepost_waiting.{q,u,b,s,t,e₁,e₂} π γ a x -∗
+      ((SMFilter,σ),((PPOutside,a),uPred_shrink x)) ≈≈> π := by
+  unfold prepost_waiting
+  iintro hv hp h
+  iapply h $$ %σ hv hp
+
+end prepostInit
+
+section waiting
+variable {GF : BundledGFunctors.{max s t b e₁ e₂+1,max s t b e₁ e₂+1,max s t b e₁ e₂+1}}
+  [DimsumGS GF] {EV₁ : Type e₁} {EV₂ : Type e₂} {S : Type t} {M : Type u}
+  [UCMRA M] [Shrink.{u,b} M] [sg : SatG GF M] [dis : ORA.Discrete M] [cc : ∀ x : M, CoreCancelable x]
+  {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
+  {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [vis : VisNoAng m] [inh : Inhabited m.m_state]
+local bi (IProp GF)
+variable {γ : PrepostMNames m} {γs : SatName M}
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_waiting_tgt_intro]
+theorem prepost_waiting_tgt_intro {π : DSHandler GF true Tgt (prepost_trans i o m)} (a : S) (x : UPred M) :
+    ⊢ (▷ₒ (∀ e, |~[(¿e) @ π]~>
+        ∃ r y, ⌜pp_to_ex (i e a) (fun r' y' => r = r' ∧ y = y')⌝ ∗
+          |==> (⌈{sat (GF := GF) γs}⌉ ∗ ⌈x ∗ y @ᵂ sat (GF := GF) γs⌉ ∗
+            ∀ x', sat_closed γs false x' -∗
+              |~[- @ π]~> prepost_recv_switch.{q,u,b,s,t,e₁,e₂} π γ γs r.2 x' r.1))) -∗
+      prepost_waiting.{q,u,b,s,t,e₁,e₂} π γ a x := by
+  unfold prepost_waiting
+  iintro h %σ hv hp
+  iapply sim_gen_prepost_Outside.{q,u,b,s,t,e₁,e₂} a σ (uPred_shrink x)
+  simp only [ts_all_ex,ts_ord_later]
+  iintro %e
+  imod h with h
+  ihave h := h $$ %e
+  imod mstate_var_split π.ds_handler_name ((SMFilter,σ),((PPRecv1 e,a),uPred_shrink x))
+    $$ hp with ⟨hp,hp'⟩
+  imodintro
+  iapply switch_mod_elim $$ hp h
+  iintro %w hw ⟨%r,%y,%he,h⟩
+  imod h with ⟨ht,hy,h⟩
+  icases mstate_var_merge _ $$ hw hp' with ⟨%hw,hp⟩
+  subst w
+  iapply sim_tgt_prepost_Recv1.{q,u,b,s,t,e₁,e₂} a σ x π e γs
+  iexists r,y
+  isplit
+  · ipureintro
+    exact he
+  imodintro
+  iframe ht hy
+  iintro %x' hc
+  ihave h := h $$ %x' hc
+  imod mstate_var_split π.ds_handler_name ((SMProgRecv (Incoming,r.1),σ),((PPInside,r.2),uPred_shrink x'))
+    $$ hp with ⟨hp,hp'⟩
+  imodintro
+  iapply switch_mod_elim $$ hp h
+  unfold prepost_recv_switch
+  iintro %w hw ⟨%P,hs,h⟩
+  icases mstate_var_merge _ $$ hw hp' with ⟨%hw,hp⟩
+  subst w
+  iapply sim_gen_prepost_handler_recv.{q,u,b,s,t,e₁,e₂} π γ (Incoming,r.1) r.2 x' σ γs $$ hp
+  iintro hp
+  iapply sim_suspended_elim _ _ σ $$ [hv] hs
+  · simp only [prepost_name]
+    iexact hv
+  iapply h
+  iapply switch_recv_intro_tgt
+  iintro %k
+  iapply switch_mod_intro
+  iintro %z hv hs
+  simp only [prepost_handle,prepost_name]
+  iintro %oe %a' %y' hp'
+  icases mstate_var_merge _ $$ hp hp' with ⟨%hσ,hp⟩
+  cases oe with
+  | none => cases hσ
+  | some e' =>
+    obtain ⟨hd,hp⟩ := Prod.mk.inj hσ
+    have he := SeqMapCase.SMProgRecv.inj (Prod.mk.inj hd).1
+    subst e'
+    obtain ⟨ha,heq⟩ := Prod.mk.inj hp
+    have ha' := (Prod.mk.inj ha).2
+    subst a'
+    have heq' := (uPred_shrink_inj M).inj _ _ heq
+    subst y'
+    simp only [prepost_recvP,ds_handler_lift,ts_wand_star]
+    iintro %hk
+    obtain rfl := (Prod.mk.inj hk).2
+    iapply ds_handler_continue
+    iapply sim_gen_prepost_handler_run.{q,u,b,s,t,e₁,e₂} π γ r.2 x' z γs $$ hp
+    iintro hp
+    iapply sim_suspended_elim _ _ z $$ [hv] hs
+    · simp only [prepost_name]
+      iexact hv
+    isplit
+    · ipureintro
+      rfl
+    iexact hp
+
+@[rocq_alias dimsum.core.iris.combinators.sim_tgt_prepost_out]
+theorem sim_tgt_prepost_out (π : DSHandler GF true Tgt (prepost_trans i o m))
+    (e : EV₁) (x : UPred M) (a : S) :
+    ⊢ Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗ sat_closed γs false x -∗
+      (∀ r y x', ⌜pp_to_ex (o e a) (fun r' y' => r' = r ∧ y' = y)⌝ -∗
+        ⌈{sat (GF := GF) γs}⌉ -∗ ⌈y @ᵂ sat (GF := GF) γs⌉ -∗ ⌈x' @ᵂ sat (GF := GF) γs⌉ ==∗
+        |~[(¡r.1) @ π]~> prepost_waiting.{q,u,b,s,t,e₁,e₂} π γ r.2 x') -∗
+      |~[(¡e) @ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs] := by
+  iintro hp hc h
+  iapply switch_end_intro
+  iintro %σ hv
+  simp only [prepost_handle,prepost_name]
+  iintro %oe %a' %y' hp'
+  unfold Γ_prepost_in
+  icases mstate_var_merge _ $$ hp hp' with ⟨%hσ,hp⟩
+  cases oe with
+  | some _ => cases hσ
+  | none =>
+    obtain ⟨ha,heq⟩ := Prod.mk.inj (Prod.mk.inj hσ).2
+    have ha' := (Prod.mk.inj ha).2
+    subst a'
+    have heq' := (uPred_shrink_inj M).inj _ _ heq
+    subst y'
+    simp only [prepost_runP,ds_handler_lift]
+    iexists false
+    simp only [Bool.cond_false]
+    isplitl [hc]
+    · iexact hc
+    iintro %r %y %x' %he ht hy hx
+    iapply ord_later_intro
+    imod mstate_var_split π.ds_handler_name ((SMFilter,σ),((PPOutside,r.2),uPred_shrink x'))
+      $$ hp with ⟨hp,hp'⟩
+    ihave hs : (π ⤆ prepost_waiting.{q,u,b,s,t,e₁,e₂} π γ r.2 x') $$ [hv hp]
+    · iapply sim_suspended_intro
+      iintro %w hw hwait
+      icases mstate_var_merge _ $$ hw hp with ⟨%hw,hp⟩
+      subst w
+      unfold prepost_waiting
+      iapply hwait $$ %σ hv hp
+    imod h $$ %r %y %x' %he ht hy hx with h
+    ihave he := h $$ hs
+    imodintro
+    iapply switch_end_elim $$ hp' he
+
+@[rocq_alias dimsum.core.iris.combinators.sim_prepost_None]
+theorem sim_prepost_None {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+    (a : S) (x : UPred M) (P : IProp GF) :
+    ⊢ Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗ (|~[- @ π]~> (Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗ P)) -∗
+      |~[- @ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs]~> P := by
+  iintro hp h
+  iapply switch_mod_intro
+  iintro %σ hv hs
+  simp only [prepost_handle,prepost_name]
+  iintro %oe %a' %y' hp'
+  unfold Γ_prepost_in
+  icases mstate_var_merge _ $$ hp hp' with ⟨%hσ,hp⟩
+  cases oe with
+  | some _ => cases hσ
+  | none =>
+    obtain ⟨ha,heq⟩ := Prod.mk.inj (Prod.mk.inj hσ).2
+    have ha' := (Prod.mk.inj ha).2
+    subst a'
+    have heq' := (uPred_shrink_inj M).inj _ _ heq
+    subst y'
+    simp only [prepost_runP,ds_handler_lift]
+    iapply ds_handler_continue
+    iapply bupd_sim_gen
+    imod mstate_var_split π.ds_handler_name ((SMProg,σ),((PPInside,a),uPred_shrink x))
+      $$ hp with ⟨hp,hp'⟩
+    imodintro
+    iapply sim_gen_stop
+    iapply switch_mod_elim $$ hp h
+    iintro %w hw h
+    icases mstate_var_merge _ $$ hw hp' with ⟨%hw,hp⟩
+    subst w
+    iapply sim_gen_prepost_handler_run.{q,u,b,s,t,e₁,e₂} π γ a x σ γs $$ hp
+    iintro hp
+    iapply sim_suspended_elim _ _ σ $$ [hv] hs
+    · simp only [prepost_name]
+      iexact hv
+    unfold Γ_prepost_in
+    iapply h $$ hp
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_recv_switch_intro]
+theorem prepost_recv_switch_intro {ts : TgtSrc} {π : DSHandler GF true ts (prepost_trans i o m)}
+    (a : S) (x : UPred M) (P : IProp GF) (e : EV₁) :
+    ⊢ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs ⤆ P -∗
+      ((¿[e @ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs]~> Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x) -∗ P) -∗
+      prepost_recv_switch.{q,u,b,s,t,e₁,e₂} π γ γs a x e := by
+  unfold prepost_recv_switch
+  iintro hs h
+  iexists P
+  iframe
+
+@[rocq_alias dimsum.core.iris.combinators.prepost_waiting_src_intro]
+theorem prepost_waiting_src_intro (π : DSHandler GF true Src (prepost_trans i o m))
+    (a : S) (x : UPred M) :
+    ⊢ (∃ e, |~[(¿e) @ π]~>
+        ∃ c, sat_closed γs c x ∗
+          ∀ r y x', ⌜pp_to_ex (i e a) (fun r' y' => r' = r ∧ y' = y)⌝ -∗
+            ⌈{sat (GF := GF) γs}⌉ -∗ ⌈bif c then iprop(x ∗ y) else y @ᵂ sat (GF := GF) γs⌉ -∗
+            ⌈x' @ᵂ sat (GF := GF) γs⌉ -∗
+            |~[- @ π]~> prepost_recv_switch.{q,u,b,s,t,e₁,e₂} π γ γs r.2 x' r.1) -∗
+      prepost_waiting.{q,u,b,s,t,e₁,e₂} π γ a x := by
+  unfold prepost_waiting
+  iintro ⟨%e,h⟩ %σ hv hp
+  iapply sim_gen_prepost_Outside.{q,u,b,s,t,e₁,e₂} a σ (uPred_shrink x)
+  simp only [ts_all_ex,ts_ord_later]
+  iexists e
+  imod mstate_var_split π.ds_handler_name ((SMFilter,σ),((PPRecv1 e,a),uPred_shrink x))
+    $$ hp with ⟨hp,hp'⟩
+  imodintro
+  iapply switch_mod_elim $$ hp h
+  iintro %w hw ⟨%c,hc,h⟩
+  icases mstate_var_merge _ $$ hw hp' with ⟨%hw,hp⟩
+  subst w
+  iapply sim_src_prepost_Recv1.{q,u,b,s,t,e₁,e₂} a σ x π e γs c
+  isplitl [hc]
+  · iexact hc
+  iintro %r %y %x' %he ht hy hx
+  ihave h := h $$ %r %y %x' %he ht hy hx
+  imod mstate_var_split π.ds_handler_name ((SMProgRecv (Incoming,r.1),σ),((PPInside,r.2),uPred_shrink x'))
+    $$ hp with ⟨hp,hp'⟩
+  imodintro
+  iapply switch_mod_elim $$ hp h
+  unfold prepost_recv_switch
+  iintro %w hw ⟨%P,hs,h⟩
+  icases mstate_var_merge _ $$ hw hp' with ⟨%hw,hp⟩
+  subst w
+  iapply sim_gen_prepost_handler_recv.{q,u,b,s,t,e₁,e₂} π γ (Incoming,r.1) r.2 x' σ γs $$ hp
+  iintro hp
+  iapply sim_suspended_elim _ _ σ $$ [hv] hs
+  · simp only [prepost_name]
+    iexact hv
+  iapply h
+  iapply switch_recv_intro_src
+  iapply switch_mod_intro
+  iintro %z hv hs
+  simp only [prepost_handle,prepost_name]
+  iintro %oe %a' %y' hp'
+  icases mstate_var_merge _ $$ hp hp' with ⟨%hσ,hp⟩
+  cases oe with
+  | none => cases hσ
+  | some e' =>
+    obtain ⟨hd,hp⟩ := Prod.mk.inj hσ
+    have he := SeqMapCase.SMProgRecv.inj (Prod.mk.inj hd).1
+    subst e'
+    obtain ⟨ha,heq⟩ := Prod.mk.inj hp
+    have ha' := (Prod.mk.inj ha).2
+    subst a'
+    have heq' := (uPred_shrink_inj M).inj _ _ heq
+    subst y'
+    simp only [prepost_recvP,ds_handler_lift,ts_wand_star]
+    isplit
+    · ipureintro
+      trivial
+    iapply ds_handler_continue
+    iapply sim_gen_prepost_handler_run.{q,u,b,s,t,e₁,e₂} π γ r.2 x' z γs $$ hp
+    iintro hp
+    iapply sim_suspended_elim _ _ z $$ [hv] hs hp
+    simp only [prepost_name]
+    iexact hv
+
+@[rocq_alias dimsum.core.iris.combinators.sim_src_prepost_out]
+theorem sim_src_prepost_out (e : EV₁) (π : DSHandler GF true Src (prepost_trans i o m))
+    (x : UPred M) (a : S) :
+    ⊢ Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗
+      (∃ r y, ⌜pp_to_ex (o e a) (fun r' y' => r' = r ∧ y' = y)⌝ ∗
+        |==> (⌈{sat (GF := GF) γs}⌉ ∗ ⌈x ∗ y @ᵂ sat (GF := GF) γs⌉ ∗
+          ∀ x', sat_closed γs false x' -∗
+            |~[(¡r.1) @ π]~> prepost_waiting.{q,u,b,s,t,e₁,e₂} π γ r.2 x')) -∗
+      |~[(¡e) @ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs] := by
+  iintro hp ⟨%r,%y,%he,h⟩
+  iapply switch_end_intro
+  iintro %σ hv
+  simp only [prepost_handle,prepost_name]
+  iintro %oe %a' %y' hp'
+  unfold Γ_prepost_in
+  icases mstate_var_merge _ $$ hp hp' with ⟨%hσ,hp⟩
+  cases oe with
+  | some _ => cases hσ
+  | none =>
+    obtain ⟨ha,heq⟩ := Prod.mk.inj (Prod.mk.inj hσ).2
+    have ha' := (Prod.mk.inj ha).2
+    subst a'
+    have heq' := (uPred_shrink_inj M).inj _ _ heq
+    subst y'
+    simp only [prepost_runP,ds_handler_lift]
+    isplit
+    · ipureintro
+      trivial
+    iexists r,y
+    isplit
+    · ipureintro
+      exact he
+    imod h with ⟨ht,hy,h⟩
+    imodintro
+    iframe ht hy
+    iintro %x' hc
+    ihave h := h $$ %x' hc
+    imod mstate_var_split π.ds_handler_name ((SMFilter,σ),((PPOutside,r.2),uPred_shrink x'))
+      $$ hp with ⟨hp,hp'⟩
+    imodintro
+    iapply switch_mod_elim $$ hp h
+    iintro %w hw h
+    icases mstate_var_merge _ $$ hw hp' with ⟨%hw,hp⟩
+    subst w
+    unfold prepost_waiting
+    iapply h $$ %σ hv hp
+
+end waiting
+
 end DimSum
