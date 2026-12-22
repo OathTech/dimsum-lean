@@ -73,14 +73,14 @@ theorem coro_saved_regs_lookup_saved (i : Nat) (hi : i < 12) :
 theorem coro_saved_regs_take_PC (r : Ident) (hr : r ≠ ι"PC") :
     r ∈ coro_saved_regs.take 12 ↔ r ∈ coro_saved_regs := by
   change r ∈ saved_registers ↔ r ∈ saved_registers ++ [ι"PC"]
-  simp [hr]
+  fast_set_solver
 
 @[rocq_alias dimsum.examples.coroutine.coro_saved_regs_take_saved]
 theorem coro_saved_regs_take_saved (r : Ident) (i : Nat) (hi : i < 12) (hr : r ≠ saved(i)) :
     r ∈ coro_saved_regs.take (i + 1) ↔ r ∈ coro_saved_regs.take i := by
   have hk := coro_saved_regs_lookup_saved i hi
   rw [List.take_add_one,hk]
-  simp [hr]
+  fast_set_solver
 
 local macro "expand_saved" : tactic =>
   `(tactic| simp only [coro_regs_regs,coro_saved_regs,saved_registers,List.cons_append,

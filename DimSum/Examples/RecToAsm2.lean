@@ -1773,7 +1773,7 @@ private theorem enterLeft (hd : ins₁ ## ins₂)
       · iSatMono hs
         iintro ⟨⟨h₁,h₂,ht⟩,hy,hx⟩
         iframe
-      · simp [hm]
+      · simpl_map_decide
       exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl ⟨hr₁,hr₂⟩
 
 private theorem enterRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
@@ -1835,8 +1835,7 @@ private theorem enterRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
       · iSatMono hs
         iintro ⟨⟨h₁,h₂,ht⟩,hy,hx⟩
         iframe
-      · have hn : f ∉ fns₁ := fun h => hf _ ⟨h,hm⟩
-        simp [hn,hm]
+      · simpl_map_decide
       exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl ⟨hr₁,hr₂⟩
 
 private theorem crossLeftRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
@@ -1877,8 +1876,7 @@ private theorem crossLeftRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
     · iSatMono hs
       iintro ⟨hx,hy,hx',hz,ht⟩
       iframe
-    · have hn : f ∉ fns₁ := fun h => hf _ ⟨h,hm⟩
-      simp [hn,hm]
+    · simpl_map_decide
     exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
   | ERReturn v h ς =>
     cases ς
@@ -2015,7 +2013,7 @@ private theorem crossRightLeft (hd : ins₁ ## ins₂)
     · iSatMono hs
       iintro ⟨hx,hy,hx',hz,ht⟩
       iframe
-    · simp [hm]
+    · simpl_map_decide
     exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
   | ERReturn v h ς =>
     cases ς

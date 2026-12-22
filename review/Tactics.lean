@@ -115,3 +115,33 @@ example (R : (Nat → GMap Nat Nat) → Prop)
     R (fun x => <[2:=x]>(<[0:=4]>m)) := by
   sort_map_insert
   exact h
+
+open Iris.Std Iris.Std.PartialMap
+local notation "domₙ " m => (FiniteMap.dom_set m : GSet Nat)
+
+example (m : GMap Nat Bool) (i : Nat) (v : Bool) (h : m !! i = some v) :
+    decide (i ∈ domₙ m) = true := by simpl_map_decide
+example (m : GMap Nat Bool) (i : Nat) (h : m !! i = none) :
+    decide (i ∈ domₙ m) = false := by simpl_map_decide
+example (m : GMap Nat Bool) (s : GSet Nat) (i : Nat) (v : Bool)
+    (hd : s ## domₙ m) (h : m !! i = some v) :
+    decide (i ∈ s) = false := by simpl_map_decide
+
+example (s t : GSet Nat) (i : Nat) (_h : i ∉ s) (_hd : s ## t) :
+    decide (i ∈ t) = false ∨ i ∈ t := by
+  simpl_map_decide
+  guard_target =ₛ (decide (i ∈ t) = false ∨ i ∈ t)
+  case_bool_decide
+  · exact .inr (by assumption)
+  · exact .inl (by trivial)
+
+example (s t : GSet Nat) (i : Nat) (h : i ∈ s) (hh : i ∈ s → i ∈ t) :
+    decide (i ∈ t) = true := by
+  fail_if_success solve | simpl_map_decide
+  exact decide_eq_true (hh h)
+
+example (s t u : GSet Nat) (hd : s ## t) (hu : u ⊆ t) : u ## s := by
+  fast_set_solver
+
+example (l : List Nat) (i j : Nat) (h : i ≠ j) : i ∈ l ++ [j] ↔ i ∈ l := by
+  fast_set_solver

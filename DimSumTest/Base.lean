@@ -545,4 +545,68 @@ example (R : (Nat → GMap Nat Nat) → Prop)
   sort_map_insert
   exact h
 
+local notation "domₙ " m => (Iris.Std.FiniteMap.dom_set m : GSet Nat)
+
+example (m : GMap Nat Bool) (i : Nat) (v : Bool) (h : m !! i = some v) :
+    decide (i ∈ domₙ m) = true := by
+  simpl_map_decide
+
+example (m : GMap Nat Bool) (i : Nat) (h : m !! i = none) :
+    (if i ∈ domₙ m then 0 else 1) = 1 := by
+  simpl_map_decide
+
+example (m : GMap Nat Bool) (s : GSet Nat) (i : Nat) (v : Bool)
+    (hd : s ## domₙ m) (h : m !! i = some v) :
+    decide (i ∈ s) = false := by
+  simpl_map_decide
+
+example (s t u : GSet Nat) (i : Nat) (h : i ∈ s) (hd : s ## t) (hd' : u ## t) :
+    (if i ∈ t then 0 else if i ∈ s then 1 else 2) = 1 ∧ u ## t := by
+  constructor
+  simpl_map_decide
+  exact hd'
+
+example (s t : GSet Nat) (i : Nat) (_h : i ∉ s) (_hd : s ## t) :
+    (if i ∈ t then 0 else 1) = 1 ∨ i ∈ t := by
+  simpl_map_decide
+  guard_target =ₛ ((if i ∈ t then 0 else 1) = 1 ∨ i ∈ t)
+  by_cases ht : i ∈ t
+  · exact .inr ht
+  · exact .inl (ite_eq_right ht)
+
+example (s t : GSet Nat) (i : Nat) (h : i ∈ s) (hh : i ∈ s → i ∈ t) :
+    decide (i ∈ t) = true := by
+  fail_if_success solve | simpl_map_decide
+  exact decide_eq_true (hh h)
+
+example {K S} [LawfulSet S K] (s t u : S) (h : s ## u) (ht : t ⊆ u) : t ## s := by
+  fast_set_solver
+
+example {K S} [LawfulSet S K] (s t u : S) : (s ∪ t) \ u = (s \ u) ∪ (t \ u) := by
+  fast_set_solver
+
+example {K S} [LawfulSet S K] (s t : S) (i : K) (hi : i ∈ s) (h : s ## t) :
+    i ∉ t := by
+  fast_set_solver
+
+example {K : Type} (l : List K) (i j : K) (h : i ≠ j) :
+    i ∈ l ++ [j] ↔ i ∈ l := by
+  fast_set_solver
+
+example (m : GMap Nat Nat) (k v : Nat) (hk : m !! k = some v) :
+    k ∈ (Iris.Std.FiniteMap.dom_set m : GSet Nat) := by
+  fast_set_solver
+
+example (s t : GSet Nat) (i : Nat) (h : i ∉ s) (hd : s ## t) : i ∉ s ∧ s ## t := by
+  suffices i ∉ t ∨ i ∈ t from ⟨h,hd⟩
+  fail_if_success solve | left; fast_set_solver
+  exact Classical.em _ |>.symm
+example (s t : GSet Nat) (i : Nat) (_h : i ∉ s) (_hd : s ## t) :
+    decide (i ∈ t) = false ∨ i ∈ t := by
+  simpl_map_decide
+  guard_target =ₛ (decide (i ∈ t) = false ∨ i ∈ t)
+  case_bool_decide
+  · exact .inr (by assumption)
+  · exact .inl (by trivial)
+
 end DimSumTest.Base

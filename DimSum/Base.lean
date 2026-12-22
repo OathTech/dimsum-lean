@@ -85,8 +85,8 @@ def caseDecision (pat : Syntax) (name : Option Name) : TacticM Unit := focus do
     goals := goals ++ (← getGoals)
   setGoals goals
 
-scoped elab "case_bool_decide " pat:term " as " h:ident : tactic => caseDecision pat h.getId
-scoped elab "case_bool_decide " pat:term : tactic => caseDecision pat none
+scoped elab "case_bool_decide " colGt pat:term " as " h:ident : tactic => caseDecision pat h.getId
+scoped elab "case_bool_decide " colGt pat:term : tactic => caseDecision pat none
 scoped macro "case_bool_decide" : tactic => `(tactic| case_bool_decide _)
 
 end
@@ -116,6 +116,26 @@ scoped macro "inv_all" "/= " f:term : tactic =>
   `(tactic| (inv_all_tac $f <;> injections <;> subst_vars <;>
     (try dsimp only at *)))
 scoped macro "econs" : tactic => `(tactic| constructor!)
+
+/-! ## Set simplification (54–58) -/
+
+section
+variable {K S} [Iris.Std.Set S K] {s t : S}
+
+theorem set_disjoint_iff : s ## t ↔ ∀ i, ¬(i ∈ s ∧ i ∈ t) := Iff.rfl
+
+theorem set_subset_iff : s ⊆ t ↔ ∀ i, i ∈ s → i ∈ t := Iff.rfl
+
+end
+
+scoped macro "fast_set_solver" : tactic =>
+  `(tactic| solve
+    | (try apply LawfulSet.ext)
+      simp (config := {failIfUnchanged := false}) only
+        [set_disjoint_iff,not_and,set_subset_iff,LawfulSet.mem_insert,mem_singleton,mem_union,mem_inter,
+         mem_diff,mem_empty,mem_dom_set,Option.isSome_iff_ne_none,List.mem_append,List.mem_cons,
+         List.not_mem_nil,Option.toList_some,Option.toList_none] at * <;>
+        grind only)
 
 /-! ## Destructing hypotheses (75–91) -/
 
@@ -291,7 +311,7 @@ def splitStep (tac : Syntax) : TacticM Unit := withMainContext do
   if (← instantiateMVars (← getMainTarget)).consumeMData.isAppOf ``Or then failure
   withProgress tac
 
-scoped elab "split_step " "(" tac:tacticSeq ")" : tactic => splitStep tac
+scoped elab "split_step " colGt "(" tac:tacticSeq ")" : tactic => splitStep tac
 
 end
 
@@ -402,6 +422,46 @@ scoped elab "sort_map_insert" : tactic => withMainContext do
 
 end
 
+/-! ## Decisions from lookups and disjoint sets (214–222) -/
+
+section
+variable {K V M S} [LawfulFiniteMap M K] [LawfulSet S K] {i : K} {m : M V}
+
+/-- The two directions used by the `simpl_map_decide` discharger. -/
+theorem mem_dom_of_some {v : V} (h : m !! i = some v) : i ∈ (FiniteMap.dom_set m : S) :=
+  mem_dom_set.mpr (Option.isSome_of_eq_some h)
+
+theorem not_mem_dom_of_none (h : m !! i = none) : i ∉ (FiniteMap.dom_set m : S) :=
+  mt mem_dom_set.mp (Option.not_isSome_iff_eq_none.mpr h)
+
+theorem not_mem_of_disjoint_left {s t : S} (hd : s ## t) (hi : i ∈ t) : i ∉ s :=
+  fun h => hd i ⟨h,hi⟩
+
+theorem not_mem_of_disjoint_right {s t : S} (hd : s ## t) (hi : i ∈ s) : i ∉ t :=
+  fun h => hd i ⟨hi,h⟩
+
+end
+
+open Lean Meta Elab Tactic in
+scoped elab "map_decide_side" : tactic => withMainContext do
+  if ← tryTactic (evalTactic (← `(tactic| assumption))) then return
+  -- Limit backtracking to lookups, membership and disjointness facts.
+  -- Arbitrary implications in the context are not decision rules.
+  let mut facts := []
+  for d in ← getLCtx do
+    let t := d.type.consumeMData
+    if t.isEq || t.isAppOf ``Membership.mem || t.isAppOf ``Iris.Std.Disjoint.disjoint then
+      facts := d.toExpr :: facts
+  let rules := [``mem_dom_of_some,``not_mem_dom_of_none,
+    ``not_mem_of_disjoint_left,``not_mem_of_disjoint_right]
+  liftMetaTactic fun g => Meta.SolveByElim.solveByElim
+    {symm := false, exfalso := false, intro := false, constructor := false}
+    (rules.map fun n => mkConstWithFreshMVarLevels n) (fun _ => pure facts) [g]
+
+scoped macro "simpl_map_decide" : tactic =>
+  `(tactic| simp (config := {failIfUnchanged := false}) (disch := map_decide_side)
+    only [decide_eq_true,decide_eq_false,ite_eq_left,ite_eq_right,dite_eq_left,dite_eq_right])
+
 /-! ## Proof-mode decomposition (224–258) -/
 
 meta section
@@ -459,7 +519,7 @@ def iSplitStep (fallback : Syntax) : TacticM Unit := withMainContext do
 
 scoped elab "iSplit_step" : tactic => do iSplitStep (← `(tactic| fail))
 
-scoped elab "iSplit_step " "(" tac:tacticSeq ")" : tactic => do iSplitStep tac
+scoped elab "iSplit_step " colGt "(" tac:tacticSeq ")" : tactic => do iSplitStep tac
 
 end
 

@@ -83,3 +83,26 @@ Example binder (R : (nat → gmap nat nat) → Prop)
     (m : gmap nat nat) (h : R (fun x => <[2:=x]>(<[0:=4]>m))) :
     R (fun x => <[2:=x]>(<[0:=4]>m)).
 Proof. sort_map_insert. exact h. Qed.
+
+Section domain.
+Context (m : gmap nat bool) (s t : gset nat) (i : nat).
+Example hit v (h : m !! i = Some v) : bool_decide (i ∈ dom m) = true.
+Proof. by simpl_map_decide. Qed.
+Example miss (h : m !! i = None) : bool_decide (i ∈ dom m) = false.
+Proof. by simpl_map_decide. Qed.
+Example exclude v (hd : s ## dom m) (h : m !! i = Some v) : bool_decide (i ∈ s) = false.
+Proof. by simpl_map_decide. Qed.
+Example unknown (h : i ∉ s) (hd : s ## t) :
+    bool_decide (i ∈ t) = false ∨ i ∈ t.
+Proof.
+  Fail solve [simpl_map_decide; done].
+  case_bool_decide; auto.
+Qed.
+Example indirect (h : i ∈ s) (hh : i ∈ s → i ∈ t) : bool_decide (i ∈ t) = true.
+Proof. Fail solve [simpl_map_decide; done]. apply bool_decide_true. exact (hh h). Qed.
+Example subset_disjoint (u : gset nat) (hd : s ## t) (hu : u ⊆ t) : u ## s.
+Proof. fast_set_solver. Qed.
+Example append_one (l : list nat) (j : nat) (h : i ≠ j) :
+  i ∈ l ++ [j] ↔ i ∈ l.
+Proof. fast_set_solver. Qed.
+End domain.

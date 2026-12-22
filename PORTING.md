@@ -207,6 +207,11 @@ unavailable, while its full statement can be used for rewriting.
   hypotheses, newest first, then visits the goal. The two branches
   retain the positive or negative fact. The no-argument form and
   `case_bool_decide (x < _)` introduce a fresh name.
+* Lines 54–58. `fast_set_solver` opens set operations once and
+  calls `grind only`. It covers the list membership arguments in
+  `coro_saved_regs_take_PC` and `coro_saved_regs_take_saved`
+  (`coroutine.v` 48–56), including the optional element at the
+  end of a prefix.
 * Lines 75–109. `destruct_go tac` opens pairs scrutinized by
   matches in hypotheses, then existentials, conjunctions and
   disjunctions. It simplifies equalities before calling `tac`.
@@ -244,6 +249,12 @@ unavailable, while its full statement can be used for rewriting.
   removes the earlier write. See the final event in
   [Print](DimSum/Examples/Print.lean) and the register proofs in
   [Coroutine](DimSum/Examples/Coroutine.lean).
+* Lines 214–222. `simpl_map_decide` uses direct facts, lookups
+  proving domain membership or exclusion, and disjointness. See the
+  four call routes in `rec_to_asm2.v` lines 1400, 1421, 1438
+  and 1474 and [RecToAsm2](DimSum/Examples/RecToAsm2.lean).
+  An unknown route stays open, including when only nonmembership
+  of the other set is available.
 * Lines 224–258. The scoped `iDestruct?` repeatedly opens pure facts,
   separating conjunctions, existentials and boxes in the Iris context,
   discards `emp` and handles truth and falsity. `iDestruct!` also
@@ -389,6 +400,13 @@ unavailable, while its full statement can be used for rewriting.
   the keys must be closed. See [Tactics.v](review/Tactics.v) and
   [Tactics.lean](review/Tactics.lean) for a variable key, equal keys
   and a pair of writes inside a lambda.
+* **Lean idiom (2), lines 54–58 and 214–222.** The set tactic
+  uses Iris-Lean's `LawfulSet`, `LawfulFiniteMap` and list laws.
+  Expose a defined set or list first. For Lean conditionals
+  `simpl_map_decide` handles `ite` and `dite` as well as `decide`.
+  Its side-condition solver excludes arbitrary implications from
+  the context, as tested in [Tactics.v](review/Tactics.v) and
+  [Tactics.lean](review/Tactics.lean).
 * **Lean idiom (2), lines 224–258.** Import `Iris.ProofMode` for
   proof-mode goals and open `DimSum` for these tactics. `Base` makes
   the context parser in `Iris.ProofMode.Expr` available to public
