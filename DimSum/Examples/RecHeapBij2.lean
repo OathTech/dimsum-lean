@@ -1326,15 +1326,18 @@ theorem rec_heap_bij_sim_call_bind (args : List RecExpr) (vs' ws' : List RecVal)
   | cons e args ih =>
     let X := iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ ([∗list] _i ↦ v;w ∈ vs';ws', val_in_bij v w) ∗
       val_in_bij vfi vfs ∗ r)
-    refine ha e List.mem_cons_self _ _ hi hs n b (CallCtx vfi vs' (args.map (subst_map vsi)) :: Ki)
-      (CallCtx vfs ws' (args.map (subst_map vss)) :: Ks) X rf ⟨rfl⟩ ⟨rfl⟩ hc ?_ ?_
+    refine ha e List.mem_cons_self _ _ hi hs n b _ _ X rf
+      (rec_expr_fill_expr_fill _ Ks _ _ (he := rec_expr_fill_expr_fill _
+        [CallCtx vfs ws' (args.map (subst_map vss))] _ _ (he := rec_expr_fill_end _)))
+      (rec_expr_fill_expr_fill _ Ki _ _ (he := rec_expr_fill_expr_fill _
+        [CallCtx vfi vs' (args.map (subst_map vsi))] _ _ (he := rec_expr_fill_end _))) hc ?_ ?_
     · iSatMono hsat
       iintro ⟨hb,#hm,#hvs,hf,hi,hr,hrf⟩
       unfold X
       iframe hb hm hvs hf hi hr hrf
     iSatClear
     intro n' v w hi' hs' rf' b' hn hs
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     have happ (xs : List RecVal) (x : RecVal) (l : List RecExpr) :
         xs.map Val ++ Val x :: l = (xs ++ [x]).map Val ++ l := by simp
     rw [happ,happ]
@@ -1365,9 +1368,8 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
     (hsat : satisfiable iprop(heap_bij_inv hi hs [] ∗ ([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ INV ∗ r ∗ rf)) :
     Rec ei hi () fns₁ ⪯{rec_trans, rec_heap_bij_trans rec_trans, n, b}
       ((SMProg,Rec es hs () fns₂),((PPInside,()),uPred_shrink rf)) := by
-  obtain ⟨rfl⟩ := hfs
-  obtain ⟨rfl⟩ := hfi
-  induction e using expr_ind generalizing vss vsi hi hs n b Ki Ks r rf
+  induction e using expr_ind generalizing vss vsi es ei hi hs n b Ki Ks r rf
+  all_goals obtain ⟨rfl⟩ := hfs; obtain ⟨rfl⟩ := hfi
   case alloc | free | ret | wait => cases ht
   case var x =>
     simp only [subst_map]
@@ -1393,7 +1395,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
   case bin e₁ op e₂ ih₁ ih₂ =>
     simp only [is_static_expr,Bool.and_eq_true] at ht
     simp only [subst_map]
-    refine ih₁ vss vsi hi hs n b (BinOpLCtx op (subst_map vsi e₂) :: Ki) (BinOpLCtx op (subst_map vss e₂) :: Ks)
+    refine ih₁ vss vsi _ _ hi hs n b _ _
       iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ r) rf hd hc ?_ ht.1 ?_
     case refine_2 =>
       iSatMono hsat
@@ -1401,8 +1403,8 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iframe hb hm hi hr hrf
     iSatClear
     intro n' vi vs hi' hs' rf' b' hn hs
-    simp only [expr_fill_cons,expr_fill_item]
-    refine ih₂ vss vsi hi' hs' n' b' (BinOpRCtx vi op :: Ki) (BinOpRCtx vs op :: Ks)
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
+    refine ih₂ vss vsi _ _ hi' hs' n' b' _ _
       iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ val_in_bij vi vs ∗ r)
       rf' hd (rec_heap_bij_call_mono _ _ _ _ _ hc hn) ?_ ht.2 ?_
     case refine_2 =>
@@ -1411,7 +1413,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iframe hb hm hv hi hr hrf
     iSatClear
     intro n'' wi ws hi'' hs'' rf'' b'' hn' hs
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
     intro w hw
     iSatStart hs
@@ -1427,7 +1429,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
   case load e ih =>
     simp only [is_static_expr] at ht
     simp only [subst_map]
-    refine ih vss vsi hi hs n b (LoadCtx :: Ki) (LoadCtx :: Ks)
+    refine ih vss vsi _ _ hi hs n b _ _
       iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ r) rf hd hc ?_ ht ?_
     case refine_2 =>
       iSatMono hsat
@@ -1435,7 +1437,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iframe hb hm hi hr hrf
     iSatClear
     intro n' vi vs hi' hs' rf' b' hn hs
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
     rintro l ⟨⟩ v' rfl hl
     iSatStart hs
@@ -1453,7 +1455,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
   case store e₁ e₂ ih₁ ih₂ =>
     simp only [is_static_expr,Bool.and_eq_true] at ht
     simp only [subst_map]
-    refine ih₁ vss vsi hi hs n b (StoreLCtx (subst_map vsi e₂) :: Ki) (StoreLCtx (subst_map vss e₂) :: Ks)
+    refine ih₁ vss vsi _ _ hi hs n b _ _
       iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ r) rf hd hc ?_ ht.1 ?_
     case refine_2 =>
       iSatMono hsat
@@ -1461,8 +1463,8 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iframe hb hm hi hr hrf
     iSatClear
     intro n' vi vs hi' hs' rf' b' hn hs
-    simp only [expr_fill_cons,expr_fill_item]
-    refine ih₂ vss vsi hi' hs' n' b' (StoreRCtx vi :: Ki) (StoreRCtx vs :: Ks)
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
+    refine ih₂ vss vsi _ _ hi' hs' n' b' _ _
       iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ val_in_bij vi vs ∗ r)
       rf' hd (rec_heap_bij_call_mono _ _ _ _ _ hc hn) ?_ ht.2 ?_
     case refine_2 =>
@@ -1471,7 +1473,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iframe hb hm hv hi hr hrf
     iSatClear
     intro n'' wi ws hi'' hs'' rf'' b'' hn' hs
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
     rintro l ⟨⟩ rfl hl
     iSatStartBupd hs
@@ -1491,7 +1493,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
   case cond e e₁ e₂ ih ih₁ ih₂ =>
     simp only [is_static_expr,Bool.and_eq_true] at ht
     simp only [subst_map]
-    refine ih vss vsi hi hs n b (IfCtx (subst_map vsi e₁) (subst_map vsi e₂) :: Ki) (IfCtx (subst_map vss e₁) (subst_map vss e₂) :: Ks)
+    refine ih vss vsi _ _ hi hs n b _ _
       iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ r) rf hd hc ?_ ht.1.1 ?_
     case refine_2 =>
       iSatMono hsat
@@ -1499,7 +1501,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iframe hb hm hi hr hrf
     iSatClear
     intro n' vi vs hi' hs' rf' b' hn hs
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
     rintro cond rfl
     iSatStart hs
@@ -1508,19 +1510,19 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
     subst vi
     iSatStop hsok
     tstep_i
-    cases cond
-    · refine ih₂ vss vsi hi' hs' n' true Ki Ks r rf' hd (rec_heap_bij_call_mono _ _ _ _ _ hc hn)
+    cases cond <;> simp only [Bool.false_eq_true, ite_false, ite_true]
+    · refine ih₂ vss vsi _ _ hi' hs' n' true Ki Ks r rf' hd (rec_heap_bij_call_mono _ _ _ _ _ hc hn)
         (rec_heap_bij_return_mono _ _ _ _ _ _ _ _ hk hn) ht.2 ?_
       iSatMono hsok
       iframe
-    refine ih₁ vss vsi hi' hs' n' true Ki Ks r rf' hd (rec_heap_bij_call_mono _ _ _ _ _ hc hn)
+    refine ih₁ vss vsi _ _ hi' hs' n' true Ki Ks r rf' hd (rec_heap_bij_call_mono _ _ _ _ _ hc hn)
       (rec_heap_bij_return_mono _ _ _ _ _ _ _ _ hk hn) ht.1.2 ?_
     iSatMono hsok
     iframe
   case letE x e₁ e₂ ih₁ ih₂ =>
     simp only [is_static_expr,Bool.and_eq_true] at ht
     simp only [subst_map]
-    refine ih₁ vss vsi hi hs n b (LetECtx x (subst_map (delete vsi x) e₂) :: Ki) (LetECtx x (subst_map (delete vss x) e₂) :: Ks)
+    refine ih₁ vss vsi _ _ hi hs n b _ _
       iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ r) rf hd hc ?_ ht.1 ?_
     case refine_2 =>
       iSatMono hsat
@@ -1528,11 +1530,11 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iframe hb hm hi hr hrf
     iSatClear
     intro n' vi vs hi' hs' rf' b' hn hs
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
     tstep_i
     rw [← subst_subst_map_delete,← subst_subst_map_delete]
-    refine ih₂ (<[x := vs]>vss) (<[x := vi]>vsi) hi' hs' n' true Ki Ks r rf' ?_
+    refine ih₂ (<[x := vs]>vss) (<[x := vi]>vsi) _ _ hi' hs' n' true Ki Ks r rf' ?_
       (rec_heap_bij_call_mono _ _ _ _ _ hc hn) (rec_heap_bij_return_mono _ _ _ _ _ _ _ _ hk hn) ht.2 ?_
     · intro y hy
       rw [mem_dom_set,get?_insert_isSome] at hy ⊢
@@ -1545,7 +1547,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
   case call e args ih ihargs =>
     simp only [is_static_expr,is_static_expr_allArgs,List.all_eq_true,Bool.and_eq_true] at ht
     simp only [subst_map,subst_map_mapArgs]
-    refine ih vss vsi hi hs n b (CallLCtx (args.map (subst_map vsi)) :: Ki) (CallLCtx (args.map (subst_map vss)) :: Ks)
+    refine ih vss vsi _ _ hi hs n b _ _
       iprop(([∗map] _k ↦ vi;vs ∈ vsi;vss, val_in_bij vi vs) ∗ r) rf hd hc ?_ ht.1 ?_
     case refine_2 =>
       iSatMono hsat
@@ -1553,9 +1555,10 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iframe hb hm hi hr hrf
     iSatClear
     intro n' vi vs hi' hs' rf' b' hn hs
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     refine @rec_heap_bij_sim_call_bind args [] [] _ _ Ks Ki vss vsi vi vs n' b' hi' hs'
-      fns₁ fns₂ rf' r INV ⟨rfl⟩ ⟨rfl⟩ ?_ hd (rec_heap_bij_call_mono _ _ _ _ _ hc hn) ?_ ?_
+      fns₁ fns₂ rf' r INV (rec_expr_fill_expr_fill _ Ki _ _ (he := rec_expr_fill_end _))
+      (rec_expr_fill_expr_fill _ Ks _ _ (he := rec_expr_fill_end _)) ?_ hd (rec_heap_bij_call_mono _ _ _ _ _ hc hn) ?_ ?_
     · iSatMono hs
       iintro ⟨hb,hv,hi,⟨hm,hr⟩,hrf⟩
       simp only [bigSepL2_nil.to_eq]
@@ -1568,14 +1571,14 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
         | nil => exact .nil
         | cons _ _ ih => exact .cons rfl ih
       refine hc n'' f _ _ Ki Ks (vs.map Val) (ws.map Val) vs ws hi'' hs'' b'' r rf''
-        ⟨rfl⟩ ⟨rfl⟩ (o_le.trans hn' hn) (hall vs) (hall ws) ?_ ?_
+        inferInstance inferInstance (o_le.trans hn' hn) (hall vs) (hall ws) ?_ ?_
       · iSatMono hsat
         iintro ⟨hb,-,hv,hi,hr,hrf⟩
         iframe
       intro u v i s rf hs
       exact hk _ _ _ _ _ _ true (o_le.trans hn' hn) hs
-    rintro x hx _ _ hi hs n b Ki Ks r rf ⟨rfl⟩ ⟨rfl⟩ hc hs' hk
-    exact ihargs x hx vss vsi hi hs n b Ki Ks r rf hd hc hk (ht.2 x hx) hs'
+    intro x hx es ei hi hs n b Ki Ks r rf hfs hfi hc hs' hk
+    exact @ihargs x hx vss vsi es ei hi hs n b Ki Ks r rf hfs hfi hd hc hk (ht.2 x hx) hs'
 
 end Reflexivity
 
@@ -1655,14 +1658,17 @@ theorem rec_heap_bij_refl (fns : GMap Ident FnDef) :
   simp (disch := first | omega | simp only [List.length_map,List.length_zipWith]; omega) only
     [subst_l_subst_map,← subst_map_subst_map]
   refine @rec_heap_bij_sim_refl_static INV _ _ fn.fd_body _ _ hi' hs' n true
-    (FreeACtx (li.zip sizes) :: Ki) (FreeACtx (ls.zip sizes) :: Ks) fns fns
-    iprop(([∗list] _k ↦ i;s ∈ li;ls, loc_in_bij i s) ∗ r) rf ⟨rfl⟩ ⟨rfl⟩ ?_ hc ?_ fn.fd_static ?_
+    _ _ fns fns
+    iprop(([∗list] _k ↦ i;s ∈ li;ls, loc_in_bij i s) ∗ r) rf
+    (rec_expr_fill_expr_fill _ Ks _ _ (he := rec_expr_fill_FreeA _ _ _ _ (he := rec_expr_fill_end _)))
+    (rec_expr_fill_expr_fill _ Ki _ _ (he := rec_expr_fill_FreeA _ _ _ _ (he := rec_expr_fill_end _)))
+    ?_ hc ?_ fn.fd_static ?_
   · simp (disch := first | omega | simp only [List.length_map,List.length_zipWith]; omega) only
       [dom_union_L,dom_list_to_map_L,List.map_fst_zip]
     exact fun _ h => h
   · iSatClear
     intro n' u v i s rf' b hn hsat
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
     rintro s' ⟨⟩ hfree _
     tstep_i

@@ -2689,13 +2689,17 @@ the correspondence claims for `refines_meta.v`.
   `vals_of_event_event_set_vals_heap`. The initial resources
   split by disjoint union.
 * Lines 988–1154. `rec_heap_bij_sim_call_bind` inducts over the
-  arguments with the evaluated prefix in `CallCtx`.
-  `rec_heap_bij_sim_refl_static` follows `expr_ind`, including
+  arguments with the evaluated prefix in `CallCtx`. It uses
+  `rec_expr_fill_expr_fill` twice on each side as at lines 1027–1028.
+  `rec_heap_bij_sim_refl_static` follows `expr_ind`, generalizing
+  over both filled expressions and `RecExprFill` witnesses. Context
+  search supplies the recursive premises. The proof uses
   `eval_binop_bij`, the block rules and both call continuations.
 * Lines 1156–1205. `rec_heap_bij_refl` shares initialized statics,
   allocates locals, puts arguments, statics and locals into
   related substitution maps via `big_sepM2_list_to_map_2`, uses
-  the static expression result and frees both lists on return.
+  the static expression result under `rec_expr_fill_FreeA` on
+  both sides and frees both lists on return.
 * Lines 1209–1307. `bijClosed` is the relation passed to
   `tsim_remember`. Closure mirrors an arbitrary module step,
   checking numeric arguments and return values in the filter.
@@ -4470,7 +4474,9 @@ for the same example.
   after each argument length check. The combination proof uses
   `prepost_link`.
 * 1703–1923. Argument binding and structural simulation use the
-  original load and store rules. The store and list-free cases use
+  original load and store rules. As in the second wrapper,
+  `rec_heap_bij_sim_refl_static` keeps the two `RecExprFill`
+  premises in its induction and uses the expression instances. The store and list-free cases use
   ordinary satisfiability elimination. `rec_heap_bij_refl` uses
   `label_state_alloc_list_inhabited`, allocates matching lists
   and discharges the continuation after the two frees.
