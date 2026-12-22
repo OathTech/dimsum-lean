@@ -104,17 +104,19 @@ theorem steps_impl_spec_equiv_mono (t' : spec EV S void) (σ : SpecState EV S)
     exact fun _ k G => hp _ _ k G G (fun _ _ h => ⟨_,spec_equiv_equiv.refl _,h⟩) id
 
 @[rocq_alias dimsum.core.spec_mod.steps_impl_spec_proper]
-theorem steps_impl_spec_proper {σ τ : SpecState EV S} (he : specStateRel σ τ)
+theorem steps_impl_spec_proper (EV : Type e) (S : Type b)
+    {σ τ : SpecState EV S} (he : specStateRel σ τ)
     {P Q : SpecPost EV S} (hp : steps_impl_spec_equiv_rel P Q) (ht : σ -{spec_trans EV S}-> P) :
     τ -{spec_trans EV S}-> Q := by
   have h := steps_impl_spec_equiv_mono _ _ _ _ hp ht he.1
   rwa [he.2] at h
 
 @[rocq_alias dimsum.core.spec_mod.steps_impl_spec_proper_flip]
-theorem steps_impl_spec_proper_flip {σ τ : SpecState EV S} (he : specStateRel σ τ)
+theorem steps_impl_spec_proper_flip (EV : Type e) (S : Type b)
+    {σ τ : SpecState EV S} (he : specStateRel σ τ)
     {P Q : SpecPost EV S} (hp : steps_impl_spec_equiv_rel Q P) (ht : τ -{spec_trans EV S}-> Q) :
     σ -{spec_trans EV S}-> P :=
-  steps_impl_spec_proper he.symm hp ht
+  steps_impl_spec_proper EV S he.symm hp ht
 
 @[rocq_alias dimsum.core.spec_mod.steps_spec_spec_equiv_mono]
 theorem steps_spec_spec_equiv_mono (t' : spec EV S void) (σ : SpecState EV S) (κ : Option EV)
@@ -132,7 +134,8 @@ theorem steps_spec_spec_equiv_mono (t' : spec EV S void) (σ : SpecState EV S) (
   · exact .inr ⟨hk',steps_spec_mono _ _ _ _ _ h fun z => hp z z (.refl z)⟩
 
 @[rocq_alias dimsum.core.spec_mod.steps_spec_spec_proper]
-theorem steps_spec_spec_proper {σ τ : SpecState EV S} (he : specStateRel σ τ)
+theorem steps_spec_spec_proper (EV : Type e) (S : Type b)
+    {σ τ : SpecState EV S} (he : specStateRel σ τ)
     {κ κ' : Option EV} (hk : κ = κ') {P Q : SpecState EV S → Prop} (hp : SpecPredRel P Q) :
     (σ -{spec_trans EV S, κ}->ₛ P) ↔ (τ -{spec_trans EV S, κ'}->ₛ Q) := by
   subst κ'
@@ -158,7 +161,8 @@ theorem tnhas_trace_spec_equiv_mono (t t' : spec EV S void) (s : S) (xs : Trace 
   exact tnhas_trace_mono _ _ _ _ _ _ _ (hv τ hτ) (subtrace.refl _) (o_le.refl _) fun x => hp x x (.refl _)
 
 @[rocq_alias dimsum.core.spec_mod.tnhas_trace_spec_proper]
-theorem tnhas_trace_spec_proper {σ τ : SpecState EV S} (he : specStateRel σ τ)
+theorem tnhas_trace_spec_proper (EV : Type e) (S : Type b)
+    {σ τ : SpecState EV S} (he : specStateRel σ τ)
     {xs ys : Trace EV} (hs : xs = ys) {n m : Ordinal} (hn : n = m) {P Q : SpecState EV S → Prop}
     (hp : SpecPredRel P Q) :
     (σ ~{spec_trans EV S, xs, n}~>ₜ P) ↔ (τ ~{spec_trans EV S, ys, m}~>ₜ Q) := by
@@ -186,7 +190,8 @@ theorem thas_trace_spec_equiv_mono (t t' : spec EV S void) (s : S) (xs : Trace E
   exact thas_trace_mono _ _ _ _ _ (hv τ hτ) (subtrace.refl _) fun x => hp x x (.refl _)
 
 @[rocq_alias dimsum.core.spec_mod.spec_trans_proper]
-theorem spec_trans_proper {σ τ : SpecState EV S} (he : specStateRel σ τ)
+theorem spec_trans_proper (EV : Type e) (S : Type b)
+    {σ τ : SpecState EV S} (he : specStateRel σ τ)
     {xs ys : Trace EV} (hs : xs = ys) {P Q : SpecState EV S → Prop}
     (hp : SpecPredRel P Q) :
     (σ ~{spec_trans EV S, xs}~>ₜ P) ↔ (τ ~{spec_trans EV S, ys}~>ₜ Q) := by
@@ -201,11 +206,12 @@ theorem spec_trans_proper {σ τ : SpecState EV S} (he : specStateRel σ τ)
       (fun x y hr => (hp.symm x y hr).mp) ht (spec_equiv_equiv.symm he)⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_rel]
-def spec_rel (P : spec EV S R × S → Prop) (σ : spec EV S R × S) : Prop :=
+def spec_rel {EV : Type e} {R : Type r} {S : Type b} (P : spec EV S R × S → Prop) (σ : spec EV S R × S) : Prop :=
   ∀ t, t ≈ σ.1 → P (t,σ.2)
 
 @[rocq_alias dimsum.core.spec_mod.spec_rel_proper]
-theorem spec_rel_proper (P : spec EV S R × S → Prop) : SpecPredRel (spec_rel P) (spec_rel P) := by
+theorem spec_rel_proper (EV : Type e) (R : Type r) (S : Type b)
+    (P : spec EV S R × S → Prop) : SpecPredRel (spec_rel P) (spec_rel P) := by
   rintro ⟨x,s⟩ ⟨y,t⟩ ⟨he,hs⟩
   change s = t at hs
   subst t
@@ -215,12 +221,14 @@ theorem spec_rel_proper (P : spec EV S R × S → Prop) : SpecPredRel (spec_rel 
     fun h z hz => h z (spec_equiv_equiv.trans hz hab)⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_rel_elim]
-theorem spec_rel_elim (σ : SpecState EV S) (xs : Trace EV) (P : SpecState EV S → Prop)
+theorem spec_rel_elim (EV : Type e) (S : Type b)
+    (σ : SpecState EV S) (xs : Trace EV) (P : SpecState EV S → Prop)
     (ht : σ ~{spec_trans EV S, xs}~>ₜ spec_rel P) : σ ~{spec_trans EV S, xs}~>ₜ P :=
   thas_trace_mono _ _ _ _ _ ht (subtrace.refl _) fun _ h => h _ (spec_equiv_equiv.refl _)
 
 @[rocq_alias dimsum.core.spec_mod.spec_rel_spec_elim]
-theorem spec_rel_spec_elim (σ : SpecState EV S) (κ : Option EV) (P : SpecState EV S → Prop)
+theorem spec_rel_spec_elim (EV : Type e) (S : Type b)
+    (σ : SpecState EV S) (κ : Option EV) (P : SpecState EV S → Prop)
     (ht : σ -{spec_trans EV S, κ}->ₛ spec_rel P) : σ -{spec_trans EV S, κ}->ₛ P :=
   steps_spec_mono _ _ _ _ _ ht fun _ h => h _ (spec_equiv_equiv.refl _)
 
@@ -230,7 +238,8 @@ def spec_impl_rel (P : SpecPost EV S) : SpecPost EV S :=
     (∀ t s, Pσ (t,s) → ∃ t', t ≈ t' ∧ Pσ' (t',s)) → (b → b') → P b' κ Pσ'
 
 @[rocq_alias dimsum.core.spec_mod.spec_impl_rel_proper]
-theorem spec_impl_rel_proper (P : SpecPost EV S) :
+theorem spec_impl_rel_proper (EV : Type e) (S : Type b)
+    (P : SpecPost EV S) :
     steps_impl_spec_equiv_rel (spec_impl_rel P) (spec_impl_rel P) := by
   intro b b' κ P₁ P₂ hp hb h b'' P₃ hq hc
   refine h _ _ ?_ (fun h => hc (hb h))
@@ -240,34 +249,37 @@ theorem spec_impl_rel_proper (P : SpecPost EV S) :
   exact ⟨v,spec_equiv_equiv.trans hu hv,h₃⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_impl_rel_elim]
-theorem spec_impl_rel_elim (σ : SpecState EV S) (P : SpecPost EV S)
+theorem spec_impl_rel_elim (EV : Type e) (S : Type b)
+    (σ : SpecState EV S) (P : SpecPost EV S)
     (ht : σ -{spec_trans EV S}-> spec_impl_rel P) : σ -{spec_trans EV S}-> P :=
   steps_impl_mono _ _ _ _ ht fun _ _ _ h =>
     h _ _ (fun _ _ h' => ⟨_,spec_equiv_equiv.refl _,h'⟩) id
 
 @[rocq_alias dimsum.core.spec_mod.tsim_spec_l_proper]
-theorem tsim_spec_l_proper (m : ModTrans EV) (n : Ordinal) (b : Bool)
+theorem tsim_spec_l_proper (EV : Type e) (S : Type b)
+    (m : ModTrans EV) (n : Ordinal) (b : Bool)
     {σ τ : SpecState EV S} (he : specStateRel σ τ) {p q : Trace EV} (hp : p = q)
     {x y : m.m_state} (hx : x = y) :
     (σ ⪯{spec_trans EV S,m,n,b,p} x) ↔ (τ ⪯{spec_trans EV S,m,n,b,q} y) := by
   subst q y
   constructor
   · intro h xs n' hn ht
-    exact h xs n' hn ((tnhas_trace_spec_proper he rfl rfl (fun _ _ _ => Iff.rfl)).mpr ht)
+    exact h xs n' hn ((tnhas_trace_spec_proper EV S he rfl rfl (fun _ _ _ => Iff.rfl)).mpr ht)
   · intro h xs n' hn ht
-    exact h xs n' hn ((tnhas_trace_spec_proper he rfl rfl (fun _ _ _ => Iff.rfl)).mp ht)
+    exact h xs n' hn ((tnhas_trace_spec_proper EV S he rfl rfl (fun _ _ _ => Iff.rfl)).mp ht)
 
 @[rocq_alias dimsum.core.spec_mod.tsim_spec_r_proper]
-theorem tsim_spec_r_proper (m : ModTrans EV) (n : Ordinal) (b : Bool)
+theorem tsim_spec_r_proper (EV : Type e) (S : Type b)
+    (m : ModTrans EV) (n : Ordinal) (b : Bool)
     {x y : m.m_state} (hx : x = y) {p q : Trace EV} (hp : p = q)
     {σ τ : SpecState EV S} (he : specStateRel σ τ) :
     (x ⪯{m,spec_trans EV S,n,b,p} σ) ↔ (y ⪯{m,spec_trans EV S,n,b,q} τ) := by
   subst q y
   constructor
   · intro h xs n' hn ht
-    exact (spec_trans_proper he rfl (fun _ _ _ => Iff.rfl)).mp (h xs n' hn ht)
+    exact (spec_trans_proper EV S he rfl (fun _ _ _ => Iff.rfl)).mp (h xs n' hn ht)
   · intro h xs n' hn ht
-    exact (spec_trans_proper he rfl (fun _ _ _ => Iff.rfl)).mpr (h xs n' hn ht)
+    exact (spec_trans_proper EV S he rfl (fun _ _ _ => Iff.rfl)).mpr (h xs n' hn ht)
 
 @[rocq_alias dimsum.core.spec_mod.SpecEq]
 class SpecEq (t : spec EV S R) (t' : outParam (spec EV S R)) : Prop where
@@ -297,30 +309,32 @@ attribute [rocq_alias dimsum.core.spec_mod.spec_tsteps_proof] SpecTStepS.spec_ts
 export SpecTStepS (spec_tsteps_proof)
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_s_spec_step_cont]
-instance (priority := 200) spec_step_s_spec_step_cont {t t' : spec EV S void} {s : S}
-    {κ : Option EV} {P} [ht : SpecTStep true t t'] [hs : SpecTStepS t' s κ P] :
+instance (priority := 200) spec_step_s_spec_step_cont (EV : Type e) (S : Type b)
+    (t t' : spec EV S void) (s : S)
+    (κ : Option EV) (P) [ht : SpecTStep true t t'] [hs : SpecTStepS t' s κ P] :
     SpecTStepS t s κ P where
   spec_tsteps_proof G h :=
-    (steps_spec_spec_proper (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_tstep_proof,rfl⟩ rfl (spec_rel_proper G)).mpr
+    (steps_spec_spec_proper EV S (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_tstep_proof,rfl⟩ rfl (spec_rel_proper EV void S G)).mpr
       (hs.spec_tsteps_proof G h)
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_s_spec_step_no_cont]
-instance (priority := 100) spec_step_s_spec_step_no_cont {t t' : spec EV S void}
-    {s : S} [ht : SpecTStep false t t'] : SpecTStepS t s none (fun G => G t' s) where
+instance (priority := 100) spec_step_s_spec_step_no_cont (EV : Type e) (S : Type b)
+    (t t' : spec EV S void)
+    (s : S) [ht : SpecTStep false t t'] : SpecTStepS t s none (fun G => G t' s) where
   spec_tsteps_proof G h :=
-    (steps_spec_spec_proper (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_tstep_proof,rfl⟩ rfl (spec_rel_proper G)).mpr
+    (steps_spec_spec_proper EV S (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_tstep_proof,rfl⟩ rfl (spec_rel_proper EV void S G)).mpr
       (steps_spec_end _ _ _ h)
 
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_s]
-instance (priority := 980) spec_tstep_s {s : S} {t t' : spec EV S void} {κ : Option EV}
-    {P} [ht : SpecEq t t'] [hs : SpecTStepS t' s κ P] :
+instance (priority := 980) spec_tstep_s (s : S) (t t' : spec EV S void) (κ : Option EV)
+    [ht : SpecEq t t'] {P} [hs : SpecTStepS t' s κ P] :
     TStepS (spec_trans EV S) (t,s)
       (fun G => G κ (fun G' => P (fun u s' => spec_rel G' (u,s')))) where
   tsteps_proof G h := by
     refine ⟨_,_,h,?_⟩
     intro G' hp
     apply spec_rel_spec_elim
-    exact (steps_spec_spec_proper (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_eq_proof,rfl⟩ rfl (spec_rel_proper G')).mpr
+    exact (steps_spec_spec_proper EV S (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_eq_proof,rfl⟩ rfl (spec_rel_proper EV void S G')).mpr
       (hs.spec_tsteps_proof G' hp)
 
 @[rocq_alias dimsum.core.spec_mod.SpecTStepI]
@@ -335,12 +349,13 @@ attribute [rocq_alias dimsum.core.spec_mod.spec_tstepi_proof] SpecTStepI.spec_ts
 export SpecTStepI (spec_tstepi_proof)
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_i_spec_step_cont]
-instance (priority := 200) spec_step_i_spec_step_cont {t t' : spec EV S void} {s : S}
-    {P} [ht : SpecTStep true t t'] [hi : SpecTStepI t' s P] :
+instance (priority := 200) spec_step_i_spec_step_cont (EV : Type e) (S : Type b)
+    (t t' : spec EV S void) (s : S)
+    (P) [ht : SpecTStep true t t'] [hi : SpecTStepI t' s P] :
     SpecTStepI t s P where
   spec_tstepi_proof G h := by
     apply spec_impl_rel_elim
-    apply steps_impl_spec_proper_flip (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_tstep_proof,rfl⟩ (spec_impl_rel_proper _)
+    apply steps_impl_spec_proper_flip EV S (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_tstep_proof,rfl⟩ (spec_impl_rel_proper EV S _)
     refine steps_impl_mono _ _ _ _ (hi.spec_tstepi_proof G h) ?_
     rintro b κ Q ⟨b',V,hg,hb,hv⟩ b'' Q' hq hb'
     refine ⟨b',V,hg,fun h => hb' (hb h),?_⟩
@@ -350,20 +365,21 @@ instance (priority := 200) spec_step_i_spec_step_cont {t t' : spec EV S void} {s
     exact ⟨w,v,a,hq',spec_equiv_equiv.trans (spec_equiv_equiv.symm hw) he,hv'⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_i_spec_step_no_cont]
-instance (priority := 100) spec_step_i_spec_step_no_cont {t t' : spec EV S void} {s : S}
+instance (priority := 100) spec_step_i_spec_step_no_cont (EV : Type e) (S : Type b)
+    (t t' : spec EV S void) (s : S)
     [ht : SpecTStep false t t'] : SpecTStepI t s (fun G => G false none (fun G' => G' t' s)) where
   spec_tstepi_proof G h := by
     apply steps_impl_end
     exact ⟨_,_,h,id,fun _ hg => ⟨t,t',s,rfl,ht.spec_tstep_proof,hg⟩⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_i]
-instance (priority := 980) spec_tstep_i {s : S} {t t' : spec EV S void} {P}
-    [ht : SpecEq t t'] [hi : SpecTStepI t' s P] :
+instance (priority := 980) spec_tstep_i (s : S) (t t' : spec EV S void)
+    [ht : SpecEq t t'] {P} [hi : SpecTStepI t' s P] :
     TStepI (spec_trans EV S) (t,s) (fun G =>
       P (fun b κ V => G b κ (fun G' => V (fun u s' => spec_rel G' (u,s'))))) where
   tstepi_proof G h := by
     apply spec_impl_rel_elim
-    apply steps_impl_spec_proper_flip (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_eq_proof,rfl⟩ (spec_impl_rel_proper _)
+    apply steps_impl_spec_proper_flip EV S (σ := (t,s)) (τ := (t',s)) ⟨ht.spec_eq_proof,rfl⟩ (spec_impl_rel_proper EV S _)
     refine steps_impl_mono _ _ _ _ (hi.spec_tstepi_proof _ h) ?_
     rintro b κ Q ⟨b',V,hg,hb,hv⟩ b'' Q' hq hb'
     refine ⟨b',_,hg,fun h => hb' (hb h),?_⟩
@@ -373,22 +389,23 @@ instance (priority := 980) spec_tstep_i {s : S} {t t' : spec EV S void} {P}
     exact ⟨(w,a),hq',hv' w (spec_equiv_equiv.trans (spec_equiv_equiv.symm hw) he)⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_bind]
-instance spec_tstep_bind {A : Type t} {B : Type u} (h : B → spec EV S void)
+instance spec_tstep_bind (A : Type t) (B : Type u) (h : B → spec EV S void)
     (k : A → spec EV S B) (t : spec EV S A) (cont : Bool) :
     SpecTStep cont (Spec.bind (Spec.bind t k) h) (Spec.bind t (fun r => Spec.bind (k r) h)) :=
   ⟨bind_bind _ _ _⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_ret]
-instance spec_tstep_ret (h : R → spec EV S void) (x : R) (cont : Bool) :
+instance spec_tstep_ret (R : Type r) (h : R → spec EV S void) (x : R) (cont : Bool) :
     SpecTStep cont (Spec.bind (TRet x) h) (h x) := ⟨bind_ret_l _ _⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_forever]
-instance spec_tstep_forever (t : spec EV S R) :
+instance spec_tstep_forever (EV : Type e) (S : Type b) (R : Type r) (t : spec EV S R) :
     SpecTStep false (Spec.forever t) (Spec.bind t (fun _ => Spec.forever t)) :=
   ⟨unfold_forever _⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_iter]
-instance spec_tstep_iter {I : Type t} (step : I → spec EV S (I ⊕ void)) (i : I) :
+instance spec_tstep_iter (EV : Type e) (S : Type b) (I : Type t)
+    (step : I → spec EV S (I ⊕ void)) (i : I) :
     SpecTStep false (Spec.iter step i) (Spec.bind (step i) (fun z => match z with
       | .inl j => Spec.iter step j
       | .inr r => TRet r)) :=
@@ -529,6 +546,9 @@ theorem spec_bind_assert (P : Prop) (k : Unit → spec EV S void) :
 private theorem spec_step_rewrite {x y : spec EV S void} {s : S} {κ Q}
     (he : x ≈ y) (hs : spec_step EV S (x,s) κ Q) : spec_step EV S (y,s) κ Q :=
   spec_step_mono _ _ _ _ hs he rfl
+
+section Rules
+variable (EV S R)
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Vis_s]
 instance spec_step_Vis_s (k : Unit → spec EV S void) (s : S) (e : EV) :
@@ -692,7 +712,7 @@ instance spec_step_AssumeOpt_s (o : Option R) (k : R → spec EV S void) (s : S)
     cases o with
     | some x =>
       exact steps_spec_end _ _ _ fun t he => h x rfl t (spec_equiv_equiv.trans he (bind_ret_l x k))
-    | none => exact (spec_step_Ub_s k s).spec_tsteps_proof G trivial
+    | none => exact (spec_step_Ub_s EV S R k s).spec_tsteps_proof G trivial
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_AssumeOpt_i]
 instance spec_step_AssumeOpt_i (o : Option R) (k : R → spec EV S void) (s : S) :
@@ -736,17 +756,19 @@ instance spec_step_AssertOpt_i (o : Option R) (k : R → spec EV S void) (s : S)
       obtain ⟨_,x,_⟩ := spec_step_inv_Exist (spec_step_rewrite (spec_bind_nb k) hs)
       nomatch x
 
+end Rules
+
 theorem spec_rel_tsim_l {m : ModTrans EV} {n : Ordinal} {b : Bool} {p : Trace EV}
     {σ : SpecState EV S} {y : m.m_state} (h : σ ⪯{spec_trans EV S,m,n,b,p} y) :
     spec_rel (fun x => x ⪯{spec_trans EV S,m,n,b,p} y) σ := by
   intro t he
-  exact (tsim_spec_l_proper m n b (σ := (t,σ.2)) (τ := σ) ⟨he,rfl⟩ rfl rfl).mpr h
+  exact (tsim_spec_l_proper EV S m n b (σ := (t,σ.2)) (τ := σ) ⟨he,rfl⟩ rfl rfl).mpr h
 
 theorem spec_rel_tsim_r {m : ModTrans EV} {n : Ordinal} {b : Bool} {p : Trace EV}
     {x : m.m_state} {σ : SpecState EV S} (h : x ⪯{m,spec_trans EV S,n,b,p} σ) :
     spec_rel (fun y => x ⪯{m,spec_trans EV S,n,b,p} y) σ := by
   intro t he
-  exact (tsim_spec_r_proper m n b rfl rfl (σ := (t,σ.2)) (τ := σ) ⟨he,rfl⟩).mpr h
+  exact (tsim_spec_r_proper EV S m n b rfl rfl (σ := (t,σ.2)) (τ := σ) ⟨he,rfl⟩).mpr h
 
 scoped macro "clear_spec" : tactic =>
   `(tactic| (

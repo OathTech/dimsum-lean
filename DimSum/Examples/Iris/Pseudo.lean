@@ -611,7 +611,7 @@ private theorem echo_ret {A : Type _} (x : A) (k : A → PT) :
 private theorem echo_effect {A : Type _} {t : itree PE A} {u : itree ME A}
     {k l : A → PT} [ht : ITreeToTranslate t (⟨fun _ e => inr1 e⟩ : ME -< PE) u]
     (h : ∀ x, k x ≳ l x) : echo_run t k ≳ ITree.bind u l :=
-  eqit_bind (itree_tstep_interp_rec_inr (pseudo_sem EchoF) t true).itree_tstep_proof h
+  eqit_bind (itree_tstep_interp_rec_inr (pseudo_sem EchoF) t u true).itree_tstep_proof h
 
 private def echo_finish (b : Bool) (k : RecEvent → PT) (e : RecEvent) : PT :=
   ITree.bind (visible (Outgoing,e)) fun _ => Tau (echo_run (pseudo_wait EchoF b) k)

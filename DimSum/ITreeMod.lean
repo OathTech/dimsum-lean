@@ -232,6 +232,7 @@ theorem steps_impl_itree_equiv_mono (t' : Small) (σ : ITreeState EV S)
   refine ⟨_,hu,hκ,ih _ ?_⟩
   exact fun b _ k C D hcd _ => hp b true k C D hcd (fun _ => rfl)
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.steps_impl_itree_proper]
 theorem steps_impl_itree_proper {σ τ : ITreeState EV S} (he : τ.1 ⊒ σ.1 ∧ σ.2 = τ.2)
     {P Q : ITreePost EV S} (hp : steps_impl_itree_equiv_rel P Q) (ht : σ -{M}-> P) :
@@ -239,11 +240,12 @@ theorem steps_impl_itree_proper {σ τ : ITreeState EV S} (he : τ.1 ⊒ σ.1 �
   have h := steps_impl_itree_equiv_mono _ _ _ _ hp ht he.1
   rwa [he.2] at h
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.steps_impl_itree_proper_flip]
 theorem steps_impl_itree_proper_flip {σ τ : ITreeState EV S} (he : σ.1 ⊒ τ.1 ∧ σ.2 = τ.2)
     {P Q : ITreePost EV S} (hp : steps_impl_itree_equiv_rel Q P) (ht : τ -{M}-> Q) :
     σ -{M}-> P :=
-  steps_impl_itree_proper ⟨he.1,he.2.symm⟩ hp ht
+  steps_impl_itree_proper EV S ⟨he.1,he.2.symm⟩ hp ht
 
 @[rocq_alias dimsum.core.itree_mod.steps_spec_itree_equiv_mono]
 theorem steps_spec_itree_equiv_mono (t' : Small) (σ : ITreeState EV S) (κ : Option EV)
@@ -281,6 +283,7 @@ theorem steps_spec_itree_equiv_mono (t' : Small) (σ : ITreeState EV S) (κ : Op
   rintro _ rfl
   exact ih
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.steps_spec_itree_proper]
 theorem steps_spec_itree_proper {σ τ : ITreeState EV S} (he : τ.1 ⊒ σ.1 ∧ σ.2 = τ.2)
     {κ κ' : Option EV} (hk : κ = κ') {P Q : ITreeState EV S → Prop}
@@ -289,12 +292,13 @@ theorem steps_spec_itree_proper {σ τ : ITreeState EV S} (he : τ.1 ⊒ σ.1 �
   have h := steps_spec_itree_equiv_mono _ _ _ _ _ hp ht he.1
   rwa [he.2,hk] at h
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.steps_spec_itree_proper_flip]
 theorem steps_spec_itree_proper_flip {σ τ : ITreeState EV S} (he : σ.1 ⊒ τ.1 ∧ σ.2 = τ.2)
     {κ κ' : Option EV} (hk : κ = κ') {P Q : ITreeState EV S → Prop}
     (hp : ∀ x y, x.1 ⊒ y.1 ∧ x.2 = y.2 → Q y → P x) (ht : τ -{M,κ'}->ₛ Q) :
     σ -{M,κ}->ₛ P :=
-  steps_spec_itree_proper ⟨he.1,he.2.symm⟩ hk.symm (fun x y h => hp y x ⟨h.1,h.2.symm⟩) ht
+  steps_spec_itree_proper EV S ⟨he.1,he.2.symm⟩ hk.symm (fun x y h => hp y x ⟨h.1,h.2.symm⟩) ht
 
 section ModRel
 variable {E : Type u → Type v} [ShrinkEvents.{u,v,b,w} E] {R : Type r} {A : Type s}
@@ -302,6 +306,8 @@ variable {E : Type u → Type v} [ShrinkEvents.{u,v,b,w} E] {R : Type r} {A : Ty
 @[rocq_alias dimsum.core.itree_mod.itree_mod_rel]
 def itree_mod_rel (P : SmallITree.itree E R × A → Prop) (σ : SmallITree.itree E R × A) : Prop :=
   ∀ t', t' ⊒ σ.1 → P (t',σ.2)
+
+variable (E R A)
 
 @[rocq_alias dimsum.core.itree_mod.itree_mod_rel_proper]
 theorem itree_mod_rel_proper (P : SmallITree.itree E R × A → Prop) :
@@ -313,15 +319,17 @@ theorem itree_mod_rel_proper (P : SmallITree.itree E R × A → Prop) :
 @[rocq_alias dimsum.core.itree_mod.itree_mod_rel_proper_flip]
 theorem itree_mod_rel_proper_flip (P : SmallITree.itree E R × A → Prop) :
     ∀ x y, x.1 ⊒ y.1 ∧ x.2 = y.2 → itree_mod_rel P y → itree_mod_rel P x :=
-  fun x y he => itree_mod_rel_proper P y x ⟨he.1,he.2.symm⟩
+  fun x y he => itree_mod_rel_proper E R A P y x ⟨he.1,he.2.symm⟩
 
 end ModRel
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.itree_mod_rel_elim]
 theorem itree_mod_rel_elim (σ : ITreeState EV S) (κs : Trace EV) (P : ITreeState EV S → Prop)
     (ht : σ ~{M,κs}~>ₜ itree_mod_rel P) : σ ~{M,κs}~>ₜ P :=
   thas_trace_mono _ _ _ _ _ ht (subtrace.refl _) fun _ h => h _ (Std.Refl.refl _)
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.itree_mod_rel_spec_elim]
 theorem itree_mod_rel_spec_elim (σ : ITreeState EV S) (κ : Option EV) (P : ITreeState EV S → Prop)
     (ht : σ -{M,κ}->ₛ itree_mod_rel P) : σ -{M,κ}->ₛ P :=
@@ -332,6 +340,7 @@ def itree_mod_impl_rel (P : ITreePost EV S) : ITreePost EV S :=
   fun b κ A => ∀ (b' : Bool) (B : ITreeState EV S → Prop),
     (∀ t s, A (t,s) → ∃ t', t' ⊒ t ∧ B (t',s)) → (b → b') → P b' κ B
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.itree_mod_impl_rel_proper]
 theorem itree_mod_impl_rel_proper (P : ITreePost EV S) :
     steps_impl_itree_equiv_rel (itree_mod_impl_rel P) (itree_mod_impl_rel P) := by
@@ -342,6 +351,7 @@ theorem itree_mod_impl_rel_proper (P : ITreePost EV S) :
   obtain ⟨v,hv,hc⟩ := hbc u s hb
   exact ⟨v,Trans.trans hv hu,hc⟩
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.itree_mod_impl_rel_elim]
 theorem itree_mod_impl_rel_elim (σ : ITreeState EV S) (P : ITreePost EV S)
     (ht : σ -{M}-> itree_mod_impl_rel P) : σ -{M}-> P :=
@@ -396,32 +406,34 @@ class ITreeTStepS (t : Tree) (s : S) (κ : outParam (Option EV))
 attribute [rocq_alias dimsum.core.itree_mod.itree_tsteps_proof] ITreeTStepS.itree_tsteps_proof
 export ITreeTStepS (itree_tsteps_proof)
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.itree_step_s_itree_step_cont]
-instance (priority := 200) itree_step_s_itree_step_cont {t t' : Tree} {s : S} {κ : Option EV}
-    {P} [ht : ITreeTStep true t t'] [hs : ITreeTStepS t' s κ P] : ITreeTStepS t s κ P where
+instance (priority := 200) itree_step_s_itree_step_cont (t t' : Tree) (s : S) (κ : Option EV)
+    (P) [ht : ITreeTStep true t t'] [hs : ITreeTStepS t' s κ P] : ITreeTStepS t s κ P where
   itree_tsteps_proof G h :=
-    steps_spec_itree_proper_flip (σ := (↓ᵢt,s)) (τ := (↓ᵢt',s))
-      ⟨(supseteq_from_itree _ _).mpr ht.itree_tstep_proof,rfl⟩ rfl (itree_mod_rel_proper_flip G)
+    steps_spec_itree_proper_flip EV S (σ := (↓ᵢt,s)) (τ := (↓ᵢt',s))
+      ⟨(supseteq_from_itree _ _).mpr ht.itree_tstep_proof,rfl⟩ rfl (itree_mod_rel_proper_flip _ void S G)
       (hs.itree_tsteps_proof G h)
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.itree_step_s_itree_step_no_cont]
-instance (priority := 100) itree_step_s_itree_step_no_cont {t t' : Tree}
-    {s : S} [ht : ITreeTStep false t t'] : ITreeTStepS t s none (fun G => G t' s) where
+instance (priority := 100) itree_step_s_itree_step_no_cont (t t' : Tree)
+    (s : S) [ht : ITreeTStep false t t'] : ITreeTStepS t s none (fun G => G t' s) where
   itree_tsteps_proof G h :=
-    steps_spec_itree_proper_flip (σ := (↓ᵢt,s)) (τ := (↓ᵢt',s))
-      ⟨(supseteq_from_itree _ _).mpr ht.itree_tstep_proof,rfl⟩ rfl (itree_mod_rel_proper_flip G)
+    steps_spec_itree_proper_flip EV S (σ := (↓ᵢt,s)) (τ := (↓ᵢt',s))
+      ⟨(supseteq_from_itree _ _).mpr ht.itree_tstep_proof,rfl⟩ rfl (itree_mod_rel_proper_flip _ void S G)
       (steps_spec_end _ _ _ h)
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_s]
-instance (priority := 980) itree_tstep_s {s : S} {t : Small} {t' : Tree} {κ : Option EV}
-    {P} [ht : ITreeModEq t t'] [hs : ITreeTStepS t' s κ P] :
+instance (priority := 980) itree_tstep_s (s : S) (t : Small) (t' : Tree) (κ : Option EV)
+    [ht : ITreeModEq t t'] {P} [hs : ITreeTStepS t' s κ P] :
     TStepS M (t,s) (fun G => G κ (fun G' => P (fun u s' => itree_mod_rel G' (↓ᵢu,s')))) where
   tsteps_proof G h := by
     refine ⟨_,_,h,?_⟩
     intro G' hp
     apply itree_mod_rel_spec_elim
-    exact steps_spec_itree_proper_flip (σ := (t,s)) (τ := (↓ᵢt',s))
-      ⟨ht.itree_mod_eq_proof,rfl⟩ rfl (itree_mod_rel_proper_flip G') (hs.itree_tsteps_proof G' hp)
+    exact steps_spec_itree_proper_flip EV S (σ := (t,s)) (τ := (↓ᵢt',s))
+      ⟨ht.itree_mod_eq_proof,rfl⟩ rfl (itree_mod_rel_proper_flip _ void S G') (hs.itree_tsteps_proof G' hp)
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStepI]
 class ITreeTStepI (t : Tree) (s : S)
@@ -433,13 +445,14 @@ class ITreeTStepI (t : Tree) (s : S)
 attribute [rocq_alias dimsum.core.itree_mod.itree_tstepi_proof] ITreeTStepI.itree_tstepi_proof
 export ITreeTStepI (itree_tstepi_proof)
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.itree_step_i_itree_step_cont]
-instance (priority := 200) itree_step_i_itree_step_cont {t t' : Tree} {s : S}
-    {P} [ht : ITreeTStep true t t'] [hi : ITreeTStepI t' s P] : ITreeTStepI t s P where
+instance (priority := 200) itree_step_i_itree_step_cont (t t' : Tree) (s : S)
+    (P) [ht : ITreeTStep true t t'] [hi : ITreeTStepI t' s P] : ITreeTStepI t s P where
   itree_tstepi_proof G h := by
     apply itree_mod_impl_rel_elim
-    apply steps_impl_itree_proper_flip (σ := (↓ᵢt,s)) (τ := (↓ᵢt',s))
-      ⟨(supseteq_from_itree _ _).mpr ht.itree_tstep_proof,rfl⟩ (itree_mod_impl_rel_proper _)
+    apply steps_impl_itree_proper_flip EV S (σ := (↓ᵢt,s)) (τ := (↓ᵢt',s))
+      ⟨(supseteq_from_itree _ _).mpr ht.itree_tstep_proof,rfl⟩ (itree_mod_impl_rel_proper EV S _)
     refine steps_impl_mono _ _ _ _ (hi.itree_tstepi_proof G h) ?_
     rintro b κ Q ⟨b',V,hg,hb,hv⟩ b'' Q' hq hb'
     refine ⟨b',V,hg,fun h => hb' (hb h),?_⟩
@@ -448,8 +461,9 @@ instance (priority := 200) itree_step_i_itree_step_cont {t t' : Tree} {s : S}
     obtain ⟨w,hw,hq'⟩ := hq u a hu
     exact ⟨w,v,a,hq',Trans.trans hw he,hv'⟩
 
+variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.itree_step_i_itree_step_no_cont]
-instance (priority := 100) itree_step_i_itree_step_no_cont {t t' : Tree} {s : S}
+instance (priority := 100) itree_step_i_itree_step_no_cont (t t' : Tree) (s : S)
     [ht : ITreeTStep false t t'] :
     ITreeTStepI t s (fun G => G false none (fun G' => G' t' s)) where
   itree_tstepi_proof G h := by
@@ -457,14 +471,14 @@ instance (priority := 100) itree_step_i_itree_step_no_cont {t t' : Tree} {s : S}
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,s,rfl,(supseteq_from_itree _ _).mpr ht.itree_tstep_proof,hg⟩⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_i]
-instance (priority := 980) itree_tstep_i {s : S} {t : Small} {t' : Tree} {P}
-    [ht : ITreeModEq t t'] [hi : ITreeTStepI t' s P] :
+instance (priority := 980) itree_tstep_i (s : S) (t : Small) (t' : Tree)
+    [ht : ITreeModEq t t'] {P} [hi : ITreeTStepI t' s P] :
     TStepI M (t,s) (fun G =>
       P (fun b κ V => G b κ (fun G' => V (fun u s' => itree_mod_rel G' (↓ᵢu,s'))))) where
   tstepi_proof G h := by
     apply itree_mod_impl_rel_elim
-    apply steps_impl_itree_proper_flip (σ := (t,s)) (τ := (↓ᵢt',s))
-      ⟨ht.itree_mod_eq_proof,rfl⟩ (itree_mod_impl_rel_proper _)
+    apply steps_impl_itree_proper_flip EV S (σ := (t,s)) (τ := (↓ᵢt',s))
+      ⟨ht.itree_mod_eq_proof,rfl⟩ (itree_mod_impl_rel_proper EV S _)
     refine steps_impl_mono _ _ _ _ (hi.itree_tstepi_proof _ h) ?_
     rintro b κ Q ⟨b',V,hg,hb,hv⟩ b'' Q' hq hb'
     refine ⟨b',_,hg,fun h => hb' (hb h),?_⟩
@@ -474,30 +488,32 @@ instance (priority := 980) itree_tstep_i {s : S} {t : Small} {t' : Tree} {P}
     exact ⟨(w,a),hq',hv' w (Trans.trans hw he)⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_bind]
-instance (priority := 650) itree_tstep_bind {A : Type s} {B : Type t} (h : B → itree E R)
+instance (priority := 650) itree_tstep_bind (A : Type s) (B : Type t) (R : Type r)
+    (h : B → itree E R)
     (k : A → itree E B) (t : itree E A) (cont : Bool) :
     ITreeTStep cont (ITree.bind (ITree.bind t k) h) (ITree.bind t (fun r => ITree.bind (k r) h)) :=
   ⟨by rw [ITree.bind_bind]; exact eqit_refl _⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_bind_rec]
-instance (priority := 800) itree_tstep_bind_rec {A : Type s} (h : A → itree E R)
-    {t t' : itree E A} (cont : Bool) [ht : ITreeTStep cont t t'] :
+instance (priority := 800) itree_tstep_bind_rec (A : Type s) (R : Type r)
+    (h : A → itree E R)
+    (t t' : itree E A) (cont : Bool) [ht : ITreeTStep cont t t'] :
     ITreeTStep cont (ITree.bind t h) (ITree.bind t' h) :=
   ⟨eqit_bind ht.itree_tstep_proof (fun _ => eqit_refl _)⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_bind_tau]
-instance itree_tstep_bind_tau {A : Type s} (h : A → itree E R) (x : itree E A) (cont : Bool) :
+instance itree_tstep_bind_tau (A : Type s) (h : A → itree E R) (x : itree E A) (cont : Bool) :
     ITreeTStep cont (ITree.bind (Tau x) h) (Tau (ITree.bind x h)) :=
   ⟨by rw [ITree.bind_tau]; exact eqit_refl _⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_ret]
-instance itree_tstep_ret {A : Type s} (h : A → itree E R) (x : A) (cont : Bool) :
+instance itree_tstep_ret (A : Type s) (h : A → itree E R) (x : A) (cont : Bool) :
     ITreeTStep cont (ITree.bind (Ret x) h) (h x) :=
   ⟨by rw [ITree.bind_ret_l]; exact eqit_refl _⟩
 
 section RecSteps
 
-variable {A : Type w} {B : Type u} (f : A → itree (callE A B +' E) B)
+variable {X : Type s} {A : Type w} {B : Type u} (f : A → itree (callE A B +' E) B)
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_interp_ret]
 instance itree_tstep_interp_ret (x : R) (cont : Bool) :
@@ -505,14 +521,14 @@ instance itree_tstep_interp_ret (x : R) (cont : Bool) :
   ⟨by rw [interp_ret]; exact eqit_refl _⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_interp_bind]
-instance itree_tstep_interp_bind {X : Type s} (g₁ : itree (callE A B +' E) X)
+instance itree_tstep_interp_bind (g₁ : itree (callE A B +' E) X)
     (g₂ : X → itree (callE A B +' E) R) (cont : Bool) :
     ITreeTStep cont (interp (recursive' f) (ITree.bind g₁ g₂))
       (ITree.bind (interp (recursive' f) g₁) (fun x => interp (recursive' f) (g₂ x))) :=
   ⟨by rw [interp_bind]; exact eqit_refl _⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_interp_iter]
-instance itree_tstep_interp_iter {X : Type s} (g : X → itree (callE A B +' E) (X ⊕ R)) (s : X) :
+instance itree_tstep_interp_iter (g : X → itree (callE A B +' E) (X ⊕ R)) (s : X) :
     ITreeTStep false (interp (recursive' f) (ITree.iter g s))
       (ITree.bind (interp (recursive' f) (g s)) (fun lr => match lr with
         | .inl l => Tau (interp (recursive' f) (ITree.iter g l))
@@ -536,7 +552,7 @@ instance itree_tstep_interp_rec_call (x : A) :
     exact eqit_bind (eqit_refl _) (fun _ => tau_euttge _)
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_interp_rec_inr]
-instance itree_tstep_interp_rec_inr (g : itree (callE A B +' E) R) {g' : itree E R}
+instance itree_tstep_interp_rec_inr (g : itree (callE A B +' E) R) (g' : itree E R)
     (cont : Bool) [ht : ITreeToTranslate g (⟨fun _ e => inr1 e⟩ : E -< (callE A B +' E)) g'] :
     ITreeTStep cont (interp (recursive' f) g) g' where
   itree_tstep_proof := by
@@ -551,7 +567,7 @@ instance itree_tstep_rec (x : A) :
 end RecSteps
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_forever]
-instance itree_tstep_forever {R' : Type s} (t : itree E R) :
+instance itree_tstep_forever (E : Type u → Type v) (R : Type r) (R' : Type s) (t : itree E R) :
     ITreeTStep false (ITree.forever (S := R') t)
       (ITree.bind t (fun _ => Tau (ITree.forever t))) :=
   ⟨by
@@ -559,26 +575,31 @@ instance itree_tstep_forever {R' : Type s} (t : itree E R) :
     exact eqit_refl _⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_eq_bind]
-instance (priority := 650) itree_tstep_eq_bind {A : Type s} {B : Type t} (h : B → itree E R)
+instance (priority := 650) itree_tstep_eq_bind (A : Type s) (B : Type t) (R : Type r)
+    (h : B → itree E R)
     (k : A → itree E B) (t : itree E A) (cont : Bool) :
     ITreeTStepEq cont (ITree.bind (ITree.bind t k) h) (ITree.bind t (fun r => ITree.bind (k r) h)) :=
   ⟨by rw [ITree.bind_bind]; exact eqit_refl _⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_eq_bind_rec]
-instance (priority := 800) itree_tstep_eq_bind_rec {A : Type s} (h : A → itree E R)
-    {t t' : itree E A} (cont : Bool) [ht : ITreeTStepEq cont t t'] :
+instance (priority := 800) itree_tstep_eq_bind_rec (A : Type s) (R : Type r)
+    (h : A → itree E R)
+    (t t' : itree E A) (cont : Bool) [ht : ITreeTStepEq cont t t'] :
     ITreeTStepEq cont (ITree.bind t h) (ITree.bind t' h) :=
   ⟨eqit_bind ht.itree_tstep_eq_proof (fun _ => eqit_refl _)⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_eq_bind_tau]
-instance itree_tstep_eq_bind_tau {A : Type s} (h : A → itree E R) (x : itree E A) (cont : Bool) :
+instance itree_tstep_eq_bind_tau (A : Type s) (h : A → itree E R) (x : itree E A) (cont : Bool) :
     ITreeTStepEq cont (ITree.bind (Tau x) h) (Tau (ITree.bind x h)) :=
   ⟨by rw [ITree.bind_tau]; exact eqit_refl _⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_eq_ret]
-instance itree_tstep_eq_ret {A : Type s} (h : A → itree E R) (x : A) (cont : Bool) :
+instance itree_tstep_eq_ret (A : Type s) (h : A → itree E R) (x : A) (cont : Bool) :
     ITreeTStepEq cont (ITree.bind (Ret x) h) (h x) :=
   ⟨by rw [ITree.bind_ret_l]; exact eqit_refl _⟩
+
+section Rules
+variable (EV S)
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Tau_s]
 instance itree_step_Tau_s (k : Tree) (s : S) :
@@ -602,7 +623,7 @@ instance itree_step_Tau_maybe_s (k : Tree) (s : S) (b : Bool) :
     ITreeTStepS (Tau? b k) s none (fun G => G k s) := by
   cases b
   · exact ⟨fun _ h => steps_spec_end _ _ _ h⟩
-  exact itree_step_Tau_s _ _
+  exact itree_step_Tau_s EV S _ _
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Tau_maybe_i]
 instance itree_step_Tau_maybe_i (k : Tree) (s : S) (b : Bool) :
@@ -616,6 +637,7 @@ instance itree_step_Tau_maybe_i (k : Tree) (s : S) (b : Bool) :
     obtain ⟨rfl,hk⟩ := itree_step_inv_Tau (u := k) (Std.Refl.refl _) hs
     exact ⟨_,_,h,fun _ => rfl,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
+variable {EV S} in
 theorem itree_step_inv_visible {k : PUnit.{b+1} → Tree} {s : S} {e : EV} {κ : Option EV}
     {Q : ITreeState EV S → Prop}
     (hs : itree_step EV S (↓ᵢ(ITree.bind (visible e) k),s) κ Q) :
@@ -648,6 +670,7 @@ instance itree_step_Vis_i (k : PUnit.{b+1} → Tree) (s : S) (e : EV) :
     obtain ⟨rfl,hk⟩ := itree_step_inv_visible hs
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
+variable {EV S} in
 theorem itree_step_inv_angelic {T : Type b} {k : T → Tree} {s : S} {κ : Option EV}
     {Q : ITreeState EV S → Prop} (hs : itree_step EV S (↓ᵢ(ITree.bind (angelic T) k),s) κ Q) :
     κ = none ∧ ∀ x, Q (↓ᵢ(k x),s) := by
@@ -684,6 +707,7 @@ instance itree_step_All_i (T : Type b) (k : T → Tree) (s : S) :
     rintro _ ⟨x,hg⟩
     exact ⟨_,_,_,hk x,Std.Refl.refl _,hg⟩
 
+variable {EV S} in
 theorem itree_step_inv_demonic {T : Type b} {k : T → Tree} {s : S} {κ : Option EV}
     {Q : ITreeState EV S → Prop} (hs : itree_step EV S (↓ᵢ(ITree.bind (demonic T) k),s) κ Q) :
     κ = none ∧ ∃ x, Q (↓ᵢ(k x),s) := by
@@ -720,6 +744,7 @@ instance itree_step_Exist_i (T : Type b) (k : T → Tree) (s : S) :
     obtain ⟨rfl,x,hk⟩ := itree_step_inv_demonic hs
     exact ⟨_,_,h x,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
+variable {EV S} in
 theorem itree_step_inv_get_state {k : S → Tree} {s : S} {κ : Option EV}
     {Q : ITreeState EV S → Prop} (hs : itree_step EV S (↓ᵢ(ITree.bind (get_state (S := S)) k),s) κ Q) :
     κ = none ∧ Q (↓ᵢ(k s),s) := by
@@ -752,6 +777,7 @@ instance itree_step_Get_i (k : S → Tree) (s : S) :
     obtain ⟨rfl,hk⟩ := itree_step_inv_get_state hs
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
+variable {EV S} in
 theorem itree_step_inv_set_state {k : PUnit.{b+1} → Tree} {s : S} {s' : S} {κ : Option EV}
     {Q : ITreeState EV S → Prop} (hs : itree_step EV S (↓ᵢ(ITree.bind (set_state s') k),s) κ Q) :
     κ = none ∧ Q (↓ᵢ(k .unit),s') := by
@@ -785,11 +811,11 @@ instance itree_step_Put_i (k : PUnit.{b+1} → Tree) (s : S) (s' : S) :
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Ub_s]
-instance itree_step_Ub_s {T : Type r} (k : T → Tree) (s : S) :
+instance itree_step_Ub_s (T : Type r) (k : T → Tree) (s : S) :
     ITreeTStepS (ITree.bind UB k) s none (fun _ => True) where
   itree_tsteps_proof G _ := by
     rw [UB,ITree.bind_bind]
-    apply (itree_step_All_s _ _ _).itree_tsteps_proof
+    apply (itree_step_All_s EV S _ _ _).itree_tsteps_proof
     intro x
     nomatch x
 
@@ -798,12 +824,12 @@ instance itree_step_Ub_end_s (s : S) :
     ITreeTStepS (UB : Tree) s none (fun _ => True) where
   itree_tsteps_proof G _ := by
     unfold UB
-    apply (itree_step_All_s _ _ _).itree_tsteps_proof
+    apply (itree_step_All_s EV S _ _ _).itree_tsteps_proof
     intro x
     nomatch x
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Nb_i]
-instance itree_step_Nb_i {T : Type r} (k : T → Tree) (s : S) :
+instance itree_step_Nb_i (T : Type r) (k : T → Tree) (s : S) :
     ITreeTStepI (ITree.bind NB k) s (fun G => G true none (fun _ => True)) where
   itree_tstepi_proof G _ := by
     rw [NB,ITree.bind_bind]
@@ -828,7 +854,7 @@ instance itree_step_Assume_s (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :
   itree_tsteps_proof G h := by
     rw [assume,ITree.bind_bind]
     simp only [ITree.bind_ret_l]
-    apply (itree_step_All_s _ _ _).itree_tsteps_proof
+    apply (itree_step_All_s EV S _ _ _).itree_tsteps_proof
     exact fun x => h x.down.down
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Assume_i]
@@ -848,7 +874,7 @@ instance itree_step_Assert_s (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :
   itree_tsteps_proof G h := by
     rw [assert,ITree.bind_bind]
     simp only [ITree.bind_ret_l]
-    apply (itree_step_Exist_s _ _ _).itree_tsteps_proof
+    apply (itree_step_Exist_s EV S _ _ _).itree_tsteps_proof
     exact ⟨⟨⟨h.1⟩⟩,h.2⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Assert_i]
@@ -863,7 +889,7 @@ instance itree_step_Assert_i (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :
     exact ⟨_,_,h x.down.down,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_AssumeOpt_s]
-instance itree_step_AssumeOpt_s {T : Type r} (o : Option T) (k : T → Tree) (s : S) :
+instance itree_step_AssumeOpt_s (T : Type r) (o : Option T) (k : T → Tree) (s : S) :
     ITreeTStepS (ITree.bind (assume_option o) k) s none
       (fun G => ∀ x, o = some x → G (k x) s) where
   itree_tsteps_proof G h := by
@@ -871,10 +897,10 @@ instance itree_step_AssumeOpt_s {T : Type r} (o : Option T) (k : T → Tree) (s 
     | some x =>
       rw [assume_option,ITree.bind_ret_l]
       exact steps_spec_end _ _ _ (h x rfl)
-    | none => exact (itree_step_Ub_s k s).itree_tsteps_proof G trivial
+    | none => exact (itree_step_Ub_s EV S T k s).itree_tsteps_proof G trivial
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_AssumeOpt_i]
-instance itree_step_AssumeOpt_i {T : Type r} (o : Option T) (k : T → Tree) (s : S) :
+instance itree_step_AssumeOpt_i (T : Type r) (o : Option T) (k : T → Tree) (s : S) :
     ITreeTStepI (ITree.bind (assume_option o) k) s
       (fun G => G false none (fun G' => ∃ x, o = some x ∧ G' (k x) s)) where
   itree_tstepi_proof G h := by
@@ -895,7 +921,7 @@ instance itree_step_AssumeOpt_i {T : Type r} (o : Option T) (k : T → Tree) (s 
       rintro _ ⟨_,⟨⟩,_⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_AssertOpt_s]
-instance itree_step_AssertOpt_s {T : Type r} (o : Option T) (k : T → Tree) (s : S) :
+instance itree_step_AssertOpt_s (T : Type r) (o : Option T) (k : T → Tree) (s : S) :
     ITreeTStepS (ITree.bind (assert_option o) k) s none
       (fun G => ∃ x, o = some x ∧ G (k x) s) where
   itree_tsteps_proof G h := by
@@ -904,7 +930,7 @@ instance itree_step_AssertOpt_s {T : Type r} (o : Option T) (k : T → Tree) (s 
     exact steps_spec_end _ _ _ h
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_AssertOpt_i]
-instance itree_step_AssertOpt_i {T : Type r} (o : Option T) (k : T → Tree) (s : S) :
+instance itree_step_AssertOpt_i (T : Type r) (o : Option T) (k : T → Tree) (s : S) :
     ITreeTStepI (ITree.bind (assert_option o) k) s
       (fun G => ∀ x, o = some x → G false none (fun G' => G' (k x) s)) where
   itree_tstepi_proof G h := by
@@ -919,6 +945,8 @@ instance itree_step_AssertOpt_i {T : Type r} (o : Option T) (k : T → Tree) (s 
       intro κ Q hs
       obtain ⟨_,x,_⟩ := itree_step_inv_demonic hs
       nomatch x
+
+end Rules
 
 @[rocq_alias dimsum.core.itree_mod.tac_itree_step]
 theorem tac_itree_step [ShrinkEvents.{u,v,b,w} E] (t t' : itree E R) (x : SmallITree.itree E R)

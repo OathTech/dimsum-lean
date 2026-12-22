@@ -3269,6 +3269,9 @@ and do not count toward the 79 sources.
   `SpecTStepS` and `SpecTStepI` lift to the generic step classes via
   `spec_rel_spec_elim` and `spec_impl_rel_elim`. The continuation
   instances recurse at higher priority than the stopping instances.
+  The rules take the event and state types positionally at 175–184,
+  200–204, 253–263, 280–300, 325–334 and 341–557. The lifts at
+  264–270 and 302–312 infer those types.
 * 341–559. The implementation rules invert `spec_step` via the five
   `spec_step_inv_*` lemmas and `spec_equiv_inv`. The specification
   rules construct steps from the same bind observations. The optional
@@ -3563,6 +3566,11 @@ and do not count toward the 79 sources.
 * (2) 1–15. `void` is the `Empty` abbreviation shared by
   `ITree.Upstream` (InteractionTrees `Basics.v` 46) and `Spec`
   (line 9). Sharing the name avoids exporting `Spec` from `ITreeMod`.
+* (2) 593–693. A Rocq `Hint Resolve` can search for a final premise
+  given by an arrow. Lean calls instance search for a bracketed
+  argument. Both recursive bind rules and `itree_tstep_interp_rec_inr`
+  use that form, after the explicit result tree and flag. See
+  `echo_effect` in `Examples/Iris/Pseudo.lean` for the non-call case.
 * (2) 471–476, 498–520, 963–981. Local `ITreeModEq` instances
   carry the directed hypothesis after `clear_itree` or `itree_step_hyp`.
   Lean typeclass search cannot run a Rocq `eassumption` hint.
