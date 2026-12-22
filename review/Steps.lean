@@ -50,3 +50,19 @@ theorem filled (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
       (fun G => G true none (fun G' =>
         G' (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,Val (ValNum (a + b))])) h ς fns))) := by
   eauto_tstep
+
+section
+variable (v : RecVal)
+
+example : RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreLCtx (Val v)]) (Val v) := inferInstance
+example : RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreRCtx v]) (Val v) := inferInstance
+example : RecExprFill (Store (Val v) (Val v)) [] (Store (Val v) (Val v)) := inferInstance
+
+example : RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) := by
+  have preferred := (inferInstance : RecExprFill (Store (Val v) (Val v)) _ (Val v))
+  exact preferred
+
+example : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v) := by
+  fail_if_success have : RecExprFill (Store (Val v) (Val v)) [LoadCtx] (Val v) := inferInstance
+  exact inferInstance
+end

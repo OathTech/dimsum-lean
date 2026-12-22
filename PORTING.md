@@ -2317,9 +2317,17 @@ the correspondence claims for `refines_meta.v`.
 
 ### Encoding differences
 
-* (2) Lines 1966–2395. `outParam` on prefixes and contexts,
-  `semiOutParam` on residual arguments and redexes, allow the rule
-  to constrain the constructor sought during instance search.
+* (2) Lines 1966–2395. `AsVals` infers the prefix and can constrain
+  the residual arguments. Both the context and the redex participate
+  in `RecExprFill` search. Asking for the left operand of a store
+  with two identical values must override the preferred right operand.
+  `RuleResults` handles omitted arguments. Lean instance search cannot
+  unfold `List.append`, so the lower-priority `RecExprFill.Append`
+  rules prove the list equality when the caller supplies a flattened
+  context. This includes abstract tails like `[] ++ K` in
+  [SSA](DimSum/Examples/Compiler/SSA.lean) and two nested appends
+  in [the interpreter](DimSum/ITree/Rec.lean). See
+  [Steps.v](review/Steps.v) and [Steps.lean](review/Steps.lean).
   Numeric priorities are reversed in Lean. In particular a known
   function beats the undefined-call rule, and arithmetic special
   cases beat general binary operations. The implicit expression

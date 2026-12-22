@@ -165,6 +165,41 @@ example (v : RecVal) (es : List RecExpr) (e : RecExpr) (x : Ident) :
     RecExprFill (Call (Val v) (Val v :: Store e (Var x) :: es))
       [StoreLCtx (Var x),CallCtx v [v] es] e := inferInstance
 
+-- Two occurrences of the very same value. The requested context matters.
+section
+variable (v : RecVal)
+
+example : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v) := inferInstance
+example : RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) := inferInstance
+example : RecExprFill (Store (Val v) (Val v)) [] (Store (Val v) (Val v)) := inferInstance
+example : RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreLCtx (Val v)]) (Val v) := inferInstance
+example : RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreRCtx v]) (Val v) := inferInstance
+example : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v) := by
+  have h := (inferInstance : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] _)
+  fail_if_success have : RecExprFill (Store (Val v) (Val v)) [LoadCtx] (Val v) := inferInstance
+  exact h
+
+example : RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) := by
+  have h := (inferInstance : RecExprFill (Store (Val v) (Val v)) _ (Val v))
+  exact h
+
+example : RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) := by
+  have h := (inferInstance : RecExprFill (Store (Val v) (Val v)) _ _)
+  exact h
+example (K : List ExprEctx) (e : RecExpr) : RecExprFill (expr_fill K e) K e := inferInstance
+example (K : List ExprEctx) (e : RecExpr) :
+    RecExprFill (expr_fill ([] ++ K) e) K e := inferInstance
+example (K : List ExprEctx) (e : RecExpr) :
+    RecExprFill (expr_fill ([] ++ ([] ++ K)) e) K e := inferInstance
+
+example (K : List ExprEctx) (b : Bool) (e : RecExpr) :
+    RecExprFill (expr_fill ([] ++ K) (ReturnExt b e)) (ReturnExtCtx b :: K) e := inferInstance
+example (K : List ExprEctx) (b : Bool) (e : RecExpr) :
+    RecExprFill (expr_fill ([] ++ K) (ReturnExt b e)) (ReturnExtCtx b :: K) e := by
+  have h := (inferInstance : RecExprFill (expr_fill ([] ++ K) (ReturnExt b e)) (ReturnExtCtx b :: K) _)
+  exact h
+end
+
 -- With the call frame exposed, both searches match the requested output.
 example (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
     (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) :

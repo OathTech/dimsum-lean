@@ -54,3 +54,29 @@ Proof.
   exact (nested f v a b K fns h s).
 Qed.
 End nested.
+
+Section frames.
+Context {params : RecLabelParams} (v : val).
+Example before_left :
+    RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreLCtx (Val v)]) (Val v).
+Proof. typeclasses eauto. Qed.
+Example before_right :
+    RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreRCtx v]) (Val v).
+Proof. typeclasses eauto. Qed.
+Example neutral :
+    RecExprFill (Store (Val v) (Val v)) [] (Store (Val v) (Val v)).
+Proof. typeclasses eauto. Qed.
+
+Definition preferred : { K : list expr_ectx & RecExprFill (Store (Val v) (Val v)) K (Val v) }.
+Proof. eexists. typeclasses eauto. Defined.
+Example selected_right : projT1 preferred = [StoreRCtx v].
+Proof. reflexivity. Qed.
+
+Example reconstructed :
+    RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v).
+Proof.
+  Fail assert (wrong : RecExprFill (Store (Val v) (Val v)) [LoadCtx] (Val v)) by typeclasses eauto.
+  Fail typeclasses eauto.
+  exact before_left.
+Qed.
+End frames.

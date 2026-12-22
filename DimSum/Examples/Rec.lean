@@ -2609,12 +2609,59 @@ instance as_vals_fmap (vs : List RecVal) : AsVals (vs.map Val) vs none :=
   ⟨(List.append_nil _).symm⟩
 
 @[rocq_alias dimsum.examples.rec.RecExprFill]
-class RecExprFill (e : RecExpr) (K : outParam (List ExprEctx)) (e' : semiOutParam RecExpr) : Prop where
+class RecExprFill (e : RecExpr) (K : semiOutParam (List ExprEctx)) (e' : semiOutParam RecExpr) : Prop where
   rec_expr_fill_proof : e = expr_fill K e'
 
 attribute [rocq_alias dimsum.examples.rec.Build_RecExprFill] RecExprFill.mk
 attribute [rocq_alias dimsum.examples.rec.rec_expr_fill_proof] RecExprFill.rec_expr_fill_proof
 export RecExprFill (rec_expr_fill_proof)
+
+section FillSearch
+
+variable {e r : RecExpr} {K : List ExprEctx}
+
+instance {A : Type _} {key : List ExprEctx → RecExpr → A} [h : RecExprFill e K r] :
+    RuleResults (RecExprFill e) key (key K r) K r := ⟨h⟩
+
+@[default_instance] theorem RecExprFill.byContext
+    [h : RuleResults (RecExprFill e) (fun L _ => L) K K r] : RecExprFill e K r := h.selected
+
+@[default_instance] theorem RecExprFill.byRedex
+    [h : RuleResults (RecExprFill e) (fun _ a => a) r K r] : RecExprFill e K r := h.selected
+
+@[default_instance low] theorem RecExprFill.select
+    [h : RuleResults (RecExprFill e) (fun _ _ => ()) () K r] : RecExprFill e K r := h.selected
+
+-- The rules below accumulate contexts with append. Instance search cannot
+-- unfold List.append to compare a caller's already flattened context.
+class RecExprFill.Append (L R : List ExprEctx) (K : semiOutParam (List ExprEctx)) : Prop where
+  eq : L ++ R = K
+
+namespace RecExprFill
+
+variable {i : ExprEctx} {L R M : List ExprEctx}
+
+instance : Append [] K K := ⟨rfl⟩
+instance (priority := low) : Append K [] K := ⟨List.append_nil _⟩
+instance [h : Append L R K] : Append (i :: L) R (i :: K) :=
+  ⟨congrArg (i :: ·) h.eq⟩
+instance [h : Append M R K] {N} [h' : Append L K N] : Append (L ++ M) R N :=
+  ⟨by rw [List.append_assoc,h.eq,h'.eq]⟩
+
+instance (priority := 850) filled : RecExprFill (expr_fill K r) K r := ⟨rfl⟩
+
+instance (priority := 840) filledAppend [a : Append (L ++ R) [] K] :
+    RecExprFill (expr_fill (L ++ R) r) K r := ⟨by rw [show L ++ R = K by simpa using a.eq]⟩
+
+-- Only the conclusion has a cons. Search for the unflattened context
+-- must use a structural rule, even when the requested redex repeats.
+instance (priority := 800) cons [h : RecExprFill e (L ++ R) r] [a : Append (L ++ R) [] (i :: K)] :
+    RecExprFill e (i :: K) r := ⟨by
+      rw [← show L ++ R = i :: K by simpa using a.eq]
+      exact h.rec_expr_fill_proof⟩
+
+end RecExprFill
+end FillSearch
 
 @[rocq_alias dimsum.examples.rec.rec_expr_fill_end]
 instance (priority := 900) rec_expr_fill_end (e : RecExpr) : RecExprFill e [] e := ⟨rfl⟩
