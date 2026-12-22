@@ -58,8 +58,11 @@ its weak equivalence and sequencing laws via interaction trees.
 The Hotpot Rec rules include function contracts, raw and expression
 steps, initialization and linking in both directions.
 The assembly rules cover register collections, memory operations,
-jumps, target syscalls and link dispatch. The tests allocate both
-language signatures at the universe used by Spec.
+jumps, target syscalls and link dispatch. The Hotpot wrapper proves
+exchange of single cells, blocks and stacks, the function prologue and
+epilogue, and both directions of calls and returns on the target side.
+The initialization test allocates both language resources and the
+wrapper in one ghost signature at the universe used by Spec.
 The package has no dependency on the parent project.
 
 ```lean

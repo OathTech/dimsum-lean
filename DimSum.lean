@@ -59,5 +59,6 @@ public import DimSum.SpecMod
 public import DimSum.Iris.Spec
 public import DimSum.Examples.Iris.Rec
 public import DimSum.Examples.Iris.Asm
+public import DimSum.Examples.Iris.RecToAsm
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

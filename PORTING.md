@@ -68,9 +68,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/spec.v | Iris.Spec | sim_src_TAssertOpt (328) |
 | dimsum_examples/iris/rec.v | Examples.Iris.Rec | rec_link_right_handler_Return_external and opacity of the two waiting predicates |
 | dimsum_examples/iris/asm.v | Examples.Iris.Asm | asm_link_right_handler_Syscall and opacity of the waiting predicates |
+| dimsum_examples/iris/rec_to_asm.v | Examples.Iris.RecToAsm | asm_mem_stack_store_below_sp |
 
-55 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `r2a_exchange_rem` in `dimsum_examples/iris/rec_to_asm.v` line 14.
+56 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `stateE` in `dimsum/itree/events.v` line 8.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3358,3 +3359,46 @@ and do not count toward the 79 sources.
   the existing map delimiter tokens, which also fixes the Rec macro
   when `Iris.Std.PartialMap` is open. Use a single pair binder with
   projections for a pair-valued assembly postcondition.
+
+## dimsum_examples/iris/rec_to_asm.v → Examples.Iris.RecToAsm
+
+* 14–252. `exchange_block` and `exchange_cells` name the two iterated
+  assertions in `r2a_exchange_rem`. The list of borrowed provenances
+  has no duplicates. The heap broker tracks outstanding cell loans.
+  The return rule uses the index of the unique matching provenance to
+  leave the other blocks unchanged. Allocation excludes all borrowed
+  blocks when selecting a fresh provenance. Free requires that none of
+  the loans mention that provenance. Both use `memUR_trade_ptsto_big`.
+  See `iris/buffer.v` 695 and 746.
+* 254–435. `probe_stack` and `release_stack` perform the memory trades
+  inside the expression proofs. On success the prologue uses
+  `sim_gen_stop` to restore the state interpretation before applying
+  `sim_gen_asm_ReadMem`. On a guard hit the target takes `SReadMem` to
+  `AHalted` and the next step is impossible. The register rules then
+  implement the two PC increments and stack adjustment on the live
+  path. The three code segments are submaps of the same `asm_fn`.
+* 437–605. Both incoming rules use `prepost_waiting_tgt_intro` and
+  `close_exchange`. `reg_col_preserved` recovers preservation of the
+  saved registers. Both outgoing rules use `sim_tgt_prepost_out` with
+  `asm_reg_auth_scramble_update`. `touched` splits the fixed register
+  list by its defining concatenation. The outgoing call checks each
+  argument lookup against `r2a_args_pure`, including the register
+  index. See `iris/wrapper_test.v` 362, 422, 496.
+* 607–776. Stack conversion trades the guard map and the live sequence
+  separately. `asm_mem_stack_store_below_sp` uses the same halted branch
+  as the probe and `sim_gen_asm_WriteMem` on the live branch. See
+  `iris/buffer.v` 381, 400 and 437.
+* The extra `initialize_stack` client allocates Rec and Asm with
+  `recgs_alloc` and `asmgs_alloc`, uses `sat_alloc_open` on
+  `r2a_res_init` and transfers the initialized stack into assembly.
+
+### Encoding differences
+
+* (2) 264–371, 437–605. The pinned proof mode needs an explicit
+  persistence instance for the instruction map. It follows by unfolding
+  to the existing map instance. Search for `CoreCancelable` on the
+  nested wrapper product fails even though it succeeds on each factor.
+  `rec_to_asmUR_core_cancelable` composes `prod_total_core_cancelable`
+  three times. The wrapper still discharges the cancellation premise of
+  the generic handler. Stack sizes and frame lengths use `Nat`, with
+  signed offsets and address comparisons in `Int`.

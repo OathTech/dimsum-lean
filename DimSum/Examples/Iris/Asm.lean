@@ -282,6 +282,11 @@ instance asm_instrs_mapsto_pers (a : Int) (instr : Option asm_instr) :
   unfold asm_instrs_mapsto_def
   infer_instance
 
+instance asm_instrs_mapsto_big_pers (instrs : GMap Int asm_instr) :
+    Persistent (PROP := IProp GF) (↪ₐ∗ instrs) := by
+  unfold asm_instrs_mapsto_big
+  infer_instance
+
 @[rocq_alias dimsum.examples.iris.asm.asm_instrs_auth_agree]
 theorem asm_instrs_auth_agree (instrs₁ instrs₂ : GMap Int asm_instr) :
     ⊢ asm_instrs_auth instrs₁ -∗ asm_instrs_auth instrs₂ -∗ ⌜instrs₁ = instrs₂⌝ := by
