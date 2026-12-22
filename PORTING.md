@@ -48,9 +48,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
 | dimsum_examples/rec.v | Examples.Rec | label_state_alloc_zip_with_fmap |
 | dimsum_examples/heapUR.v | Examples.HeapUR | heapUR_broker_elim and opacity of heapUR_broker |
+| dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
 
-35 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `memUR` in `dimsum_examples/memUR.v` line 11.
+36 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `args_registers` in `dimsum_examples/rec_to_asm2.v` line 17.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2167,3 +2168,38 @@ the correspondence claims for `refines_meta.v`.
   operate in the destination BI. `List.nodup_iff_eq_of_getElem_eq`
   supplies the index characterization, with `pure_forall` as above.
   No equality between the universes of the two BIs is assumed.
+
+## dimsum_examples/memUR.v
+
+* Lines 10–145. `Examples.MemUR` uses one `HeapView` over integer
+  addresses and agreement on optional integers. An unallocated address
+  has lookup `none`. Owning an uninitialized cell gives `some none`,
+  as tested in [MemUR](DimSumTest/Examples/MemUR.lean). Allocation,
+  lookup, update and free use the pinned view rules. For a bulk update
+  `memUR_auth_update_big` removes the head key from the replacement
+  map, uses equality of domains in the induction, replaces the cell
+  and restores the left-biased union with `insert_id`.
+* Lines 146–221. The client rules use the authority lemmas, then
+  `memUR_ptsto` and `memUR_inv` become irreducible. The Rec-to-Asm
+  wrapper uses the single-cell rules at `rec_to_asm2.v` lines 613 and
+  638 and frees and reallocates a whole map at lines 889–890.
+  The test allocates, writes and frees the same cell.
+* Lines 223–377. `memUR_mem_trader_equalize` inducts on the two maps
+  with `map_equalize_ind`. In the replacement case it checks which
+  embedding holds the point before deciding whether to update.
+  `memUR_trade_ptsto` opens the equalized map and uses exclusivity.
+  Both the map rule and `r2a_memUR_trade_uninit` induct using that
+  single-point transfer. Despite its name, the latter transfers a
+  list of existentially quantified `some z` cells. `trade_switch`
+  combines it with `memUR_trader_switch`, following
+  `iris/rec_to_asm.v` lines 294–295 with `sat` and the identity
+  embedding. The wrapper resource is a parameter of this client.
+
+### Encoding differences
+
+* (2) Lines 11–15 and 33–34. A discrete OFE instance on `Int` gives
+  `Option Int` its standard lifted instance. The ownership notation
+  has a full form and an explicit fraction, as for the heap. `∪ₘ`
+  and `PartialMap.difference` select the Iris finite-map operations.
+  All 39 source names have aliases, including the asymmetric name
+  `memUR_ptsto_auth_free_big` at line 131.

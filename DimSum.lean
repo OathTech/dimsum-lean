@@ -35,5 +35,6 @@ public import DimSum.Iris.Iris
 public import DimSum.Examples.Asm
 public import DimSum.Examples.Rec
 public import DimSum.Examples.HeapUR
+public import DimSum.Examples.MemUR
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/
