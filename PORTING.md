@@ -75,9 +75,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/itree.v | Iris.ITree | sim_gen_assert (388) |
 | dimsum/pseudo.v | Pseudo | sim_gen_pcall_int (563) |
 | dimsum_examples/iris/pseudo.v | Examples.Iris.Pseudo | echo_pseudo_refines_echo_pseudo (748) |
+| dimsum_examples/iris/echo/echo_progs.v | Examples.Iris.Echo.EchoProgs | sim_putc_pseudo (1014) |
 
-62 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `putc_loop` in `dimsum_examples/iris/echo/echo_progs.v` line 604.
+63 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `linked_prog` in `dimsum_examples/iris/echo/echo_rec_speclang.v` line 18.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3681,3 +3682,26 @@ and do not count toward the 79 sources.
   The first two stop before the epilogue. The last follows `Aret`
   through register 30. The source has no companion write wrapper
   proof.
+* 604–709. `sim_putc_spec_prog` and `sim_putc_buf_spec_prog` use
+  fixed-body induction on the supplied loop. The flush branch
+  allocates an array and checks equal domains before
+  `heapUR_update_big`. The append branch leaves the new value at
+  the head of the list. The loop premise for a flush gives the
+  array to the write contract without requiring it back (703).
+* 711–859. `sim_echo_rw_spec_prog` reuses the values supplied by a read
+  at the write boundary, possibly at a different location.
+  `sim_echo_rw_buf_spec_prog` updates the two histories separately.
+  It applies `sim_src_TAssert` to the extended suffix proof for reads
+  and to the caller's suffix proof for writes. `spec_assoc` and
+  `spec_ret` apply `sim_gen_expr_spec_proper` to `bind_bind` and
+  `bind_ret_l`. Only `unfold_forever` expands the head of a loop.
+* 861–923. `sim_echo_syscall_spec_prog` checks the entry assumptions,
+  updates the memory resource with a same-length read and uses
+  `memUR_lookup_big` for the submap required by the write.
+* 925–1037. `sim_echo_rw_pseudo` keeps the two missing-function
+  hypotheses even though the loop supplies proofs for the calls.
+  `sim_src_rec_valid` and `sim_gen_rec_load_strong` supply the cells
+  used to justify the assertion. The two Pseudo `putc` rules pass
+  updated cells to a call proof, and update the buffer token only in
+  the buffered program. They use the same interpreter and heap rules
+  as `sim_src_echo_spec`.

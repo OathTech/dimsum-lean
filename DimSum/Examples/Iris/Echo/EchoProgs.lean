@@ -844,6 +844,774 @@ end AsmProofs
 
 end Machine
 
+section SpecProofs
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
+local bi (IProp GF)
+local notation "HeapOwn" => BiOwn (IProp GF) heapUR
+local notation "Lang" S:max => spec_mod_lang (GF := GF) rec_event S
+local notation "Target" S:max => DSHandler GF true Tgt (mtrans (Lang S))
+local notation "Source" S:max => DSHandler GF true Src (mtrans (Lang S))
+local notation "Post" S:max => spec rec_event S void → IProp GF
+
+local macro "spec_assoc " π:ident : tactic =>
+  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_bind _ _ _) rfl).mpr)
+local macro "spec_ret " π:ident : tactic =>
+  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_ret_l _ _) rfl).mpr)
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.putc_loop]
+def putc_loop (γ : HeapOwn) (π : DSHandler GF true Tgt (spec_trans rec_event Unit)) : Unit → IProp GF :=
+  bi_loop (fun loop _ =>
+    iprop(∀ f es h, |~[(¿ ERCall f es h ()) @ π]~>
+      ∃ v, ⌜f = ι"putc"⌝ ∗ ⌜es = [ValNum v]⌝ ∗ heapUR_inv γ h ∗
+      ∀ l h', heapUR_inv γ h' -∗ l ↦[γ] (ValNum v) -∗
+      |~[(¡ ERCall ι"write" [ValNum 0,ValLoc l (),ValNum 1] h' ()) @ π]~>
+      ∀ e, |~[(¿ e) @ π]~>
+      ∃ v' h'', ⌜e = ERReturn v' h'' ()⌝ ∗ heapUR_inv γ h'' ∗ l ↦[γ] (ValNum v) ∗
+      (∀ h₃, heapUR_inv γ h₃ -∗ |~[(¡ ERReturn (ValNum 0) h₃ ()) @ π]~>
+        loop ())))
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_putc_spec_prog]
+theorem sim_putc_spec_prog (γ : HeapOwn) (sGS : SpecGS Unit) (π : Target Unit) (Φ : Post Unit) :
+    ⊢ spec_state.{0,1} () -∗ putc_loop γ π () -∗ TGT putc_spec_prog @ π {{ Φ }} := by
+  unfold putc_loop
+  iintro - hs
+  iapply bi_loop_ind_fixed (fun _ : Unit => iprop(TGT putc_spec_prog @ π {{ Φ }})) _ $$ [] %() hs
+  iintro !> %loop %x #ih hs
+  conv => rhs; arg -2; unfold putc_spec_prog
+  iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
+  spec_assoc π
+  conv => rhs; arg -2; arg -2; unfold TReceive
+  spec_assoc π
+  iapply sim_tgt_TExist
+  iintro %x !>
+  rcases x with ⟨⟨f,es⟩,h⟩
+  spec_assoc π
+  iapply sim_gen_TVis
+  imodintro
+  imod hs $$ %f %es %h with ⟨%v,%hf,%hes,hi,hs⟩
+  subst f es
+  spec_ret π
+  spec_assoc π
+  iapply sim_tgt_TAssume _ π _ _ rfl
+  imodintro
+  spec_assoc π
+  iapply sim_tgt_TAll v
+  imodintro
+  spec_assoc π
+  iapply sim_tgt_TAssume _ π _ _ rfl
+  imodintro
+  spec_assoc π
+  let l := heap_fresh ∅ h
+  have hl : heap_is_fresh h l := heap_fresh_is_fresh _ _
+  imod heapUR_alloc γ h l 1 hl $$ hi with ⟨hi,hb⟩
+  icases zero_block_array l 1 hl.2.1 $$ hb with ⟨-,hv⟩
+  rw [show List.replicate (Int.toNat 1) (ValNum 0) = [ValNum 0] from rfl,array_singleton]
+  icases (bigSepM_insert (get?_empty l)).mp $$ hv with ⟨hv,-⟩
+  imod heapUR_update γ (ValNum v) (heap_alloc h l 1) l (ValNum 0) $$ hi hv with ⟨hi,hv⟩
+  iapply sim_tgt_TCallRet
+  imod hs $$ %l %(heap_update (heap_alloc h l 1) l (ValNum v)) hi hv with hs
+  iintro %e
+  imod hs $$ %e with ⟨%w,%h',%he,hi,-,hs⟩
+  subst e
+  iexists w,h',()
+  isplit
+  · ipureintro; rfl
+  iapply sim_gen_TVis
+  imodintro
+  imod hs $$ %h' hi with hs
+  unfold putc_spec_prog
+  iapply ih $$ %() hs
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.putc_buf_loop]
+def putc_buf_loop (γ : HeapOwn) (π : DSHandler GF true Tgt (spec_trans rec_event (List Int))) :
+    List Int → IProp GF :=
+  bi_loop (fun loop buf =>
+    iprop(∀ f es h, |~[(¿ ERCall f es h ()) @ π]~>
+      ∃ v, ⌜f = ι"putc"⌝ ∗ ⌜es = [ValNum v]⌝ ∗
+      ∀ b : Bool, if b then
+        iprop(heapUR_inv γ h ∗
+          ∀ l h', heapUR_inv γ h' -∗
+          ([∗map] k ↦ w ∈ array l ((v :: buf).map ValNum), k ↦[γ] w) -∗
+          |~[(¡ ERCall ι"write" [ValNum 0,ValLoc l (),ValNum (v :: buf).length] h' ()) @ π]~>
+          ∀ e, |~[(¿ e) @ π]~>
+          ∃ v' h'', ⌜e = ERReturn v' h'' ()⌝ ∗ heapUR_inv γ h'' ∗
+          (∀ h₃, heapUR_inv γ h₃ -∗ |~[(¡ ERReturn (ValNum 0) h₃ ()) @ π]~> loop []))
+      else iprop(|~[(¡ ERReturn (ValNum 0) h ()) @ π]~> loop (v :: buf))))
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_putc_buf_spec_prog]
+theorem sim_putc_buf_spec_prog (sGS : SpecGS (List Int)) (π : Target (List Int))
+    (Φ : Post (List Int)) (γ : HeapOwn) :
+    ⊢ spec_state.{0,1} ([] : List Int) -∗ putc_buf_loop γ π [] -∗
+      TGT putc_buf_spec_prog @ π {{ Φ }} := by
+  unfold putc_buf_loop
+  iintro hσ hs
+  iapply bi_loop_ind_fixed (fun buf : List Int =>
+    iprop(spec_state.{0,1} buf -∗ TGT putc_buf_spec_prog @ π {{ Φ }})) _ $$ [] %([] : List Int) hs hσ
+  iintro !> %loop %buf #ih hs hσ
+  conv => rhs; arg -2; unfold putc_buf_spec_prog
+  iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
+  spec_assoc π
+  conv => rhs; arg -2; arg -2; unfold TReceive
+  spec_assoc π
+  iapply sim_tgt_TExist
+  iintro %x !>
+  rcases x with ⟨⟨f,es⟩,h⟩
+  spec_assoc π
+  iapply sim_gen_TVis
+  imodintro
+  imod hs $$ %f %es %h with ⟨%z,%hf,%hes,hs⟩
+  subst f es
+  spec_ret π
+  spec_assoc π
+  iapply sim_tgt_TAll z
+  imodintro
+  spec_assoc π
+  iapply sim_tgt_TAssume _ π _ _ rfl
+  imodintro
+  spec_assoc π
+  iapply sim_tgt_TAssume _ π _ _ rfl
+  imodintro
+  spec_assoc π
+  iapply sim_gen_TGet _ π _ buf
+  isplit
+  · iexact hσ
+  imodintro
+  spec_assoc π
+  iapply sim_gen_TPut _ π _ buf (z :: buf) $$ hσ
+  iintro hσ !>
+  spec_assoc π
+  iapply sim_tgt_TExist
+  iintro %b !>
+  cases b
+  · simp only [Bool.false_eq_true,ite_false]
+    spec_assoc π
+    spec_ret π
+    iapply sim_gen_TVis
+    imodintro
+    ihave hs := hs $$ %false
+    simp only [Bool.false_eq_true,ite_false]
+    imod hs with hs
+    unfold putc_buf_spec_prog
+    iapply ih $$ %(z :: buf) hs hσ
+  simp only [ite_true]
+  spec_assoc π
+  spec_assoc π
+  ihave hs := hs $$ %true
+  simp only [ite_true]
+  icases hs with ⟨hi,hs⟩
+  let l := heap_fresh ∅ h
+  let n := (z :: buf).length
+  have hl : heap_is_fresh h l := heap_fresh_is_fresh _ _
+  imod heapUR_alloc γ h l n hl $$ hi with ⟨hi,hb⟩
+  icases zero_block_array l n hl.2.1 $$ hb with ⟨-,hv⟩
+  let m := array l ((z :: buf).map ValNum)
+  have hd := array_dom_eq l ((z :: buf).map ValNum)
+    (List.replicate (Int.toNat n) (ValNum 0)) (by rw [List.length_map,List.length_replicate,Int.toNat_natCast])
+  imod heapUR_update_big γ m (heap_alloc h l n) _ hd $$ hi hv with ⟨hi,hv⟩
+  iapply sim_gen_TGet _ π _ (z :: buf)
+  isplit
+  · iexact hσ
+  imodintro
+  spec_assoc π
+  iapply sim_tgt_TCallRet
+  imod hs $$ %l %(heap_update_big (heap_alloc h l n) m) hi hv with hs
+  iintro %e
+  imod hs $$ %e with ⟨%w,%h',%he,hi,hs⟩
+  subst e
+  iexists w,h',()
+  isplit
+  · ipureintro; rfl
+  spec_assoc π
+  iapply sim_gen_TPut _ π _ (z :: buf) [] $$ hσ
+  iintro hσ !>
+  spec_ret π
+  iapply sim_gen_TVis
+  imodintro
+  imod hs $$ %h' hi with hs
+  unfold putc_buf_spec_prog
+  iapply ih $$ %([] : List Int) hs hσ
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_rw_spec_prog]
+theorem sim_echo_rw_spec_prog (γ : HeapOwn) [SpecGS Unit] (π : Source Unit) (Φ : Post Unit) :
+    ⊢ spec_state.{0,1} () -∗
+      (∃ f es h, |~[(¿ ERCall f es h ()) @ π]~>
+       ⌜f = ι"echo"⌝ -∗ ⌜es = []⌝ -∗
+       |~[- @ π]~> bi_loop (fun (loop : Unit → IProp GF) _ =>
+        iprop(∃ l, ∃ n : Nat, ∃ h vs,
+          heapUR_inv γ h ∗ ([∗map] k ↦ v ∈ array l vs, k ↦[γ] v) ∗ ⌜n = vs.length⌝ ∗
+          |~[(¡ ERCall ι"read" [ValNum 0,ValLoc l (),ValNum n] h ()) @ π]~>
+          ∃ e, |~[(¿ e) @ π]~>
+          ∀ ret, ∀ vs' : List Int, ∀ h', ⌜e = ERReturn ret h' ()⌝ -∗ ⌜n = vs'.length⌝ -∗
+          heapUR_inv γ h' -∗ ([∗map] k ↦ v ∈ array l (vs'.map ValNum), k ↦[γ] v) -∗
+          |~[- @ π]~> ∃ h l,
+          heapUR_inv γ h ∗ ([∗map] k ↦ v ∈ array l (vs'.map ValNum), k ↦[γ] v) ∗
+          |~[(¡ ERCall ι"write" [ValNum 0,ValLoc l (),ValNum n] h ()) @ π]~>
+          ∃ e, |~[(¿ e) @ π]~>
+          ∀ v h', ⌜e = ERReturn v h' ()⌝ -∗
+          heapUR_inv γ h' -∗ ([∗map] k ↦ v ∈ array l (vs'.map ValNum), k ↦[γ] v) -∗
+          |~[- @ π]~> loop ())) ()) -∗
+      SRC echo_rw_spec_prog @ π {{ Φ }} := by
+  iintro - ⟨%f,%es,%h,hs⟩
+  unfold echo_rw_spec_prog TReceive
+  spec_assoc π
+  iapply sim_src_TExist ((f,es),h)
+  spec_assoc π
+  iapply sim_gen_TVis
+  simp only [ts_ord_later]
+  imod hs with hs
+  spec_ret π
+  iapply sim_src_TAssume
+  iintro %hf
+  iapply sim_src_TAssume
+  iintro %hes
+  iapply sim_gen_expr_None
+  imod hs $$ %hf %hes with hs
+  iapply bi_loop_ind_fixed (fun _ : Unit => iprop(SRC _ @ π {{ Φ }})) _ $$ [] %() hs
+  iintro !> %loop %u #ih ⟨%l,%n,%hr,%vs,hi,hv,%hn,hs⟩
+  iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
+  spec_assoc π
+  iapply sim_src_TExist (((hr,l),n),vs)
+  spec_assoc π
+  ihave %hl := heapUR_lookup_big γ hr _ (.own 1) $$ hi hv
+  iapply sim_src_TAssert _ π _ _ hn
+  spec_assoc π
+  iapply sim_src_TAssert _ π _ _ hl
+  spec_assoc π
+  iapply sim_src_TCallRet
+  imod hs with ⟨%e,hs⟩
+  imodintro
+  iexists e
+  imod hs with hs
+  iintro %v %hr' %s %he
+  cases s
+  subst e
+  spec_assoc π
+  iapply sim_src_TAll
+  iintro %zs
+  spec_assoc π
+  iapply sim_src_TAssume
+  iintro %hz
+  spec_assoc π
+  iapply sim_src_TAssume
+  iintro %hh
+  dsimp only at hh hz
+  subst hr'
+  spec_assoc π
+  iapply sim_gen_expr_None
+  have hd := array_dom_eq l (zs.map ValNum) vs (by rw [List.length_map,← hz,hn])
+  imod heapUR_update_big γ (array l (zs.map ValNum)) hr _ hd $$ hi hv with ⟨hi,hv⟩
+  imod hs $$ %v %zs %(heap_update_big hr (array l (zs.map ValNum))) %rfl %hz hi hv with
+    ⟨%hw,%l',hi,hv,hs⟩
+  ihave %hl := heapUR_lookup_big γ hw _ (.own 1) $$ hi hv
+  iapply sim_src_TExist (hw,l')
+  spec_assoc π
+  iapply sim_src_TAssert _ π _ _ hl
+  spec_assoc π
+  iapply sim_src_TCallRet
+  imod hs with ⟨%e,hs⟩
+  imodintro
+  iexists e
+  imod hs with hs
+  iintro %w %hw' %s %he
+  cases s
+  subst e
+  iapply sim_src_TAssume
+  iintro %hh
+  dsimp only at hh
+  subst hw'
+  iapply sim_gen_expr_None
+  imod hs $$ %w %hw %rfl hi hv with hs
+  iapply ih $$ %() hs
+
+local notation "Bufs" => List Int × List Int
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.echo_rw_buf_loop]
+def echo_rw_buf_loop (γ : HeapOwn) (π : DSHandler GF true Src (spec_trans rec_event Bufs)) :
+    Bufs → IProp GF :=
+  bi_loop (fun loop bufs =>
+    let (rb,wb) := bufs
+    iprop(∃ b : Bool, if b then
+      iprop(∃ l h, ∃ n : Nat, ∃ vs,
+        ⌜wb <:+ rb⌝ ∗ heapUR_inv γ h ∗
+        ([∗map] k ↦ v ∈ array l vs, k ↦[γ] v) ∗ ⌜n = vs.length⌝ ∗
+        |~[(¡ ERCall ι"read" [ValNum 0,ValLoc l (),ValNum n] h ()) @ π]~>
+        ∃ e, |~[(¿ e) @ π]~>
+        ∀ ret, ∀ zs : List Int, ∀ h', ⌜e = ERReturn ret h' ()⌝ -∗ ⌜n = zs.length⌝ -∗
+        heapUR_inv γ h' -∗ ([∗map] k ↦ v ∈ array l (zs.map ValNum), k ↦[γ] v) -∗
+        |~[- @ π]~> loop (zs ++ rb,wb))
+    else
+      iprop(∃ h l, ∃ zs : List Int,
+        ⌜zs ++ wb <:+ rb⌝ ∗ heapUR_inv γ h ∗ ([∗map] k ↦ v ∈ array l (zs.map ValNum), k ↦[γ] v) ∗
+        |~[(¡ ERCall ι"write" [ValNum 0,ValLoc l (),ValNum zs.length] h ()) @ π]~>
+        ∃ e, |~[(¿ e) @ π]~>
+        ∀ v h', ⌜e = ERReturn v h' ()⌝ -∗
+        heapUR_inv γ h' -∗ ([∗map] k ↦ v ∈ array l (zs.map ValNum), k ↦[γ] v) -∗
+        |~[- @ π]~> loop (rb,zs ++ wb))))
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_rw_buf_spec_prog]
+theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs) (Φ : Post Bufs) :
+    ⊢ spec_state.{0,1} (([],[]) : Bufs) -∗
+      (∃ f es h, |~[(¿ ERCall f es h ()) @ π]~>
+        ⌜f = ι"echo"⌝ -∗ ⌜es = []⌝ -∗
+        |~[- @ π]~> echo_rw_buf_loop γ π ([],[])) -∗
+      SRC echo_rw_buf_spec_prog @ π {{ Φ }} := by
+  iintro hσ ⟨%f,%es,%h,hs⟩
+  unfold echo_rw_buf_spec_prog TReceive echo_rw_buf_loop
+  spec_assoc π
+  iapply sim_src_TExist ((f,es),h)
+  spec_assoc π
+  iapply sim_gen_TVis
+  simp only [ts_ord_later]
+  imod hs with hs
+  spec_ret π
+  iapply sim_src_TAssume
+  iintro %hf
+  iapply sim_src_TAssume
+  iintro %hes
+  iapply sim_gen_expr_None
+  imod hs $$ %hf %hes with hs
+  iapply bi_loop_ind_fixed (fun b : Bufs =>
+    iprop(spec_state.{0,1} b -∗ SRC _ @ π {{ Φ }})) _ $$ [] %(([],[]) : Bufs) hs hσ
+  iintro !> %loop %buf #ih hs hσ
+  rcases buf with ⟨rb,wb⟩
+  dsimp only
+  icases hs with ⟨%b,hs⟩
+  cases b with
+  | true =>
+    simp only [ite_true]
+    icases hs with ⟨%l,%hr,%n,%vs,%hsuf,hi,hv,%hn,hs⟩
+    iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
+    spec_assoc π
+    iapply sim_src_TExist ι"read"
+    spec_assoc π
+    iapply sim_gen_TGet _ π _ (rb,wb)
+    isplit
+    · iexact hσ
+    simp only [ts_ord_later,ite_true]
+    spec_assoc π
+    spec_assoc π
+    iapply sim_src_TExist (((hr,l),n),vs)
+    spec_assoc π
+    iapply sim_src_TAssert _ π _ _ hn
+    spec_assoc π
+    ihave %hl := heapUR_lookup_big γ hr _ (.own 1) $$ hi hv
+    iapply sim_src_TAssert _ π _ _ hl
+    spec_assoc π
+    iapply sim_src_TCallRet
+    imod hs with ⟨%e,hs⟩
+    imodintro
+    iexists e
+    imod hs with hs
+    iintro %v %hr' %s %he
+    cases s
+    subst e
+    spec_assoc π
+    iapply sim_src_TAll
+    iintro %zs
+    spec_assoc π
+    iapply sim_src_TAssume
+    iintro %hz
+    spec_assoc π
+    iapply sim_src_TAssume
+    iintro %hh
+    dsimp only at hh hz
+    subst hr'
+    iapply sim_gen_TPut _ π _ (rb,wb) (zs ++ rb,wb) $$ hσ
+    iintro hσ
+    simp only [ts_ord_later]
+    spec_assoc π
+    iapply sim_gen_TGet _ π _ (zs ++ rb,wb)
+    isplit
+    · iexact hσ
+    simp only [ts_ord_later]
+    have hsf : wb <:+ zs ++ rb := by
+      obtain ⟨xs,hx⟩ := hsuf
+      exact ⟨zs ++ xs,by rw [List.append_assoc,hx]⟩
+    iapply sim_src_TAssert _ π _ _ hsf
+    have hd := array_dom_eq l (zs.map ValNum) vs (by rw [List.length_map,← hz,hn])
+    imod heapUR_update_big γ (array l (zs.map ValNum)) hr _ hd $$ hi hv with ⟨hi,hv⟩
+    iapply sim_gen_expr_None
+    imod hs $$ %v %zs %(heap_update_big hr (array l (zs.map ValNum))) %rfl %hz hi hv with hs
+    iapply ih $$ %(zs ++ rb,wb) hs hσ
+  | false =>
+    simp only [Bool.false_eq_true,ite_false]
+    icases hs with ⟨%hw,%l,%zs,%hsuf,hi,hv,hs⟩
+    iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
+    spec_assoc π
+    iapply sim_src_TExist ι"write"
+    spec_assoc π
+    iapply sim_gen_TGet _ π _ (rb,wb)
+    isplit
+    · iexact hσ
+    simp only [ts_ord_later,ite_true,ite_eq_right (show ι"write" ≠ ι"read" by decide)]
+    spec_assoc π
+    spec_assoc π
+    iapply sim_src_TExist zs
+    spec_assoc π
+    iapply sim_src_TExist (hw,l)
+    spec_assoc π
+    ihave %hl := heapUR_lookup_big γ hw _ (.own 1) $$ hi hv
+    iapply sim_src_TAssert _ π _ _ hl
+    spec_assoc π
+    iapply sim_src_TCallRet
+    imod hs with ⟨%e,hs⟩
+    imodintro
+    iexists e
+    imod hs with hs
+    iintro %v %hw' %s %he
+    cases s
+    subst e
+    spec_assoc π
+    iapply sim_src_TAssume
+    iintro %hh
+    dsimp only at hh
+    subst hw'
+    iapply sim_gen_TPut _ π _ (rb,wb) (rb,zs ++ wb) $$ hσ
+    iintro hσ
+    simp only [ts_ord_later]
+    spec_assoc π
+    iapply sim_gen_TGet _ π _ (rb,zs ++ wb)
+    isplit
+    · iexact hσ
+    simp only [ts_ord_later]
+    iapply sim_src_TAssert _ π _ _ hsuf
+    iapply sim_gen_expr_None
+    imod hs $$ %v %hw %rfl hi hv with hs
+    iapply ih $$ %(rb,zs ++ wb) hs hσ
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_syscall_spec_prog]
+theorem sim_echo_syscall_spec_prog (γ : BiOwn (IProp GF) memUR) (addrs : GSet Int) [SpecGS Unit]
+    (π : DSHandler GF true Src (mtrans (spec_mod_lang (GF := GF) asm_event Unit)))
+    (Φ : spec asm_event Unit void → IProp GF) :
+    ⊢ spec_state.{0,1} () -∗
+      (∃ regs mem, |~[(¿ EAJump regs mem) @ π]~>
+       ∀ ssz, ⌜regs !!! ι"PC" = echo_wrapped_addr⌝ -∗ ⌜regs !!! ι"R30" ∉ addrs⌝ -∗
+       ⌜r2a_mem_stack_mem (regs !!! ι"SP") ssz ⊆ mem⌝ -∗
+       |~[- @ π]~> bi_loop (fun (loop : Unit → IProp GF) _ =>
+        iprop(∃ ar mr l₁, ∃ n : Int, ∃ vs : List Int,
+          ⌜read_args ar⌝ ∗ ⌜ar[1]? = some l₁ ∧ ar[2]? = some n⌝ ∗ ⌜n = vs.length⌝ ∗
+          memUR_inv γ mr ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (vs.map some) : Mem), a ↦[γ]ₘ v) ∗
+          |~[(¡ EASyscallCall ar mr) @ π]~>
+          ∃ ret mr', |~[(¿ EASyscallRet ret mr') @ π]~>
+          ∀ zs : List Int, ⌜n = zs.length⌝ -∗ memUR_inv γ mr' -∗
+          ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (zs.map some) : Mem), a ↦[γ]ₘ v) -∗
+          |~[- @ π]~> ∃ aw mw l₂, ⌜write_args aw⌝ ∗ ⌜aw[1]? = some l₂ ∧ aw[2]? = some n⌝ ∗
+          memUR_inv γ mw ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₂ (zs.map some) : Mem), a ↦[γ]ₘ v) ∗
+          |~[(¡ EASyscallCall aw mw) @ π]~>
+          ∃ ret mw', |~[(¿ EASyscallRet ret mw') @ π]~>
+          memUR_inv γ mw' -∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₂ (zs.map some) : Mem), a ↦[γ]ₘ v) -∗
+          |~[- @ π]~> loop ())) ()) -∗
+      SRC (echo_syscall_spec_prog addrs) @ π {{ Φ }} := by
+  iintro - ⟨%regs,%mem,hs⟩
+  unfold echo_syscall_spec_prog TReceive
+  spec_assoc π
+  iapply sim_src_TExist (regs,mem)
+  spec_assoc π
+  iapply sim_gen_TVis
+  simp only [ts_ord_later]
+  imod hs with hs
+  spec_ret π
+  iapply sim_src_TAssume
+  iintro %hpc
+  iapply sim_src_TAssume
+  iintro %hlr
+  iapply sim_src_TAssume
+  iintro %hst
+  obtain ⟨ssz,hst⟩ := hst
+  iapply sim_gen_expr_None
+  imod hs $$ %ssz %hpc %hlr %hst with hs
+  iapply bi_loop_ind_fixed (fun _ : Unit => iprop(SRC _ @ π {{ Φ }})) _ $$ [] %() hs
+  iintro !> %loop %u #ih ⟨%ar,%mr,%l₁,%n,%vs,%ha,%hr,%hn,hi,hv,hs⟩
+  iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
+  spec_assoc π
+  iapply sim_src_TExist (ar,mr)
+  spec_assoc π
+  iapply sim_src_TAssert _ π _ _ ha
+  spec_assoc π
+  iapply sim_src_TExist (l₁,n)
+  spec_assoc π
+  iapply sim_src_TAssert _ π _ _ hr
+  spec_assoc π
+  iapply sim_gen_TVis
+  simp only [ts_ord_later]
+  imod hs with ⟨%r,%mr',hs⟩
+  spec_assoc π
+  spec_assoc π
+  iapply sim_src_TExist (r,mr')
+  spec_assoc π
+  iapply sim_gen_TVis
+  simp only [ts_ord_later]
+  imod hs with hs
+  spec_ret π
+  spec_assoc π
+  iapply sim_src_TAll
+  iintro %zs
+  spec_assoc π
+  iapply sim_src_TAssume
+  iintro %hz
+  spec_assoc π
+  iapply sim_src_TAssume
+  iintro %hm
+  dsimp only at hz hm
+  subst mr'
+  spec_assoc π
+  iapply sim_gen_expr_None
+  have hd := map_seqZ_dom_eq l₁ (zs.map some) (vs.map some) (by
+    rw [List.length_map,List.length_map]
+    omega)
+  imod memUR_update_big γ _ mr _ hd $$ hi hv with ⟨hi,hv⟩
+  ihave %_hread := memUR_lookup_big γ _ _ (.own 1) $$ hi hv
+  imod hs $$ %zs %hz hi hv with ⟨%aw,%mw,%l₂,%ha,%hw,hi,hv,hs⟩
+  iapply sim_src_TExist (aw,mw)
+  spec_assoc π
+  iapply sim_src_TAssert _ π _ _ ha
+  spec_assoc π
+  iapply sim_src_TExist l₂
+  spec_assoc π
+  iapply sim_src_TAssert _ π _ _ hw
+  spec_assoc π
+  ihave %hm := memUR_lookup_big γ _ _ (.own 1) $$ hi hv
+  iapply sim_src_TAssert _ π _ _ hm
+  spec_assoc π
+  iapply sim_gen_TVis
+  simp only [ts_ord_later]
+  imod hs with ⟨%w,%mw',hs⟩
+  spec_assoc π
+  spec_assoc π
+  iapply sim_src_TExist (w,mw')
+  spec_assoc π
+  iapply sim_gen_TVis
+  simp only [ts_ord_later]
+  imod hs with hs
+  spec_ret π
+  iapply sim_src_TAssume
+  iintro %hm'
+  dsimp only at hm'
+  subst mw'
+  iapply sim_gen_expr_None
+  imod hs $$ hi hv with hs
+  iapply ih $$ %() hs
+
+end SpecProofs
+
+section PseudoProofs
+open DimSum.ITree (itree Ret)
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [ConstantG GF heapUR]
+  {S : Type} {heapI : InState HeapState S} [rc : PseudoRecGS GF heapI]
+local bi (IProp GF)
+local notation "E" => pseudoE RecEvent S
+local notation "F" => pseudo_rec_fn heapI rc.pseudorec_fns
+local notation "PG" => rc.pseudorec_pseudoGS
+local notation "IG" => pseudoGS_itreeGS (pg := PG) F
+local notation "GS" => rc.pseudorec_pseudoGS.pseudogs_ins_globalg
+local notation "Lang" => pseudorec_mod_lang (GF := GF) heapI
+local notation "Post" R:max => itree E R → IProp GF
+local notation "Tok" => pseudorec_token (GF := GF) heapI
+local notation "Inv" => pseudorec_inv (GF := GF) heapI
+local notation "Own" => pseudorec_own (GF := GF) heapI
+local notation "Handler" ts:max => DSHandler GF true ts (mtrans (Lang RecVal))
+local notation "HeapAt" => ins_inv_t (ig := GS) (n := pseudorec_heapN) (INV := Inv) heapI
+local notation "HeapInv" => pseudorec_ins (GF := GF) heapI
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_rw_pseudo]
+theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecVal) (h : HeapState)
+    (_hr : rc.pseudorec_fns !! ι"read" = none) (_hw : rc.pseudorec_fns !! ι"write" = none) :
+    ⊢ Tok h -∗
+      (⌜vs = []⌝ -∗ |~[- @ π]~> bi_loop (fun (loop : Unit → IProp GF) _ =>
+        iprop(∃ l h, Inv h ∗ (∃ v, l ↦[Own] v) ∗
+          (HeapAt h -∗ (∃ v, l ↦[Own] v) -∗
+            WP (rec_call heapI false (read_into_heap l) ι"read" [ValNum 0,ValLoc l (),ValNum 1]) @ π
+            {{ t, ∃ r v h', ⌜t = Ret r⌝ ∗ HeapAt h' ∗ l ↦[Own] v ∗
+              (∀ z, ⌜v = ValNum z⌝ -∗ Inv h' -∗ l ↦[Own] v -∗
+                |~[- @ π]~> ∃ l h, Inv h ∗ l ↦[Own] v ∗
+                (HeapAt h -∗ WP (rec_call heapI false Eq ι"write" [ValNum 0,ValLoc l (),ValNum 1]) @ π
+                {{ t, ∃ r h', ⌜t = Ret r⌝ ∗ HeapAt h' ∗
+                  (Inv h' -∗ l ↦[Own] v -∗ |~[- @ π]~> loop ()) }})) }}))) ()) -∗
+      SRC (echo_rw_pseudo heapI true vs) @ π {{ Φ }} := by
+  unfold echo_rw_pseudo ins_inv_t
+  simp only [ite_true]
+  iintro ht hw
+  sim_bind
+  iapply sim_src_assume (gs := IG) _ π
+  iintro %he
+  sim_norm
+  iapply sim_gen_expr_None
+  imod hw $$ %he with hw
+  iapply bi_loop_ind_fixed (fun _ : Unit => iprop(∀ h, Tok h -∗ SRC _ @ π {{ Φ }})) _ $$ [] %() hw %h ht
+  iintro !> %loop %u #ih ⟨%l,%hr,hi,⟨%v,hv⟩,hw⟩ %h₀ ht
+  conv => rhs; arg -2; rw [ITree.unfold_forever]
+  sim_bind
+  sim_bind
+  iapply sim_src_rec_scramble_heap π h₀ hr $$ ht
+  iintro ht
+  sim_norm
+  sim_bind
+  iapply sim_src_demonic (gs := IG) Loc π _ l
+  sim_norm
+  sim_bind
+  iapply sim_src_rec_valid π hr _ l v $$ ht hi hv
+  iintro ht hi hv
+  sim_norm
+  sim_bind
+  ihave hw := hw $$ [ht hi] [hv]
+  · iframe
+  · iexists v
+    iexact hv
+  iapply sim_gen_expr_wand $$ hw
+  iintro %t ⟨%r,%v',%hr',%he,⟨ht,hi⟩,hv,hw⟩
+  subst t
+  sim_norm
+  sim_bind
+  iapply sim_gen_rec_load_strong π hr' l v' $$ ht hi hv
+  iintro ht hi hv
+  sim_norm
+  sim_bind
+  iapply sim_src_assume (gs := IG) _ π
+  iintro %hz
+  obtain ⟨z,rfl⟩ := hz
+  sim_norm
+  sim_bind
+  iapply sim_gen_expr_None
+  imod hw $$ %z %rfl hi hv with ⟨%l',%hw',hi,hv,hw⟩
+  iapply sim_src_rec_scramble_heap π hr' hw' $$ ht
+  iintro ht
+  sim_norm
+  sim_bind
+  iapply sim_src_demonic (gs := IG) Loc π _ l'
+  sim_norm
+  sim_bind
+  iapply sim_src_rec_valid π hw' _ l' (ValNum z) $$ ht hi hv
+  iintro ht hi hv
+  sim_norm
+  sim_bind
+  iapply sim_gen_rec_load_strong π hw' l' (ValNum z) $$ ht hi hv
+  iintro ht hi hv
+  sim_norm
+  sim_bind
+  iapply sim_src_assert (gs := IG) (ValNum z = ValNum z) π _ rfl
+  sim_norm
+  ihave hw := hw $$ [ht hi]
+  · iframe
+  iapply sim_gen_expr_wand $$ hw
+  iintro %t ⟨%r,%h',%he,⟨ht,hi⟩,hw⟩
+  subst t
+  sim_norm
+  iapply sim_gen_Tau (gs := IG) π
+  simp only [ts_ord_later]
+  iapply sim_gen_expr_None
+  imod hw $$ hi hv with hw
+  iapply ih $$ %() hw %h' ht
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_putc_buf_pseudo]
+theorem sim_putc_buf_pseudo {bufI : InState (List Int) S} {bufN : Namespace}
+    [hb : InStateG GF (p := (GS).ins_global_pre) bufI bufN (fun _ => iprop(True))]
+    (π : Handler Tgt) (Φ : Post RecVal) (z : Int) (buf : List Int) :
+    ⊢ ins_token (ig := GS) (n := bufN) (INV := fun _ => iprop(True)) bufI buf -∗
+      (∀ b : Bool, if b then
+        iprop(HeapInv ∗
+          (∀ l, HeapInv -∗ ([∗map] k ↦ v ∈ array l ((z :: buf).map ValNum), k ↦[Own] v) -∗
+            WP (rec_call heapI false (fun _ _ => True) ι"write" [ValNum 0,ValLoc l (),ValNum (z :: buf).length]) @ π
+            {{ t, ∃ v, ⌜t = Ret v⌝ ∗ HeapInv ∗
+              ([∗map] k ↦ v ∈ array l ((z :: buf).map ValNum), k ↦[Own] v) ∗
+              (ins_token (ig := GS) (n := bufN) (INV := fun _ => iprop(True)) bufI [] -∗
+                HeapInv -∗ Φ (Ret (ValNum 0))) }}))
+      else iprop(ins_token (ig := GS) (n := bufN) (INV := fun _ => iprop(True)) bufI (z :: buf) -∗
+        Φ (Ret (ValNum 0)))) -∗
+      TGT (putc_buf_pseudo heapI bufI [ValNum z]) @ π {{ Φ }} := by
+  iintro ht hw
+  unfold putc_buf_pseudo
+  sim_bind
+  iapply sim_tgt_angelic (gs := IG) Int π _ z
+  imodintro
+  sim_norm
+  sim_bind
+  iapply sim_tgt_assume (gs := IG) ([ValNum z] = [ValNum z]) π _ rfl
+  imodintro
+  sim_norm
+  sim_bind
+  iapply sim_gen_getInS (gs := IG) (ig := GS) (hi := hb) bufI bufN _ π _ buf $$ ht
+  iintro ht
+  sim_norm
+  sim_bind
+  iapply sim_gen_setInS (gs := IG) (ig := GS) (hi := hb) bufI bufN _ π _ buf (z :: buf) $$ ht
+  iintro ht
+  sim_norm
+  sim_bind
+  iapply sim_tgt_demonic (gs := IG) Bool π
+  iintro %b !>
+  sim_norm
+  cases b
+  · ihave hw := hw $$ %false
+    simp only [Bool.false_eq_true,ite_false]
+    iapply sim_gen_expr_stop
+    iapply hw $$ ht
+  ihave hw := hw $$ %true
+  simp only [ite_true]
+  icases hw with ⟨hi,hw⟩
+  sim_bind
+  iapply sim_gen_rec_alloc π (z :: buf).length $$ hi
+  iintro %l %hl hi hb'
+  sim_norm
+  sim_bind
+  icases zero_block_array l (z :: buf).length hl $$ hb' with ⟨-,hv⟩
+  have hd := array_dom_eq l (List.replicate (Int.toNat (z :: buf).length) (ValNum 0))
+    ((z :: buf).map ValNum) (by rw [List.length_map,List.length_replicate,Int.toNat_natCast])
+  iapply sim_gen_rec_store_big _ _ _ hd $$ hi hv
+  iintro hi hv
+  sim_norm
+  sim_bind
+  ihave hw := hw $$ %l hi hv
+  iapply sim_gen_expr_wand $$ hw
+  iintro %t ⟨%v,%he,hi,-,hw⟩
+  subst t
+  sim_norm
+  sim_bind
+  iapply sim_gen_setInS (gs := IG) (ig := GS) (hi := hb) bufI bufN _ π _ (z :: buf) [] $$ ht
+  iintro ht
+  sim_norm
+  iapply sim_gen_expr_stop
+  iapply hw $$ ht hi
+
+@[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_putc_pseudo]
+theorem sim_putc_pseudo (π : Handler Tgt) (Φ : Post RecVal) (z : Int) :
+    ⊢ HeapInv -∗
+      (∀ l, HeapInv -∗ l ↦[Own] (ValNum z) -∗
+        WP (rec_call heapI false (fun _ _ => True) ι"write" [ValNum 0,ValLoc l (),ValNum 1]) @ π
+        {{ t, ∃ v, ⌜t = Ret v⌝ ∗ HeapInv ∗ l ↦[Own] (ValNum z) ∗
+          (HeapInv -∗ Φ (Ret (ValNum 0))) }}) -∗
+      TGT (putc_pseudo heapI [ValNum z]) @ π {{ Φ }} := by
+  iintro hi hw
+  unfold putc_pseudo
+  sim_bind
+  iapply sim_tgt_angelic (gs := IG) Int π _ z
+  imodintro
+  sim_norm
+  sim_bind
+  iapply sim_tgt_assume (gs := IG) ([ValNum z] = [ValNum z]) π _ rfl
+  imodintro
+  sim_norm
+  sim_bind
+  iapply sim_gen_rec_alloc π 1 $$ hi
+  iintro %l %hl hi hb
+  sim_norm
+  sim_bind
+  icases zero_block_array l 1 hl $$ hb with ⟨-,hv⟩
+  rw [show List.replicate (Int.toNat 1) (ValNum 0) = [ValNum 0] from rfl,array_singleton]
+  icases (bigSepM_insert (get?_empty l)).mp $$ hv with ⟨hv,-⟩
+  iapply sim_gen_rec_store (ValNum z) l (ValNum 0) $$ hi hv
+  iintro hi hv
+  sim_norm
+  sim_bind
+  ihave hw := hw $$ %l hi hv
+  iapply sim_gen_expr_wand $$ hw
+  iintro %t ⟨%v,%he,hi,-,hw⟩
+  subst t
+  sim_norm
+  iapply sim_gen_expr_stop
+  iapply hw $$ hi
+
+end PseudoProofs
+
 end EchoProgs
 
 end DimSum.Examples

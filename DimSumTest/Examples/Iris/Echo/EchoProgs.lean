@@ -26,5 +26,13 @@ theorem distinct_calls (args : List Int) (hr : read_args args) : ¬ write_args a
 #print axioms sim_getc_asm
 #print axioms sim_putc_asm
 #print axioms sim_read_asm
+#print axioms sim_putc_spec_prog
+#print axioms sim_putc_buf_spec_prog
+#print axioms sim_echo_rw_spec_prog
+#print axioms sim_echo_rw_buf_spec_prog
+#print axioms sim_echo_syscall_spec_prog
+#print axioms sim_echo_rw_pseudo
+#print axioms sim_putc_buf_pseudo
+#print axioms sim_putc_pseudo
 
 end DimSumTest.Iris.Echo.EchoProgs
