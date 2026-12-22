@@ -115,8 +115,7 @@ theorem sim_gen_sel_check (sel : X → A → Prop) (π : Handle A) (e : X) (Φ :
   sim_norm
   sim_bind
   iapply sim_gen_assume (gs := gs) ts _ π
-  iapply ts_star_wand_wand $$ hx
-  iintro h
+  imod hx with ⟨-,h⟩
   imodintro
   sim_norm
   iapply sim_gen_expr_stop
@@ -844,8 +843,7 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
     simp only [Bool.false_eq_true,↓reduceIte]
     sim_bind
     iapply sim_gen_assume ts accept π
-    iapply ts_star_wand_wand $$ h
-    iintro h
+    imod h with ⟨-,h⟩
     imodintro
     sim_norm
     sim_bind

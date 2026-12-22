@@ -3818,6 +3818,17 @@ and do not count toward the 79 sources.
   so its type uses `itree_trans EV S` directly. The two judgments
   specify `itree_mod_lang R` and `itree_mod_lang U` explicitly.
   Both are instances of `sim_gen_expr`, the expansion of `WP`.
+* (2) `iris/expr.v` 360–374 and `iris/itree.v` 31–46, 66–101.
+  The handler in `sim_gen_rec_call_ext` (`dimsum_examples/iris/pseudo.v`
+  203–227) is for a computation returning a value. After `sim_bind`
+  the expression returns a value and a heap. If instance search infers
+  the language from the handler first, `imod` rejects the silent switch.
+  The scoped low-priority `Hotpot.elim_modal_switch_None_itree` matches
+  the handler on `itree_trans` and lets the expression supply the return
+  type. Its proof is the original `elim_modal_switch_mod_all_None_sim_gen_expr`.
+  See [`silent_before_bind`](DimSumTest/Iris/ITree.lean) for a smaller
+  example with `Unit` and `Nat`. Removing the instance also breaks
+  `sim_echo_itree_spec` in `dimsum_examples/iris/pseudo.v` 642–678.
 
 ## dimsum/pseudo.v → Pseudo
 

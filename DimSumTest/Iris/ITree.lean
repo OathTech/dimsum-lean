@@ -44,6 +44,14 @@ local instance interpret (GF : BundledGFunctors.{2,2,2}) : ITreeGS GF Nat Unit E
 
 local notation "Lang" => itree_mod_lang (GF := GF) (EV := Nat) (S := Unit) (E := E)
 
+-- The handler was chosen for Unit, but the pending computation returns a Nat.
+theorem silent_before_bind (π : DSHandler (GF := GF) true Src (mtrans (Lang Unit)))
+    (a : itree E Nat) (Φ : itree E Nat → IProp GF) :
+    ⊢ (|~[- @ π]~> sim_gen_expr (Λ := Lang Nat) π a Φ) -∗ sim_gen_expr (Λ := Lang Nat) π a Φ := by
+  iintro h
+  imod h with h
+  iexact h
+
 theorem choose_visible (π : DSHandler (GF := GF) true Src (mtrans (Lang Unit)))
     (Φ : itree E Unit → IProp GF) :
     ⊢ (∀ n, |~[(some n) @ π]~> Φ (Ret ())) -∗
@@ -83,6 +91,7 @@ theorem write_unit (π : DSHandler (GF := GF) true Tgt (mtrans (Lang Unit)))
 #print axioms sim_src_ub
 #print axioms sim_gen_assume
 #print axioms sim_gen_assert
+#print axioms silent_before_bind
 #print axioms choose_visible
 #print axioms write_unit
 

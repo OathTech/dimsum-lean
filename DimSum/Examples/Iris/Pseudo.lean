@@ -331,7 +331,6 @@ theorem sim_gen_rec_call_ext (π : Handle RecVal) (f : Ident) (R : HeapState →
   iintro ht
   sim_norm
   sim_bind
-  iapply sim_gen_expr_None
   imod hw with hw
   have hn : ∀ x, ¬ (F).pfn_sel (ERCall f vs h ()) x := by
     rintro ⟨⟨g,ws⟩,h'⟩ ⟨he,hg⟩
@@ -354,8 +353,7 @@ theorem sim_gen_rec_call_ext (π : Handle RecVal) (f : Ident) (R : HeapState →
   sim_norm
   sim_bind
   iapply sim_gen_assume ts (R h h') π
-  iapply ts_star_wand_wand $$ hr
-  iintro hw
+  imod hr with ⟨-,hw⟩
   imodintro
   sim_norm
   sim_bind
@@ -407,8 +405,7 @@ theorem sim_gen_rec_call_int (π : Handle RecVal) (f : Ident) (vs : List RecVal)
   sim_norm
   sim_bind
   iapply sim_gen_assume ts (R h h') π
-  iapply ts_star_wand_wand $$ hr
-  iintro hw
+  imod hr with ⟨-,hw⟩
   imodintro
   sim_norm
   sim_bind
@@ -1039,7 +1036,6 @@ theorem sim_echo_itree_spec (π : DSHandler (GF := GF) true Src (mtrans (Lang vo
     sim_norm
     sim_bind
     subst f vs
-    iapply sim_gen_expr_None
     imod hw $$ %h %rfl with hw
     iapply sim_gen_visible (gs := IT) Src π
     simp only [ts_ord_later]
@@ -1068,7 +1064,6 @@ theorem sim_echo_itree_spec (π : DSHandler (GF := GF) true Src (mtrans (Lang vo
       iintro -
       sim_norm
       sim_bind
-      iapply sim_gen_expr_None
       imod hw $$ %v %rfl with hw
       iapply sim_gen_visible (gs := IT) Src π
       simp only [ts_ord_later]
@@ -1097,7 +1092,6 @@ theorem sim_echo_itree_spec (π : DSHandler (GF := GF) true Src (mtrans (Lang vo
         iintro -
         sim_norm
         sim_bind
-        iapply sim_gen_expr_None
         imod hw $$ %w %rfl with hw
         iapply sim_gen_visible (gs := IT) Src π
         simp only [ts_ord_later]

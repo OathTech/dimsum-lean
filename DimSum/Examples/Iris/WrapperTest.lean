@@ -170,6 +170,7 @@ theorem sim_test_spec [SpecGS Unit]
   iapply sim_src_TAssume
   iintro %he
   iapply sim_gen_expr_None
+  imodintro
   imod hs $$ %he.symm with ⟨%rs,%m,hs⟩
   spec_assoc π
   iapply sim_src_TExist (rs,m)

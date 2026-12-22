@@ -87,6 +87,20 @@ local notation "Post" R:max => itree E R → IProp GF
 local notation "Tree" => itree (moduleE EV S) void
 local notation "Interp" => interp gs.itreegs_interp
 
+namespace Hotpot
+
+-- After sim_bind the expression and the handler may display different
+-- return types. Match the handler on their common transition system so
+-- ElimModal can infer the return type from the expression.
+scoped instance (priority := low) elim_modal_switch_None_itree
+    (π : DSHandler (GF := GF) true ts (itree_trans EV S))
+    (a : itree E R) (Φ : Post R) io (P : IProp GF) :
+    ElimModal True false io false (|~[- @ π]~> P) P
+      (sim_gen_expr (Λ := Lang R) π a Φ) (sim_gen_expr (Λ := Lang R) π a Φ) :=
+  elim_modal_switch_mod_all_None_sim_gen_expr (Λ := Lang R) a π Φ io P
+
+end Hotpot
+
 variable (ts R) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_expr_itree_proper]
 theorem sim_gen_expr_itree_proper (π : Handle R) {t t' : itree E R} (he : t ≅ t')

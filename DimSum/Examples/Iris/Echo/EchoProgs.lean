@@ -1421,7 +1421,6 @@ theorem sim_echo_rw_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
   iapply sim_src_assume _ π
   iintro %he
   sim_norm
-  iapply sim_gen_expr_None
   imod hw $$ %he with hw
   iapply bi_loop_ind_fixed (fun _ : Unit => iprop(∀ h, Tok heapI h -∗ SRC _ @ π {{ Φ }})) _ $$ [] %() hw %h ht
   iintro !> %loop %u #ih ⟨%l,%hr,hi,⟨%v,hv⟩,hw⟩ %h₀ ht
@@ -1484,7 +1483,6 @@ theorem sim_echo_rw_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
   sim_norm
   iapply sim_gen_Tau Src _ π
   simp only [ts_ord_later]
-  iapply sim_gen_expr_None
   imod hw $$ hi hv with hw
   iapply ih $$ %() hw %h' ht
 
