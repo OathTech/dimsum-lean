@@ -9,7 +9,8 @@ state transformations, the I/O discipline, linking, linear traces and
 demonic modules. It includes the linking laws, the refinement comparisons
 and their upstream counterexamples. The separate silent-loop test checks
 termination insensitivity. The satisfiability module includes proof-mode
-tactics for saving and resuming resource contexts.
+tactics for saving and resuming resource contexts. Weak embeddings support
+token-threaded basic updates and proofs in either logic.
 The package has no dependency on the parent project.
 
 ```lean
@@ -56,3 +57,5 @@ Review correspondence with upstream separately, including proof structure.
 ## License
 
 See the [upstream BSD license](LICENSE) and [std++ license](LICENSE.stdpp).
+Material adapted from Iris-Lean retains its [Apache 2.0 license](LICENSE.iris-lean)
+and [notice](NOTICE.iris-lean).

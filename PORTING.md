@@ -32,9 +32,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/refinement_examples.v | RefinementExamples | mod_ang_comm_not_trefines |
 | dimsum/refines_meta.v | RefinesMeta | lrefines_not_trefines |
 | dimsum/satisfiable.v | Satisfiable | iSatMonoBupd |
+| dimsum/iris/weak_embed.v | Iris.WeakEmbed | weak_embed_embed and opacity of weak_embed_bupd |
 
-19 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `WeakEmbed` at `dimsum/iris/weak_embed.v` line 8.
+20 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `view_updateP` at `dimsum/iris/sat.v` line 21.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -889,3 +890,72 @@ the correspondence claims for `refines_meta.v`.
   it under the standard proof-mode marker. This keeps names and both
   contexts. Ordinary `iaccu` would discard the intuitionistic context.
   Display uses the Iris-Lean printer.
+## dimsum/iris/weak_embed.v
+
+* Lines 8–102. `WeakEmbed` contains a map and a token.
+  `BiWeakEmbedMixin` contains exactly the eight active laws and
+  `BiWeakEmbed` packages both. In particular, neither validity reflection
+  nor the converse of the persistence law is required. The token must
+  be returned under a basic update. `BiWeakEmbedBUpd` supplies the law
+  relating the source update to that operation. See `iris/sat.v`
+  lines 334–350 and 487–530 for the intended instance.
+* Lines 104–191. Monotonicity yields universal elimination and the
+  reverse existential implication. The Boolean-indexed quantifier
+  encodings of and and or use these laws. A pure fact is an existential
+  over its proofs. `weak_embed_sep` gives the wand implication.
+  The three homomorphisms preserve both operation and unit. Each
+  big-operator proof applies the generic homomorphism law for its
+  collection. The `pp_star` case of `prepost.v` lines 83–106 needs
+  separation under an arbitrary weak embedding.
+* Lines 195–341. The make classes simplify pure facts and `emp` and
+  otherwise retain the embedding. Backtracking on the projection lets
+  `frame_weak_embed` use the default on an arbitrary residual predicate.
+  In the persistent case the source resource must be affine and
+  persistent. `IntoWeakEmbed` transforms both contexts on modality
+  introduction. `rec_to_asm2.v` lines 374–398 uses two embeddings
+  simultaneously, destructing and framing embedded hypotheses.
+* Lines 343–432. The two modal eliminations thread the token through
+  an update or use `weak_embed_bupd_bupd` to enter one. The list and
+  map proofs use `weak_embed_bupd_intro`, carry the token alongside the
+  ordinary frame in `big_sepL_impl_bupd_frame` or `big_sepM_impl_bupd_frame`
+  and apply `weak_embed_bupd_elim` at each element. See `iris/sat.v`
+  lines 507–529 and 590–596, and `rec_to_asm2.v` lines 755–784.
+* Lines 434–490. Identity uses `emp`. Composition pairs the outer image
+  of the inner token with the outer token. The aborted composite update
+  law is absent. [Clients](DimSumTest/Iris/WeakEmbed.lean) exercise
+  the contexts, framing, higher-universe existentials, embedded lemmas,
+  updates, identity and composition.
+
+### Encoding differences
+
+* (2) Lines 8–101. `⌈P @ᵂ W⌉` uses a distinct separator because Lean
+  parses `P @ W` as application with an explicit argument. Named
+  projections use `W.weak_embed` and `W.weak_embed_tok` when the carrier
+  types are unknown. The projections retain the underlying record.
+  Class search uses Lean transparency and `weak_embed_bupd` becomes
+  irreducible at the end. Entailment rewriting uses `rw_mono_rule`.
+  The higher-order existential law uses `sExists` elimination as in
+  Iris-Lean's `BI/Embedding.lean`. `weak_embed_exist_1` derives the
+  witness formulation for any sort via the range predicate, and
+  `BiWeakEmbedMixin.exist_of_witness` proves the converse by indexing
+  over a subtype. Composition uses the converse.
+* (2) Lines 195–389. The pinned proof mode uses `CombineSepAs` without
+  a progress flag (`ProofMode/Classes.lean` lines 345–352), obtains
+  existential names from the pattern, and records input/output modes.
+  The `as_emp_valid_weak_embed` instance alone disables Lean's ordinary
+  `synthInstance.checkSynthOrder`, as in `ProofMode/InstancesEmbedding.lean`
+  lines 25–33. Otherwise Lean rejects the destination BI as an
+  undetermined semi-output. Iris supplies it in `.in` mode. The client
+  applies a source entailment to an embedded hypothesis with `iapply`.
+  The proof-mode classes are public because they occur in the exported
+  instance signatures. The proof-only import of `DimSum.Base` stays private.
+* (4) Lines 22–490. `Iris/BI/BI.lean` fixes `Nat` for the step index.
+  `Check @sat_mixin.` and `Check @sat_bupd.` in the pinned `iris/sat.v`
+  show `natSI`. Arbitrary other indices cannot instantiate these BI
+  laws. The embedding, mixin and transformation proofs allow independent
+  carrier universes. The proof-mode adapter `modality_weak_embed` and
+  its `FromModal` instance require a common level because
+  `ProofMode.Modality.{u}` takes two `Type u` arguments. The client
+  checks `imodintro` at a common level and its failure from `Type` to
+  `Type 1`, where the separation rules still work. No pinned use is
+  known to require different levels for that tactic.

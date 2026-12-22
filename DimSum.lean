@@ -19,5 +19,6 @@ public import DimSum.DemModule
 public import DimSum.RefinementExamples
 public import DimSum.RefinesMeta
 public import DimSum.Satisfiable
+public import DimSum.Iris.WeakEmbed
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/
