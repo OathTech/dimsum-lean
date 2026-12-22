@@ -15,10 +15,10 @@ theorem delay : two.m_step false none (true = ·) := ⟨rfl,rfl⟩
 theorem emit : two.m_step true (some 7) (true = ·) := ⟨rfl,rfl⟩
 
 theorem delayed_emit : false ~{two, tcons 7 tnil}~>ₜ (true = ·) := by
-  tstep_None
+  apply TTraceStepNone
   · exact delay
   rintro _ rfl
-  tstep_Some
+  apply TTraceStepSome
   · exact emit
   rintro _ rfl
   tend
@@ -58,9 +58,10 @@ def stop : Module Nat := ⟨⟨fun (_ : Unit) _ _ => False⟩,()⟩
 abbrev run : Module Nat := ⟨two,false⟩
 
 theorem stop_below (xs : Trace Nat) (h : () ~{stop.m_trans, xs}~>ₜ -) : tnil ⊆ xs := by
-  thas_trace_inv h
-  · assumption
-  · contradiction
+  refine subtrace_under_tall _ _ _ (thas_trace_inv _ _ _ _ h) ?_
+  rintro _ (⟨he,_⟩ | ⟨_,_,_,hs,_⟩)
+  · exact he
+  exact False.elim hs
 
 example : trefines stop run := ⟨fun xs h => TTraceEnd trivial (stop_below xs h)⟩
 example : ¬trefines run stop := by
@@ -70,9 +71,10 @@ example : ¬trefines run stop := by
   cases stop_below _ ht
 
 example (xs : Trace Nat) (n : Ordinal) (h : () ~{stop.m_trans, xs, n}~>ₜ -) : tnil ⊆ xs := by
-  thas_trace_inv
-  · assumption
-  · contradiction
+  refine subtrace_under_tall _ _ _ (tnhas_trace_inv _ _ _ _ _ h) ?_
+  rintro _ (⟨he,_⟩ | ⟨_,_,_,_,hs,_⟩)
+  · exact he
+  exact False.elim hs
 
 -- A choice over all small types with a state at the next universe.
 example (m : ModTrans.{1,0} Nat) (x : m.m_state) :

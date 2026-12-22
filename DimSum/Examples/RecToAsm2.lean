@@ -73,7 +73,8 @@ abbrev rec_to_asmUR :=
     Option (Agree (GMap Ident Int)) × heapUR × memUR
 
 @[instance, rocq_alias dimsum.examples.rec_to_asm2.rec_to_asmUR_shrink]
-opaque rec_to_asmUR_shrink : Shrink.{0,0} rec_to_asmUR := by solve_shrink
+opaque rec_to_asmUR_shrink : Shrink.{0,0} rec_to_asmUR :=
+  @prod_shrink _ _ (Shrink.refl _) (@prod_shrink _ _ (Shrink.refl _) inferInstance)
 
 @[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asmUR_discrete]
 instance rec_to_asmUR_discrete : ORA.Discrete rec_to_asmUR :=

@@ -692,10 +692,19 @@ theorem link_comm {S₁ : Type t} {S₂ : Type v}
         simp only [link_to_case, Bool.false_eq_true, ↓reduceIte]
         tstep_s
       | true => exact loop j _ _ (o_le.refl _) ⟨some p',⟨rfl,rfl⟩,rfl,rfl,hi'⟩
-    · tsim_mirror m₁.m_trans x
+    · refine tsim_mirror m₁.m_trans x
+        (fun m => link_trans R₁ m m₂.m_trans)
+        (link_trans R₂ m₂.m_trans)
+        (fun z => (((MLFRun (some SPLeft),s),z),y))
+        (fun z => (((MLFRun (some SPRight),t),y),z)) _ _ ?_
+      intro z l hl step
+      tstep_both
+      apply step
+      rintro (_|ev) P hs hloop
       · tstep_s
-        exact ⟨none,by assumption⟩
-      rintro z l hl ⟨_,a⟩ P hs p' s' a' ok hr rfl
+        exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+      rcases ev with ⟨_,a⟩
+      rintro p' s' a' ok hr rfl
       obtain ⟨t',hr',hi'⟩ := hc _ _ _ _ _ _ _ _ hr hinv
       tstep_s
       refine ⟨¡a,p'.map sp_opp,t',a',ok,hr',?_⟩
@@ -721,10 +730,19 @@ theorem link_comm {S₁ : Type t} {S₂ : Type v}
           refine TTraceEnd ⟨u,hu,?_⟩ .nil
           simp only [link_to_case, Bool.false_eq_true, ↓reduceIte]
           tstep_s
-    · tsim_mirror m₂.m_trans y
+    · refine tsim_mirror m₂.m_trans y
+        (link_trans R₁ m₁.m_trans)
+        (fun m => link_trans R₂ m m₁.m_trans)
+        (fun z => (((MLFRun (some SPRight),s),x),z))
+        (fun z => (((MLFRun (some SPLeft),t),z),x)) _ _ ?_
+      intro z l hl step
+      tstep_both
+      apply step
+      rintro (_|ev) P hs hloop
       · tstep_s
-        exact ⟨none,by assumption⟩
-      rintro z l hl ⟨_,a⟩ P hs p' s' a' ok hr rfl
+        exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+      rcases ev with ⟨_,a⟩
+      rintro p' s' a' ok hr rfl
       obtain ⟨t',hr',hi'⟩ := hc _ _ _ _ _ _ _ _ hr hinv
       tstep_s
       refine ⟨¡a,p'.map sp_opp,t',a',ok,hr',?_⟩
@@ -755,18 +773,34 @@ theorem link_comm {S₁ : Type t} {S₂ : Type v}
     dsimp only at hd
     subst d
     cases q <;> dsimp only [sp_opp]
-    · tsim_mirror m₁.m_trans x
+    · refine tsim_mirror m₁.m_trans x
+        (fun m => link_trans R₁ m m₂.m_trans)
+        (link_trans R₂ m₂.m_trans)
+        (fun z => (((MLFRecv SPLeft a,s),z),y))
+        (fun z => (((MLFRecv SPRight a,t),y),z)) _ _ ?_
+      intro z l hl step
+      tstep_both
+      apply step
+      rintro (_|_) P hs hloop
       · tstep_s
-        exact ⟨none,by assumption⟩
-      rintro z l hl _ P hs rfl
+        exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+      rintro rfl
       tstep_s
       refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro u hu
       exact TTraceEnd ⟨u,hu,loop l _ _ hl ⟨some SPLeft,⟨rfl,rfl⟩,rfl,rfl,hinv⟩⟩ .nil
-    · tsim_mirror m₂.m_trans y
+    · refine tsim_mirror m₂.m_trans y
+        (link_trans R₁ m₁.m_trans)
+        (fun m => link_trans R₂ m m₁.m_trans)
+        (fun z => (((MLFRecv SPRight a,s),x),z))
+        (fun z => (((MLFRecv SPLeft a,t),z),x)) _ _ ?_
+      intro z l hl step
+      tstep_both
+      apply step
+      rintro (_|_) P hs hloop
       · tstep_s
-        exact ⟨none,by assumption⟩
-      rintro z l hl _ P hs rfl
+        exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+      rintro rfl
       tstep_s
       refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro u hu
@@ -945,10 +979,18 @@ private theorem linkAssocRecvLeft
     (((MLFRecv SPLeft a,s1_23),x),(((MLFRun none,s23),y),z))
       ⪯{assocI,assocS,n,true}
       (((MLFRun (some SPLeft),s12_3),(((MLFRecv SPLeft a,s12),x),y)),z) := by
-  tsim_mirror m₁.m_trans x
+  refine tsim_mirror m₁.m_trans x
+    (fun _ => assocI)
+    (fun _ => assocS)
+    (fun w => (((MLFRecv SPLeft a,s1_23),w),(((MLFRun none,s23),y),z)))
+    (fun w => (((MLFRun (some SPLeft),s12_3),(((MLFRecv SPLeft a,s12),w),y)),z)) _ _ ?_
+  intro u j hj step
+  tstep_both
+  apply step
+  rintro (_|_) P hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  rintro u j hj _ P hs rfl
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+  rintro rfl
   tstep_s
   refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
   intro v hv
@@ -960,10 +1002,18 @@ private theorem linkAssocRecvMiddle
     (((MLFRun (some SPRight),s1_23),x),(((MLFRecv SPLeft a,s23),y),z))
       ⪯{assocI,assocS,n,true}
       (((MLFRun (some SPLeft),s12_3),(((MLFRecv SPRight a,s12),x),y)),z) := by
-  tsim_mirror m₂.m_trans y
+  refine tsim_mirror m₂.m_trans y
+    (fun _ => assocI)
+    (fun _ => assocS)
+    (fun w => (((MLFRun (some SPRight),s1_23),x),(((MLFRecv SPLeft a,s23),w),z)))
+    (fun w => (((MLFRun (some SPLeft),s12_3),(((MLFRecv SPRight a,s12),x),w)),z)) _ _ ?_
+  intro u j hj step
+  tstep_both
+  apply step
+  rintro (_|_) P hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  rintro u j hj _ P hs rfl
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+  rintro rfl
   tstep_s
   refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
   intro v hv
@@ -975,10 +1025,18 @@ private theorem linkAssocRecvRight
     (((MLFRun (some SPRight),s1_23),x),(((MLFRecv SPRight a,s23),y),z))
       ⪯{assocI,assocS,n,true}
       (((MLFRecv SPRight a,s12_3),(((MLFRun none,s12),x),y)),z) := by
-  tsim_mirror m₃.m_trans z
+  refine tsim_mirror m₃.m_trans z
+    (fun _ => assocI)
+    (fun _ => assocS)
+    (fun u => (((MLFRun (some SPRight),s1_23),x),(((MLFRecv SPRight a,s23),y),u)))
+    (fun u => (((MLFRecv SPRight a,s12_3),(((MLFRun none,s12),x),y)),u)) _ _ ?_
+  intro u j hj step
+  tstep_both
+  apply step
+  rintro (_|_) P hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  rintro u j hj _ P hs rfl
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+  rintro rfl
   tstep_s
   refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
   intro v hv

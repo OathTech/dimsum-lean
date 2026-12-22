@@ -13,24 +13,7 @@ example (b : HeapBij) (i s₁ s₂ s₃ : Prov)
     (h₁ : hb_bij b !! s₁ = some (HBShared i))
     (h₂ : hb_bij b !! s₂ = some (HBShared i))
     (h₃ : hb_bij b !! s₃ = some (HBShared i)) : (s₁,s₂) = (s₃,s₁) := by
-  simplify_bij
-  rfl
-
-example (b : HeapBij) (i s t : Prov)
-    (h₁ : hb_bij b !! s = some (HBShared i))
-    (h₂ : hb_bij b !! t = some (HBShared i)) :
-    s = t ∧ hb_bij b !! t = some (HBShared i) := by
-  constructor
-  simplify_bij
-  rfl
-  exact h₂
-
-example (a b : HeapBij) (i s t : Prov)
-    (h₁ : hb_bij a !! s = some (HBShared i))
-    (h₂ : hb_bij b !! t = some (HBShared i)) :
-    hb_bij a !! s = hb_bij b !! t := by
-  simplify_bij
-  exact h₁.trans h₂.symm
+  rw [hb_iff b i s₂ s₁ h₂ h₁,hb_iff b i s₃ s₁ h₃ h₁]
 
 #print axioms same_prov_kind_equiv
 #print axioms same_prov_kind_static_l

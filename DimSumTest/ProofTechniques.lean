@@ -88,11 +88,14 @@ example (n : Ordinal) : true ⪯{two,two,n,false,tcons 7 tnil} true := by
 end
 
 example (m : ModTrans Nat) (x : m.m_state) (n : Ordinal) : x ⪯{m,m,n,false} x := by
-  tsim_mirror m x
+  refine tsim_mirror m x id id id id n false ?_
+  intro y j _ step
+  tstep_both
+  apply step
+  rintro (_|e) Q hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  · intro y j _ e Q hs
-    apply TTraceStepSome m y Q _ _ _ hs
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+  · apply TTraceStepSome m y Q _ _ _ hs
     intro z hz
     exact TTraceEnd ⟨z,hz,trefines_implies_tsim _ _ _ _ j _ (trefines.refl _)⟩ .nil
 
@@ -118,10 +121,13 @@ local instance (m : ModTrans Nat) (x : m.m_state) :
 
 example (m : ModTrans Nat) (x : m.m_state) (n : Ordinal) :
     ((),x) ⪯{wrap m,m,n,false} x := by
-  tsim_mirror m x
+  refine tsim_mirror m x wrap id (fun y => ((),y)) id n false ?_
+  intro y j _ step
+  tstep_both
+  apply step
+  rintro (_|e) Q hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  intro y j _ e Q hs
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   apply TTraceStepSome m y Q _ _ _ hs
   intro z hz
   refine TTraceEnd ⟨z,hz,trefines_implies_tsim _ _ _ _ j _ ?_⟩ .nil

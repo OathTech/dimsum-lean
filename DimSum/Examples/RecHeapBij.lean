@@ -74,7 +74,8 @@ instance : ORA.Discrete heap_bijUR :=
   inferInstanceAs (ORA.Discrete (Option (Agree PS) × SharedView × PrivView))
 
 @[instance, rocq_alias dimsum.examples.rec_heap_bij.heap_bijUR_shrink]
-opaque heap_bijUR_shrink : Shrink.{0,0} heap_bijUR := by solve_shrink
+opaque heap_bijUR_shrink : Shrink.{0,0} heap_bijUR :=
+  @prod_shrink _ _ (Shrink.refl _) (@prod_shrink _ _ (Shrink.refl _) (Shrink.refl _))
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bijUR_s_inj]
 def heap_bijUR_s_inj (r : SharedView) : heap_bijUR := (none,r,unit)
@@ -136,40 +137,6 @@ attribute [rocq_alias dimsum.examples.rec_heap_bij.hb_disj] HeapBij.hb_disj
 attribute [rocq_alias dimsum.examples.rec_heap_bij.hb_iff] HeapBij.hb_iff
 attribute [rocq_alias dimsum.examples.rec_heap_bij.hb_shared_prov] HeapBij.hb_shared_prov
 export HeapBij (hb_bij hb_priv_i hb_disj hb_iff hb_shared_prov)
-
-meta section
-open Lean Meta Elab Tactic
-
-def sharedLookup? (ty : Expr) : Option (Expr × Expr × Expr) := do
-  let some (_,lhs,rhs) := ty.eq? | none
-  let_expr Iris.Std.PartialMap.get? _ _ _ _ m ps := lhs | none
-  let_expr HeapBij.hb_bij bij := m | none
-  let_expr Option.some _ v := rhs | none
-  let_expr HeapBijElem.HBShared pi := v | none
-  return (bij,pi,ps)
-
-/-- Use uniqueness in each shared fiber, retaining its first lookup. -/
-scoped elab "simplify_bij" : tactic => focus do
-  evalTactic (← `(tactic| subst_vars))
-  while !(← getGoals).isEmpty do
-    let some (h,id) ← withMainContext do
-      let mut seen := #[]
-      for d in ← getLCtx do
-        if d.isImplementationDetail then continue
-        let some (bij,pi,ps) := sharedLookup? (← instantiateMVars d.type) | continue
-        for (b,i,s,h) in seen do
-          if b == bij && i == pi then
-            return some (← mkAppM ``HeapBij.hb_iff #[bij,pi,s,ps,h,d.toExpr],d.fvarId)
-        seen := seen.push (bij,pi,ps,d.toExpr)
-      return none
-      | break
-    liftMetaTactic fun g => do
-      let g ← g.assert (← mkFreshUserName `heq) (← inferType h) h
-      let (_,g) ← g.intro1P
-      return [← g.clear id]
-    evalTactic (← `(tactic| subst_vars))
-
-end
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_eq]
 theorem heap_bij_eq (bij₁ bij₂ : HeapBij) :
@@ -240,8 +207,7 @@ theorem hb_shared_rev_lookup_Some (bij : HeapBij) (ps pi : Prov) :
     subst i'
     have h := (hb_shared_lookup_Some ..).mp (Stdpp.map_to_list_mem.mp hs)
     have h' := (hb_shared_lookup_Some ..).mp (Stdpp.map_to_list_mem.mp hs')
-    simplify_bij
-    rfl
+    rw [hb_iff bij i s s' h h']
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_s]
 def hb_shared_s (bij : HeapBij) : PS := FiniteMap.dom_set (hb_shared bij)
@@ -1205,15 +1171,12 @@ theorem heap_bij_update_all (bij' bij : HeapBij) (ho hs : Blocks)
       rw [hpi,hb_disj _ _ _ he] at hv
       cases hv
     · have hv' := (retained_lookup bij ho h₁ ps' (HBShared pi)).mp hv
-      have he' := lift_entry hv'
-      simplify_bij
+      have heq := hb_iff bij' pi ps ps' he (lift_entry hv')
+      subst ps'
       exact (hb_shared_lookup_None ..).mp ((lookup_difference_Some ..).mp h).2 _ hv'
   have ha : ∀ pi ps ps', added !! ps = some pi → added !! ps' = some pi → ps = ps' := by
     intro pi ps ps' h h'
-    have he := add_entry h
-    have he' := add_entry h'
-    simplify_bij
-    rfl
+    exact hb_iff _ pi ps ps' (add_entry h) (add_entry h')
   have hk : ∀ pi ps, added !! ps = some pi → same_prov_kind pi ps :=
     fun pi ps h => hb_shared_prov _ ps pi (add_entry h)
   have hd : (FiniteMap.dom_set added : PS) ## FiniteMap.dom_set (hb_bij kept) := by
@@ -1434,8 +1397,7 @@ private theorem same_shared (bij : HeapBij) {pi ps qi qs : Prov}
     pi = qi ↔ ps = qs := by
   constructor
   · rintro rfl
-    simplify_bij
-    rfl
+    exact hb_iff bij _ _ _ hp hq
   · rintro rfl
     rw [hp] at hq
     cases hq

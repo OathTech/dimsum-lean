@@ -39,7 +39,8 @@ abbrev heap_bijUR :=
 instance heap_bijUR_camera : UCMRA heap_bijUR := UCMRA.ofIsInc
 
 @[instance, rocq_alias dimsum.examples.rec_heap_bij2.heap_bijUR_shrink]
-opaque heap_bijUR_shrink : Shrink.{0,0} heap_bijUR := by solve_shrink
+opaque heap_bijUR_shrink : Shrink.{0,0} heap_bijUR :=
+  @prod_shrink _ _ (Shrink.refl _) inferInstance
 
 @[rocq_alias dimsum.examples.rec_heap_bij2.heap_bijUR_discrete]
 instance heap_bijUR_discrete : ORA.Discrete heap_bijUR :=

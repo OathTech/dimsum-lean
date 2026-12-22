@@ -865,10 +865,18 @@ private theorem enter_left (d : Layout) (l r : RT) (n : Ordinal.{1})
     at_link yt yr (MLFRun (some SPLeft)) (at_prog x (SMProgRecv (Incoming,e)) PPInside cs₁ lr₁ rx₁) other
       ⪯{linked d l r,wrapped d l r,n,true}
       at_wrap x y (MLFRecv SPLeft e) c cs lr rx := by
-  tsim_mirror l x
+  refine tsim_mirror l x
+    (fun m => linked d m r)
+    (fun m => wrapped d m r)
+    (fun z => at_link yt yr (MLFRun (some SPLeft)) (at_prog z (SMProgRecv (Incoming,e)) PPInside cs₁ lr₁ rx₁) other)
+    (fun z => at_wrap z y (MLFRecv SPLeft e) c cs lr rx) _ _ ?_
+  intro z j hj step
+  tstep_both
+  apply step
+  rintro (_|a) Q hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  rintro z j hj a Q hs he
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+  rintro he
   subst a
   tstep_s
   refine ⟨¿e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
@@ -886,10 +894,18 @@ private theorem enter_right (d : Layout) (l r : RT) (n : Ordinal.{1})
     at_link yt yr (MLFRun (some SPRight)) other (at_prog y (SMProgRecv (Incoming,e)) PPInside cs₁ lr₁ rx₁)
       ⪯{linked d l r,wrapped d l r,n,true}
       at_wrap x y (MLFRecv SPRight e) c cs lr rx := by
-  tsim_mirror r y
+  refine tsim_mirror r y
+    (linked d l)
+    (wrapped d l)
+    (fun z => at_link yt yr (MLFRun (some SPRight)) other (at_prog z (SMProgRecv (Incoming,e)) PPInside cs₁ lr₁ rx₁))
+    (fun z => at_wrap x z (MLFRecv SPRight e) c cs lr rx) _ _ ?_
+  intro z j hj step
+  tstep_both
+  apply step
+  rintro (_|a) Q hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  rintro z j hj a Q hs he
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+  rintro he
   subst a
   tstep_s
   refine ⟨¿e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
@@ -1708,10 +1724,20 @@ private theorem run_left (d : Layout) (l r : RT) [VisNoAng l] (n : Ordinal.{1})
       (at_prog y SMFilter PPOutside cs₂ lr₂ rx₂)
     ⪯{linked d l r,wrapped d l r,n,false}
     at_wrap x y (MLFRun (some SPLeft)) (CPFLeft,finit) [R2AI false cret cregs] lr rx := by
-  tsim_mirror l x
+  refine tsim_mirror l x
+    (fun m => linked d m r)
+    (fun m => wrapped d m r)
+    (fun z => at_link yt yr (MLFRun (some SPLeft))
+      (at_prog z SMProg PPInside [R2AI false cret cregs] lr₁ (active d yr ssz rx₂ rx))
+      (at_prog y SMFilter PPOutside cs₂ lr₂ rx₂))
+    (fun z => at_wrap z y (MLFRun (some SPLeft)) (CPFLeft,finit) [R2AI false cret cregs] lr rx) _ _ ?_
+  intro z j hj step
+  tstep_both
+  apply step
+  rintro (_|ev) Q hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  rintro z j hj ⟨io,e⟩ Q hs
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+  rcases ev with ⟨io,e⟩
   obtain ⟨w,hw⟩ := vis_no_all (m := l) _ _ _ hs
   refine TTraceEnd ⟨w,(hw w).mpr rfl,?_⟩ .nil
   cases io
@@ -1777,10 +1803,20 @@ private theorem run_right (d : Layout) (l r : RT) [VisNoAng r] (n : Ordinal.{1})
       (at_prog y SMProg PPInside [R2AI false ret₂ regs₂] lr₂ (active d yr ssz rx₁ rx))
     ⪯{linked d l r,wrapped d l r,n,false}
     at_wrap x y (MLFRun (some SPRight)) (CPFRight,finit) [R2AI false cret cregs] lr rx := by
-  tsim_mirror r y
+  refine tsim_mirror r y
+    (linked d l)
+    (wrapped d l)
+    (fun z => at_link yt yr (MLFRun (some SPRight))
+      (at_prog x SMFilter PPOutside [R2AI true (yr !!! PC) regs₁,R2AI false cret cregs] lr₁ rx₁)
+      (at_prog z SMProg PPInside [R2AI false ret₂ regs₂] lr₂ (active d yr ssz rx₁ rx)))
+    (fun z => at_wrap x z (MLFRun (some SPRight)) (CPFRight,finit) [R2AI false cret cregs] lr rx) _ _ ?_
+  intro z j hj step
+  tstep_both
+  apply step
+  rintro (_|ev) Q hs hloop
   · tstep_s
-    exact ⟨none,by assumption⟩
-  rintro z j hj ⟨io,e⟩ Q hs
+    exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+  rcases ev with ⟨io,e⟩
   obtain ⟨w,hw⟩ := vis_no_all (m := r) _ _ _ hs
   refine TTraceEnd ⟨w,(hw w).mpr rfl,?_⟩ .nil
   cases io

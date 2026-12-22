@@ -135,8 +135,8 @@ theorem mstate_var_merge (γ : MName S) (σ₁ σ₂ : S) :
   unfold mstate_var mstate_var_full
   iintro h₁ h₂
   ihave %h := ghost_var_agree $$ h₁ h₂
-  injection h
-  simplify_K
+  have he := eq_of_heq (MStateVarType.mk.inj h).2
+  subst σ₁
   isplit
   · ipureintro
     rfl
@@ -156,10 +156,8 @@ theorem mstate_var_agree (γ : MName S) (σ₁ σ₂ : S) :
   unfold mstate_var
   iintro h₁ h₂
   icases ghost_var_agree $$ h₁ h₂ with %h
-  injection h
-  simplify_K
   ipureintro
-  rfl
+  exact eq_of_heq (MStateVarType.mk.inj h).2
 
 end mstate
 

@@ -64,10 +64,10 @@ theorem mod1_ttraces (xs : Trace Nat) :
     · exact .all_l true he
     cases hs
     refine .all_l false (subtrace.trans (.cons ?_) he)
-    have h := ht 1 rfl
-    thas_trace_inv h
-    · assumption
-    · contradiction
+    refine subtrace_under_tall _ _ _ (thas_trace_inv _ _ _ _ (ht 1 rfl)) ?_
+    rintro _ (⟨h,_⟩ | ⟨_,_,_,hs,_⟩)
+    · exact h
+    cases hs
   · intro he
     refine thas_trace_mono' _ _ _ _ (thas_trace_all _ _ _ _ ?_) he
     intro b
@@ -328,9 +328,10 @@ theorem mod1_trefines_mod2 : trefines mod1 mod2 := by
   have h := ht 1 rfl
   refine thas_trace_mono' _ _ _ _ (TTraceStepSome _ _ _ _ _ _ T2S0 ?_) he
   rintro _ rfl
-  thas_trace_inv h
-  · tend
-  · contradiction
+  refine thas_trace_under_tall _ _ _ _ _ _ (thas_trace_inv _ _ _ _ h) (subtrace.refl _) ?_
+  rintro _ (⟨he,_⟩ | ⟨_,_,_,hs,_⟩)
+  · exact TTraceEnd trivial he
+  cases hs
 
 @[rocq_alias dimsum.core.refinement_examples.mod2_srefines_mod3]
 theorem mod2_srefines_mod3 : srefines mod2 mod3 := by

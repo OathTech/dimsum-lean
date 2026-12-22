@@ -802,44 +802,6 @@ theorem tsim_mirror_s {EV₁ EV₂ : Type _} (m : ModTrans EV₁) (σ : m.m_stat
       (fun u => ∃ x, P x ∧ f₁ x ⪯{fm₁ m, fm₂ m, n, true} u)) :=
   fun hs h => steps_spec_step_end m σ _ P none hs fun x hx => TTraceEnd ⟨x,hx,h x⟩ .nil
 
-open Lean Meta Elab Tactic in
-scoped elab "tsim_mirror " m:term:max σ:term:max : tactic => withMainContext do
-  let target ← instantiateMVars (← getMainTarget)
-  unless target.isAppOfArity ``tsim 8 do
-    throwError "expected a bounded trace simulation"
-  let args := target.getAppArgs
-  let mod ← elabTerm m none
-  let state ← elabTerm σ (some (← mkAppM ``ModTrans.m_state #[mod]))
-  let context := fun (whole part : Expr) => do
-    let body ← kabstract whole part
-    unless body.hasLooseBVars do throwError "component {part} absent from {whole}"
-    return mkLambda `x .default (← inferType part) body
-  let fm₁ ← context args[3]! mod
-  let fm₂ ← context args[4]! mod
-  let f₁ ← context args[5]! state
-  let f₂ ← context args[7]! state
-  let rule ← mkAppM ``tsim_mirror #[mod,state,fm₁,fm₂,f₁,f₂,args[1]!,args[2]!]
-  liftMetaTactic fun g => g.apply rule
-  let fm₁ ← Term.exprToSyntax fm₁
-  let fm₂ ← Term.exprToSyntax fm₂
-  let f₁ ← Term.exprToSyntax f₁
-  let f₂ ← Term.exprToSyntax f₂
-  evalTactic (← `(tactic| (
-    intro x n hn hc
-    tstep_both
-    apply hc
-    clear hc
-    intro k
-    cases k
-    case' some e =>
-      intro Q hs hloop
-      clear hloop
-      revert x n hn e Q hs
-    case' none =>
-      intro Q hs hloop
-      have hend := tsim_mirror_s $m x $fm₁ $fm₂ $f₁ $f₂ n Q hs hloop
-      clear hs hloop)))
-
 /-! ## Proving one refinement from another (684–797) -/
 
 @[rocq_alias dimsum.core.proof_techniques.forall_to_ex1]

@@ -216,12 +216,13 @@ theorem type_to_small_bij (X : TypeOfe.{u}) [Shrink.{u,b} X] (x : small_car X) :
 theorem small_to_type_bij (X : TypeOfe.{u}) [Shrink.{u,b} X] (x : X) :
     small_to_type X (type_to_small X x) = x := Shrink.small_to_type_bij x
 
-/-- The identity witness is deliberately absent from global instance search. -/
-scoped macro "solve_shrink_direct" : tactic =>
-  `(tactic| exact Shrink.mk _ (fun x => x) (fun x => x) (fun _ => rfl) (fun _ => rfl))
+/-- Use the same carrier when it already fits below the state.
+Keep this choice local so clients can supply other witnesses. -/
+abbrev Shrink.refl (X : TypeOfe.{u}) : Shrink.{u,u} X :=
+  ⟨X,id,id,fun _ => rfl,fun _ => rfl⟩
 
 @[instance, rocq_alias dimsum.core.prepost.unitUR_shrink]
-opaque unitUR_shrink : Shrink.{0,0} Unit := by solve_shrink_direct
+opaque unitUR_shrink : Shrink.{0,0} Unit := Shrink.refl Unit
 
 @[instance, rocq_alias dimsum.core.prepost.prod_shrink]
 opaque prod_shrink (X Y : Type _) [Shrink.{_,b} X] [Shrink.{_,b} Y] :
@@ -236,14 +237,6 @@ opaque prod_shrink (X Y : Type _) [Shrink.{_,b} X] [Shrink.{_,b} Y] :
     cases x
     simp only [small_to_type_bij]
 }
-
-scoped syntax "solve_shrink" : tactic
-macro_rules
-  | `(tactic| solve_shrink) =>
-    `(tactic| first
-      | infer_instance
-      | (refine @prod_shrink _ _ ?_ ?_ <;> solve_shrink)
-      | solve_shrink_direct)
 
 /-! ## Shrinking predicates (148–197) -/
 
@@ -863,10 +856,20 @@ theorem prepost_link (s₁ : S₁) (s₂ : S₂) (x₁ x₂ x : UPred M) (sr₁ 
         apply loop j _ _ (o_le.refl _)
         exact ⟨some SPRight,rx₁,x₂',x',rfl,rfl,rfl,rfl,rfl,hi' rfl,
           .inr (.inr ⟨rfl,.inl ⟨r.1,rfl,by rw [he]⟩,rfl,rfl,rfl,rfl,rfl,rfl⟩)⟩
-  · tsim_mirror m₁.m_trans σ₁'
+  · refine tsim_mirror m₁.m_trans σ₁'
+      (fun m => link_trans R₁ (prepost_trans i₁ o₁ m) (prepost_trans i₂ o₂ m₂.m_trans))
+      (fun m => prepost_trans i o (link_trans R₂ m m₂.m_trans))
+      (fun z => (((MLFRun (some SPLeft),sr₁),
+    ((SMProgRecv (Incoming,e),z),((PPInside,s₁),uPred_shrink rx₁))),
+    ((SMFilter,σ₂'),((PPOutside,s₂),uPred_shrink rx₂))))
+      (fun z => ((SMProg,(((MLFRecv SPLeft e,sr₂),z),σ₂')),((PPInside,s),uPred_shrink rx))) _ _ ?_
+    intro z l hl step
+    tstep_both
+    apply step
+    rintro (_|a) Q hs hloop
     · tstep_s
-      exact ⟨none,by assumption⟩
-    rintro z l hl a Q hs h
+      exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
+    rintro h
     subst a
     tstep_s
     refine ⟨¿e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩

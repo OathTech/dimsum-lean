@@ -46,7 +46,7 @@ example : Type := uPred_small (PUnit.{2} → Unit)
 
 example : Shrink.{0,0} (Option Nat) := by
   fail_if_success infer_instance
-  solve_shrink
+  exact Shrink.refl _
 
 -- A client uses the inverse law without reducing the shrink witness.
 example (x : Unit × Unit) :
@@ -56,7 +56,8 @@ example (x : Unit × Unit) :
 
 example : Shrink.{1,0} ((PUnit.{2} → Unit) × Unit) := inferInstance
 
-example : Shrink.{1,0} ((PUnit.{2} → Unit) × Option Nat) := by solve_shrink
+example : Shrink.{1,0} ((PUnit.{2} → Unit) × Option Nat) :=
+  @prod_shrink _ _ inferInstance (Shrink.refl _)
 
 end shrinking
 

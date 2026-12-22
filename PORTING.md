@@ -432,11 +432,10 @@ direction to Rocq's. These are the important relative precedences (2).
   single constructor of `Stdlib.Logic.EqdepFacts.eq_dep`.
   The family for `eq_dep_eq` and `eq_rect_eq` takes values in `Sort`
   so `UIP` can specialize the family to `x = ·` as in Rocq.
-  The scoped tactic `simplify_K` rewrites `Sigma.mk`
-  equalities with `UIPM.mk_eq`, derived from `UIPM.inj_pair2`.
-  It also reduces same-type heterogeneous equalities after Lean
-  `injection`, then substitutes variables. See `mstate_var_merge`
-  and `mstate_var_agree` at `iris/sim.v` 111 and 122. The
+  `UIPM.mk_eq` rewrites a `Sigma.mk` equality by `UIPM.inj_pair2`.
+  In `mstate_var_merge` and `mstate_var_agree` at `iris/sim.v`
+  111 and 122, `MStateVarType.mk.inj` gives a heterogeneous equality
+  of the states. Their common type allows `eq_of_heq`. The
   [test](DimSumTest/Axioms.lean) checks an equality chain and a
   pair with different first projections. Lean's dependent `cases`
   already resolves the equalities that force the extra inversion
@@ -572,12 +571,12 @@ direction to Rocq's. These are the important relative precedences (2).
   indices inferred from the premises or goal are implicit. The
   implementation-step functional has no automatic simplification
   attribute, corresponding to `simpl never` at line 775.
-* **Lean idiom (2), lines 326–342 and 889–913.** Scoped tactics
-  `tstep_None`, `tstep_Some`, `tstep`, `tend` and `thas_trace_inv`
-  use the same introductions and eliminations. The last tactic accepts
-  an explicit hypothesis or selects the latest syntactically matching
-  local declaration. It splits the cases with Lean patterns. Rocq's
-  Ltac backtracking and hypothesis naming conventions do not carry over.
+* **Lean idiom (2), lines 326–342 and 889–913.** The trace
+  constructors and `TTraceStepNone` and `TTraceStepSome` apply
+  directly. Use `thas_trace_inv` or `tnhas_trace_inv` on the
+  chosen hypothesis and eliminate `under_tall` with the
+  lemma for the target relation. See `mod1_trefines_mod2`
+  and [the stopped module](DimSumTest/TRefines.lean).
 
 ## dimsum/proof_techniques.v
 
@@ -622,7 +621,7 @@ direction to Rocq's. These are the important relative precedences (2).
   `dimsum_examples/coroutine.v` lines 601, 668 and 728.
   [Tests](DimSumTest/ProofTechniques.lean) exercise coinduction, strict
   refinement, progress at zero, specialized and fallback instances,
-  and the mirror tactic on a wrapped component.
+  and `tsim_mirror` on a wrapped component.
 * Lines 684–797. `trefines_implies_trefines` constructs the intermediate
   trace with `forall_to_ex1` and both choice lemmas. Its generalization
   `trefines1_implies_trefines2` transports silent prefixes by simple
@@ -664,9 +663,10 @@ direction to Rocq's. These are the important relative precedences (2).
   the corresponding trace or simulation lemmas. For a different
   postcondition, supply the rule by name. [Steps.lean](review/Steps.lean)
   uses local steps and both generic rules on the same state.
-  The mirror tactic abstracts the chosen
-  module and state with Lean's `kabstract` and leaves silent and
-  visible cases, with Lean-generated local names.
+  In `tsim_mirror` applications the two state maps are explicit,
+  including which component of a nested link changes. `tstep_both`
+  applies the two-sided simulation rule and `tsim_mirror_s` supplies
+  the silent step. The visible step remains a separate case.
 
 ## dimsum/srefines.v
 
@@ -1376,9 +1376,9 @@ the correspondence claims for `refines_meta.v`.
   on the prepost. The star case uses `pp_to_ex_mono` and frames
   through `weak_embed_sep` by `frame_weak_embed`.
 * Lines 111–197. `Shrink` contains a carrier and both inverse laws.
-  The product witness acts componentwise. The identity witness is
-  available only on request through `solve_shrink` or
-  `solve_shrink_direct`. See `dimsum_examples/heapUR.v` lines 22–28
+  The product witness acts componentwise. `Shrink.refl` gives
+  the identity witness explicitly at equal levels. It is outside
+  global instance search. See `dimsum_examples/heapUR.v` lines 22–28
   and `rec_to_asm2.v` lines 43–44. `uPred_eq` gives extensionality.
   `uPred_expand_shrink` uses the inverse on resources and yields
   `uPred_shrink_inj`.
@@ -4887,15 +4887,12 @@ for the same example.
 
 * (2) Lines 72–104 and 223–535. Lean record fields hold the
   `Program` obligations. Equality of the map fields gives record
-  equality by Lean proof irrelevance. The scoped `simplify_bij`
-  tactic at 88–93 uses `hb_iff` to identify keys with the same
-  shared implementation provenance in the same bijection.
-  It uses Lean's `subst_vars` on local equalities. See the reverse
-  lookup (145), insertion of missing shared blocks (884, 889)
-  and the forward direction of `same_shared` for updates and frees.
-  The [client](DimSumTest/Examples/RecHeapBij.lean) checks a chain of
-  equalities, a second goal retaining the original lookup and lookups
-  in two different bijections.
+  equality by Lean proof irrelevance. For lines 88–93 apply `hb_iff`
+  directly to identify two keys with the same shared implementation
+  provenance. See the reverse lookup (145), insertion of missing
+  shared blocks (884, 889) and `same_shared`. The
+  [client](DimSumTest/Examples/RecHeapBij.lean) composes the result
+  for three keys.
   The namespace keeps both files' identically named declarations
   available together. The compiler still uses the second one.
 

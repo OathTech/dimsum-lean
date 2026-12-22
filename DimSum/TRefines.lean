@@ -355,10 +355,6 @@ theorem TTraceStepSome (m : ModTrans EV) (σ₁ : m.m_state) (Pσ₂ Pσ₃ : m.
       σ₁ ~{m, tcons κ xs}~>ₜ Pσ₃ :=
   fun hs h => TTraceStep hs h (subtrace.refl _)
 
-scoped macro "tstep_None" : tactic => `(tactic| apply TTraceStepNone)
-scoped macro "tstep_Some" : tactic => `(tactic| apply TTraceStepSome)
-scoped macro "tstep" : tactic =>
-  `(tactic| first | apply TTraceStep | apply TNTraceStep)
 scoped macro "tend" : tactic =>
   `(tactic| (intros; (first | apply TTraceEnd | apply TNTraceEnd) <;>
       try first | assumption | exact subtrace.refl _ | rfl | trivial))
@@ -1065,33 +1061,5 @@ theorem steps_impl_submodule {EV₁ EV₂ : Type _} (m₁ : ModTrans EV₁) (m�
   · exact .inl (hp h)
   · obtain ⟨he',hq⟩ := hk he
     exact .inr ⟨f y,hq y hy,he',hi (fun _ => S true) (fun _ => hend true) hstep⟩
-
-/-! ## Inverting a trace in a proof (889–913) -/
-
-scoped macro "thas_trace_inv" h:ident : tactic =>
-  `(tactic| (
-    first
-      | have hinv := thas_trace_inv _ _ _ _ $h
-      | have hinv := tnhas_trace_inv _ _ _ _ _ $h
-    clear $h
-    first
-      | refine under_tall_mono' _ _ _ hinv ?_
-      | refine thas_trace_under_tall _ _ _ _ _ _ hinv (by first | assumption | exact subtrace.refl _) ?_
-      | refine tnhas_trace_under_tall _ _ _ _ _ _ _ hinv (by first | assumption | exact subtrace.refl _) ?_
-      | refine subtrace_under_tall _ _ _ hinv ?_
-    clear hinv
-    first
-      | rintro _ (⟨_,_⟩ | ⟨_,_,_,_,_,_,_,_⟩)
-      | rintro _ (⟨_,_⟩ | ⟨_,_,_,_,_,_⟩)))
-
-open Lean Elab Tactic in
-scoped elab "thas_trace_inv" : tactic => withMainContext do
-  for fvar in (← getLCtx).getFVarIds.reverse do
-    let decl ← fvar.getDecl
-    if !decl.isImplementationDetail &&
-        (decl.type.isAppOf ``thas_trace || decl.type.isAppOf ``tnhas_trace) then
-      let h := mkIdent decl.userName
-      return ← evalTactic (← `(tactic| thas_trace_inv $h))
-  throwError "expected a tree trace hypothesis"
 
 end DimSum

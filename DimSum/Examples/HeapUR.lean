@@ -44,15 +44,16 @@ abbrev heapUR :=
   HeapView Loc (Agree RecVal) (GMap Loc) × HeapView Prov (Agree (GSet Int)) (GMap Prov)
 
 @[instance, rocq_alias dimsum.examples.heapUR.Shrink_instance_0]
-opaque heapUR_cells_shrink : Shrink.{0,0} (HeapView Loc (Agree RecVal) (GMap Loc)) := by
-  solve_shrink
+opaque heapUR_cells_shrink : Shrink.{0,0} (HeapView Loc (Agree RecVal) (GMap Loc)) :=
+  Shrink.refl _
 
 @[instance, rocq_alias dimsum.examples.heapUR.Shrink_instance_1]
-opaque heapUR_domains_shrink : Shrink.{0,0} (HeapView Prov (Agree (GSet Int)) (GMap Prov)) := by
-  solve_shrink
+opaque heapUR_domains_shrink : Shrink.{0,0} (HeapView Prov (Agree (GSet Int)) (GMap Prov)) :=
+  Shrink.refl _
 
 @[instance, rocq_alias dimsum.examples.heapUR.heapUR_shrink]
-opaque heapUR_shrink : Shrink.{0,0} heapUR := by solve_shrink
+opaque heapUR_shrink : Shrink.{0,0} heapUR :=
+  prod_shrink _ _
 
 section Heap
 variable {PROP : Type _} [BI PROP] [BUpd PROP] (O : BiOwn PROP heapUR)
