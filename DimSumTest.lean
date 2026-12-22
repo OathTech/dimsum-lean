@@ -56,5 +56,6 @@ import DimSumTest.Spec
 import DimSumTest.SpecMod
 import DimSumTest.Iris.Spec
 import DimSumTest.Examples.Iris.Rec
+import DimSumTest.Examples.Iris.Asm
 
 /-! Additional Lean clients of the translated modules. -/

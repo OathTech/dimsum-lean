@@ -57,6 +57,9 @@ its weak equivalence and sequencing laws via interaction trees.
 `DimSum.Iris.Spec` supplies Hotpot rules for its actions and choices.
 The Hotpot Rec rules include function contracts, raw and expression
 steps, initialization and linking in both directions.
+The assembly rules cover register collections, memory operations,
+jumps, target syscalls and link dispatch. The tests allocate both
+language signatures at the universe used by Spec.
 The package has no dependency on the parent project.
 
 ```lean

@@ -68,9 +68,9 @@ def rec_hoare {A : Type u} (π : Handler) (f : Ident)
     WP (Call (Val (ValFn f)) es) @ π {{ Φ }})
 
 open Lean.Parser.Term in
-scoped macro:max "{" noWs "{" noWs "[" es:funBinder ret:funBinder ", " P:term
-    "]" noWs "}" noWs "}" f:term:max " @ " π:term:max ppSpace
-    "{" noWs "{" noWs "[" a:funBinder v:funBinder ", " Q:term "]" noWs "}" noWs "}" :
+scoped macro:max "{" noWs "{[" es:funBinder ret:funBinder ", " P:term
+    "]}" noWs "}" f:term:max " @ " π:term:max ppSpace
+    "{" noWs "{[" a:funBinder v:funBinder ", " Q:term "]}" noWs "}" :
     term => `(rec_hoare $π $f (fun $es $ret => iprop($P)) (fun $a $v => iprop($Q)))
 
 @[rocq_alias dimsum.examples.iris.rec.rec_fn_spec_ctx]

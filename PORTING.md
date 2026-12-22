@@ -67,9 +67,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/spec_mod.v | SpecMod | spec_test.test_spec (563) |
 | dimsum/iris/spec.v | Iris.Spec | sim_src_TAssertOpt (328) |
 | dimsum_examples/iris/rec.v | Examples.Iris.Rec | rec_link_right_handler_Return_external and opacity of the two waiting predicates |
+| dimsum_examples/iris/asm.v | Examples.Iris.Asm | asm_link_right_handler_Syscall and opacity of the waiting predicates |
 
-54 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `instrsUR` in `dimsum_examples/iris/asm.v` line 9.
+55 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `r2a_exchange_rem` in `dimsum_examples/iris/rec_to_asm.v` line 14.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3311,3 +3312,49 @@ and do not count toward the 79 sources.
   the map lookup accessor after `heapUR_lookup_block1`. Its conclusion
   already leaves the original block in the context. Lean passes it to
   the continuation directly. Both proofs require the same lookup.
+## dimsum_examples/iris/asm.v → Examples.Iris.Asm
+
+* 9–165. Registers use full fragments of a ghost map under an
+  existential submap with total lookup agreement. `reg_col_NoDup`
+  deletes the two candidate occurrences and uses exclusivity.
+  `asm_reg_auth_scramble_update` updates each register once, using
+  `map_scramble_insert_l_not_in`. See `iris/rec_to_asm.v` 549, 588.
+* 166–429. The instruction table is persistent agreement as in
+  `rec_basic.v`. The lookup proof for deeply embedded instructions uses
+  `deep_to_asm_instrs_lookup_nat`. `learn_regs_reg` rules out a duplicate
+  fragment, `learn_regs_elim` consults the authority, and
+  `learn_reg_list!` applies the former repeatedly before `learn_regs_done`.
+  Both register reconstruction rules use `big_sepL_impl_frame`. The
+  accessors permute by `submseteq_app_difference` and keep the unused
+  registers. See `iris/echo/echo_progs.v` 446–473.
+* 431–738. `asmgs_alloc` allocates the table, empty memory and exactly
+  the requested registers. `sim_gen_asm_init` uses the raw waiting rule,
+  allocates memory and merges the state before entering the expression
+  proof. The jump rules distinguish missing instructions. The write
+  rule uses the additive conjunction to learn a register predicate
+  while retaining ownership for the update. Both memory rules invert
+  `asm_step`, including the uninitialized case. `sim_tgt_asm_Syscall`
+  switches twice and updates R0 on return.
+* 740–894. Dispatch is left-biased for jumps and remembers the calling
+  side for system calls. See `iris/echo/echo_asm_speclang.v` 53–55,
+  159 and 247. `DimSumTest.Hotpot.Asm` checks inference of a two-register
+  predicate and a PC increment through `sim_gen_asm_WriteReg`. It also
+  elaborates both triple notations with the map notation in scope.
+
+### Encoding differences
+
+* (4) 15–35, 48–58 and 431–447. The pin's `Iris.GhostMapG` requires a
+  signature with first universe zero. `DimSumTest/Examples/Iris/Asm.lean`
+  checks the failure on `combined`, whose three levels are two, and
+  checks all three preconditions on the same signature. The local
+  `Iris.Adapter.GhostMap` uses the pin's `HeapView` over agreement on
+  discrete values, with `ConstantG` transporting ownership to the
+  larger signature. Allocation uses `update_big_alloc`. Full update
+  uses `update_replace` with `map_insert` in place of the pin's
+  delete/insert detour. Only the operations used by this file are
+  adapted. The instruction table uses the agreement adapter from Rec.
+* (2) 423–429 and 462–473. `learn_reg_list` matches literal lists of
+  Lean terms and uses Iris framing. Both languages' triple macros use
+  the existing map delimiter tokens, which also fixes the Rec macro
+  when `Iris.Std.PartialMap` is open. Use a single pair binder with
+  projections for a pair-valued assembly postcondition.
