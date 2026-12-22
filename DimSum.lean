@@ -63,5 +63,6 @@ public import DimSum.Examples.Iris.RecToAsm
 public import DimSum.ITree.Events
 public import DimSum.ITree.SmallITree
 public import DimSum.ITreeMod
+public import DimSum.Iris.ITree
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

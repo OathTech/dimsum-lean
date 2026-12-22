@@ -209,7 +209,7 @@ private theorem matched_step {a b : Small} {s : S} {κ : Option EV} {P : ITreeSt
       exact hr _
     | EqTauR h => cases h
 
-private theorem tau_only {t : Small} {s : S} {u : Tree} {κ : Option EV}
+theorem itree_step_inv_Tau {t : Small} {s : S} {u : Tree} {κ : Option EV}
     {P : ITreeState EV S → Prop} (ht : t ≈ ↓ᵢ(Tau u)) (hs : itree_step EV S (t,s) κ P) :
     κ = none ∧ P (↓ᵢu,s) := by
   cases hs <;> rename_i he <;>
@@ -249,7 +249,7 @@ theorem steps_impl_itree_equiv_mono (t' : Small) (σ : ITreeState EV S)
   intro a u ha ih Q hp
   apply steps_impl_step_next
   intro κ A hA
-  obtain ⟨hκ,hu⟩ := tau_only ha hA
+  obtain ⟨hκ,hu⟩ := itree_step_inv_Tau ha hA
   refine ⟨_,hu,hκ,ih _ ?_⟩
   exact fun b _ k C D hcd _ => hp b true k C D hcd (fun _ => rfl)
 
@@ -603,7 +603,7 @@ instance itree_step_Tau_i (k : Tree) (s : S) :
   itree_tstepi_proof G h := by
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hk⟩ := tau_only (Std.Refl.refl _) hs
+    obtain ⟨rfl,hk⟩ := itree_step_inv_Tau (Std.Refl.refl _) hs
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Tau_maybe_s]
@@ -622,10 +622,10 @@ instance itree_step_Tau_maybe_i (k : Tree) (s : S) (b : Bool) :
       exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,rfl,Std.Refl.refl _,hg⟩⟩
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hk⟩ := tau_only (u := k) (Std.Refl.refl _) hs
+    obtain ⟨rfl,hk⟩ := itree_step_inv_Tau (u := k) (Std.Refl.refl _) hs
     exact ⟨_,_,h,fun _ => rfl,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
-private theorem visible_only {k : PUnit.{b+1} → Tree} {s : S} {e : EV} {κ : Option EV}
+theorem itree_step_inv_visible {k : PUnit.{b+1} → Tree} {s : S} {e : EV} {κ : Option EV}
     {Q : ITreeState EV S → Prop}
     (hs : itree_step EV S (↓ᵢ(ITree.bind (visible e) k),s) κ Q) :
     κ = some e ∧ Q (↓ᵢ(k .unit),s) := by
@@ -654,10 +654,10 @@ instance itree_step_Vis_i (k : PUnit.{b+1} → Tree) (s : S) (e : EV) :
   itree_tstepi_proof G h := by
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hk⟩ := visible_only hs
+    obtain ⟨rfl,hk⟩ := itree_step_inv_visible hs
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
-private theorem angelic_only {T : Type b} {k : T → Tree} {s : S} {κ : Option EV}
+theorem itree_step_inv_angelic {T : Type b} {k : T → Tree} {s : S} {κ : Option EV}
     {Q : ITreeState EV S → Prop} (hs : itree_step EV S (↓ᵢ(ITree.bind (angelic T) k),s) κ Q) :
     κ = none ∧ ∀ x, Q (↓ᵢ(k x),s) := by
   unfold angelic send at hs
@@ -688,12 +688,12 @@ instance itree_step_All_i (T : Type b) (k : T → Tree) (s : S) :
   itree_tstepi_proof G h := by
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hk⟩ := angelic_only hs
+    obtain ⟨rfl,hk⟩ := itree_step_inv_angelic hs
     refine ⟨_,_,h,id,?_⟩
     rintro _ ⟨x,hg⟩
     exact ⟨_,_,_,hk x,Std.Refl.refl _,hg⟩
 
-private theorem demonic_only {T : Type b} {k : T → Tree} {s : S} {κ : Option EV}
+theorem itree_step_inv_demonic {T : Type b} {k : T → Tree} {s : S} {κ : Option EV}
     {Q : ITreeState EV S → Prop} (hs : itree_step EV S (↓ᵢ(ITree.bind (demonic T) k),s) κ Q) :
     κ = none ∧ ∃ x, Q (↓ᵢ(k x),s) := by
   unfold demonic send at hs
@@ -726,10 +726,10 @@ instance itree_step_Exist_i (T : Type b) (k : T → Tree) (s : S) :
   itree_tstepi_proof G h := by
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,x,hk⟩ := demonic_only hs
+    obtain ⟨rfl,x,hk⟩ := itree_step_inv_demonic hs
     exact ⟨_,_,h x,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
-private theorem get_state_only {k : S → Tree} {s : S} {κ : Option EV}
+theorem itree_step_inv_get_state {k : S → Tree} {s : S} {κ : Option EV}
     {Q : ITreeState EV S → Prop} (hs : itree_step EV S (↓ᵢ(ITree.bind (get_state (S := S)) k),s) κ Q) :
     κ = none ∧ Q (↓ᵢ(k s),s) := by
   unfold get_state send at hs
@@ -758,10 +758,10 @@ instance itree_step_Get_i (k : S → Tree) (s : S) :
   itree_tstepi_proof G h := by
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hk⟩ := get_state_only hs
+    obtain ⟨rfl,hk⟩ := itree_step_inv_get_state hs
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
-private theorem set_state_only {k : PUnit.{b+1} → Tree} {s : S} {s' : S} {κ : Option EV}
+theorem itree_step_inv_set_state {k : PUnit.{b+1} → Tree} {s : S} {s' : S} {κ : Option EV}
     {Q : ITreeState EV S → Prop} (hs : itree_step EV S (↓ᵢ(ITree.bind (set_state s') k),s) κ Q) :
     κ = none ∧ Q (↓ᵢ(k .unit),s') := by
   unfold set_state send at hs
@@ -790,7 +790,7 @@ instance itree_step_Put_i (k : PUnit.{b+1} → Tree) (s : S) (s' : S) :
   itree_tstepi_proof G h := by
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hk⟩ := set_state_only hs
+    obtain ⟨rfl,hk⟩ := itree_step_inv_set_state hs
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Ub_s]
@@ -818,7 +818,7 @@ instance itree_step_Nb_i {T : Type r} (k : T → Tree) (s : S) :
     rw [NB,ITree.bind_bind]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨_,x,_⟩ := demonic_only hs
+    obtain ⟨_,x,_⟩ := itree_step_inv_demonic hs
     nomatch x
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Nb_end_i]
@@ -828,7 +828,7 @@ instance itree_step_Nb_end_i (s : S) :
     unfold NB
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨_,x,_⟩ := demonic_only hs
+    obtain ⟨_,x,_⟩ := itree_step_inv_demonic hs
     nomatch x
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Assume_s]
@@ -848,7 +848,7 @@ instance itree_step_Assume_i (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :
     simp only [ITree.bind_ret_l]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hk⟩ := angelic_only hs
+    obtain ⟨rfl,hk⟩ := itree_step_inv_angelic hs
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hk ⟨⟨hg.1⟩⟩,Std.Refl.refl _,hg.2⟩⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Assert_s]
@@ -868,7 +868,7 @@ instance itree_step_Assert_i (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :
     simp only [ITree.bind_ret_l]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,x,hk⟩ := demonic_only hs
+    obtain ⟨rfl,x,hk⟩ := itree_step_inv_demonic hs
     exact ⟨_,_,h x.down.down,id,fun _ hg => ⟨_,_,_,hk,Std.Refl.refl _,hg⟩⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_AssumeOpt_s]
@@ -899,7 +899,7 @@ instance itree_step_AssumeOpt_i {T : Type r} (o : Option T) (k : T → Tree) (s 
       rw [assume_option,UB,ITree.bind_bind]
       apply steps_impl_step_end
       intro κ Q hs
-      obtain ⟨rfl,_⟩ := angelic_only hs
+      obtain ⟨rfl,_⟩ := itree_step_inv_angelic hs
       refine ⟨_,_,h,fun _ => rfl,?_⟩
       rintro _ ⟨_,⟨⟩,_⟩
 
@@ -926,7 +926,7 @@ instance itree_step_AssertOpt_i {T : Type r} (o : Option T) (k : T → Tree) (s 
       rw [assert_option,NB,ITree.bind_bind]
       apply steps_impl_step_end
       intro κ Q hs
-      obtain ⟨_,x,_⟩ := demonic_only hs
+      obtain ⟨_,x,_⟩ := itree_step_inv_demonic hs
       nomatch x
 
 @[rocq_alias dimsum.core.itree_mod.tac_itree_step]

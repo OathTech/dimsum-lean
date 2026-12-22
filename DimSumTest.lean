@@ -61,5 +61,6 @@ import DimSumTest.Examples.Iris.RecToAsm
 import DimSumTest.ITree.Events
 import DimSumTest.ITree.SmallITree
 import DimSumTest.ITreeMod
+import DimSumTest.Iris.ITree
 
 /-! Additional Lean clients of the translated modules. -/

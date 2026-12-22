@@ -72,9 +72,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/itree/events.v | ITree.Events | step |
 | dimsum/itree/small_itree.v | ITree.SmallITree | SmallITree_supseteq_preorder and both inference checks |
 | dimsum/itree_mod.v | ITreeMod | itree_test.test_itree (986) |
+| dimsum/iris/itree.v | Iris.ITree | sim_gen_assert (388) |
 
-59 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `itreeGS` in `dimsum/iris/itree.v` line 5.
+60 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `sel_check` in `dimsum/pseudo.v` line 8.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3504,3 +3505,37 @@ and do not count toward the 79 sources.
   `h : x ⊒ ↓ᵢt` use `haveI : ITreeModEq x t := ⟨h⟩`.
   `step_pair` checks that `itree_step` can skip a stuck hypothesis
   and reduce a nested bind repeatedly.
+
+## dimsum/iris/itree.v → Iris.ITree
+
+* 5–64. `ITreeGS` supplies an interpreter, three injections, five
+  interpretation laws and the state predicate. `itree_mod_lang`
+  relates a small tree to the interpretation bound to the concrete
+  continuation. `sim_gen_expr_itree_proper` and `sim_gen_itree_norm`
+  require strong equality. Weak equality does not suffice for a
+  postcondition that distinguishes silent steps.
+* 66–101. `sim_gen_itree_bind` uses `sim_gen_expr_ind` with the
+  quantified continuation from line 71. `bind_rel` rewrites by
+  `interp_bind` and associativity on both branches of `sim_gen_wand`.
+  `sim_bind` and `sim_norm` apply the corresponding rules.
+* 105–259. `sim_gen_Tau` and the strong visible, get and set rules
+  use `ts_step_dem`. `interp_effect` specializes the trigger equation
+  with its trailing `Tau`. `sim_gen_modify_state` simulates get,
+  silent and set in sequence. The `itree_step_inv_*` inversion proofs
+  are shared with `ITreeMod`.
+* 261–397. Angelic and demonic choice split on the side with opposite
+  quantifiers. Empty, assume and assert rules apply the choice rules
+  through bind and normalization. `DimSumTest.Iris.ITree` uses the
+  trigger interpretation from `dimsum_examples/iris/pseudo.v` 630–637.
+
+### Encoding differences
+
+* (2) 5–25, 31–50, 66–101. The injection projections are explicit
+  in polymorphic statements. An instance for `choiceE -< E` cannot
+  determine `GF`, `EV` or `S`. The plain interpreter client also needs
+  `(gs := interpret GF)` at `sim_src_angelic` because the universe
+  equation `max (b+1) e = 1` cannot recover `e`. Concrete programs
+  still use normal subevent inference. Annotating `mtrans` by
+  `itree_mod_lang` recovers the expression language for `WP`.
+  `sim_gen_itree_bind` specifies the input language separately because
+  the input and output have different return types.
