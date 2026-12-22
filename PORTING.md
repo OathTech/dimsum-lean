@@ -52,9 +52,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/rec_to_asm2.v | Examples.RecToAsm2 | `rec_to_asm_proof`, with the suspended and resumed states and both nested remember arguments |
 | dimsum_examples/rec_to_asm_examples.v | Examples.RecToAsmExamples | `full_add_stack`, through both components and their linked trace refinement |
 | dimsum_examples/rec_heap_bij2.v | Examples.RecHeapBij2 | `rec_heap_bij_example.bij_alloc_ctx_refines` after closure and contextual adequacy |
+| dimsum_examples/rec_heap_bij_vertical2.v | Examples.RecHeapBijVertical2 | `rec_heap_bij_vertical` for arbitrary modules with `VisNoAng` |
 
-39 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `rhbv_combine` in `dimsum_examples/rec_heap_bij_vertical2.v` line 12.
+40 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `r2av_combine` in `dimsum_examples/r2a_bij_vertical2.v` line 13.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2558,3 +2559,56 @@ the correspondence claims for `refines_meta.v`.
   product. As with `rec_trans`, `instance_reducible` exposes that
   projection. The step relation and visible-choice assumptions
   are unchanged.
+
+## Vertical composition of two Rec wrappers
+
+* `dimsum_examples/rec_heap_bij_vertical2.v` lines 12–103 in
+  `Examples.RecHeapBijVertical2`. `rhbv_combine` drops locations
+  absent from the first map. Both cores filter the original maps.
+  The projections keep old entries by left-biased union. The key
+  map for `rhbv_proj_a` need only be injective on the difference.
+  `freshMiddleDefined` and `fresh_map_bij` prove exactly that.
+* Lines 108–279. `rhbv_combine_proj` handles the old pair, rules out
+  each mixed pair by freshness, and identifies the two new keys.
+  `rhbv_recombine_a` and `rhbv_recombine_b` replace just the cores.
+  `rhbv_core_b_proj_fresh` identifies new zero-offset entries.
+* Lines 285–451. The single-value rules invert the shared lookups
+  and add offsets. Lists and maps follow by induction on the
+  intermediate collection for composition and on the implementation
+  collection for splitting. `rhbv_alloc_residual` allocates empty
+  blocks on both sides of the intermediate heap and reindexes by
+  `big_sepS_map_img_1`.
+* Lines 457–623. `big_sepM_rhbv_core_a_b_1` proves key uniqueness
+  from the two incompatible resources and uses `big_sepM_impl_rel`.
+  The converse only needs the two lookup laws. `rhbv_shared_from_ab`
+  uses `big_sepM_impl_weak_bupd_frame` and the two traders.
+  `rhbv_shared_to_ab` uses `big_sepM_impl_bupd_ex_frame` with a
+  varying middle heap and reestablishes both small invariants.
+* Lines 625–784. `rec_heap_bij_vertical` installs one `satΣ` and
+  three names in `mod_prepost_combine_bi`. `verticalInv` keeps
+  inclusion at the environment and equality at the program.
+  `verticalInit` allocates both pairs of initial heaps.
+  `verticalPre` uses `verticalDisjoint` (684–693) and
+  `growResidual` (714–724) before splitting. `verticalPost` extends
+  the combined injection, trades the blocks and transfers both
+  traders back. The discussion starting at 786 is a comment.
+  The tests contract a nonempty iteration at state level one and
+  combine block values in a signature containing Hotpot.
+
+### Encoding differences
+
+* (2) Lines 12–103. The local notation `F` expands to `fresh_map`
+  with the map and set types specified. `PartialMap.filterMap` has
+  the `omap` lookup law. `Stdpp.Difference` supplies total lookup,
+  filter and difference lemmas in terms of `Option.isSome`.
+* (2) Lines 327–418 and 457–509. The map arguments use
+  `LawfulFiniteMap` as for the preceding heap proofs. The pinned
+  `BI.pure_forall` is available for every `BI`, so the two
+  reindexing rules need no separate pure-forall class.
+* (2) Lines 511–623 and 629–677. `blockPairs` rewrites the invariant
+  with an empty borrow list to the separating conjunction used in
+  both folds. `verticalInit` shares one proof of satisfiability for
+  the two identical initial allocations. The closure rule still
+  quantifies the two states separately and requires each token.
+  The product cancellation witness in `rec_heap_bij_vertical`
+  applies `prod_total_core_cancelable` to both product layers.
