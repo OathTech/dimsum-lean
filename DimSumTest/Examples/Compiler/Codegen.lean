@@ -9,6 +9,10 @@ attribute [local instance] default_rec_label_params
 local prefix:max "ι" => Ident.ofString
 open cr2a_codegen
 
+-- The storage tree's lexicographic order would give [0,1,2].
+example : s_stack_places (<[ι"PC" := PStack 0]> (<[ι"R30" := PStack 1]>
+    (<[ι"R0" := PReg ι"SP"]> (<[ι"SP" := PStack 2]> ∅)))) = [2,1,0] := rfl
+
 -- Exact code from the three computations ending in Abort at 327, 351 and 374.
 
 example :

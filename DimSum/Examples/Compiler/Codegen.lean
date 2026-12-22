@@ -119,7 +119,7 @@ export CGState (State s_f2i s_statics_base s_stacksize s_places s_saved_register
 
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.s_stack_places]
 def s_stack_places (s : GMap Ident Place) : List Nat :=
-  (FiniteMap.toList s).filterMap fun (_, p) => match p with
+  (Stdpp.map_to_list s).filterMap fun (_, p) => match p with
     | PStack slot => some slot
     | PReg _ => none
 
@@ -128,7 +128,7 @@ theorem s_stack_places_insert (s : GMap Ident Place) (a : Ident) (p : Place) (h 
     (s_stack_places (<[a := p]>s)).Perm
       ((match p with | PStack slot => [slot] | PReg _ => []) ++ s_stack_places s) := by
   unfold s_stack_places
-  refine (List.Perm.filterMap _ (LawfulFiniteMap.toList_insert h)).trans ?_
+  refine (List.Perm.filterMap _ (Stdpp.map_to_list_insert h)).trans ?_
   cases p <;> exact .refl _
 
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.initial_state]
@@ -2690,6 +2690,7 @@ private theorem passExit (n : Ordinal.{u}) (K : List ExprEctx) (INV rc : UPred r
     · simp only [s_stack_places,stack_slot_uninit,bigSepL_append.to_eq,bigSepL_filterMap,bigSepM_toList.to_eq]
       isplitl [hs]
       · iexact hs
+      rw [(bigSepL_perm (Stdpp.map_to_list_perm s.s_places)).to_eq]
       iapply bigSepL_impl $$ hp
       iintro !> %i %x %_ ⟨%w,-,hp⟩
       rcases x with ⟨x,r⟩

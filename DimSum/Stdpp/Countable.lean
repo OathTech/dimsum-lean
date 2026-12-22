@@ -1,5 +1,5 @@
 /-
-Integer freshness and injections adapted from std++ at 4bfcd9aa (infinite.v and countable.v).
+Key encodings, integer freshness and injections adapted from std++ at 4bfcd9aa (infinite.v and countable.v).
 Copyright: std++ developers and contributors. See LICENSE.stdpp.
 -/
 module
@@ -22,8 +22,17 @@ scoped instance unit_countable : Pos.Countable Unit where
   decode _ := some ()
   decode_encode _ := rfl
 
+@[rocq_alias stdpp.countable.bool_countable]
+scoped instance bool_countable : Pos.Countable Bool where
+  encode b := if b then .xH else .xO .xH
+  decode
+    | .xH => some true
+    | _ => some false
+  decode_encode b := by cases b <;> rfl
+
 @[rocq_alias stdpp.countable.sum_countable]
-scoped instance sum_countable {A B : Type} [Pos.Countable A] [Pos.Countable B] : Pos.Countable (A ⊕ B) where
+scoped instance sum_countable {A B : Type} [Pos.Countable A] [Pos.Countable B] :
+    Pos.Countable (A ⊕ B) where
   encode
     | .inl x => .xO (encode x)
     | .inr y => .xI (encode y)

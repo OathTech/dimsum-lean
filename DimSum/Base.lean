@@ -5,6 +5,7 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.Stdpp.Dom
+public import DimSum.Stdpp.FoldOrder
 public import Iris.BI.BigOp
 public import Iris.BI.Updates
 public meta import Iris.ProofMode.Expr
@@ -302,18 +303,18 @@ end WeakUnion
 /-! ## Fresh maps (312–352) -/
 
 section FreshMap
-variable {A SA} [LawfulFiniteSet SA A] {B SB} [LawfulFiniteSet SB B]
+variable {A SA} [LawfulFiniteSet SA A] [Stdpp.FoldCode A] {B SB} [LawfulFiniteSet SB B]
   [Infinite B] {M} [LawfulFiniteMap M A]
 
 @[rocq_alias dimsum.core.base.fresh_map]
 def fresh_map (S : SA) (X : SB) : M B :=
-  ofList ((FiniteSet.toList S).zip (fresh_list (FiniteSet.toList S).length X))
+  ofList ((Stdpp.elements S).zip (fresh_list (Stdpp.elements S).length X))
 
 private theorem fresh_keys (S : SA) (X : SB) :
-    NoDupKeys ((FiniteSet.toList S).zip (fresh_list (FiniteSet.toList S).length X)) := by
+    NoDupKeys ((Stdpp.elements S).zip (fresh_list (Stdpp.elements S).length X)) := by
   unfold NoDupKeys
   rw [List.map_fst_zip (by simp only [length_fresh_list, Nat.le_refl])]
-  exact LawfulFiniteSet.toList_nodup
+  exact Stdpp.elements_nodup S
 
 @[rocq_alias dimsum.core.base.fresh_map_lookup_Some]
 theorem fresh_map_lookup_Some (S : SA) (X : SB) (i : A) (x : B) :
@@ -322,25 +323,25 @@ theorem fresh_map_lookup_Some (S : SA) (X : SB) (i : A) (x : B) :
   rw [fresh_map, ← mem_ofList (fresh_keys S X)]
   intro h
   have ⟨hi, hx⟩ := List.of_mem_zip h
-  exact ⟨mem_toList.mp hi, fresh_list_is_fresh hx⟩
+  exact ⟨Stdpp.mem_elements.mp hi, fresh_list_is_fresh hx⟩
 
 @[rocq_alias dimsum.core.base.fresh_map_lookup_None]
 theorem fresh_map_lookup_None (S : SA) (X : SB) (i : A) :
     (fresh_map S X : M B) !! i = none ↔ i ∉ S := by
   classical
-  let l := (FiniteSet.toList S).zip (fresh_list (FiniteSet.toList S).length X)
-  have hkeys : l.map Prod.fst = FiniteSet.toList S :=
+  let l := (Stdpp.elements S).zip (fresh_list (Stdpp.elements S).length X)
+  have hkeys : l.map Prod.fst = Stdpp.elements S :=
     List.map_fst_zip (by simp only [length_fresh_list, Nat.le_refl])
   constructor
   · intro h hi
-    have hi' : i ∈ l.map Prod.fst := hkeys.symm ▸ mem_toList.mpr hi
+    have hi' : i ∈ l.map Prod.fst := hkeys.symm ▸ Stdpp.mem_elements.mpr hi
     obtain ⟨⟨k, v⟩, hv, rfl⟩ := List.mem_map.mp hi'
     have he : (fresh_map S X : M B) !! k = some v := get?_ofList_some hv (fresh_keys S X)
     cases h.symm.trans he
   · intro h
     apply get?_ofList_none _ (fresh_keys S X)
     rintro ⟨x, hx⟩
-    exact h (mem_toList.mp (List.of_mem_zip hx).1)
+    exact h (Stdpp.mem_elements.mp (List.of_mem_zip hx).1)
 
 @[rocq_alias dimsum.core.base.fresh_map_lookup_is_Some]
 theorem fresh_map_lookup_is_Some (S : SA) (X : SB) (i : A) :
@@ -355,12 +356,12 @@ theorem fresh_map_bij (S : SA) (X : SB) (i₁ i₂ : A) (j : B) :
   unfold fresh_map
   rw [← mem_ofList (fresh_keys S X), ← mem_ofList (fresh_keys S X)]
   intro h₁ h₂
-  let l := (FiniteSet.toList S).zip (fresh_list (FiniteSet.toList S).length X)
+  let l := (Stdpp.elements S).zip (fresh_list (Stdpp.elements S).length X)
   have hn : NoDupKeys (l.map Prod.swap) := by
     change ((l.map Prod.swap).map Prod.fst).Nodup
     rw [List.map_map]
     change (l.map Prod.snd).Nodup
-    rw [show l.map Prod.snd = fresh_list (FiniteSet.toList S).length X from
+    rw [show l.map Prod.snd = fresh_list (Stdpp.elements S).length X from
       List.map_snd_zip (by simp only [length_fresh_list, Nat.le_refl])]
     exact NoDup_fresh_list _ _
   exact noDupKeys_inj hn (List.mem_map_of_mem h₁) (List.mem_map_of_mem h₂)
@@ -368,8 +369,8 @@ theorem fresh_map_bij (S : SA) (X : SB) (i₁ i₂ : A) (j : B) :
 end FreshMap
 
 @[rocq_alias dimsum.core.base.codom]
-def codom {K M A S} [LawfulFiniteMap M K] [LawfulFiniteSet S A] (m : M A) : S :=
-  LawfulSet.ofList ((FiniteMap.toList m).map Prod.snd)
+def codom {K M A S} [LawfulFiniteMap M K] [Stdpp.FoldCode K] [LawfulFiniteSet S A] (m : M A) : S :=
+  LawfulSet.ofList ((Stdpp.map_to_list m).map Prod.snd)
 
 /-! ## Filtering, images and currying (358–412) -/
 

@@ -19,6 +19,13 @@ example : (Pos.Countable.encode (ProvStatic [255,0] (-1))).toNat = 8589978303 :=
 example (l : Loc) : Pos.Countable.decode (Pos.Countable.encode l) = some l :=
   Pos.Countable.decode_encode _
 
+example :
+    let s : GSet Prov := LawfulSet.ofList [ProvBlock 1, ProvBlock 0, ProvBlock (-1)]
+    let f : GMap Prov Prov := fresh_map s (∅ : GSet Prov)
+    f !! ProvBlock (-1) = some (ProvBlock 0) ∧ f !! ProvBlock 0 = some (ProvBlock 2) :=
+  ⟨rfl,rfl⟩
+
+#print axioms DimSum.map_fold_eq_of_get
 #print axioms DimSum.Stdpp.pos_to_string_string_to_pos
 #print axioms DimSum.Stdpp.prod_decode_encode_fst
 #print axioms DimSum.Stdpp.prod_decode_encode_snd

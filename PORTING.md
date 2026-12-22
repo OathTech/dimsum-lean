@@ -227,6 +227,8 @@ unavailable, while its full statement can be used for rewriting.
   no-duplicates proof on the fresh values gives injectivity by swapping the
   pairs. `rec.v` lines 51–65 also inspect how the fresh values were chosen.
   `Infinite` therefore carries the selector as well as its laws.
+  The order in `Stdpp.elements` decides which key receives each
+  fresh name. `codom` at 355–356 also uses `Stdpp.map_to_list`.
 * Lines 358–462. `lookup_gmap_curry_Some` uses nonempty rows and
   `lookup_map_curry` in both directions. The latter is proved by the
   right fold over the entries. `lookup_kmap_Some_strong` assumes injectivity
@@ -342,16 +344,30 @@ unavailable, while its full statement can be used for rewriting.
   keys, `dom_set` its finite enumeration. `mem_dom_set` relates them.
   Extensional set equality uses `LawfulSet.ext`. Lookup success uses
   `Option.isSome` or the equivalent existence of a value. Total lookup
-  on a missing row defaults to the empty map. The enumeration order is
-  that of the chosen Lean instance. No cross-language identity of the
-  selected fresh bijection is claimed.
+  on a missing row defaults to the empty map.
+* **Iris-Lean interface (4), lines 312–356.** Using the storage tree's
+  `toList` for `elements` changed `fresh_map`. For blocks 0, 1 and −1,
+  the pin assigns the first fresh name to −1. See the paired reductions
+  in [Rocq](review/Order.v) and [Lean](review/Order.lean).
+  [FoldOrder](DimSum/Stdpp/FoldOrder.lean) implements the positive-key
+  tree traversal from std++ `gmap.v` 261–277. A fold visits the root,
+  even subtree and odd subtree, so prepending entries gives the reverse
+  order. `FoldCode` takes the injection from `Pos.Countable` or, for
+  larger keys, directly. The original keys are stored with the values.
+  `elements_eq_of_get` and `map_to_list_eq_of_get` prove equality to
+  the traversal of **any** such tree with the specified lookups. This
+  covers compression of empty nodes. `fresh_list_succ_elements` uses
+  the selector's permutation law to justify enumerating the exclusion
+  set in storage order. The sequence assigned to keys therefore
+  depends on their codes and the selector, independently of storage.
 * **Iris-Lean interface (4), lines 424–450 and 702–713.** The first-key
   induction in std++ rewrites the remaining enumeration by equality.
   `Iris.Std.LawfulFiniteMap.toList_insert` promises only a permutation.
-  `DimSum.map_list_ind` carries the actual list tail and its `ofList` map
-  together, using `toList_noDupKeys` and `ofList_toList`. This keeps
-  the order for `kmap` and gives exactly the permutation required for
-  disjoint union. Neither proof assumes order independence without proof.
+  `DimSum.map_list_ind_of_perm` carries the actual list tail and its
+  `ofList` map together, using `toList_noDupKeys`, `mem_ofList` and
+  `toList_get`. `map_list_ind` takes the identity permutation.
+  `kmap` and `map_to_list_union` work with arbitrary finite maps and
+  their own enumeration. Neither requires a positive encoding.
 * **Lean idiom (2), lines 716–1006.** Iris-Lean supplies `LawfulSet`
   and `LawfulFiniteSet` with extensional equality. The three semiset rules
   take this interface. The general induction rule still takes a transport
@@ -2131,7 +2147,7 @@ the correspondence claims for `refines_meta.v`.
   one code 3, where std++ gives it 2. The difference is observable
   in `encode (ProvBlock 1)`, whose code is 4 at the pin.
   [Countable](DimSum/Stdpp/Countable.lean) provides the scoped
-  integer, unit, sum and product instances. `prod_decode_encode_fst`
+  integer, Boolean, unit, sum and product instances. `prod_decode_encode_fst`
   and `prod_decode_encode_snd` recover the two interleaved components.
   `Prov` compares by code, locations use `lexOrd` and integer freshness
   uses the std++ maximum fold.
@@ -2231,8 +2247,10 @@ the correspondence claims for `refines_meta.v`.
 ### Encoding differences
 
 * (4) Lines 1479–1536. `Stdpp.Finite.map_fold` (in namespace
-  `DimSum`) follows the std++ right fold. Its weak induction
-  rule carries the actual enumeration tail. `map_fold_insert_L`
+  `DimSum`) follows the std++ right fold. `map_fold_eq_of_get`
+  proves equivalence with the positive-tree fold given the lookups,
+  even for order-sensitive functions. The weak induction rule
+  carries the actual enumeration tail. `map_fold_insert_L`
   uses `List.Perm.foldr_eq'` and uniqueness of lookup for equal keys.
 * (2) Lines 1590–1837. `RecState.{s}` has an explicit state level,
   like `AsmState`. The expression, heap, label data and events are
@@ -3161,8 +3179,11 @@ the correspondence claims for `refines_meta.v`.
 ## Generating instructions
 
 * `compiler/codegen.v` lines 15–85. `statics_offset` is the sum
-  over a prefix. `s_stack_places_insert` filters the permutation
-  returned by `LawfulFiniteMap.toList_insert`. `Stdpp.Dedup`
+  over a prefix. `s_stack_places` filters `Stdpp.map_to_list` in
+  the order checked in [Order](review/Order.lean).
+  `s_stack_places_insert` filters `Stdpp.map_to_list_insert`.
+  The freeing proof transports the spatial conjunction along
+  `Stdpp.map_to_list_perm` via `bigSepL_perm`. `Stdpp.Dedup`
   implements the last-occurrence rule of std++ `list_basics.v`
   lines 145–149 and the membership and uniqueness proofs from
   `list_relations.v` lines 155–164.
@@ -4644,7 +4665,8 @@ for the same example.
   injectivity and kind agreement. Static pairs must be identical.
 * 119–221. `hb_shared` and `hb_priv_s` use `bindAlter` for `omap`.
   `hb_shared_rev_lookup_Some` proves unique keys of the reversed
-  binding list via `hb_iff`. Both shared domains and the full set
+  binding list via `hb_iff`. It and `elem_of_hb_shared_i` use
+  `Stdpp.map_to_list_mem`. Both shared domains and the full set
   of implementation provenances have membership laws.
 * 223–592. The single and bulk operations insert, share or delete
   blocks. `restrict_shared` factors the record obligations that use

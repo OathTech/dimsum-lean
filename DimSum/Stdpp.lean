@@ -277,9 +277,10 @@ end Curry
 /-- In the first-key induction of std++ the enumerated tail is the enumeration
 of the map with its first key removed. Iris allows another ordering after
 deletion. Carrying the actual tail alongside the map suffices for fold proofs. -/
-theorem map_list_ind {K M A} [LawfulFiniteMap M K] (P : M A → List (K × A) → Prop)
+theorem map_list_ind_of_perm {K M A} [LawfulFiniteMap M K] (P : M A → List (K × A) → Prop)
     (hnil : P ∅ []) (hcons : ∀ k x m l, m !! k = none → P m l →
-      P (<[k := x]> m) ((k,x) :: l)) (m : M A) : P m (FiniteMap.toList m) := by
+      P (<[k := x]> m) ((k,x) :: l)) (m : M A) {xs}
+    (hp : List.Perm xs (FiniteMap.toList m)) : P m xs := by
   classical
   have aux (l : List (K × A)) (hl : NoDupKeys l) : P (PartialMap.ofList l) l := by
     induction l with
@@ -291,8 +292,20 @@ theorem map_list_ind {K M A} [LawfulFiniteMap M K] (P : M A → List (K × A) �
       apply get?_ofList_none _ ht
       rintro ⟨v, hv⟩
       exact (List.nodup_cons.mp hl).1 (List.mem_map.mpr ⟨(k,v), hv, rfl⟩)
-  have h := aux (LawfulFiniteMap.toList m) toList_noDupKeys
-  rwa [LawfulFiniteMap.ofList_toList] at h
+  have hd : NoDupKeys xs := (hp.symm.map Prod.fst).nodup toList_noDupKeys
+  have he : PartialMap.ofList xs = m := by
+    apply equiv_iff_eq.mp
+    intro k
+    apply Option.ext
+    intro x
+    exact (LawfulFiniteMap.mem_ofList hd).symm.trans (hp.mem_iff.trans toList_get)
+  rw [← he]
+  exact aux xs hd
+
+theorem map_list_ind {K M A} [LawfulFiniteMap M K] (P : M A → List (K × A) → Prop)
+    (hnil : P ∅ []) (hcons : ∀ k x m l, m !! k = none → P m l →
+      P (<[k := x]> m) ((k,x) :: l)) (m : M A) : P m (FiniteMap.toList m) :=
+  map_list_ind_of_perm P hnil hcons m .rfl
 
 section Find
 variable {A : Type _} (P : A → Prop) [DecidablePred P]

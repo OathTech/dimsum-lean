@@ -199,6 +199,27 @@ example (k v : Nat) :
     simp [get?_insert, get?_empty] at ha hb
     exact ha.symm.trans hb
 
+-- The finite set's storage order and the order of the std++ fold differ.
+example : Stdpp.elements (LawfulSet.ofList [true,false] : GSet Bool) = [false,true] := rfl
+
+example : Stdpp.elements (LawfulSet.ofList [0,1,2,3,4,5,6,7] : GSet Int) =
+    [7,5,3,6,4,2,1,0] := rfl
+
+section
+
+-- Iris-Lean's Countable is small. The fold needs only the encoding.
+local instance : Stdpp.FoldCode (ULift.{1,0} Nat) :=
+  ⟨fun i => Pos.ofNat i.down,fun _ _ h => ULift.ext (Pos.Pos_ofNat_inj h)⟩
+
+example {S : Type _} [LawfulFiniteSet S (ULift.{1,0} Nat)] (s : S) (x : ULift.{1,0} Nat) :
+    x ∈ Stdpp.elements s ↔ x ∈ s := Stdpp.mem_elements
+
+end
+
+#print axioms DimSum.Stdpp.elements_eq_of_get
+#print axioms DimSum.Stdpp.map_to_list_eq_of_get
+#print axioms DimSum.Stdpp.Trie.entries_perm
+#print axioms DimSum.Stdpp.fresh_list_succ_elements
 #print axioms DimSum.fresh_map_bij
 #print axioms DimSum.lookup_kmap_Some_strong
 #print axioms DimSum.map_subseteq_exists_L

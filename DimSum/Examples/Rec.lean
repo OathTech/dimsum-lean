@@ -101,7 +101,7 @@ theorem fresh_map_is_Block (s X : GSet Prov) (i p : Prov)
   obtain ⟨j,hj,hfirst⟩ := (list_to_map_lookup_Some _ _ _).mp h
   have hp := (List.of_mem_zip (List.mem_iff_getElem?.mpr ⟨j,hj⟩)).2
   clear hj h hfirst
-  generalize (FiniteSet.toList s).length = n at hp
+  generalize (Stdpp.elements s).length = n at hp
   induction n generalizing X with
   | zero => cases hp
   | succ n ih =>

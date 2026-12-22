@@ -4,7 +4,7 @@ Copyright: std++ developers and contributors. See LICENSE.stdpp.
 -/
 module
 
-public import DimSum.Stdpp
+public import DimSum.Stdpp.FoldOrder
 
 /-! Partial images, maps indexed by sets, and integer ranges. -/
 
@@ -129,21 +129,29 @@ theorem lookup_alter_is_Some {K : Type _} {M : Type _ → Type _} [LawfulPartial
 section MapFold
 
 variable {K A B : Type _} {M : Type _ → Type _} [LawfulFiniteMap M K]
+  [Stdpp.FoldCode K]
 
 @[rocq_alias stdpp.fin_maps.map_fold]
 def map_fold (f : K → A → B → B) (b : B) (m : M A) : B :=
-  (LawfulFiniteMap.toList m).foldr (fun x => f x.1 x.2) b
+  (Stdpp.map_to_list m).foldr (fun x => f x.1 x.2) b
+
+theorem map_fold_eq_of_get (f : K → A → B → B) (b : B) (m : M A)
+    (t : Stdpp.Trie (K × A)) (h : ∀ p k x,
+      t.get p = some (k,x) ↔ m !! k = some x ∧ Stdpp.FoldCode.code k = p) :
+    map_fold f b m = t.fold (fun x => f x.1 x.2) b := by
+  rw [map_fold,Stdpp.map_to_list_eq_of_get m t h,Stdpp.Trie.fold_eq]
 
 @[rocq_alias stdpp.fin_maps.map_fold_empty]
 theorem map_fold_empty (f : K → A → B → B) (b : B) : map_fold f b (∅ : M A) = b := by
-  rw [map_fold,LawfulFiniteMap.toList_empty,List.foldr_nil]
+  rw [map_fold,Stdpp.map_to_list,show FiniteMap.toList (∅ : M A) = [] from toList_empty]
+  rfl
 
 @[rocq_alias stdpp.fin_maps.map_fold_weak_ind]
 theorem map_fold_weak_ind (P : B → M A → Prop) (f : K → A → B → B) (b : B)
     (he : P b ∅) (hi : ∀ i x m r, m !! i = none → P r m → P (f i x r) (<[i := x]>m))
     (m : M A) : P (map_fold f b m) m := by
-  exact map_list_ind (M := M) (A := A) (fun m xs => P (xs.foldr (fun (x : K × A) => f x.1 x.2) b) m) he
-    (fun i x m _ hn ih => hi i x m _ hn ih) m
+  exact map_list_ind_of_perm (M := M) (A := A) (fun m xs => P (xs.foldr (fun (x : K × A) => f x.1 x.2) b) m) he
+    (fun i x m _ hn ih => hi i x m _ hn ih) m (Stdpp.map_to_list_perm m)
 
 @[rocq_alias stdpp.fin_maps.map_fold_insert_L]
 theorem map_fold_insert_L (f : K → A → B → B) (b : B) (i : K) (x : A) (m : M A)
@@ -151,11 +159,11 @@ theorem map_fold_insert_L (f : K → A → B → B) (b : B) (i : K) (x : A) (m :
       f j₁ z₁ (f j₂ z₂ y) = f j₂ z₂ (f j₁ z₁ y))
     (hn : m !! i = none) : map_fold f b (<[i := x]>m) = f i x (map_fold f b m) := by
   unfold map_fold
-  rw [(LawfulFiniteMap.toList_insert (v := x) hn).foldr_eq' (f := fun a => f a.1 a.2) _ b]
+  rw [(Stdpp.map_to_list_insert (x := x) hn).foldr_eq' (f := fun a => f a.1 a.2) _ b]
   · rfl
   rintro ⟨j₂,z₂⟩ h₂ ⟨j₁,z₁⟩ h₁ y
-  have e₁ := toList_get.mp h₁
-  have e₂ := toList_get.mp h₂
+  have e₁ := Stdpp.map_to_list_mem.mp h₁
+  have e₂ := Stdpp.map_to_list_mem.mp h₂
   by_cases he : j₁ = j₂
   · subst j₂
     cases Option.some.inj (e₁.symm.trans e₂)

@@ -222,7 +222,7 @@ theorem hb_shared_lookup_None (bij : HeapBij) (ps : Prov) :
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_rev]
 def hb_shared_rev (bij : HeapBij) : Rel :=
-  PartialMap.ofList ((FiniteMap.toList (hb_shared bij)).map fun x => (x.2,x.1))
+  PartialMap.ofList ((Stdpp.map_to_list (hb_shared bij)).map fun x => (x.2,x.1))
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_rev_lookup_Some]
 theorem hb_shared_rev_lookup_Some (bij : HeapBij) (ps pi : Prov) :
@@ -231,15 +231,15 @@ theorem hb_shared_rev_lookup_Some (bij : HeapBij) (ps pi : Prov) :
   · constructor
     · rintro ⟨⟨s,i⟩,he,h⟩
       cases h
-      exact toList_get.mp he
-    · exact fun h => ⟨(ps,pi),toList_get.mpr h,rfl⟩
+      exact Stdpp.map_to_list_mem.mp he
+    · exact fun h => ⟨(ps,pi),Stdpp.map_to_list_mem.mpr h,rfl⟩
   · rw [List.map_map]
-    refine FromMathlib.Nodup.map_on ?_ (nodup_toList (m := hb_shared bij))
+    refine FromMathlib.Nodup.map_on ?_ ((Stdpp.map_to_list_perm _).symm.nodup nodup_toList)
     rintro ⟨s,i⟩ hs ⟨s',i'⟩ hs' he
     change i = i' at he
     subst i'
-    have h := (hb_shared_lookup_Some ..).mp (toList_get.mp hs)
-    have h' := (hb_shared_lookup_Some ..).mp (toList_get.mp hs')
+    have h := (hb_shared_lookup_Some ..).mp (Stdpp.map_to_list_mem.mp hs)
+    have h' := (hb_shared_lookup_Some ..).mp (Stdpp.map_to_list_mem.mp hs')
     simplify_bij
     rfl
 
@@ -259,7 +259,7 @@ theorem hb_shared_s_empty : hb_shared_s ∅ = ∅ := by
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_i]
 def hb_shared_i (bij : HeapBij) : PS :=
-  LawfulSet.ofList ((FiniteMap.toList (hb_bij bij)).filterMap fun x =>
+  LawfulSet.ofList ((Stdpp.map_to_list (hb_bij bij)).filterMap fun x =>
     match x.2 with | HBShared p => some p | _ => none)
 
 @[rocq_alias dimsum.examples.rec_heap_bij.elem_of_hb_shared_i]
@@ -269,10 +269,10 @@ theorem elem_of_hb_shared_i (bij : HeapBij) (p₁ : Prov) :
   constructor
   · rintro ⟨⟨s,v⟩,he,h⟩
     cases v with
-    | HBShared i => cases h; exact ⟨s,toList_get.mp he⟩
+    | HBShared i => cases h; exact ⟨s,Stdpp.map_to_list_mem.mp he⟩
     | HBConstant => cases h
   · rintro ⟨s,h⟩
-    exact ⟨(s,HBShared p₁),toList_get.mpr h,rfl⟩
+    exact ⟨(s,HBShared p₁),Stdpp.map_to_list_mem.mpr h,rfl⟩
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_i_static]
 theorem hb_shared_i_static (p : Prov) (bij : HeapBij) (hp : is_ProvStatic p) :
