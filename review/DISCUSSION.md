@@ -101,6 +101,28 @@ ordered search tree. The order affects `fresh_map`, `fds_init_heap`
 and the compiler's `s_stack_places` even if an application needs only
 a permutation to prove its result.
 
+[Layouts.v](Layouts.v) and [Layouts.lean](Layouts.lean) check concrete
+allocations too. With blocks −3 and 4 excluded, three allocations
+give 5, 6 and 7 at offset zero. Allocating and freeing block 4 leaves
+its provenance in the heap. The next fresh block is 5 even when
+the exclusion set is empty.
+
+## Products with repeated types
+
+Rocq's `(a,b,c)` means `((a,b),c)`. In Lean `(a,b,c)` means
+`(a,(b,c))`. The layouts above check the scheduler, the sequential
+map, link routing, both compiler wrappers and the table of function
+addresses. In `link_state_trans` the two states can have the same
+type. The clients keep them as independent variables and reject an
+exchange even when the active component is the right one.
+
+The resource algebra in `rec_heap_bij2.v` lines 18–57 explicitly
+groups the two heaps on the right in both languages. The source
+uses the first of the two heaps and the implementation the second.
+Both clients reject an exchange. The default
+[heap bijection test](../DimSumTest/Examples/RecHeapBij2.lean)
+also checks this before allocating the resources in Iris.
+
 ## Two entries for one state component
 
 The disjointness condition on the table in `dimsum/pseudo.v`

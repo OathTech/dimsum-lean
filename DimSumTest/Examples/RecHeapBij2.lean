@@ -12,6 +12,12 @@ open DimSum DimSum.Examples DimSum.IrisAdapter Iris Iris.BI Iris.ORA Iris.Std
 local stepindex Nat
 attribute [local instance] default_rec_label_params
 
+-- The two heap components have the same type. Check which side receives each.
+example (r : heapUR) : bi_own own_heap_s r = UPred.ownM (unit,r,unit) := rfl
+example (r : heapUR) : bi_own own_heap_i r = UPred.ownM (unit,unit,r) := by
+  fail_if_success have _ : bi_own own_heap_i r = UPred.ownM (unit,r,unit) := rfl
+  rfl
+
 abbrev sigBij := DimSumTest.Stock.combined heap_bijUR
 
 theorem open_blocks (bs : GMap Prov (GMap Int RecVal)) :

@@ -84,6 +84,11 @@ example (x : Ident) (v : RecVal) (e : RecExpr) :
 #print axioms DimSum.Examples.rec_expr_depth_subst
 #print axioms DimSum.Examples.fndef_eq
 
+-- Free removes the cells but leaves the block unavailable for fresh allocation.
+example :
+    let l : Loc := (ProvBlock 4,0)
+    heap_fresh ∅ (heap_free (heap_alloc ∅ l 1) l) = (ProvBlock 5,0) := by with_unfolding_all rfl
+
 -- Empty allocated blocks are observable in the provenance map even after free.
 example (h : HeapState) (bs : GSet block_id) (n : Int) :
     let l := heap_fresh bs h
