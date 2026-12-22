@@ -974,7 +974,6 @@ theorem sim_src_rec_Load_block (π : DSHandler (GF := GF) true Src (mtrans RecLa
   cases hl
   cases he
   ihave %hlk := heapUR_lookup_block1 rec_heap_own _ (.own 1) b l v hv $$ hh hb
-  letI := pairProvInj l.1
   iunfold heapUR_block at hb
   ieval (simp only [(big_sepM_kmap_intro (Prod.mk l.1) b _).to_eq]) at hb
   icases hb with ⟨hd,hb⟩

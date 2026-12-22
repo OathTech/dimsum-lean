@@ -12,6 +12,12 @@ open DimSum Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap
 
 abbrev NatMap := Std.ExtTreeMap Nat
 
+example (i : Nat) : Inj Eq Eq (Prod.mk i : Bool → Nat × Bool) := inferInstance
+example (b : Bool) : Inj Eq Eq (fun i : Nat => (i,b)) := inferInstance
+example {A B C : Type _} {R₁ : A → A → Prop} {R₂ : B → B → Prop} {S : C → C → Prop}
+    {f : A → B → C} [Inj2 R₁ R₂ S f] (b : B) : Inj R₁ S (fun a => f a b) := inferInstance
+example (A : Type 1) (B : Type) : Inj2 Eq Eq Eq (@Prod.mk A B) := inferInstance
+
 example (l : List (Nat × Nat)) (k y : Nat) :
     (ofList l : NatMap Nat) !! k = some y ↔
       ∃ j, list_find (fun e => e.1 = k) l = some (j,(k,y)) :=

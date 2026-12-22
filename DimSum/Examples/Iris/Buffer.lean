@@ -818,8 +818,6 @@ private theorem buffer_asm_cells [AsmGS GF] (a : Int) (bs : List Int) :
   simp only [neg_index,Int.sub_eq_add_neg]
   exact .rfl
 
-attribute [local instance] pairProvInj
-
 omit [DimsumGS GF] [SatG GF rec_to_asmUR] in
 private theorem buffer_rec_cells [RecGS GF] (p : Prov) (bs : List Int) :
     (p ↦∗ PartialMap.map ValNum (buf bs)) ⊣⊢@{IProp GF}

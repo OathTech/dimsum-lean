@@ -9,6 +9,10 @@ open cr2a_ssa
 attribute [local instance] default_rec_label_params
 local notation "idn" => Ident.ofString
 
+-- Both partial applications inherit injectivity from the binary instance.
+example (v : Ident) : Inj Eq Eq (ssa_var v) := inferInstance
+example (n : Nat) : Inj Eq Eq (fun v => ssa_var v n) := inferInstance
+
 -- The two source computations are separate from the proved declarations.
 example : pass ∅ (expr_to_static_expr test_fn_1.fd_body) 0 =
     (4, SLetE (idn "x$0") (SLetE (idn "x$1") (SVar (idn "y")) (SVar (idn "x$1")))

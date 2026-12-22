@@ -185,6 +185,13 @@ unavailable, while its full statement can be used for rewriting.
   injectivity patterns. `dimsum_examples/rec.v` lines 1651 and 1677 supply
   such markers explicitly. `SqSupsetEq` supplies `⊒` for the relation in
   `itree/small_itree.v`.
+* In the std++ dependency, `base.v` 417–421, 493–496 and 815–816,
+  `inj2_inj_1` and `inj2_inj_2` derive unary injectivity from `Inj2`.
+  Its two argument relations are `semiOutParam` so the binary
+  instance can determine the relation on the fixed argument.
+  `pair_inj` supplies the instance for `Prod.mk`. See the rekeyed
+  blocks in `heapUR.v` and `iris/rec.v`. The [SSA test](DimSumTest/Examples/Compiler/SSA.lean)
+  also checks both partial applications of `ssa_var`.
 * Lines 280–355. `map_union_weak` updates only the second map's keys.
   The insertion proof splits on the key and then on the second lookup.
   See the heap update in `dimsum_examples/heapUR.v` and both uses

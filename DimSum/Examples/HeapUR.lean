@@ -297,9 +297,6 @@ section Blocks
 variable {PROP : Type _} [BI PROP] [BIUpdate PROP] (O : BiOwn PROP heapUR)
 local bi PROP
 
-local instance pairProvInj (p : Prov) : Inj Eq Eq (Prod.mk p : Int → Loc) :=
-  ⟨fun _ _ e => (Prod.mk.inj e).2⟩
-
 /-! ## Blocks and allocation (237–372) -/
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_uninit_block_eq]
@@ -959,7 +956,6 @@ theorem heapUR_block_trader_in_1 [BIAffine PROP] (h₂ : HeapState) (p : Prov)
 
 section Equalize
 variable [BIUpdate PROP] [BIAffine PROP] [BiWeakEmbedBUpd W₁]
-attribute [local instance] pairProvInj
 
 private abbrev equalizeGoal (h₁ h₂ : HeapState) : Prop :=
   ⊢ heapUR_heap_trader W₁ W₂ O₁ O₂ h₁ -∗ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ ==∗⌈W₁⌉

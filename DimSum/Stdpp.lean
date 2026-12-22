@@ -34,9 +34,26 @@ class Inj {A B : Type _} (R : A → A → Prop) (S : B → B → Prop) (f : A �
   inj (x y : A) : S (f x) (f y) → R x y
 
 @[rocq_alias stdpp.base.Inj2]
-class Inj2 {A B C : Type _} (R₁ : A → A → Prop) (R₂ : B → B → Prop) (S : C → C → Prop)
-    (f : A → B → C) : Prop where
+class Inj2 {A B C : Type _} (R₁ : semiOutParam (A → A → Prop)) (R₂ : semiOutParam (B → B → Prop))
+    (S : C → C → Prop) (f : A → B → C) : Prop where
   inj2 (x₁ x₂ y₁ y₂) : S (f x₁ x₂) (f y₁ y₂) → R₁ x₁ y₁ ∧ R₂ x₂ y₂
+
+section Injectivity
+variable {A B C : Type _} {R₁ : A → A → Prop} {R₂ : B → B → Prop}
+  {S : C → C → Prop} {f : A → B → C} [h : Inj2 R₁ R₂ S f]
+
+@[rocq_alias stdpp.base.inj2_inj_1]
+instance inj2_inj_1 (y : B) : Inj R₁ S (fun x => f x y) :=
+  ⟨fun x x' he => (h.inj2 x y x' y he).1⟩
+
+@[rocq_alias stdpp.base.inj2_inj_2]
+instance inj2_inj_2 (x : A) : Inj R₂ S (f x) :=
+  ⟨fun y y' he => (h.inj2 x y x y' he).2⟩
+
+@[rocq_alias stdpp.base.pair_inj]
+instance pair_inj : Inj2 Eq Eq Eq (@Prod.mk A B) := ⟨fun _ _ _ _ => Prod.mk.inj⟩
+
+end Injectivity
 
 /-- Selection is part of the interface. Rec later uses a selector that returns only blocks. -/
 @[rocq_alias stdpp.base.Infinite]

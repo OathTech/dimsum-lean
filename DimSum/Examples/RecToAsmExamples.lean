@@ -24,7 +24,6 @@ attribute [local instance] default_rec_label_params
 local bi (UPred rec_to_asmUR)
 local prefix:max "ι" => Ident.ofString
 universe s
-attribute [local instance] pairProvInj
 
 @[rocq_alias dimsum.examples.rec_to_asm_examples.asm_add]
 def asm_add : GMap Int asm_instr :=
