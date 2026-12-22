@@ -231,7 +231,8 @@ theorem r2av_core_a_proj_subseteq (inja : GMap Prov Int) (injb : GMap Prov Loc) 
   intro p l h
   obtain ⟨ha,ps,lm,hb,he⟩ := (r2av_core_a_lookup_Some _ _ _ _).mp h
   exact (r2av_core_a_lookup_Some _ _ _ _).mpr
-    ⟨r2av_proj_a_subseteq _ _ _ _ _ _ ha,ps,lm,r2av_proj_b_subseteq _ _ _ _ _ _ hb,he⟩
+    ⟨(r2av_proj_a_lookup_Some _ _ _ _ _ _).mpr (.inl ha),ps,lm,
+     (r2av_proj_b_lookup_Some _ _ _ _ _ _).mpr (.inl hb),he⟩
 
 @[rocq_alias dimsum.examples.r2a_bij_vertical2.r2av_core_b_proj_subseteq]
 theorem r2av_core_b_proj_subseteq (inja : GMap Prov Int) (injb : GMap Prov Loc) (inj : GMap Prov Int) (X : GSet Prov) :
@@ -241,7 +242,8 @@ theorem r2av_core_b_proj_subseteq (inja : GMap Prov Int) (injb : GMap Prov Loc) 
   obtain ⟨hb,ha⟩ := (r2av_core_b_lookup_Some _ _ _ _).mp h
   obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp ha
   exact (r2av_core_b_lookup_Some _ _ _ _).mpr
-    ⟨r2av_proj_b_subseteq _ _ _ _ _ _ hb,Option.isSome_of_eq_some (r2av_proj_a_subseteq _ _ _ _ _ _ hv)⟩
+    ⟨(r2av_proj_b_lookup_Some _ _ _ _ _ _).mpr (.inl hb),
+     Option.isSome_of_eq_some ((r2av_proj_a_lookup_Some _ _ _ _ _ _).mpr (.inl hv))⟩
 
 @[rocq_alias dimsum.examples.r2a_bij_vertical2.r2av_recombine_a]
 theorem r2av_recombine_a (inja : GMap Prov Int) (injb : GMap Prov Loc)
@@ -1134,7 +1136,7 @@ private theorem verticalPre (γa : SatName rec_to_asmUR) (γb : SatName heap_bij
   cases call <;> simp only [reduceCtorEq,↓reduceIte,pp_to_ex] at hy
   case' false =>
     obtain ⟨v,av,⟨rfl,rfl⟩,old,cs,hcs,hret,rfl,rfl⟩ := hy
-    obtain ⟨u,rfl⟩ := List.length_eq_one_iff.mp (show vm.length = 1 from hmv)
+    obtain ⟨u,rfl⟩ : ∃ u, vm = [u] := ⟨_,list_to_singleton vm hmv⟩
     simp only [reduceCtorEq,↓reduceIte,pp_to_ex_bi,rec_heap_bij_pre,heap_of_event,vals_of_event]
     iexists u,av
     isplit

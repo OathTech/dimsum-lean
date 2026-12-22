@@ -218,7 +218,8 @@ theorem rhbv_core_a_proj_subseteq (inja injb inj : GMap Prov Loc) (X : GSet Prov
   intro p l h
   obtain ⟨ha,ps,lm,hb,he⟩ := (rhbv_core_a_lookup_Some _ _ _ _).mp h
   exact (rhbv_core_a_lookup_Some _ _ _ _).mpr
-    ⟨rhbv_proj_a_subseteq _ _ _ _ _ _ ha,ps,lm,rhbv_proj_b_subseteq _ _ _ _ _ _ hb,he⟩
+    ⟨(rhbv_proj_a_lookup_Some _ _ _ _ _ _).mpr (.inl ha),ps,lm,
+     (rhbv_proj_b_lookup_Some _ _ _ _ _ _).mpr (.inl hb),he⟩
 
 @[rocq_alias dimsum.examples.rec_heap_bij_vertical2.rhbv_core_b_proj_subseteq]
 theorem rhbv_core_b_proj_subseteq (inja injb inj : GMap Prov Loc) (X : GSet Prov) :
@@ -228,7 +229,8 @@ theorem rhbv_core_b_proj_subseteq (inja injb inj : GMap Prov Loc) (X : GSet Prov
   obtain ⟨hb,ha⟩ := (rhbv_core_b_lookup_Some _ _ _ _).mp h
   obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp ha
   exact (rhbv_core_b_lookup_Some _ _ _ _).mpr
-    ⟨rhbv_proj_b_subseteq _ _ _ _ _ _ hb,Option.isSome_of_eq_some (rhbv_proj_a_subseteq _ _ _ _ _ _ hv)⟩
+    ⟨(rhbv_proj_b_lookup_Some _ _ _ _ _ _).mpr (.inl hb),
+     Option.isSome_of_eq_some ((rhbv_proj_a_lookup_Some _ _ _ _ _ _).mpr (.inl hv))⟩
 
 @[rocq_alias dimsum.examples.rec_heap_bij_vertical2.rhbv_recombine_a]
 theorem rhbv_recombine_a (inja injb inja' injb' inj' : GMap Prov Loc) (X : GSet Prov)

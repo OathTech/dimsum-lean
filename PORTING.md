@@ -2685,7 +2685,8 @@ the correspondence claims for `refines_meta.v`.
   assembly-wrapper states and carries the function-table trader on
   both sides. `verticalInit` uses `r2a_res_init'` and `heap_bij_init`.
   `verticalPre` moves the stack before switching the memory trader.
-  The return case derives the singleton list from its length.
+  The return case applies `list_to_singleton` to the middle list
+  using the length supplied by `bigSepL2_length`.
   `verticalPost` combines argument lists, trades the stack and
   reverses both traders, including the function inclusion on calls.
 * Lines 819–822. `r2a_bij_vertical_N` inducts over the actual
