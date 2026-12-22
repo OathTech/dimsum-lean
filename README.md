@@ -79,6 +79,10 @@ assembly increment and two print calls. The buffer proof links a
 handwritten reader to a compiled main function and a compiled
 recursive callback. The linked assembly refines the specification
 of reads through the first zero and a final jump with the sum.
+The coroutine library verifies the 41-instruction yield routine and
+its use with two separately wrapped Rec programs. `coro_spec` proves
+that this assembly link refines a single wrapper around the Rec
+coroutine link.
 The package has no dependency on the parent project.
 
 ```lean

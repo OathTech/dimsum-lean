@@ -82,9 +82,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/rec_src_linking_example.v | Examples.Iris.RecSrcLinkingExample | src_linking_test_refinement (266) |
 | dimsum_examples/iris/wrapper_test.v | Examples.Iris.WrapperTest | test_refines_spec (274) |
 | dimsum_examples/iris/buffer.v | Examples.Iris.Buffer | buffer_example_compiled_trefines_spec (877) |
+| dimsum_examples/coroutine.v | Examples.Coroutine | coro_spec (526–961) |
 
-69 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `yield_addr` in `dimsum_examples/coroutine.v` line 11.
+70 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `__NR_PRINT` in `dimsum_examples/print.v` line 9.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3952,3 +3953,68 @@ and do not count toward the 79 sources.
   The Lean test checks both complete compiler outputs against
   `Eval vm_compute` on `compile main_hash_f2i main_base_addr main_rec`
   and `compile main_hash_f2i hash_base_addr hash_rec` in Rocq.
+
+## Coroutine library (`dimsum_examples/coroutine.v`)
+
+* 11–205. `coro_saved_regs` appends PC to the 12 saved registers.
+  `coro_regs_mem_n` uses `map_seqZ` from 3000. `coro_regs_regs_n`
+  projects the same prefix to registers. The preservation and
+  scrambling proofs use the individual insert rules from `Base`.
+  The list lookup proofs share `project_some` over a duplicate-free
+  list. `coro_saved_regs` becomes irreducible at 114 with an explicit
+  equation. `coro_regs_mem_n_insert` excludes earlier occurrences
+  by injectivity of lookup indices in the list.
+* 209–435. `yield_asm` at 2000 uses `yield_swaps`, the indexed list
+  of three-instruction swaps on `locked saved_registers`.
+  `yield_lookup` uses `deep_to_asm_instrs_lookup_nat` and
+  `join_lookup_Some_same_length_2`. The last three instructions
+  save R30 in the PC slot and branch to the restored PC.
+  `yield_asm_refines_spec` retains both `tsim_remember` loops.
+  The outer loop relates a waiting assembly state to `yield_spec`
+  up to weak equivalence. The inner `swap_inv` in `run_swaps`
+  relates the instruction offset to both partially updated maps.
+  `swap_next` uses `save_slot` and `restore_slot`, then resumes
+  the inner loop. `swap_finish` uses `restore_pc`, `save_pc` and
+  the outside-domain premise. The specification permits arbitrary
+  values for R16 and R17. The proof supplies the old PC and 3000.
+* 438–523. `coro_link_filter` retains the initial entry function
+  until the first left yield. That yield calls it. Later yields
+  return a value to the other coroutine. Right returns and ordinary
+  direct calls to the other component remain undefined. The filter
+  and `coro_link_trefines` are general in `RecLabelParams`.
+  `link_mod_trefines` consumes both visible-choice hypotheses.
+  The tests check the instruction count and the three routing cases.
+* 526–604. `coro_spec` uses the default Rec labels as required by
+  the wrappers. Its parameters and layout premises include both
+  maps, agreement, cross-domain conditions, yield entries, initial
+  stack size and disjoint saved memory. `Layout` groups parameters
+  inside the proof. `asm_link_trefines` first uses the assembly
+  yield proof. `table_split` applies `r2a_f2i_incl_union` twice,
+  first for the second component and then for yield. `initial_call`
+  checks the PC using `f2i_fns_ins_wf_in_fns` and allocates the
+  stack with `r2a_mem_stack_init`.
+* 605–671. `run_coro` uses `tsim_remember` with `coro_inv`.
+  It tracks all three shrunken assertions, the two component
+  states, saved PC, control, call stacks, register conditions and
+  the active wrapper's resource equivalence. `active` contains all
+  three table inclusions, the dormant stack and saved block and
+  both residual assertions. `run_left` and `run_right` use
+  `tsim_mirror` and `vis_no_all`. `enter_left` and `enter_right`
+  mirror incoming steps. The local state macros expand to nested
+  pairs so instance search descends through both links.
+* 672–769 and 853–916. `yield_to_right` and `yield_to_left` route
+  the hidden jump. `yield_pre` uses `r2a_f2i_incl_agree_f` and
+  `r2a_mem_lookup_big`. `yield_steps` executes the linked Spec
+  program with `tstep_i` and `clear_spec`. `yield_first` supplies
+  the initial table singleton. `yield_return` converts the sole
+  argument through `r2a_args_intro` and `r2a_args_cons`. Both
+  exchange stacks by `r2a_mem_swap_stack` and invoke
+  `r2a_mem_update_big` with `coro_regs_mem_dom`.
+* 770–852 and 917–961. `leave_left` and `leave_right` use
+  `outside_pc` to exclude the other component and yield via
+  `f2i_fns_ins_wf_not_in_fns`. `leave_sat` and `reenter_sat`
+  rearrange the wrapper resources around the external transfer.
+  `return_left` and `enter_again` handle the empty stack and a
+  new environment call. The two running cases dispatch invalid
+  lengths, illegal crossings and the right return to undefined
+  behavior on the specification side.
