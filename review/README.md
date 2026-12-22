@@ -61,10 +61,24 @@ for any proof claim.
   Rocq retyping and Lean's `Meta.isProp` agree on whether its type is a
   proposition, including the 33 data-valued `Qed` declarations. This
   distinction says nothing about a type-valued argument inside the
-  declaration. The comparison reports the
-  seven unpaired registration objects. Another 325 generated eliminators
+  declaration. The result sort of each inductive is checked separately
+  against the predicate or type produced by its Lean translation.
+  The comparison reports the seven unpaired registration objects.
+  Another 325 generated eliminators
   and 99 program obligations belong to paired parents. See
   [reading Rocq names](../PORTING.md#reading-rocq-names).
+* For each direct argument whose type ends in a sort, the query records
+  the number of arrows and whether the sort admits data. The sequence
+  for `forall_to_ex2` is `0T 0T 0T 1P 3T 2P 2T`. In particular, the
+  last parameter takes two arguments and can return data. Use `--show`
+  to see these sequences. The query recognizes the five universe
+  abbreviations in Lean and looks through lets. It does not unfold
+  arbitrary aliases, match binders by name or compare universe levels.
+  At this pin 1,466 nonempty sequences agree. In 616 cases the lists of
+  arities differ, for example when a bundled Rocq BI becomes a carrier
+  and a typeclass in Lean or a seven-argument relation has a Lean type
+  alias. The query cannot align the individual sorts in these cases.
+  The other 2,156 pairs have no such arguments on either side.
 * For each body the query follows internal references through unpaired
   helpers until it reaches a paired name. It counts a reference to a
   `prf` once per caller and includes implicit arguments and types inside

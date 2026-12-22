@@ -26,16 +26,36 @@ private def refs (env : Environment) (e : Expr) : Array String := Id.run do
         ns := ns.push (spelling n)
   return ns
 
+/-- Match the direct arrow spines in dependencies.ml. Include the five
+    universe abbreviations, which are parsing notation at the Rocq pin. -/
+private partial def family (e : Expr) (arity : Nat := 0) : Option String :=
+  match e with
+  | .forallE _ _ b _ => family b (arity + 1)
+  | .letE _ _ _ b _ | .mdata _ b => family b arity
+  | .sort u => some (toString arity ++ if u.isZero then "P" else "T")
+  | .const n _ =>
+    if (`DimSum.universes).isPrefixOf n then some (toString arity ++ "T") else none
+  | _ => none
+
+private partial def families (e : Expr) : List String :=
+  match e with
+  | .forallE _ d b _ => (family d).toList ++ families b
+  | .letE _ _ _ b _ | .mdata _ b => families b
+  | _ => []
+
 run_meta do
   let env ← getEnv
   let some path ← IO.getEnv "DIMSUM_LEAN" | throwError "use review/compare.py"
   let mut proofs : NameSet := {}
+  let mut predicates : NameSet := {}
   for (n, ci) in env.constants do
     unless (`Rocq.dimsum).isPrefixOf n do continue
     let some value := ci.value? true | throwError "missing alias body {n}"
     let .const t _ := value | throwError "unexpected alias body {n}"
     let some target := env.find? t | throwError "missing target {t}"
     if ← Meta.isProp target.type then proofs := proofs.insert t
+    if ← Meta.forallTelescopeReducing target.type fun _ result => do
+        return (← Meta.whnf result).isProp then predicates := predicates.insert t
   IO.FS.withFile path .write fun out => do
     for mod in env.header.moduleNames, data in env.header.moduleData do
       unless (`DimSum).isPrefixOf mod do continue
@@ -51,4 +71,5 @@ run_meta do
         let body := ((ci.value? true).map (refs env)).getD #[]
         out.putStrLn (Json.arr #[
           toJson (spelling ci.name), toJson (kind ci), toJson (proofs.contains n),
+          toJson (predicates.contains n), toJson (families ci.type),
           toJson (refs env ci.type), toJson body]).compress

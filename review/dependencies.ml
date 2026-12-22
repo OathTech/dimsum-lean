@@ -78,17 +78,39 @@ let references term =
     if internal n then n :: acc else acc in
   String.concat " " (GlobRef.Set_env.fold collect !seen [])
 
+(* Record syntactically visible sort-valued arguments. The number is
+   the arity of the family. Do not normalize arbitrary definitions. *)
+let proposition s = Sorts.is_prop s || Sorts.is_sprop s
+
+let families ty =
+  let rec arg arity t =
+    match Constr.kind t with
+    | Prod (_, _, cod) -> arg (arity + 1) cod
+    | LetIn (_, _, _, b) -> arg arity b
+    | Cast (v, _, _) -> arg arity v
+    | Sort s -> [string_of_int arity ^ if proposition s then "P" else "T"]
+    | _ -> [] in
+  let rec go t =
+    match Constr.kind t with
+    | Prod (_, dom, cod) -> arg 0 dom @ go cod
+    | LetIn (_, _, _, b) -> go b
+    | Cast (v, _, _) -> go v
+    | _ -> [] in
+  String.concat "," (go ty)
+
 let inspect ~opaque_access =
   let env = Global.env () in
   let path = Sys.getenv "DIMSUM_PROGRAMS" in
   if path <> "" then examples env ~opaque_access path;
   Out_channel.with_open_text (Sys.getenv "DIMSUM_ROCQ") (fun out ->
-    let emit n kind ty body =
+    let emit ?ind n kind ty body =
       let uses = match body with None -> "" | Some t -> references t in
       let proof = match Constr.kind (Retyping.get_type_of_constr env ty) with
-        | Sort s -> Sorts.is_prop s || Sorts.is_sprop s
+        | Sort s -> proposition s
         | _ -> failwith ("expected a sort for " ^ n) in
-      Printf.fprintf out "%s\t%s\t%b\t%s\t%s\n" n kind proof (references ty) uses in
+      Printf.fprintf out "%s\t%s\t%b\t%b\t%s\t%s\t%s\n" n kind proof
+        (match ind with Some s -> proposition s | None -> false)
+        (families ty) (references ty) uses in
     Environ.fold_constants (fun c cb () ->
       let n = Constant.to_string c in
       if internal n then (
@@ -103,7 +125,7 @@ let inspect ~opaque_access =
       if internal (MutInd.to_string m) then
         Array.iteri (fun i packet ->
           let ind = (m, i) in
-          emit (name (GlobRef.IndRef ind)) "Ind" packet.mind_user_arity None;
+          emit ~ind:packet.mind_sort (name (GlobRef.IndRef ind)) "Ind" packet.mind_user_arity None;
           Array.iteri (fun j typ ->
             emit (name (GlobRef.ConstructRef (ind, j + 1))) "Ctor" typ None)
             packet.mind_user_lc) mb.mind_packets) env ())

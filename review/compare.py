@@ -23,6 +23,8 @@ PREFIX = "Rocq.dimsum."
 class Declaration(NamedTuple):
     kind: str
     proof: bool
+    predicate: bool
+    families: list
     signature: set
     body: set
 
@@ -134,8 +136,10 @@ def loadpath(files):
 def load(work):
     rocq, lean, deps, owner = {}, {}, {}, {}
     for line in (work / "rocq.tsv").read_text().splitlines():
-        n, kind, proof, ty, body = line.split("\t")
-        unique(rocq, n, Declaration(kind, json.loads(proof), set(ty.split()), set(body.split())))
+        n, kind, proof, pred, families, ty, body = line.split("\t")
+        unique(rocq, n, Declaration(kind, json.loads(proof), json.loads(pred),
+                                    families.split(",") if families else [], set(ty.split()),
+                                    set(body.split())))
     mod = None
     with (work / "lean.jsonl").open() as stream:
         for line in stream:
@@ -144,8 +148,8 @@ def load(work):
                 mod, edges = entry
                 unique(deps, mod, edges)
             else:
-                n, kind, proof, ty, body = entry
-                unique(lean, n, Declaration(kind, proof, set(ty), set(body)))
+                n, kind, proof, pred, families, ty, body = entry
+                unique(lean, n, Declaration(kind, proof, pred, families, set(ty), set(body)))
                 owner[n] = mod
     if not rocq or not lean:
         raise ValueError("empty compiled report")
@@ -167,6 +171,35 @@ def check_imports(modules, deps, imports, exports):
                          ("Missing public", exports - public)]:
         for src, dep in sorted(pairs):
             print(f"{label} import {src} -> {dep}")
+
+
+def check_sorts(paired, aliases, rocq, lean):
+    changed = {n for n in paired if rocq[n].proof != lean[aliases[n]].proof}
+    print(f"Proof or data {len(paired - changed)}/{len(paired)}")
+    for n in sorted(changed):
+        print("Different result sort", n, aliases[n])
+    inds = {n for n in paired if rocq[n].kind == "Ind"}
+    mismatch = {n for n in inds if rocq[n].predicate != lean[aliases[n]].predicate}
+    print(f"Inductive result sort {len(inds - mismatch)}/{len(inds)}")
+    for n in sorted(mismatch):
+        print("Different inductive sort", n, aliases[n])
+
+    counts = Counter()
+    for n in sorted(paired):
+        a = rocq[n].families
+        b = lean[aliases[n]].families
+        if not a and not b:
+            counts["empty"] += 1
+        elif [x[:-1] for x in a] != [x[:-1] for x in b]:
+            counts["different"] += 1
+        elif a != b:
+            counts["mismatch"] += 1
+            print(f"Different family sorts {n} {a} -> {aliases[n]} {b}")
+        else:
+            counts["match"] += 1
+    print(f"Sort-valued arguments in {counts['match']} matching signatures, "
+          f"{counts['mismatch']} sort differences, {counts['different']} different arities, "
+          f"{counts['empty']} with no direct sorts")
 
 
 def resolve(expected, rocq, lean, owner, kinds):
@@ -194,10 +227,7 @@ def resolve(expected, rocq, lean, owner, kinds):
     for label in ("Ind", "Ctor", "Axiom"):
         keys = {key for key in rocq if rocq[key].kind == label}
         print(f"Paired {label} {len(keys & paired)}/{len(keys)}")
-    changed = {n for n in paired if rocq[n].proof != lean[aliases[n]].proof}
-    print(f"Proof or data {len(paired - changed)}/{len(paired)}")
-    for n in sorted(changed):
-        print("Different result sort", n, aliases[n])
+    check_sorts(paired, aliases, rocq, lean)
     sealed = {key for key in paired if rocq[key].kind == "Qed"}
     exposed = {key for key in sealed if lean[aliases[key]].kind not in {"opaque", "theorem"}}
     print(f"Opaque in Lean {len(sealed - exposed)}/{len(sealed)} paired Rocq Qed declarations")
@@ -287,6 +317,7 @@ def report(rocq, lean, kinds, aliases, reverse, paired, args):
     if args.show:
         n = args.show
         print(f"{n} [{rocq[n].kind}] -> {aliases[n]} [{lean[aliases[n]].kind}]")
+        print(f"  sort-valued arguments Rocq {rocq[n].families}, Lean {lean[aliases[n]].families}")
         for field in ("signature", "body"):
             a = frontier(rocq, {}, getattr(rocq[n], field), paired) - {n}
             b = frontier(lean, reverse, getattr(lean[aliases[n]], field), paired) - {n}
