@@ -176,9 +176,7 @@ theorem r2av_proj_b_subseteq (inj inja : GMap Prov Int) (injb : GMap Prov Loc) (
 private theorem freshMiddleOutside (inj inja : GMap Prov Int) (X : GSet Prov) (p q : Prov)
     (ha : (FiniteMap.dom_set inja : GSet Prov) ⊆ X)
     (hf : F inj X !! p = some q) : inja !! q = none := by
-  exploit @fresh_map_lookup_Some
-  · exact hf
-  rintro ⟨_,hq⟩
+  have hq := (fresh_map_lookup_Some _ _ _ _ hf).2
   cases he : inja !! q with
   | none => rfl
   | some l => exact (hq (ha _ (mem_dom_set.mpr (Option.isSome_of_eq_some he)))).elim
@@ -306,9 +304,7 @@ theorem r2av_recombine_b (inja : GMap Prov Int) (injb : GMap Prov Loc)
       intro v hv
       obtain rfl := Option.some.inj (hi.symm.trans hv)
       exact he
-  exploit @fresh_map_lookup_Some
-  · exact hf
-  rintro ⟨hps,_⟩
+  have hps := (fresh_map_lookup_Some _ _ _ _ hf).1
   obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp (mem_dom_set.mp hps)
   exact .inr ⟨.inl hn,h,Option.isSome_of_eq_some
     ((r2av_proj_a_lookup_Some _ _ _ _ _ _).mpr

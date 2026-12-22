@@ -223,88 +223,16 @@ direction to Rocq's. These are the important relative precedences (2).
 
 ## dimsum/base.v
 
-* Lines 14–32 and 50–52. `inv_all_tac` repeatedly applies
-  `cases` to hypotheses with the selected head or partial application.
-  `inv_all/= @m_step` in [Filter](DimSum/Filter.lean) inverts the
-  filter step. The underlying module stays abstract and its step
-  supplies the visible-choice hypothesis. [ITreeMod](DimSum/ITreeMod.lean)
-  uses `inv_all @m_step`. `inv/= h` is the single-hypothesis form.
-  `econs` uses the first matching constructor and `econs n` uses
-  the one-based declaration order.
-* Lines 36–48. `case_bool_decide (_ < _) as hn` in
-  [Memmove](DimSum/Examples/Memmove.lean) selects the signed length
-  comparison in `memcpy_spec` (line 304). The search starts in the
-  hypotheses, newest first, then visits the goal. The two branches
-  retain the positive or negative fact. The no-argument form and
-  `case_bool_decide (x < _)` introduce a fresh name.
-* Lines 54–58. `fast_set_solver` opens set operations once and
-  calls `grind only`. It covers the list membership arguments in
-  `coro_saved_regs_take_PC` and `coro_saved_regs_take_saved`
-  (`coroutine.v` 48–56), including the optional element at the
-  end of a prefix.
-* Lines 60–73. `exploit h` applies all remaining arguments,
-  then generalizes the application. Independent premises come
-  before the continuation. Arguments still undetermined come last.
-  See `steps_impl_spec_equiv_mono` at `spec_mod.v` line 64 and
-  `freshMiddleOutside` in the two vertical proofs. The separate
-  `specialize_hyps` infers a witness, then checks uniqueness
-  after dropping unrelated local facts. Both the test of a competing
-  equality and the two-successor case matter. See
-  [Tactics.v](review/Tactics.v) and [Tactics.lean](review/Tactics.lean).
-* Lines 75–109. `destruct_go tac` opens pairs scrutinized by
-  matches in hypotheses, then existentials, conjunctions and
-  disjunctions. It simplifies equalities before calling `tac`.
-  `destruct!` and `destruct!/=` use failure and definitional
-  simplification as the last branch. `split_or` uses `destruct!`
-  when testing for a contradiction. Tests include a contradicted
-  conjunct, a matched pair beside an unrelated one and a callback
-  under a conjunction. See [Base](DimSumTest/Base.lean).
-* Lines 111–169. `split!` splits logical goals and revisits them
-  after later equalities determine earlier existential witnesses.
-  Use `split_step (tac)` to supply the last branch and `split_tac tac`
-  to repeat it. In `rec_to_asm2.v` lines 1346–1353 `r2a_split_go`
-  selects register and map rules during the linking proof.
-  The markers `SplitAssumeInj`, `SplitAssumeInj2` and `SplitAssumeInj3`
-  select congruence on equalities of applications. They never prove
-  the converse. The [Rec client](DimSumTest/Examples/Rec.lean) checks
-  both event setters (`dimsum_examples/rec.v` 1651, 1677).
-  The [Base client](DimSumTest/Base.lean) includes an unmarked
-  function, a disjunction and a known `some` lookup.
-* Lines 171–202. `simpl_map_total` normalizes total reads across
-  insertions, collapses shadowed writes and rewrites reads from
-  successful partial lookups. `simplify_map_eq'` also covers partial
-  operations. Both use `lookup_total_correct` and
-  `lookup_total_insert_eq` / `lookup_total_insert_ne` from
-  [Stdpp](DimSum/Stdpp.lean) (std++ `fin_maps.v` 303 and 767–774).
-  The [code generator](DimSum/Examples/Compiler/Codegen.lean) uses
-  the inequality lemma explicitly to retain the stack pointer in
-  `cr2a_regs_inv_mono_insert`. [Base](DimSumTest/Base.lean) checks
-  local equations in both directions, cyclic rewrites, an unknown key
-  and partial lookup without a default.
-* Lines 204–212. `sort_map_insert` commutes adjacent writes only
-  when the inner key has a strictly smaller positive code. The test
-  and the map equality have separate proofs (`insert_ordered`).
-  Equal keys stay in the original order until `insert_insert_same`
-  removes the earlier write. See the final event in
-  [Print](DimSum/Examples/Print.lean) and the register proofs in
-  [Coroutine](DimSum/Examples/Coroutine.lean).
-* Lines 214–222. `simpl_map_decide` uses direct facts, lookups
-  proving domain membership or exclusion, and disjointness. See the
-  four call routes in `rec_to_asm2.v` lines 1400, 1421, 1438
-  and 1474 and [RecToAsm2](DimSum/Examples/RecToAsm2.lean).
-  An unknown route stays open, including when only nonmembership
-  of the other set is available.
-* Lines 224–258. The scoped `iDestruct?` repeatedly opens pure facts,
-  separating conjunctions, existentials and boxes in the Iris context,
-  discards `emp` and handles truth and falsity. `iDestruct!` also
-  simplifies equalities. `iIntros!` first introduces binders and
-  premises. `iSplit!` introduces witnesses, uses `isplit` for
-  separating conjunction and hands pure goals to the same `split_step`
-  as `split!`. Both `iSplit_step (tac)` and `iSplit_tac tac` keep
-  the outer Iris choice of rule. See `rec_heap_bij_init_union` and `rec_heap_bij_combine`
-  in both heap bijections and `r2a_args_cons1` and `r2a_args_cons` in
-  [RecToAsm2](DimSum/Examples/RecToAsm2.lean). The last proof uses
-  `Option.some.inj` on two results of one register lookup.
+* Lines 14–109 and 123–258 define Ltac scripts. The Lean proofs
+  use `cases` to invert steps, `obtain` to unpack conjunctions,
+  `refine` with explicit witnesses, and Iris-Lean's `iintro`,
+  `isplit` and `iframe`. The map proofs use the lookup and
+  register-list laws below. See `asm_step_Jump_i`,
+  `rec_heap_bij_combine` and `asm_add_client_refines_rec_add_client`.
+* Lines 111–121. `SplitAssumeInj`, `SplitAssumeInj2` and
+  `SplitAssumeInj3` are marker classes. Their fields prove `True`.
+  The Rec event updates have the corresponding instances. A marker
+  alone implies no injectivity.
 * Lines 261–277. `SqSupsetEq` supplies `⊒` for the relation in
   `itree/small_itree.v`.
 * In the std++ dependency, `base.v` 417–421, 493–496 and 815–816,
@@ -412,64 +340,6 @@ direction to Rocq's. These are the important relative precedences (2).
   that Rocq generalizes the identifier `Inj3` itself. The Lean theorem
   keeps that parameter. Lean cannot infer the arbitrary family from the
   conclusion, so only the first two rules participate in instance search.
-* **Lean idiom (2), lines 14–109.** The inversion forms use Lean's
-  `cases` and `casesRec`. They match the supplied prefix without
-  assigning the caller's metavariables and have no fixed trailing
-  arity. As with the source, use repeated inversion on relations
-  whose inversion terminates. For indices requiring nontrivial
-  equalities, generalize them before `cases`. The pair rule looks
-  for a local pair as the first discriminant of a matcher. Name
-  a compound expression first. The proof admission shorthand
-  at line 34 has no Lean analogue in the package.
-* **Lean idiom (2), lines 60–73.** The `exploit` argument must
-  elaborate before applying remaining binders, matching the Ltac
-  wrapper around std++ `ogeneralize*` (`tactics.v` 615–693).
-  Lean keeps the remaining metavariables as explicit goals and
-  uses `generalize` and `revert` for the conclusion.
-  `specialize_hyps` uses an assumption, reflexivity or constructor
-  proof for the candidate and Lean equality reasoning for the
-  uniqueness check. As with any tactic search, an unmatched
-  continuation stays available for explicit application.
-* **Lean idiom (2), lines 171–202.** Both simplifiers use Lean's
-  `(disch := tac)` argument for side conditions. The default for
-  `simplify_map_eq'` tries a local proof and computation. The `/=`
-  form also runs definitional simplification. Given several equations
-  for a read, the first becomes a rewrite rule. Each equation can
-  simplify the others. The simplifier skips a rule that would
-  reintroduce a previously oriented lookup. Use explicit map laws for
-  operations outside the selected insertion, deletion and empty-map
-  rules. This delegates std++'s open-ended hint search to the caller.
-* **Lean idiom (2), lines 36–48 and 204–212.** Use Lean's
-  `decide` for `bool_decide`. Terms containing a variable locally
-  bound inside the selected term cannot be lifted out of that
-  scope for a case or a rewrite. Both tests are sensitive to the
-  distinction. The sorting rule takes `FoldCode` from the countability
-  instance and compares positive values in `Nat`. As at the pin,
-  the keys must be closed. See [Tactics.v](review/Tactics.v) and
-  [Tactics.lean](review/Tactics.lean) for a variable key, equal keys
-  and a pair of writes inside a lambda.
-* **Lean idiom (2), lines 54–58 and 214–222.** The set tactic
-  uses Iris-Lean's `LawfulSet`, `LawfulFiniteMap` and list laws.
-  Expose a defined set or list first. For Lean conditionals
-  `simpl_map_decide` handles `ite` and `dite` as well as `decide`.
-  Its side-condition solver excludes arbitrary implications from
-  the context, as tested in [Tactics.v](review/Tactics.v) and
-  [Tactics.lean](review/Tactics.lean).
-* **Lean idiom (2), lines 224–258.** Import `Iris.ProofMode` for
-  proof-mode goals and open `DimSum` for these tactics. `Base` makes
-  the context parser in `Iris.ProofMode.Expr` available to public
-  metaprograms. The tactics inspect exposed connectives. Use `unfold`
-  for a defined predicate, and `icases` with explicit names to select
-  or reuse a particular hypothesis. The automatic pass skips shadowed
-  names. Equality cleanup uses `injections`, `subst_vars` and a
-  syntactic comparison of the left sides in successful lookups.
-  See the [positive and negative tests](DimSumTest/Base.lean).
-  A split that needs a partition of spatial ownership still requires
-  `isplitl` or `isplitr`. As in `iSplit_step` at the pin, a failed
-  partition does not invoke the fallback. The tactic runs on the
-  current goal. A callback leaving this goal intact or reproducing
-  its type in the same local context stops the repetition. See
-  [Rocq](review/Tactics.v) and [Lean](review/Tactics.lean).
 * **Lean idiom (2), lines 281–714.** Iris-Lean splits `FinMap` into
   `PartialMap`, `FiniteMap` and their laws. Concrete `gmap` and `gset`
   statements here work for lawful finite maps and sets. `bindAlter`
@@ -521,13 +391,11 @@ direction to Rocq's. These are the important relative precedences (2).
   point has no simplifier attribute. The three map predicates become
   irreducible after their rules. `map_list_included_iff` proves the
   source finite-set characterization for any domain instance.
-  `simplify_map_list` rewrites closed insertions with decidable side
-  conditions and applies `map_list_included_insert` to inclusion
-  goals. For a successful lookup it searches the local inclusions
-  and proves membership by computation. The [Base tests](DimSumTest/Base.lean)
-  exercise both directions and use `map_list_included_is_Some`
-  directly when membership depends on a variable. Lean leaves
-  conjunctive hypotheses for explicit `obtain` patterns.
+  Apply `map_list_included_insert` and `map_list_included_is_Some`
+  directly. Use `simp (disch := decide) only` with the relevant
+  insertion lemmas for closed register lists, as in the
+  [Base tests](DimSumTest/Base.lean) and the
+  [addition proofs](DimSum/Examples/RecToAsmExamples.lean).
 * **Lean idiom (2), lines 376, 429 and 1421–1840.** The section-local
   specializations of `map_img` and `kmap` use implicit type arguments on
   `DimSum.map_img` and `Iris.Std.FiniteMap.kmap`. The big operators follow
@@ -827,7 +695,7 @@ direction to Rocq's. These are the important relative precedences (2).
 
 * Lines 7–24. `FilterStep` requires silence on a silent input. A
   visible input can map to any optional output admitted by the
-  relation. `filter_vis_no_all` inverts `@m_step` with `inv_all/=`
+  relation. `filter_vis_no_all` uses `cases` on the filter step
   and reduces a visible result to the input
   module's visible singleton rule.
 * Lines 27–105. `trace_bind_mono` inducts on the subtrace derivation.
@@ -1174,8 +1042,8 @@ direction to Rocq's. These are the important relative precedences (2).
 * Lines 7–243. The eight small modules retain the original natural
   states, labels and successor predicates, including the empty predicate
   for undefined behavior. Set characterizations invert `shas_trace` and
-  construct the finite derivations. `inv_all @m_step` followed by
-  `specialize_hyps` uses the singleton successor in the first four
+  construct the finite derivations. Inverting the step and applying
+  the continuation to the singleton successor give the first four
   characterizations with a visible step. The witness carries the
   module's `m_state` type into the indexed elimination even when
   it is definitionally a natural number. `mod1_ttraces` selects the two
@@ -2243,8 +2111,9 @@ the correspondence claims for `refines_meta.v`.
   holding `none` gives `AHalted`. Returning from a syscall changes
   `R0` and memory. Receiving a jump starts at `ARunning []`.
 * Lines 113–293. Both sets of rules use the step constructors.
-  `asm_step_Jump_i` uses `inv_all/= @m_step` and `specialize_hyps`
-  to recover the program counter before resolving the instruction
+  `asm_step_Jump_i` distinguishes internal and external jumps
+  and specializes the postcondition at the program counter before
+  resolving the instruction
   lookup. `asm_step_AHalted_i` has no specification counterpart. The
   [Lean tests](DimSumTest/Examples/Asm.lean) use read and write
   rules at both kinds of invalid address.
@@ -2934,14 +2803,12 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 1340–1353 and 1386–1500. The local Rocq destructuring
   hints become three private stack inversions (`popEnv`, `popLeft`,
   `popRight`). Each permits exactly the other two callers.
-  `routedOutside` eliminates both positive PC tests. The local
-  `r2a_split!` delegates unresolved steps to `r2a_split_go`.
-  In `leaveLeft` and `leaveRight` the call case recovers the argument
-  list from `r2a_args_pure` and the return case obtains the saved
-  registers from `r2a_regs_ret`. These and both cross-component
-  proofs chain `map_scramble` only on ground requests. Lean
-  supplies the event, stack tail and resource witnesses explicitly
-  and unfolds `pp_to_ex` with a targeted `simp only`.
+  `routedOutside` eliminates both positive PC tests.
+  In `leaveLeft` and `leaveRight` the call case supplies the argument
+  list and `r2a_args_pure`. The return case supplies the saved
+  registers and `r2a_regs_ret`. Both and the two cross-component
+  proofs compose the `map_scramble` hypotheses with `Trans.trans`.
+  The `refine` tuples show the event, stack tail and resource witnesses.
 
 ### The Rec-to-Asm proof rule
 
@@ -2990,7 +2857,7 @@ the correspondence claims for `refines_meta.v`.
   singleton table rule. The continuation at 204 uses
   `r2a_mem_lookup`, restores SP, reconstructs the block and uses
   `r2a_mem_delete` and `r2a_heap_free` before returning.
-  Both proofs use `simplify_map_list` on the preserved and
+  Both proofs use the insertion lemmas for preserved and
   scrambled register sets (110–111, 163, 174, 193–194).
 * Lines 197–220. `full_add_stack` chains
   `asm_syn_link_refines_link`, `asm_link_trefines` with both
@@ -3004,8 +2871,9 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 1–4 and 82–85. Lean public definitions mention the
   imported Rec and Asm types. `RecToAsm2` makes those types public
   through `HeapUR` and `MemUR`. Local string notation uses `Ident.ofString`.
-  The proofs use `tstep_i`, `tstep_s`, `simplify_map_eq'`
-  and `simplify_map_list`. `iSplit!` separates the pure argument
+  The proofs use `tstep_i` and `tstep_s`. The lookup rules
+  `lookup_total_insert_eq` and `lookup_total_insert_ne` simplify
+  register updates. `isplit` separates the pure argument
   obligations at line 159. The explicit `Int.sub_add_cancel` rewrite at
   line 179 restores the stack pointer. `wfAdd` and `wfClient` name the computed table
   facts needed at lines 91, 119 and 211.
@@ -3071,8 +2939,8 @@ the correspondence claims for `refines_meta.v`.
   saves the resources and `iSatMono` reopens them in the next
   proof obligation.
 * Lines 934–985. `rec_heap_bij_combine` invokes `prepost_link`.
-  On entry from either side, `split!` determines both witnesses
-  of `event_set_vals_heap` using its binary marker (955, 960).
+  At both entries (955, 960) the proof supplies the values and
+  heap to `event_set_vals_heap` and gives the resource split explicitly.
   Crossing the link uses `bigSepL2_length` and
   `vals_of_event_event_set_vals_heap`. The initial resources
   split by disjoint union.
@@ -3131,7 +2999,7 @@ the correspondence claims for `refines_meta.v`.
   to recover the key chosen by total lookup.
 * Lines 108–279. `rhbv_combine_proj` handles the old pair, rules out
   each mixed pair by freshness, and identifies the two new keys.
-  `exploit @fresh_map_lookup_Some` recovers membership and
+  `fresh_map_lookup_Some` recovers membership and
   nonmembership from a single successful lookup in each of the
   two vertical developments.
   `rhbv_recombine_a` and `rhbv_recombine_b` replace just the cores.
@@ -3848,7 +3716,7 @@ and do not count toward the 79 sources.
   the progress flag and matches successors up to specification
   equivalence. The specification judgment uses a related postcondition.
   Both proofs use the corresponding steps unfolding. In the
-  implementation proof, `exploit` applies the continuation to the
+  implementation proof, `rcases` applies the continuation to the
   result of `spec_step_mono` before the case split. Trace congruence
   uses inversion under `tall`, unchanged successor ordinals and
   `spec_step_mono`. The two `tsim` congruences use the indexed
@@ -4148,7 +4016,7 @@ and do not count toward the 79 sources.
   a predicate of successors for angelic choice. Each continuation
   precedes the state as in lines 16–36. [A positional call](DimSumTest/ITreeMod.lean)
   checks `@IDemonicS` including the reply type and witness.
-  `itree_mod` shrinks the initial tree. `itree_vis_no_all` uses `inv_all @m_step` to isolate the visible case.
+  `itree_mod` shrinks the initial tree. `itree_vis_no_all` inverts the step with `cases` to isolate the visible case.
 * 92–365. `steps_impl_itree_equiv_mono` and `steps_spec_itree_equiv_mono`
   use well-founded induction on their respective least fixed points.
   `stutter_ind` handles finite skips of the larger tree.
@@ -4710,8 +4578,9 @@ and do not count toward the 79 sources.
   `swap_inv` in `run_swaps`
   relates the instruction offset to both partially updated maps.
   `swap_next` uses `save_slot` and `restore_slot`, then resumes
-  the inner loop. `start_swaps` and `swap_finish` sort register
-  writes with `sort_map_insert`. `swap_finish` uses `restore_pc`, `save_pc` and
+  the inner loop. `start_swaps` and `swap_finish` use
+  `insert_insert_comm` and `insert_insert_same` to arrange register
+  writes. `swap_finish` uses `restore_pc`, `save_pc` and
   the outside-domain premise. The specification permits arbitrary
   values for R16 and R17. The proof supplies the old PC and 3000.
 * 438–523. `coro_link_filter` retains the initial entry function
@@ -4771,7 +4640,7 @@ and do not count toward the 79 sources.
   instruction and the original code. `tstep_i` executes the three
   instructions. `tstep_s` and `clear_spec` choose the actual syscall
   argument list and return pair. After jumping outside the code,
-  `sort_map_insert` brings the writes of PC together before
+  `insert_insert_comm` brings the writes of PC together before
   `insert_insert_same`. The continuation retains its original body. The
   subsequent coroutine client adds its own unchanged-memory assumption.
 
@@ -4877,9 +4746,8 @@ and do not count toward the 79 sources.
 * 282–379. `memcpy_spec` retains the Rec-valued direction
   (`About memcpy_spec`), arbitrary context, source module,
   states and continuation. It inducts with `o_lt_ind` and uses
-  `tsim_mono_to_tiS` for the smaller ordinal. The open comparison
-  pattern for `case_bool_decide` distinguishes the empty list.
-  The forward branch
+  `tsim_mono_to_tiS` for the smaller ordinal. A case split on
+  `0 < (hvs.length : Int)` distinguishes the empty list. The forward branch
   takes the head, uses `offset_loc_S` and excludes aliasing with
   unread cells. `copy_forward` uses `heap_update_big_update` and
   `insert_union_r` with `lookup_kmap_None`. `map_shift` changes
@@ -4997,7 +4865,7 @@ for the same example.
   allocation expression and the induction invariant across
   calls. As in the second wrapper, `iSatStop` saves the context
   after each argument length check. The combination proof uses
-  `prepost_link` and `split!` at both entries (1670, 1675).
+  `prepost_link` with explicit witnesses at both entries (1670, 1675).
 * 1703–1923. Argument binding and structural simulation use the
   original load and store rules. As in the second wrapper,
   `rec_heap_bij_sim_refl_static` keeps the two `RecExprFill`

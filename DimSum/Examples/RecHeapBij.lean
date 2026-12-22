@@ -1955,7 +1955,11 @@ theorem rec_heap_bij_init_union (h₁ h₂ : Blocks) (hd : h₁ ##ₘ h₂) :
     rec_heap_bij_init (h₁ ∪ₘ h₂) ⊣⊢ rec_heap_bij_init h₁ ∗ rec_heap_bij_init h₂ := by
   unfold rec_heap_bij_init
   erw [(bigSepM_union hd).to_eq,(bigSepM_union hd).to_eq]
-  constructor <;> iIntros! <;> iframe
+  constructor
+  · iintro ⟨⟨hi,hj⟩,hs,ht⟩
+    iframe
+  iintro ⟨⟨hi,hs⟩,hj,ht⟩
+  iframe
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_inv_share_init]
 theorem heap_bij_inv_share_init (hi hs : HeapState) (f : Ident) (statics : List (Ident × Int)) :
@@ -2403,22 +2407,20 @@ theorem rec_heap_bij_combine (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module.{s
     cases e <;> simp only [rec_link_filter] at hr <;> grind
   · exact ⟨rfl,rec_heap_bij_init_union _ _ hd⟩
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ x₁ x₂ x cs _ _ cs' e _ ⟨rfl,hx⟩ ⟨rfl,rfl,hr⟩ vs hs x' hsat
-    simp only [rec_heap_bij_pre,pp_to_ex,rec_link_filter,bijLinkInv]
-    split!
+    refine ⟨rfl,vs,hs,event_set_vals_heap e vs hs,cs',iprop(x' ∗ x₂),true,?_,rfl,?_,fun _ => ⟨rfl,rfl⟩⟩
     · iSatMono hsat
       rw [hx.to_eq]
-      iIntros!
+      iintro ⟨⟨ha,hb⟩,hy,hx⟩
       iframe
-    cases e <;> exact hr
+    exact ⟨rfl,rfl,by cases e <;> exact hr⟩
 
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ x₁ x₂ x cs _ _ cs' e _ ⟨rfl,hx⟩ ⟨rfl,rfl,hr⟩ vs hs x' hsat
-    simp only [rec_heap_bij_pre,pp_to_ex,rec_link_filter,bijLinkInv]
-    split!
+    refine ⟨rfl,vs,hs,event_set_vals_heap e vs hs,cs',iprop(x' ∗ x₁),true,?_,rfl,?_,fun _ => ⟨rfl,rfl⟩⟩
     · iSatMono hsat
       rw [hx.to_eq]
-      iIntros!
+      iintro ⟨⟨ha,hb⟩,hy,hx⟩
       iframe
-    cases e <;> exact hr
+    exact ⟨rfl,rfl,by cases e <;> exact hr⟩
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ _ x₂ x cs _ e _ ⟨rfl,rfl⟩ vs hi cs' _ x' hsat ⟨rfl,rfl,hr⟩
     refine ⟨rfl,vals_of_event e,heap_of_event e,cs',iprop(x ∗ x'),true,?_,?_,fun _ => ⟨rfl,rfl⟩⟩
     · iSatMono hsat
@@ -2432,7 +2434,7 @@ theorem rec_heap_bij_combine (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module.{s
     refine ⟨e,cs',true,⟨rfl,rfl,?_⟩,rfl,rfl,vs,hi,iprop(x' ∗ x₂),?_,rfl,rfl,.rfl⟩
     · cases e <;> exact hr
     iSatMono hsat
-    iIntros!
+    iintro ⟨hx,hy,ha,hc⟩
     iframe
 
   · rintro ⟨⟩ ⟨⟩ ⟨⟩ x₁ _ x cs _ e _ ⟨rfl,rfl⟩ vs hi cs' _ x' hsat ⟨rfl,rfl,hr⟩
@@ -2448,7 +2450,7 @@ theorem rec_heap_bij_combine (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module.{s
     refine ⟨e,cs',true,⟨rfl,rfl,?_⟩,rfl,rfl,vs,hi,iprop(x₁ ∗ x'),?_,rfl,rfl,.rfl⟩
     · cases e <;> exact hr
     iSatMono hsat
-    iIntros!
+    iintro ⟨hx,hy,ha,hc⟩
     iframe
 
 @[rocq_alias dimsum.examples.rec_heap_bij.rec_heap_bij_sim_call_bind]

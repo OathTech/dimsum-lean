@@ -1416,14 +1416,24 @@ theorem r2a_args_cons1 (o : Nat) (v : RecVal) (vs : List RecVal) (rs : GMap Iden
   simp only [Nat.succ_add,Nat.add_succ]
   apply sep_congr_left
   rw [Nat.add_zero]
-  constructor <;> iIntros! <;> iSplit!
+  constructor <;> iintro ⟨%r,%hr,#hv⟩ <;> iexists r <;> isplit
+  all_goals first | iexact hv | ipureintro; exact hr
 
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_cons]
 theorem r2a_args_cons (o : Nat) (v : RecVal) (vs : List RecVal) (rs : GMap Ident Int)
     (r : Ident) (hr : args_registers[o]? = some r) :
     r2a_args o (v::vs) rs ⊣⊢ r2a_val_rel v (rs !!! r) ∗ r2a_args (o+1) vs rs := by
   rw [(r2a_args_cons1 o v vs rs).to_eq]
-  constructor <;> iIntros! <;> iSplit!
+  constructor
+  · iintro ⟨⟨%s,%hs,#hv⟩,hvs⟩
+    cases Option.some.inj (hr.symm.trans hs)
+    iframe hv hvs
+  iintro ⟨#hv,hvs⟩
+  iframe hvs
+  iexists r
+  isplit
+  · ipureintro; exact hr
+  iexact hv
 
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_pure_mono]
 theorem r2a_args_pure_mono (o : Nat) (avs : List Int) (rs rs' : GMap Ident Int)
@@ -1637,22 +1647,6 @@ export rec_to_asm_combine_stacks (RAC_nil RAC_cons)
 
 section Combine
 
--- rec_to_asm2.v:1346–1353. The two register predicates can determine
--- outstanding witnesses. Chain scrambles only once the endpoints are fixed.
-private theorem scramble_chain {r : List Ident} {a b c : GMap Ident Int}
-    (hab : map_scramble r a b) (hbc : map_scramble r b c) :
-    map_scramble r a c := Trans.trans hab hbc
-
-open Lean Meta Elab Tactic in
-local elab "r2a_split_go" : tactic => withMainContext do
-  let t := (← instantiateMVars (← getMainTarget)).consumeMData
-  if t.isAppOf ``r2a_regs_ret || t.isAppOf ``r2a_args_pure then
-    return ← evalTactic (← `(tactic| assumption))
-  unless t.isAppOf ``map_scramble && !t.hasExprMVar do failure
-  evalTactic (← `(tactic| solve | apply scramble_chain <;> assumption))
-
-local macro "r2a_split!" : tactic => `(tactic| split_tac r2a_split_go)
-
 private def combineInv (ins₁ ins₂ : GSet Int) (f2i₁ f2i₂ : GMap Ident Int)
     (ips : SeqProductCase) (s₁ s₂ s : RecToAsmState) (x₁ x₂ x : UPred rec_to_asmUR)
     (a : Option SeqProductSide) (ics : List SeqProductCase) : Prop :=
@@ -1773,7 +1767,7 @@ private theorem enterLeft (hd : ins₁ ## ins₂)
       · iSatMono hs
         iintro ⟨⟨h₁,h₂,ht⟩,hy,hx⟩
         iframe
-      · simpl_map_decide
+      · simp [hm]
       exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl ⟨hr₁,hr₂⟩
 
 private theorem enterRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
@@ -1835,7 +1829,8 @@ private theorem enterRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
       · iSatMono hs
         iintro ⟨⟨h₁,h₂,ht⟩,hy,hx⟩
         iframe
-      · simpl_map_decide
+      · have hn : f ∉ fns₁ := fun h => hf _ ⟨h,hm⟩
+        simp [hn,hm]
       exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl ⟨hr₁,hr₂⟩
 
 private theorem crossLeftRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
@@ -1872,11 +1867,12 @@ private theorem crossLeftRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
     have hr' : (rs !!! Ident.ofString "R30") ∉ ins₂ := fun h => hd _ ⟨hr,h⟩
     refine ⟨rfl,true,h,ssz,vs,avs,f,hargs,pc,hr',some SPLeft::ics,
       iprop(x ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,
-      ⟨rfl,rfl,?_,rfl,by decide⟩,fun _ => ⟨?_,rfl,.inr (.inr ⟨rfl,rfl,by r2a_split!⟩)⟩⟩
+      ⟨rfl,rfl,?_,rfl,by decide⟩,fun _ => ⟨?_,rfl,.inr (.inr ⟨rfl,rfl,Trans.trans hmap hsc⟩)⟩⟩
     · iSatMono hs
       iintro ⟨hx,hy,hx',hz,ht⟩
       iframe
-    · simpl_map_decide
+    · have hn : f ∉ fns₁ := fun h => hf _ ⟨h,hm⟩
+      simp [hn,hm]
     exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
   | ERReturn v h ς =>
     cases ς
@@ -1891,7 +1887,7 @@ private theorem crossLeftRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
     let av := avs[0]?.getD default
     refine ⟨rfl,false,h,ssz,[v],[av],v,av,⟨rfl,rfl⟩,old,tail,htail,hret,ics',
       iprop(x ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,
-      ⟨rfl,rfl,hics,by decide⟩,fun _ => ⟨hst',rfl,.inr (.inr ⟨rfl,rfl,by r2a_split!⟩)⟩⟩
+      ⟨rfl,rfl,hics,by decide⟩,fun _ => ⟨hst',rfl,.inr (.inr ⟨rfl,rfl,Trans.trans hmap hsc⟩)⟩⟩
     iSatMono hs
     iintro ⟨hx,⟨⟨hm,hh,hvs⟩,-⟩,hx',hz,ht⟩
     icases bigSepL2_cons_inv_left.mp $$ hvs with ⟨%a,%as',%he,hv,-⟩
@@ -1942,21 +1938,18 @@ private theorem leaveLeft (hw₁ : f2i_fns_ins_wf f2i₁ fns₁ ins₁)
       iSatStop
       exact fun h => (mem_union.mp h).elim hm₁ hm₂
     refine ⟨ERCall f vs h (),some SPLeft::ics,true,⟨rfl,rfl,?_,rfl,by decide⟩,rfl,rfl,
-      rs,mem,ssz,?_⟩
+      rs,mem,ssz,avs,hargs,pc,mem_union.mpr (.inl hr),Trans.trans hmap hsc,
+      iprop(x' ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),?_,rfl,
+      ⟨?_,rfl,.inl ⟨rfl,.rfl⟩⟩⟩
     · split
       · exact (hm (mem_union.mpr (.inl (by assumption)))).elim
       split
       · exact (hm (mem_union.mpr (.inr (by assumption)))).elim
       rfl
-    simp only [pp_to_ex]
-    r2a_split!
-    · exact mem_union.mpr (.inl hr)
-    case w => exact iprop(x' ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂)
     · iSatMono hs
       iintro ⟨hx,hy,hx',hz,ht⟩
       iframe
-    exact ⟨RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr,
-      rfl,.inl ⟨rfl,.rfl⟩⟩
+    exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
   | ERReturn v h ς =>
     cases ς
     simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
@@ -1964,15 +1957,12 @@ private theorem leaveLeft (hw₁ : f2i_fns_ins_wf f2i₁ fns₁ ins₁)
     have pc : (rs !!! Ident.ofString "PC") ∉ ins₁ ∪ ins₂ := routedOutside hpc
     rcases popLeft hst with ⟨ics',tail,hics,htail,_,hst'⟩|⟨_,_,_,_,hbad,_⟩
     · refine ⟨ERReturn v h (),ics',true,⟨rfl,rfl,hics,by decide⟩,rfl,rfl,
-        rs,mem,ssz,avs,?_⟩
-      simp only [pp_to_ex]
-      r2a_split!
-      · exact htail
-      case w => exact iprop(x' ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂)
-      · iSatMono hs
-        iintro ⟨hx,hy,hx',hz,ht⟩
-        iframe
-      exact ⟨hst',rfl,.inl ⟨rfl,.rfl⟩⟩
+        rs,mem,ssz,avs,old,tail,htail,hret,Trans.trans hmap hsc,
+        iprop(x' ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),?_,rfl,
+        ⟨hst',rfl,.inl ⟨rfl,.rfl⟩⟩⟩
+      iSatMono hs
+      iintro ⟨hx,hy,hx',hz,ht⟩
+      iframe
     exact (pc (mem_union.mpr (.inr hbad))).elim
 
 private theorem crossRightLeft (hd : ins₁ ## ins₂)
@@ -2009,11 +1999,11 @@ private theorem crossRightLeft (hd : ins₁ ## ins₂)
     have hr' : (rs !!! Ident.ofString "R30") ∉ ins₁ := fun h => hd _ ⟨h,hr⟩
     refine ⟨rfl,true,h,ssz,vs,avs,f,hargs,pc,hr',some SPRight::ics,
       iprop(x ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,
-      ⟨rfl,rfl,?_,rfl,by decide⟩,fun _ => ⟨?_,rfl,.inr (.inl ⟨rfl,rfl,by r2a_split!⟩)⟩⟩
+      ⟨rfl,rfl,?_,rfl,by decide⟩,fun _ => ⟨?_,rfl,.inr (.inl ⟨rfl,rfl,Trans.trans hmap hsc⟩)⟩⟩
     · iSatMono hs
       iintro ⟨hx,hy,hx',hz,ht⟩
       iframe
-    · simpl_map_decide
+    · simp [hm]
     exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
   | ERReturn v h ς =>
     cases ς
@@ -2028,7 +2018,7 @@ private theorem crossRightLeft (hd : ins₁ ## ins₂)
     let av := avs[0]?.getD default
     refine ⟨rfl,false,h,ssz,[v],[av],v,av,⟨rfl,rfl⟩,old,tail,htail,hret,ics',
       iprop(x ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,
-      ⟨rfl,rfl,hics,by decide⟩,fun _ => ⟨hst',rfl,.inr (.inl ⟨rfl,rfl,by r2a_split!⟩)⟩⟩
+      ⟨rfl,rfl,hics,by decide⟩,fun _ => ⟨hst',rfl,.inr (.inl ⟨rfl,rfl,Trans.trans hmap hsc⟩)⟩⟩
     iSatMono hs
     iintro ⟨hx,⟨⟨hm,hh,hvs⟩,-⟩,hx',hz,ht⟩
     icases bigSepL2_cons_inv_left.mp $$ hvs with ⟨%a,%as',%he,hv,-⟩
@@ -2070,21 +2060,18 @@ private theorem leaveRight (hw₁ : f2i_fns_ins_wf f2i₁ fns₁ ins₁)
       iSatStop
       exact fun h => (mem_union.mp h).elim hm₁ hm₂
     refine ⟨ERCall f vs h (),some SPRight::ics,true,⟨rfl,rfl,?_,rfl,by decide⟩,rfl,rfl,
-      rs,mem,ssz,?_⟩
+      rs,mem,ssz,avs,hargs,pc,mem_union.mpr (.inr hr),Trans.trans hmap hsc,
+      iprop(x₁ ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),?_,rfl,
+      ⟨?_,rfl,.inl ⟨rfl,.rfl⟩⟩⟩
     · split
       · exact (hm (mem_union.mpr (.inl (by assumption)))).elim
       split
       · exact (hm (mem_union.mpr (.inr (by assumption)))).elim
       rfl
-    simp only [pp_to_ex]
-    r2a_split!
-    · exact mem_union.mpr (.inr hr)
-    case w => exact iprop(x₁ ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂)
     · iSatMono hs
       iintro ⟨hx,hy,hx',hz,ht⟩
       iframe
-    exact ⟨RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr,
-      rfl,.inl ⟨rfl,.rfl⟩⟩
+    exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
   | ERReturn v h ς =>
     cases ς
     simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
@@ -2092,15 +2079,12 @@ private theorem leaveRight (hw₁ : f2i_fns_ins_wf f2i₁ fns₁ ins₁)
     have pc : (rs !!! Ident.ofString "PC") ∉ ins₁ ∪ ins₂ := routedOutside hpc
     rcases popRight hst with ⟨ics',tail,hics,htail,_,hst'⟩|⟨_,_,_,_,hbad,_⟩
     · refine ⟨ERReturn v h (),ics',true,⟨rfl,rfl,hics,by decide⟩,rfl,rfl,
-        rs,mem,ssz,avs,?_⟩
-      simp only [pp_to_ex]
-      r2a_split!
-      · exact htail
-      case w => exact iprop(x₁ ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂)
-      · iSatMono hs
-        iintro ⟨hx,hy,hx',hz,ht⟩
-        iframe
-      exact ⟨hst',rfl,.inl ⟨rfl,.rfl⟩⟩
+        rs,mem,ssz,avs,old,tail,htail,hret,Trans.trans hmap hsc,
+        iprop(x₁ ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),?_,rfl,
+        ⟨hst',rfl,.inl ⟨rfl,.rfl⟩⟩⟩
+      iSatMono hs
+      iintro ⟨hx,hy,hx',hz,ht⟩
+      iframe
     exact (pc (mem_union.mpr (.inl hbad))).elim
 
 end Combine

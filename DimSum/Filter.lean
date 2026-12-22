@@ -36,11 +36,12 @@ def filter_trans (m : ModTrans EV₁) (R : EV₁ → Option EV₂ → Prop) : Mo
 instance filter_vis_no_all (m : ModTrans EV₁) (R : EV₁ → Option EV₂ → Prop) [VisNoAng m] :
     VisNoAng (filter_trans m R) where
   vis_no_all σ k P h := by
-    inv_all/= @m_step
-    rename_i e hr hs
-    cases e with
-    | none => cases hr
-    | some x => exact vis_no_all (m := m) σ x P hs
+    cases h with
+    | FilterStep hs hr =>
+      rename_i e
+      cases e with
+      | none => cases hr
+      | some x => exact vis_no_all (m := m) σ x P hs
 
 @[rocq_alias dimsum.core.filter.filter_mod]
 abbrev filter_mod (m : Module EV₁) (R : EV₁ → Option EV₂ → Prop) : Module EV₂ :=

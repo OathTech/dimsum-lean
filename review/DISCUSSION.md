@@ -177,42 +177,22 @@ at a common starting expression. The
 uses identity iteration and the yielding transition. Zero steps are
 allowed at line 245 of the pinned `language.v`.
 
-## Splitting with a local rule
+## Witnesses in the wrapper proofs
 
-A closed proof using `split!` conceals a missing argument of
-`split_step` at `base.v` lines 123–169. The linking proof defines
-a local tactic, passes it to `split_tac` and uses the resulting
-`r2a_split!` for both calls and returns. See
-[RecToAsm2](../DimSum/Examples/RecToAsm2.lean) for the same use in
-Lean. The callback can determine a witness from a hypothesis when
-an ordinary ground assumption test cannot.
+In [RecToAsm2](../DimSum/Examples/RecToAsm2.lean), compare
+`leaveLeft` and `leaveRight` with `rec_to_asm2.v` lines 1340–1500.
+The pin chooses several existential witnesses with local tactics.
+In Lean, `refine` supplies the argument list for a call and the
+saved registers for a return. Both cases compose the same two
+`map_scramble` hypotheses. The two heap-bijection developments also
+give the event, heap and splitting resources explicitly.
 
-[Tactics.v](Tactics.v) and [Tactics.lean](Tactics.lean) check
-the pure and Iris forms. Order matters. If neither disjunct is
-impossible, `split_or` leaves the choice to the caller. If the Iris
-context cannot be shared, `iSplit_step` fails at the separating
-conjunction. In each case the manual proof works. An earlier version that
-retried the callback in these branches accepted both negative tests.
-[Base](../DimSumTest/Base.lean) also supplies callbacks that use
-`all_goals`, checks the untouched sibling and tests a no-op.
-
-## Decision patterns and map updates
-
-The [tactic clients](Tactics.lean) also check negative cases in
-[Tactics.v](Tactics.v). A pattern mentioning `x` skips a decision
-about `y`. An unrestricted less-than comparison finds the latter
-in a hypothesis before searching the goal. The length test in
-[Memmove](../DimSum/Examples/Memmove.lean) uses this open pattern.
-
-Sorting by the positive key code needs care. Lean's simplifier
-originally rejected a swap of 1 and 0 on syntactic ordering grounds.
-A second version reordered registers inside the body of the
-repeating print specification. That stalled the proof at its loop
-invariant. The Rocq test with a write depending on a lambda binder
-confirms that the body must stay intact. `sort_map_insert` in
-[Base](../DimSum/Base.lean) now rewrites a whole pair of updates
-in scope. Equal keys maintain their relative order. Besides the
-tests, see `print_asm_refines_spec` and `yield_asm_refines_spec`.
+There is a separate distinction for finite maps. A proof that two
+writes commute needs an inequality between their keys. The
+[print proof](../DimSum/Examples/Print.lean) uses that law at the
+two writes it needs to reorder. A program that *enumerates* a map
+can observe the order. Those uses still need the correspondence
+with std++ described [above](#enumeration-and-fresh-names).
 
 ## The linearizer's error sort
 

@@ -44,14 +44,9 @@ example (s X : GSet Prov) (p : Prov) (hp : p ∈ s) :
 section Generic
 variable [params : RecLabelParams]
 
-example (e : RecEvent) (vs : List RecVal) (h : HeapState) :
-    ∃ vs' h', event_set_vals_heap e vs' h' = event_set_vals_heap e vs h := by
-  split!
-
-example (e : RecEvent) (vs : List RecVal) (h : HeapState) (s : label_state) :
-    ∃ vs' h' s', event_set_vals_heap_label_state e vs' h' s' =
-      event_set_vals_heap_label_state e vs h s := by
-  split!
+example (e : RecEvent) : SplitAssumeInj2 Eq Eq Eq (event_set_vals_heap e) := inferInstance
+example (e : RecEvent) :
+    SplitAssumeInj3 Eq Eq Eq Eq (event_set_vals_heap_label_state e) := inferInstance
 
 -- One binder shadows the outer variable in the body only.
 example (x : Ident) (v : RecVal) :

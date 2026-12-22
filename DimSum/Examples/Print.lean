@@ -126,8 +126,7 @@ theorem print_asm_refines_spec :
   simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne]
   rw [← print_asm,hlr]
   tstep_s
-  sort_map_insert
-  simp only [insert_insert_same]
+  rw [insert_insert_same,insert_insert_comm (show PC ≠ R0 by decide),insert_insert_same]
   refine ⟨rfl,?_⟩
   intro t' ht'
   exact ih k _ _ (o_le.refl _) ⟨ht',rfl,rfl⟩

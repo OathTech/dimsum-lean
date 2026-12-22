@@ -637,18 +637,18 @@ theorem memcpy_spec (n₀ : Ordinal.{1}) (d s d' s' : Loc) (n : Int) (o : RecVal
     refine ⟨ValBool (decide (0 < (hvs.length : Int))),rfl,?_⟩
     simpl_rec
     tstep_i
-    case_bool_decide (_ < _) as hn
+    by_cases hn : 0 < (hvs.length : Int)
     case neg =>
       have hz : hvs = [] := List.eq_nil_of_length_eq_zero (by omega)
       subst hvs
-      simp only [List.length_nil,Int.natCast_zero,ite_false,Bool.false_eq_true,
-        expr_fill_cons,expr_fill_item,List.nil_append,List.cons_append]
+      simp only [List.length_nil,Int.natCast_zero,decide_false,ite_false,Bool.false_eq_true,
+        Int.lt_irrefl,expr_fill_cons,expr_fill_item,List.nil_append,List.cons_append]
       tstep_i
       refine ⟨_,(),rfl,?_,?_⟩
       · trivial
       simp only [copy_map,map_seqZ_nil,kmap_empty,heap_update_big_empty] at cont
       exact cont
-    simp only [ite_true]
+    simp only [decide_eq_true hn,ite_true]
     simpl_rec
     rcases ho with rfl | rfl
 

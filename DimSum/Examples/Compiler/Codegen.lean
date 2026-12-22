@@ -1645,7 +1645,7 @@ theorem initialize_locals_correct_inv (K : List ExprEctx) (s : CGState) (vars : 
     · iapply cr2a_places_inv_mono_rs rs _ _ _ _ _ _ $$ hp
       refine Trans.trans (show map_preserved variable_registers rs _ from ?_)
         (map_scramble_preserved _ variable_registers _ _ hm ?_)
-      · simplify_map_list
+      · simp (disch := decide) only [map_preserved_insert_r_not_in,map_preserved_eq']
       · intro r h hh
         simp only [List.mem_cons,List.not_mem_nil,_root_.or_false] at h
         rcases h with rfl | rfl <;> exact (by decide : _ ∉ variable_registers) hh
