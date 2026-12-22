@@ -37,5 +37,6 @@ import DimSumTest.Examples.Rec
 import DimSumTest.Examples.HeapUR
 import DimSumTest.Examples.MemUR
 import DimSumTest.Examples.RecToAsm2
+import DimSumTest.Examples.RecToAsmExamples
 
 /-! Additional Lean clients of the translated modules. -/

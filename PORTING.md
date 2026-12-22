@@ -50,9 +50,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/heapUR.v | Examples.HeapUR | heapUR_broker_elim and opacity of heapUR_broker |
 | dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
 | dimsum_examples/rec_to_asm2.v | Examples.RecToAsm2 | `rec_to_asm_proof`, with the suspended and resumed states and both nested remember arguments |
+| dimsum_examples/rec_to_asm_examples.v | Examples.RecToAsmExamples | `full_add_stack`, through both components and their linked trace refinement |
 
-37 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `asm_add` in `dimsum_examples/rec_to_asm_examples.v` line 8.
+38 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `heap_bijUR` in `dimsum_examples/rec_heap_bij2.v` line 18.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2424,3 +2425,41 @@ the correspondence claims for `refines_meta.v`.
   installed locally at `tsim_remember_call`. `r2aBodyMono` is
   the ordinal weakening proof via `tsim_mono`. The predicates are
   definitions and introduce no premises on users of the rule.
+
+## Linked addition example
+
+* `dimsum_examples/rec_to_asm_examples.v` lines 8–80. The eight
+  definitions keep the two instruction maps and two Rec functions
+  separate until syntactic linking. At lines 87–112
+  `asm_add_refines_rec_add` uses `rec_to_asm_proof` and both
+  `r2a_args_cons` rewrites, then steps the five machine transitions,
+  the Rec allocation, addition and free, and takes the return rule.
+* Lines 114–195. `asm_add_client_refines_rec_add_client` saves R30
+  to a real stack cell at SP minus one. `r2a_mem_exists` covers the
+  guard page, including the halted write. The normal path pairs
+  `r2a_mem_alloc` and `r2a_mem_update` with `r2a_heap_alloc` and
+  `r2a_heap_update` on the temporary. The call at 203 uses the
+  singleton table rule. The continuation at 204 uses
+  `r2a_mem_lookup`, restores SP, reconstructs the block and uses
+  `r2a_mem_delete` and `r2a_heap_free` before returning.
+* Lines 197–220. `full_add_stack` chains
+  `asm_syn_link_refines_link`, `asm_link_trefines` with both
+  component proofs, `rec_to_asm_combine` and finally
+  `rec_to_asm_trefines` with `rec_link_refines_syn_link`.
+  `DimSumTest/Examples/RecToAsmExamples.lean` checks the resulting
+  statement again at state level one. Lines 222–245 are a comment.
+
+### Encoding differences
+
+* (2) Lines 1–4 and 82–85. Lean public definitions mention the
+  imported Rec and Asm types, so the public imports include them
+  and the wrapper. Lean rejects their use in public declarations
+  with a private import. Local string notation uses `Ident.ofString`.
+  The proof scripts use the individual stepping rules, `readSame`
+  and `readOther`. `wfAdd` and `wfClient` name the computed table
+  facts needed at lines 91, 119 and 211.
+* (2) Lines 187–190 and 199–219. Extensionality proves equality of
+  the one-cell domains via `zero_block_lookup_is_Some`. The eight
+  addresses are a finite `LawfulSet.ofList`. Membership proves the
+  union equality, independently of tree shape. The table equality
+  reduces by left-biased union.
