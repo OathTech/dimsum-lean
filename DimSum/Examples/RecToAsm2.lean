@@ -2212,7 +2212,7 @@ private theorem r2aBodyMono (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr
   obtain ⟨K,pc,c,f,fn,vs,r,ssz,rr,hr,hpc,hc,hf,hi,hfs,hs,ha,he,hm,hl,ht,hm',hk⟩ := hb
   refine ⟨K,pc,c,f,fn,vs,r,ssz,rr,hr,hpc,hc,hf,hi,hfs,hs,ha,he,hm,hl,ht,hm',?_⟩
   intro rs mem sz av v h lr rf hp hsat hret hsc
-  exact tsim_mono _ _ _ _ _ _ (hk rs mem sz av v h lr rf hp hsat hret hsc) (o_lt_impl_le _ _ hn)
+  exact tsim_mono _ _ _ _ _ _ (hk rs mem sz av v h lr rf hp hsat hret hsc) (o_le.trans (o_le_S _) hn)
 
 @[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_proof]
 theorem rec_to_asm_proof (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (fns : GMap Ident FnDef)
@@ -2456,7 +2456,7 @@ theorem rec_to_asm_proof (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (
     · iSatMono hs'
       simp only [X,vals_of_event,heap_of_event]
       iframe
-    apply call _ _ _ (o_lt_impl_le _ _ hn)
+    apply call _ _ _ (o_le.trans (o_le_S _) hn)
     · exact ⟨K' ++ L,iprop(INV ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins)),X,
         rfl,rfl,by simp,rfl,rfl,rfl,by simp,rfl,rfl,⟨r₂,.rfl⟩,trivial⟩
     iSatClear

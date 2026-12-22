@@ -2119,8 +2119,9 @@ the correspondence claims for `refines_meta.v`.
 
 * Lines 1261–1402. Induction over allocation returns both the block
   and zero-offset properties used at `iris/rec.v` lines 486 and 501.
-  Heap lookup after allocation, alteration and filtering yields the
-  range laws. `heap_range_dom_h_block1` passes the zero-offset proof
+  The allocation range proofs at 1316–1340 use `lookup_union_is_Some`,
+  `lookup_kmap_is_Some` and `zero_block_lookup_is_Some` to isolate the
+  new addresses. Alteration and filtering give the other range laws. `heap_range_dom_h_block1` passes the zero-offset proof
   into the domain equation at `heapUR.v` line 597.
 * Lines 1405–1587. `heap_preserved` is cellwise agreement at every
   listed provenance. Static allocation zips function-indexed provenances
@@ -2138,7 +2139,9 @@ the correspondence claims for `refines_meta.v`.
   In particular allocation selects a heap and label state before
   checking positivity in the postcondition. `head_ctx_step_val`
   uses `list_expr_val_inv` on calls. Reverse context induction and
-  `expr_fill_item_no_val_inj` give `step_by_val`. Both primitive
+  `expr_fill_item_no_val_inj` give `step_by_val`. Its local `fill_val`
+  inducts from the head of the context as at 1785–1786. The earlier
+  global lemma inducts from the end. Both primitive
   inversion lemmas retain the postcondition, as required at
   `iris/rec.v` lines 140 and 215. `rec_vis_no_all` inverts the
   primitive and head steps and packages the unique filled successor.
@@ -2303,6 +2306,9 @@ the correspondence claims for `refines_meta.v`.
   call and uses the known old lookup to reconstruct `map_union_weak`.
 * Lines 238–454. `heapUR_uninit_block_eq` chooses a map with the given
   domain by `big_sepS_exist`. The opposite direction hides each value.
+  At 250–261 `heapUR_ptsto_uninit_block` rewrites `zero_block_list`
+  and `dom_list_to_map_L` after the set map. `bigSepS_of_list` uses
+  `NoDup_seqZ` to turn the set separation into the list separation.
   Full fragments are exclusive by validity of the corresponding view.
   Allocation uses fresh provenance for disjointness and updates the
   domain view by `h_blocks_heap_alloc` or `h_blocks_heap_merge_block`.
@@ -2314,7 +2320,11 @@ the correspondence claims for `refines_meta.v`.
   `map_union_weak_dom_eq`. `heapUR_update_in_block` opens and restores
   the map with `bigSepM_insert_acc`. Replacing the whole block instead
   frees the old entries and allocates the new ones, allowing its domain
-  to change. `heapUR_free_list` produces a witness heap and
+  to change. `heapUR_free` checks the difference against the filter
+  pointwise, using `lookup_kmap_None` and `h_block_lookup2` for the
+  missing provenance. Replacement and removal instead reuse
+  `h_heap_difference_block` at 518 and 612. `heapUR_free_list`
+  produces a witness heap and
   `heapUR_free_heap_free_list` consumes the given heap transition,
   as required at `iris/rec.v` lines 500 and 648. The tests instantiate
   the interface at `UPred heapUR`, derive ownership from `heapUR_init`
@@ -2330,16 +2340,9 @@ the correspondence claims for `refines_meta.v`.
   explicit `{dq}` or default to full ownership. At lines 658–661
   the three opaque predicates become irreducible after the proofs.
   The block definitions have no simplifier attributes.
-* (2) Lines 238–261, 443–453 and 528–550. The set/list conversion
-  factors through `big_sepS_dom` and Rec's `big_sepM_zero_block`,
-  which already uses `zero_block_list` and the no-duplicates proof.
-  Pinned `BI/DerivedLaws.lean` lines 859–873 prove `pure_forall`
-  for every BI, so `heapUR_lookup_block_big` uses that law with
-  no separate class argument. The free proof uses Rec's
-  `h_heap_difference_block` for the same lookup calculation as
-  removal. `Stdpp.Dom` supplies the finite-domain, insertion and
-  difference laws from std++. The key-map insertion and lookup
-  lemmas in `Base` are now public for the heap clients.
+* (2) Lines 443–453. Pinned `BI/DerivedLaws.lean` lines 859–873
+  prove `pure_forall` for every BI, so `heapUR_lookup_block_big`
+  uses that law with no separate class argument.
 
 ### Trader and broker
 

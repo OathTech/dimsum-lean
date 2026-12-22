@@ -10,6 +10,7 @@ public import DimSum.Link
 public import DimSum.Prepost
 public import DimSum.IOMod
 import DimSum.Axioms
+import DimSum.Stdpp.Array
 public import DimSum.Stdpp.Countable
 public import DimSum.Stdpp.Union
 public import DimSum.Stdpp.List
@@ -874,7 +875,7 @@ theorem lookup_kmap_block (p : Prov) (b : GMap Int RecVal) (l : Loc) :
       if p = l.1 then b !! l.2 else none := by
   apply Option.ext
   intro v
-  rw [lookup_kmap_Some_strong _ _ _ _ (fun _ _ _ _ he => (Prod.mk.inj he).2)]
+  rw [lookup_kmap_Some]
   rcases l with ⟨q,z⟩
   dsimp only
   by_cases h : p = q
@@ -921,7 +922,8 @@ theorem h_blocks_lookup_is_Some (h : HeapState) (p : Prov) :
 
 @[rocq_alias dimsum.examples.rec.h_blocks_lookup_None]
 theorem h_blocks_lookup_None (h : HeapState) (p : Prov) : h_blocks h !! p = none ↔ p ∉ h.h_provs := by
-  rw [← Option.not_isSome_iff_eq_none,h_blocks_lookup_is_Some]
+  simp only [← Option.not_isSome_iff_eq_none,Option.isSome_iff_exists,h_blocks_lookup_Some]
+  exact not_congr ⟨fun ⟨_,hp,_⟩ => hp,fun hp => ⟨_,hp,rfl⟩⟩
 
 @[rocq_alias dimsum.examples.rec.h_blocks_dom]
 theorem h_blocks_dom (h : HeapState) : FiniteMap.dom_set (h_blocks h) = h.h_provs := by
@@ -1299,20 +1301,23 @@ theorem h_block_heap_alloc (h : HeapState) (l : Loc) (n : Int) (hf : heap_is_fre
     h_block (heap_alloc h l n) l.1 = zero_block n := by
   apply LawfulPartialMap.equiv_iff_eq.mp
   intro i
-  rw [h_block_lookup]
+  erw [h_block,lookup_total_gmap_curry]
   dsimp only [heap_alloc]
   unfold heap_alloc_h
-  rw [lookup_union_l _ _ _ (not_elem_of_h_provs_lookup_heap (l.1,i) h hf.1),lookup_kmap_block,ite_eq_left rfl]
+  rw [lookup_union_l,lookup_kmap_block,ite_eq_left rfl]
+  exact Option.not_isSome_iff_eq_none.mp fun hi =>
+    hf.1 (lookup_heap_is_Some_elem_of_h_provs (l.1,i) h hi)
 
 @[rocq_alias dimsum.examples.rec.h_block_heap_alloc_ne]
 theorem h_block_heap_alloc_ne (h : HeapState) (l : Loc) (n : Int) (p : Prov) (hp : l.1 ≠ p) :
     h_block (heap_alloc h l n) p = h_block h p := by
   apply LawfulPartialMap.equiv_iff_eq.mp
   intro i
-  rw [h_block_lookup,h_block_lookup]
+  erw [h_block,h_block,lookup_total_gmap_curry,lookup_total_gmap_curry]
   dsimp only [heap_alloc]
   unfold heap_alloc_h
-  rw [lookup_union_r _ _ _ (by rw [lookup_kmap_block,ite_eq_right hp])]
+  rw [lookup_union_r]
+  exact (lookup_kmap_None _ _ _).mpr fun _ e => (hp (Prod.mk.inj e.symm).1).elim
 
 @[rocq_alias dimsum.examples.rec.h_blocks_heap_alloc]
 theorem h_blocks_heap_alloc (h : HeapState) (l : Loc) (n : Int) (hf : heap_is_fresh h l) :
@@ -1343,7 +1348,7 @@ theorem h_block_heap_alloc_loc (h : HeapState) (p : Prov) (l : Loc) (v : RecVal)
       if p = l.1 then <[l.2 := v]>(h_block h p) else h_block h p := by
   apply LawfulPartialMap.equiv_iff_eq.mp
   intro i
-  rw [h_block_lookup]
+  erw [h_block,lookup_total_gmap_curry]
   rcases l with ⟨q,j⟩
   by_cases he : p = q
   · subst q
@@ -1427,7 +1432,7 @@ theorem h_block_free (h : HeapState) (l : Loc) (p : Prov) :
     h_block (heap_free h l) p = if p = l.1 then ∅ else h_block h p := by
   apply LawfulPartialMap.equiv_iff_eq.mp
   intro i
-  rw [h_block_lookup]
+  erw [h_block,lookup_total_gmap_curry]
   dsimp only [heap_free]
   rw [heap_filter_lookup _ (· ≠ l.1)]
   by_cases hp : p = l.1 <;> simp [hp,get?_empty,h_block_lookup]
@@ -1451,7 +1456,7 @@ theorem h_block_heap_remove_loc (h : HeapState) (p : Prov) (l : Loc) :
     h_block (heap_remove_loc h l) p = if p = l.1 then delete (h_block h p) l.2 else h_block h p := by
   apply LawfulPartialMap.equiv_iff_eq.mp
   intro i
-  rw [h_block_lookup]
+  erw [h_block,lookup_total_gmap_curry]
   rcases l with ⟨q,j⟩
   by_cases he : p = q
   · subst q
@@ -1480,7 +1485,7 @@ theorem h_block_remove_prov (h : HeapState) (p p' : Prov) :
     h_block (heap_remove_prov h p') p = if p = p' then ∅ else h_block h p := by
   apply LawfulPartialMap.equiv_iff_eq.mp
   intro i
-  rw [h_block_lookup]
+  erw [h_block,lookup_total_gmap_curry]
   dsimp only [heap_remove_prov]
   rw [heap_filter_lookup _ (· ≠ p')]
   by_cases hp : p = p' <;> simp [hp,get?_empty,h_block_lookup]
@@ -1751,16 +1756,25 @@ theorem heap_range_alloc (h : HeapState) (l : Loc) (z : Int) (hf : heap_is_fresh
     heap_range (heap_alloc h l z) l z := by
   intro l' he
   dsimp only [heap_alloc]
-  rw [heap_alloc_h_is_Some,hf.2.1,Int.zero_add,he,and_iff_right rfl,or_iff_right]
-  exact fun hi => hf.1 (he ▸ lookup_heap_is_Some_elem_of_h_provs l' h hi)
+  unfold heap_alloc_h
+  rw [lookup_union_is_Some,lookup_kmap_is_Some,hf.2.1,Int.zero_add]
+  simp only [zero_block_lookup_is_Some]
+  constructor
+  · rintro (⟨i,rfl,hi⟩ | hi)
+    · exact hi
+    exact (hf.1 (he ▸ lookup_heap_is_Some_elem_of_h_provs l' h hi)).elim
+  exact fun hi => .inl ⟨l'.2,Prod.ext he rfl,hi⟩
 
 @[rocq_alias dimsum.examples.rec.heap_range_alloc_other]
 theorem heap_range_alloc_other (h : HeapState) (l : Loc) (z : Int) (l' : Loc) (z' : Int)
     (hne : l.1 ≠ l'.1) (hr : heap_range h l' z') : heap_range (heap_alloc h l z) l' z' := by
   intro k hk
   dsimp only [heap_alloc]
-  rw [heap_alloc_h_is_Some,← hr k hk,or_iff_left]
-  exact fun he => hne (he.1.symm.trans hk)
+  unfold heap_alloc_h
+  rw [lookup_union_is_Some,lookup_kmap_is_Some,← hr k hk,or_iff_right]
+  simp only [zero_block_lookup_is_Some]
+  rintro ⟨_,rfl,_⟩
+  exact hne hk
 
 @[rocq_alias dimsum.examples.rec.heap_range_update]
 theorem heap_range_update (h : HeapState) (l : Loc) (z : Int) (l' : Loc) (v : RecVal) :
@@ -1850,7 +1864,7 @@ theorem heap_preserved_insert_const (p : Prov) (m : GMap Prov (GMap Int RecVal))
   intro l b hb
   by_cases he : p = l.1
   · rw [get?_insert_eq he] at hb
-    rw [← Option.some.inj hb,he,h_block_lookup2]
+    rw [← Option.some.inj hb,he,h_block_lookup]
   rw [get?_insert_ne he] at hb
   apply hp
   rw [get?_delete_ne he,hb]
@@ -1870,12 +1884,16 @@ theorem fd_init_heap_lookup_Some (f : Ident) (statics : List (Ident × Int)) (p 
     intro i
     rw [List.getElem?_zipWith]
     cases (static_provs f statics)[i]? <;> cases statics[i]? <;> simp [eq_comm]
-  rw [List.map_zipWith]
-  have hk := List.map_fst_zip (l₁ := static_provs f statics) (l₂ := statics)
-    (Nat.le_of_eq (static_provs_length _ f statics))
-  rw [List.zip,List.map_zipWith] at hk
-  rw [hk]
-  exact NoDup_static_provs _ _
+  apply List.nodup_iff_eq_of_getElem_eq.mpr
+  intro i j hi hj he
+  have hp (k : Nat) (p : Prov) (hk : ((static_provs f statics).zipWith
+      (fun q s => (q,zero_block s.2)) statics |>.map Prod.fst)[k]? = some p) :
+      p = ProvStatic f k := by
+    rw [List.getElem?_map,List.getElem?_zipWith] at hk
+    cases hq : (static_provs f statics)[k]? <;> cases hs : statics[k]? <;> simp [hq,hs] at hk
+    exact hk.symm.trans ((static_provs_lookup_Some _ _ _ _ _).mp hq).1
+  rw [hp i _ (List.getElem?_eq_getElem hi),hp j _ (List.getElem?_eq_getElem hj)] at he
+  exact Int.ofNat_inj.mp (Prov.ProvStatic.inj he).2
 
 @[rocq_alias dimsum.examples.rec.fds_init_heap]
 def fds_init_heap (fns : GMap Ident (List (Ident × Int))) : GMap Prov (GMap Int RecVal) :=
@@ -2299,6 +2317,11 @@ theorem step_by_val (K K' : List ExprEctx) (e₁' redex : RecExpr) (h : HeapStat
     (σ₁ : GMap Ident FnDef) (κ : Option rec_event) (P : RecState.{s} → Prop)
     (he : expr_fill K e₁' = expr_fill K' redex) (hn : to_val e₁' = none)
     (hs : head_step (Rec redex h ς σ₁) κ P) : ∃ K'', K' = K'' ++ K := by
+  have fill_val (L : List ExprEctx) (x : RecExpr) (hx : (to_val (expr_fill L x)).isSome) :
+      (to_val x).isSome := by
+    induction L generalizing x with
+    | nil => exact hx
+    | cons Ki L ih => exact fill_item_val Ki x (ih _ hx)
   have fill_not_val (L : List ExprEctx) (x : RecExpr) (hx : to_val x = none) :
       to_val (expr_fill L x) = none := by
     apply Classical.byContradiction
@@ -2674,11 +2697,12 @@ instance rec_step_Val_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_sta
     apply steps_impl_step_end
     intro κ P hp
     cases hp with
-    | Ectx_step he hs =>
-      have hn := val_head_stuck _ _ _ _ _ _ hs
-      have hv := fill_val _ _ (by rw [← he]; rfl)
-      rw [hn] at hv
-      contradiction
+    | @Ectx_step K _ _ _ _ _ _ _ he hs =>
+      cases K using FromMathlib.List.reverseRec with
+      | nil => cases he; cases hs
+      | append_singleton K Ki =>
+        rw [expr_fill_app] at he
+        cases Ki <;> contradiction
 
 @[rocq_alias dimsum.examples.rec.rec_step_Waiting_i]
 instance rec_step_Waiting_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
@@ -3290,7 +3314,7 @@ theorem rec_proof (fns₁ fns₂ : GMap Ident FnDef)
     tstep_s
     refine .inr ⟨(hf _).mp hi,tnil,.cons .nil,?_⟩
     tend
-    exact waitLoop n' _ _ (o_le.trans hn (o_lt_impl_le _ _ hn₂))
+    exact waitLoop n' _ _ (o_le.trans hn (o_le.trans (o_le_S _) hn₂))
       ⟨U,V,true,rfl,rfl,rfl,rfl,rfl,rfl,fun v h ς _ => hret v h ς⟩
   rintro n' v _ h _ ς _ b' hn rfl rfl rfl
   exact tsim_mono _ _ _ _ _ _ (tsim_mono_b_false _ _ _ _ _ (hk' v h ς)) hn

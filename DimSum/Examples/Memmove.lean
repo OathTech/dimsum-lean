@@ -722,7 +722,7 @@ theorem memcpy_spec (n₀ : Ordinal.{1}) (d s d' s' : Loc) (n : Int) (o : RecVal
           tstep_i
           refine ⟨_,(),rfl,?_,?_⟩
           · trivial
-          exact tsim_mono _ _ _ _ _ _ cont (o_lt_impl_le _ _ hj)
+          exact tsim_mono _ _ _ _ _ _ cont (o_le.trans (o_le_S _) hj)
     · simp only [ite_eq_right backward_ne_forward] at hd hs hle
       subst d' s'
       rcases snoc_inv hvs with rfl | ⟨v,xs,rfl⟩
@@ -779,7 +779,7 @@ theorem memcpy_spec (n₀ : Ordinal.{1}) (d s d' s' : Loc) (n : Int) (o : RecVal
         tstep_i
         refine ⟨_,(),rfl,?_,?_⟩
         · trivial
-        exact tsim_mono _ _ _ _ _ _ cont (o_lt_impl_le _ _ hj)
+        exact tsim_mono _ _ _ _ _ _ cont (o_le.trans (o_le_S _) hj)
 
 @[rocq_alias dimsum.examples.memmove.memmove_spec]
 def memmove_spec : RT :=

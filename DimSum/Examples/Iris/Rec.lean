@@ -737,7 +737,9 @@ theorem sim_tgt_rec_Store_block (π : DSHandler (GF := GF) true Tgt (mtrans RecL
   ieval (simp only [rec_mod_lang,rec_state_interp]) at hs
   icases hs with ⟨#hf,hh⟩
   ihave %he := heapUR_lookup_block rec_heap_own h l.1 (.own 1) b $$ hh hb
-  have halive : heap_alive h l := by simp only [heap_alive,h_block_lookup2,he,hlk]; rfl
+  have halive : heap_alive h l := by
+    rw [← he,h_block_lookup] at hlk
+    exact Option.isSome_of_eq_some hlk
   iapply sim_tgt_step_end
   iintro %κ %P %hp
   obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl

@@ -8,6 +8,9 @@ public import Iris.Algebra.HeapView
 public import DimSum.Iris.BiOwn
 import DimSum.Iris.WeakEmbed
 import DimSum.Stdpp.Submap
+import DimSum.Stdpp.Array
+import DimSum.Stdpp.AssocList
+import DimSum.Stdpp.Difference
 public import DimSum.Examples.Rec
 public import DimSum.Stdpp.KMap
 
@@ -340,8 +343,9 @@ theorem heapUR_ptsto_uninit_block (l : Loc) (n : Int) (hl : l.2 = 0) :
   iframe
   iapply (big_sepS_map (T := GSet Loc) (Prod.mk l.1)
     (fun x => iprop(∃ v, x ↦[O] v)) (FiniteMap.dom_set (zero_block n) : GSet Int) inferInstance).mpr
-  iapply (big_sepS_dom (S := GSet Int) (fun i => iprop(∃ v, (l.1,i) ↦[O] v)) (zero_block n)).mpr
-  iapply (big_sepM_zero_block n (fun i _ => iprop(∃ v, (l.1,i) ↦[O] v))).mpr $$ hb
+  rw [zero_block_list,dom_list_to_map_L,List.map_map]
+  simp only [Function.comp_def,List.map_id_fun',id_eq]
+  iapply (bigSepS_of_list (NoDup_seqZ 0 n)).mpr $$ hb
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_dom_excl]
 theorem heapUR_dom_excl (p : Prov) (d₁ d₂ : GSet Int) :
@@ -553,7 +557,7 @@ theorem heapUR_lookup_block1 (h : HeapState) (dq : DFrac) (b : GMap Int RecVal) 
   iintro hh hb
   ihave %he := heapUR_lookup_block O _ _ _ _ $$ hh hb
   ipureintro
-  rw [← he,← h_block_lookup2,hl]
+  rw [← he,h_block_lookup,hl]
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_lookup_block_prov]
 theorem heapUR_lookup_block_prov (h : HeapState) (p : Prov) (dq : DFrac) (b : GMap Int RecVal) :
@@ -699,7 +703,19 @@ theorem heapUR_free (l : Loc) (h : HeapState) (b : GMap Int RecVal) :
   isplitl [hh hd]
   · isplitl [hh]
     · iapply heapUR_ptsto_auth_ext O _ _ _ $$ hh
-      exact h_heap_difference_block h l.1
+      apply equiv_iff_eq.mp
+      intro k
+      apply Option.ext
+      intro v
+      dsimp only [heap_free]
+      rw [lookup_difference_Some,map_lookup_filter_Some,lookup_kmap_None,decide_eq_true_iff]
+      constructor
+      · rintro ⟨hv,hn⟩
+        refine ⟨hv,fun he => ?_⟩
+        rw [h_block_lookup2,he,hn k.2 (Prod.ext he rfl)] at hv
+        contradiction
+      · rintro ⟨hv,hn⟩
+        exact ⟨hv,fun _ e => (hn (Prod.mk.inj e).1).elim⟩
     iapply heapUR_dom_auth_ext O _ _ _ $$ hd
     rw [h_blocks_free,alter_eq_insert_const _ _ _ ((h_blocks_lookup_is_Some _ _).mpr hp),map_insert]
   have he : (FiniteMap.kmap (Prod.mk l.1) (∅ : GMap Int RecVal) : GMap Loc RecVal) = ∅ := by
@@ -1401,7 +1417,7 @@ theorem heapUR_broker_pawn_against_block [BIUpdate PROP] [BIAffine PROP] [BIAffi
   ihave %he := heapUR_lookup O₁ h l _ v $$ hh₁ hp₁
   imodintro
   isplit
-  · ipureintro; rw [← hb,← h_block_lookup2,he]
+  · ipureintro; rw [← hb,h_block_lookup,he]
   iframe hp₂
   iexists h
   iframe hh₁ hh₂
