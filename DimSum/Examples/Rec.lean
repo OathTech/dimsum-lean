@@ -2584,7 +2584,7 @@ theorem static_fndef_to_fndef_to_static_fndef (fn : FnDef) :
 /-! ## Discovering value prefixes and expression contexts (1964–2066) -/
 
 @[rocq_alias dimsum.examples.rec.AsVals]
-class AsVals (es : List RecExpr) (vs : outParam (List RecVal))
+class AsVals (es : List RecExpr) (vs : semiOutParam (List RecVal))
     (es' : semiOutParam (Option (RecExpr × List RecExpr))) : Prop where
   as_vals : es = vs.map Val ++ es'.elim [] (fun p => p.1 :: p.2)
 
@@ -2607,6 +2607,39 @@ instance (priority := 950) as_vals_expr_cons (e : RecExpr) (es : List RecExpr) :
 @[rocq_alias dimsum.examples.rec.as_vals_fmap]
 instance as_vals_fmap (vs : List RecVal) : AsVals (vs.map Val) vs none :=
   ⟨(List.append_nil _).symm⟩
+
+section PrefixSearch
+variable {es : List RecExpr} {vs : List RecVal} {o : Option (RecExpr × List RecExpr)}
+
+instance [h : AsVals es vs o] : RuleResult (fun xs => AsVals es xs o) vs := ⟨h⟩
+
+@[default_instance] theorem AsVals.knownRest
+    [h : RuleResult (fun xs => AsVals es xs o) vs] : AsVals es vs o := h.selected
+
+-- Rocq's ! - ! mode requires both input heads, while the tail, the
+-- expression inside Some and the value prefix may each contain holes.
+-- Keep the constructor as an input so a default cannot invent it.
+class AsVals.Head {α : Type} (f g : α) : Prop where
+  eq : f = g
+
+instance {α : Type} {f : α} : AsVals.Head f f := ⟨rfl⟩
+
+variable {cons : RecExpr → List RecExpr → List RecExpr}
+variable {some' : RecExpr × List RecExpr → Option (RecExpr × List RecExpr)}
+
+-- Recurse on the tail of the matched cons. A free tail metavariable
+-- here could itself be expanded by the default before cons is known.
+@[default_instance] theorem AsVals.next {v : RecVal} [c : AsVals.Head cons List.cons]
+    [h : AsVals (List.tail (cons (Val v) es)) vs o] : AsVals (cons (Val v) es) (v :: vs) o := by
+  rw [c.eq] at h ⊢
+  exact @as_vals_cons _ v es vs o h
+
+@[default_instance low] theorem AsVals.here {e : RecExpr} [c : AsVals.Head cons List.cons]
+    [s : AsVals.Head some' some] : AsVals (cons e es) [] (some' (e,es)) := by
+  rw [c.eq,s.eq]
+  exact as_vals_expr_cons _ _
+
+end PrefixSearch
 
 @[rocq_alias dimsum.examples.rec.RecExprFill]
 class RecExprFill (e : RecExpr) (K : semiOutParam (List ExprEctx)) (e' : semiOutParam RecExpr) : Prop where

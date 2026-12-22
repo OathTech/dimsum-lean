@@ -121,6 +121,24 @@ function returning 5 and the result is already written as 5,
 unification fails. Applying the first proof works. Lean also
 accepts this second form through the postcondition fallback.
 
+## Prefixes of a call
+
+For a call on two values, `AsVals` can split before either one.
+The ordinary search with `Some` and no further information prefers
+the second. A supplied empty prefix forces the first. All the
+fully specified requests worked, but Lean got stuck when even
+one argument of `Some` was unknown. [Steps.v](Steps.v) and
+[Steps.lean](Steps.lean) vary the prefix, the focused value and
+the remaining list. They test the three-value case with just one
+position left after the focus.
+
+Rocq requires the head of the input list and the outer option
+constructor. An initial default instance could guess `none`.
+A recursive one could also keep trying longer input lists.
+[The new rules](../DimSum/Examples/Rec.lean) require the relevant
+constructor and recurse on the tail projection of a matched list.
+The negative tests leave the list or the option unknown.
+
 ## Repeated operands
 
 In `Store (Val v) (Val v)` either occurrence of `Val v` can fill

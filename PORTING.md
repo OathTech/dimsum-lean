@@ -2435,8 +2435,17 @@ the correspondence claims for `refines_meta.v`.
 
 ### Encoding differences
 
-* (2) Lines 1966–2395. `AsVals` infers the prefix and can constrain
-  the residual arguments. Both the context and the redex participate
+* (2) Lines 1966–1989. In `AsVals` the list head and the
+  `some` or `none` choice are inputs. With `some`, even a value
+  can be the current argument. `AsVals.knownRest` uses `RuleResult`
+  to infer a prefix given a known suffix. For partially specified
+  inputs `AsVals.next` and `AsVals.here` apply `as_vals_cons` and
+  `as_vals_expr_cons` in order. `AsVals.Head` checks each constructor
+  as an input. Recursing on `List.tail` prevents a new list from
+  being invented on an unconstrained input. The [Rocq](review/Steps.v)
+  and [Lean](review/Steps.lean) clients check inferred positions and
+  failure with an unknown input list or suffix constructor.
+* (2) Lines 1993–2395. Both the context and the redex participate
   in `RecExprFill` search. Asking for the left operand of a store
   with two identical values must override the preferred right operand.
   `RuleResults` handles omitted arguments. Lean instance search cannot

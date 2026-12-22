@@ -200,6 +200,31 @@ example (K : List ExprEctx) (b : Bool) (e : RecExpr) :
   exact h
 end
 
+-- A value can still be the expression under the call frame. Keep
+-- the first argument, the last one and the traversal order distinct.
+section
+variable (u v w : RecVal)
+
+example : AsVals [Val u,Val v,Val w] [] (some (Val u,[Val v,Val w])) := by
+  have first := (inferInstance : AsVals [Val u,Val v,Val w] [] (some _))
+  fail_if_success have : AsVals [Val u,Val v,Val w] [u] (some (Val u,_)) := inferInstance
+  exact first
+
+example : AsVals [Val u,Val v,Val w] [u] (some (Val v,[Val w])) := by
+  have middle := (inferInstance : AsVals [Val u,Val v,Val w] [_] (some (Val _,[_])))
+  exact middle
+
+example : AsVals [Val u,Val v,Val w] [u,v] (some (Val w,[])) := by
+  have preferred := (inferInstance : AsVals [Val u,Val v,Val w] _ (some _))
+  fail_if_success have : AsVals [Val u,Val v,Val w] _ _ := inferInstance
+  fail_if_success have : AsVals _ _ (some (Val w,[])) := inferInstance
+  exact preferred
+
+example (vs : List RecVal) : AsVals (Val u :: vs.map Val) (u :: vs) none := by
+  have allVals := (inferInstance : AsVals (Val u :: vs.map Val) _ none)
+  exact allVals
+end
+
 namespace NamedSteps
 
 variable (a b : Int)
