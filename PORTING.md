@@ -1283,7 +1283,8 @@ the correspondence claims for `refines_meta.v`.
   the optional frame. With a frame, the old equality and
   `ord_max_min_le_r` put the new bound below that frame. Then
   `ord_max_min_l` and `ord_max_min_le_l` give both inclusions.
-  The minimum with zero absorbs on either side.
+  Both zero absorption instances and idempotence use `min_ord_op_min`
+  and the respective minimum law on representatives.
 * Lines 188–285. `mono_ord_auth` includes its own fragment.
   `mono_ord_auth_frac_op_valid` groups the authorities, projects their
   validity and obtains agreement, then recombines the fractions using
@@ -1308,13 +1309,19 @@ the correspondence claims for `refines_meta.v`.
   descends by congruence, with `min_ord_op_min` still by reflexivity.
   No downstream source projects the carrier. The tree type, order and
   strict induction remain unquotiented.
-* (2, 4) Lines 121–186 and 191–285. The pinned `Auth` and
-  `OrdCommMonoidLike` use the natural Iris step index. This fixes
-  the Rocq `SI` parameter for this algebra. Ordinal choices are still
-  state-sized. `min_ord_ra_mixin` bundles always-true validity at
-  both levels and the identity core. Its `HasOp` fields are needed
-  to state inclusion so it precedes that lemma. The unit and
-  operation use `Zero` and `Add` on the carrier as in `MinNat`.
+* (2) Lines 121–157. The five local instances provide the unit,
+  validity, indexed validity, partial core and operation. Iris-Lean's
+  `HasOp` requires associativity and commutativity already at the
+  operation, so those two proofs precede inclusion. The mixin then
+  uses `CMRA.ofDiscreteTotal`, the pinned `ra_total_mixin`, with the
+  identity core. `min_ordR` and `min_ordUR` are carrier abbreviations
+  with corresponding `CMRA` and `UCMRA` instances. The tests recover
+  each local operation from these instances by reflexivity, for any
+  `SIdx SI`.
+* (4) Lines 159–186 and 191–285. The pinned `Algebra/LocalUpdates.lean`
+  and `Algebra/Auth.lean` set `local stepindex Nat`. The local update,
+  the authority and its laws therefore use that index. All uses in
+  `ord_later.v` have this index. Choices remain state-sized.
   `min_ord_is_op` scopes `synthInstance.checkSynthOrder false` to
   one declaration as in `Iris/Algebra/Numbers.lean`. Lean otherwise
   rejects its semi-output parameters before IPM selects a direction.
@@ -3204,7 +3211,9 @@ and do not count toward the 79 sources.
   with its polynomial layer. `Spec.coind_eq` proves extensionality
   from the seven matching cases. Use `Spec.substStep_right` for the
   return case of `Spec.bind_eq` and `Spec.iterStep_bind` for guarded
-  iteration. `spec_inhabited` uses the empty universal choice.
+  iteration. `Spec.on_left` takes the left branch as a function in
+  place of the parsing-only pattern and body at 95–99. `spec_inhabited`
+  uses the empty universal choice.
 * 122–227, `TRet` through `Equivalence_sobserving`. `TReceive` binds
   an existential reply to visibility. `test1` is the source program,
   including its repeated Boolean test. `sobserving` compares one layer.
@@ -4352,8 +4361,8 @@ for the same example.
 * (2) Lines 23–46, 132, 241–273 and 343–347. Use field projections,
   `DiscreteO`, `FromMathlib.Relation.ReflTransGen` and
   `Relation.Iterate`. The source defines `pure_steps_tp` twice in
-  different scopes with the same expansion. One Lean abbreviation
-  suffices. `PureExec` has output parameters for the side condition,
+  different scopes with the same expansion. The Lean abbreviation
+  at the first occurrence (241) remains visible after the section (347). `PureExec` has output parameters for the side condition,
   count and result, following the hint mode. The ordinary
   `Iris.ProgramLogic.Language` has neither the yield argument of
   `prim_step` nor the configuration index at 109–117. DimSum's

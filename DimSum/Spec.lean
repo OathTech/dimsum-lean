@@ -90,22 +90,22 @@ end Spec
 @[rocq_alias dimsum.core.spec.spec]
 abbrev spec (EV : Type e) (S : Type b) (R : Type r) := Tree (Spec.poly EV S R)
 
+@[rocq_alias dimsum.core.spec.sgo]
+def sgo (l : specF EV S R (spec EV S R)) : spec EV S R := node (Spec.pack l)
+@[rocq_alias dimsum.core.spec.sobserve]
+def sobserve (t : spec EV S R) : specF EV S R (spec EV S R) := Spec.unpack (out t)
+
+@[rocq_alias dimsum.core.spec.spec_inhabited]
+instance spec_inhabited : Inhabited (spec EV S R) := ⟨sgo (SAllF (X := void) nofun)⟩
+
 @[rocq_alias dimsum.core.spec.spec']
 abbrev spec' (EV : Type e) (S : Type b) (R : Type r) := specF EV S R (spec EV S R)
-
-@[rocq_alias dimsum.core.spec.sgo]
-def sgo (l : spec' EV S R) : spec EV S R := node (Spec.pack l)
-@[rocq_alias dimsum.core.spec.sobserve]
-def sobserve (t : spec EV S R) : spec' EV S R := Spec.unpack (out t)
 
 theorem sobserve_sgo (p : spec' EV S R) : sobserve (sgo p) = p := by
   rw [sobserve,sgo,out_node,Spec.unpack_pack]
 
 theorem sgo_sobserve (t : spec EV S R) : sgo (sobserve t) = t := by
   rw [sgo,sobserve,Spec.pack_unpack,node_out]
-
-@[rocq_alias dimsum.core.spec.spec_inhabited]
-instance spec_inhabited : Inhabited (spec EV S R) := ⟨sgo (SAllF (X := void) nofun)⟩
 
 @[rocq_alias dimsum.core.spec.SRet]
 abbrev SRet (r : R) : spec EV S R := sgo (SRetF r)
@@ -273,6 +273,11 @@ theorem bind_eq (t : spec EV S R) (f : R → spec EV S T) :
 
 variable {I : Type u}
 
+@[rocq_alias dimsum.core.spec.Spec.on_left]
+abbrev on_left (f : I → spec EV S R) : I ⊕ R → spec EV S R
+  | .inl i => f i
+  | .inr r => SRet r
+
 def iterStep (step : I → spec EV S (I ⊕ R)) (t : spec EV S (I ⊕ R)) :
     specF EV S R (spec EV S (I ⊕ R)) :=
   match sobserve t with
@@ -288,11 +293,6 @@ def iterStep (step : I → spec EV S (I ⊕ R)) (t : spec EV S (I ⊕ R)) :
 @[rocq_alias dimsum.core.spec.Spec.iter]
 def iter (step : I → spec EV S (I ⊕ R)) (i : I) : spec EV S R :=
   coiter (iterStep step) (step i)
-
-@[rocq_alias dimsum.core.spec.Spec.on_left]
-def on_left (f : I → spec EV S R) : I ⊕ R → spec EV S R
-  | .inl i => f i
-  | .inr r => SRet r
 
 abbrev onLeft (f : I → spec EV S R) := on_left fun i => STau (f i)
 

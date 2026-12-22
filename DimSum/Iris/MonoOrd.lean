@@ -164,7 +164,6 @@ the algebra carrier is quotiented. The transition system, induction
 principle and ghost operations continue to take raw trees. -/
 
 open Iris Iris.ORA
-local stepindex Nat
 
 def ordMaxSetoid : Setoid OrdinalMax := ⟨(· ≈ ·), ord_max_equiv_equiv⟩
 
@@ -206,38 +205,37 @@ theorem MinOrd_proper (x y : OrdinalMax) (h : x ≈ y) : MinOrd x ≈ MinOrd y :
 @[rocq_alias dimsum.core.iris.mono_ord.min_ordO]
 abbrev min_ordO := min_ord
 
+section Minimum
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 instance : COFE min_ord := COFE.ofDiscrete _
 instance : OFE.Discrete min_ord := ⟨fun h => h⟩
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_unit_instance]
-instance : Zero min_ord := ⟨MinOrd OrdMaxMax⟩
+local instance min_ord_unit_instance : HasUnit min_ord := ⟨MinOrd OrdMaxMax⟩
 
+@[rocq_alias dimsum.core.iris.mono_ord.min_ord_valid_instance]
+local instance min_ord_valid_instance : HasValid min_ord := ⟨fun _ => True⟩
+
+@[rocq_alias dimsum.core.iris.mono_ord.min_ord_validN_instance]
+local instance min_ord_validN_instance : HasValidN min_ord where
+  ValidN _ x := ✓ x
+  validN_lt h _ := h
+
+@[rocq_alias dimsum.core.iris.mono_ord.min_ord_pcore_instance]
+local instance min_ord_pcore_instance : HasPCore min_ord where
+  pcore := some
+  pcore_idem _ := rfl
+
+/-- In Iris-Lean the operation already carries associativity and commutativity. -/
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_op_instance]
-instance : Add min_ord where
-  add x y := Quotient.liftOn₂ x y (fun a b => MinOrd (ord_max_min a b))
+local instance min_ord_op_instance : HasOp min_ord where
+  op x y := Quotient.liftOn₂ x y (fun a b => MinOrd (ord_max_min a b))
     fun _ _ _ _ ha hb => MinOrd_eq_iff.mpr (MonoOrd.o_mono_equiv_proper _ _ ha _ _ hb)
-
-instance : Std.Associative (α := min_ord) (· + ·) where
-  assoc x y z := Quotient.inductionOn₃ x y z fun a b c =>
-    (MinOrd_eq_iff.mpr (ord_max_min_assoc a b c)).symm
-
-instance : Std.Commutative (α := min_ord) (· + ·) where
-  comm x y := Quotient.inductionOn₂ x y fun a b => MinOrd_eq_iff.mpr (ord_max_min_comm a b)
-
-instance : Std.IdempotentOp (α := min_ord) (· + ·) where
-  idempotent x := Quotient.inductionOn x fun a => MinOrd_eq_iff.mpr (ord_max_min_id a)
-
-instance : Std.LawfulLeftIdentity (α := min_ord) (· + ·) (0 : min_ord) where
-  left_id x := Quotient.inductionOn x fun _ => rfl
-
-@[rocq_alias dimsum.core.iris.mono_ord.min_ord_valid_instance,
-  rocq_alias dimsum.core.iris.mono_ord.min_ord_validN_instance,
-  rocq_alias dimsum.core.iris.mono_ord.min_ord_pcore_instance,
-  rocq_alias dimsum.core.iris.mono_ord.min_ord_ra_mixin]
-instance min_ord_ra_mixin : CMRA min_ord := OrdCommMonoidLike.instCMRA
-
-@[rocq_alias dimsum.core.iris.mono_ord.min_ordR]
-abbrev min_ordR := min_ord
+  assoc {x y z} := Quotient.inductionOn₃ x y z fun a b c =>
+    MinOrd_eq_iff.mpr (ord_max_min_assoc a b c)
+  comm {x y} := Quotient.inductionOn₂ x y fun a b => MinOrd_eq_iff.mpr (ord_max_min_comm a b)
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_op_min]
 theorem min_ord_op_min (x y : OrdinalMax) :
@@ -261,24 +259,48 @@ theorem min_ord_included_mk (x y : OrdinalMax) : MinOrd x ≼ MinOrd y ↔ y ⊆
   exact ⟨fun h => Trans.trans hy.2 (Trans.trans h hx.1),
     fun h => Trans.trans hy.1 (Trans.trans h hx.2)⟩
 
-@[rocq_alias dimsum.core.iris.mono_ord.min_ord_ucmra_mixin]
-instance min_ord_ucmra_mixin : UCMRA min_ord := UORA.ofUCMRAData {
-  unit := MinOrd OrdMaxMax
+@[instance_reducible, rocq_alias dimsum.core.iris.mono_ord.min_ord_ra_mixin]
+def min_ord_ra_mixin : CMRA min_ord :=
+  CMRA.ofDiscreteTotal PCore.core (· • ·) (✓ ·)
+    (fun _ _ _ => HasOp.assoc) (fun _ _ => HasOp.comm)
+    (fun x => Quotient.inductionOn x fun a => by
+      change MinOrd a • MinOrd a = MinOrd a
+      rw [min_ord_op_min]
+      exact MinOrd_eq_iff.mpr (ord_max_min_id a))
+    (fun _ => rfl) (fun _ _ _ => trivial) (fun _ y => ⟨y,rfl⟩)
+
+@[rocq_alias dimsum.core.iris.mono_ord.min_ordR]
+abbrev min_ordR := min_ord
+
+instance : CMRA min_ordR := min_ord_ra_mixin
+
+@[rocq_alias dimsum.core.iris.mono_ord.min_ord_cmra_discrete]
+instance min_ord_cmra_discrete : ORA.Discrete min_ordR where
+  discrete_valid {x} := fun h => (show ✓{(0 : SI)} x from h)
+
+@[rocq_alias dimsum.core.iris.mono_ord.min_ord_cmra_total]
+instance min_ord_cmra_total : IsTotal min_ordR where
+  total x := ⟨x,rfl⟩
+
+@[instance_reducible, rocq_alias dimsum.core.iris.mono_ord.min_ord_ucmra_mixin]
+def min_ord_ucmra_mixin : UCMRAData min_ord where
+  toHasUnit := min_ord_unit_instance
   unit_valid := trivial
-  unit_left_id := Std.LawfulLeftIdentity.left_id (op := (· + ·)) (o := (0 : min_ord)) _
-  pcore_unit := rfl }
+  unit_left_id {x} := Quotient.inductionOn x fun _ => rfl
+  pcore_unit := rfl
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ordUR]
 abbrev min_ordUR := min_ord
 
-@[rocq_alias dimsum.core.iris.mono_ord.min_ord_cmra_discrete]
-instance min_ord_cmra_discrete : ORA.Discrete min_ord := OrdCommMonoidLike.instDiscrete
+instance : UCMRA min_ordUR := UORA.ofUCMRAData min_ord_ucmra_mixin
 
-@[rocq_alias dimsum.core.iris.mono_ord.min_ord_cmra_total]
-instance min_ord_cmra_total : IsTotal min_ord := OrdCommMonoidLike.instIsTotal
+end Minimum
+
+local stepindex Nat
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_core_id]
-instance min_ord_core_id (x : min_ord) : CoreId x := OrdCommMonoidLike.instCoreId x
+instance min_ord_core_id (x : min_ord) : CoreId x where
+  core_id := rfl
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_local_update]
 theorem min_ord_local_update (x y x' : min_ord) (h : min_ord_car x' ⊆ min_ord_car x) :
@@ -295,13 +317,36 @@ theorem min_ord_local_update (x y x' : min_ord) (h : min_ord_car x' ⊆ min_ord_
     exact ⟨(ord_max_min_l _ _ hz).2,ord_max_min_le_l _ _⟩
 
 theorem min_ord_zero_l (x : min_ord) : MinOrd (OrdMax oO) • x = MinOrd (OrdMax oO) := by
-  refine Quotient.inductionOn x fun a => MinOrd_eq_iff.mpr (ord_max_min_l _ a ?_)
+  refine Quotient.inductionOn x fun a => ?_
+  change MinOrd (OrdMax oO) • MinOrd a = MinOrd (OrdMax oO)
+  rw [min_ord_op_min]
+  apply MinOrd_eq_iff.mpr
+  apply ord_max_min_l
   cases a
   · exact o_le.O
   · exact True.intro
 
-theorem min_ord_zero_r (x : min_ord) : x • MinOrd (OrdMax oO) = MinOrd (OrdMax oO) :=
-  ORA.comm.trans (min_ord_zero_l _)
+instance : Iris.Std.LeftAbsorb Eq (MinOrd (OrdMax oO)) (· • ·) where
+  left_absorb := min_ord_zero_l _
+
+theorem min_ord_zero_r (x : min_ord) : x • MinOrd (OrdMax oO) = MinOrd (OrdMax oO) := by
+  refine Quotient.inductionOn x fun a => ?_
+  change MinOrd a • MinOrd (OrdMax oO) = MinOrd (OrdMax oO)
+  rw [min_ord_op_min]
+  apply MinOrd_eq_iff.mpr
+  apply ord_max_min_r
+  cases a
+  · exact o_le.O
+  · exact True.intro
+
+instance : Iris.Std.RightAbsorb Eq (MinOrd (OrdMax oO)) (· • ·) where
+  right_absorb := min_ord_zero_r _
+
+instance : Iris.Std.Idempotent (α := min_ord) Eq (· • ·) where
+  idem {x} := Quotient.inductionOn x fun a => by
+    change MinOrd a • MinOrd a = MinOrd a
+    rw [min_ord_op_min]
+    exact MinOrd_eq_iff.mpr (ord_max_min_id _)
 
 -- As in Iris.MinNat, the direction determines the IPM inputs at tactic time.
 set_option synthInstance.checkSynthOrder false in

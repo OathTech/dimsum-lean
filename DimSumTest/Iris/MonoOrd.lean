@@ -20,6 +20,25 @@ example (n : OrdinalMax) : MinOrd n ≼ MinOrd tree :=
     tree ⊆ OrdMax oO := rep.1
     _ ⊆ n := by cases n; exact o_le.O; exact True.intro)
 
+section Minimum
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
+-- The CMRA and UCMRA recover the local operations used to prove inclusion.
+noncomputable example : UCMRA min_ordUR.{s} := inferInstance
+example : ORA.Discrete min_ordR.{s} := inferInstance
+example : (inferInstance : HasOp min_ord.{s}) = min_ord_op_instance := rfl
+example : (inferInstance : HasPCore min_ord.{s}) = min_ord_pcore_instance := rfl
+example : (inferInstance : HasValid min_ord.{s}) = min_ord_valid_instance := rfl
+example : (inferInstance : HasValidN min_ord.{s}) = min_ord_validN_instance := rfl
+example : (inferInstance : HasUnit min_ord.{s}) = min_ord_unit_instance := rfl
+
+end Minimum
+
+example : Iris.Std.LeftAbsorb Eq (MinOrd.{s} (OrdMax oO)) (· • ·) := inferInstance
+example : Iris.Std.RightAbsorb Eq (MinOrd.{s} (OrdMax oO)) (· • ·) := inferInstance
+example : Iris.Std.Idempotent (α := min_ord.{s}) Eq (· • ·) := inferInstance
+
 theorem fractional (p q : Qp) (h : p + q ≤ 1) :
     ✓ (mono_ord_auth p tree.{s} • mono_ord_auth q (OrdMax oO)) :=
   (mono_ord_auth_frac_op_valid _ _ _ _).mpr ⟨h,rep⟩
@@ -39,6 +58,7 @@ example (n m : OrdinalMax) : IsOp .merge (MinOrd (ord_max_min n m)) (MinOrd n) (
   inferInstance
 
 #print axioms DimSum.ord_max_lt_ind
+#print axioms DimSum.min_ord_ra_mixin
 #print axioms DimSum.min_ord_included
 #print axioms DimSum.mono_ord_auth_frac_op_valid
 #print axioms DimSum.mono_ord_both_valid
