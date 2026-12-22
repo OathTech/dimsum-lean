@@ -104,6 +104,33 @@ remains open. Comments and aborted proofs supply no results.
 
 ## Reading Rocq names
 
+The name after `rocq_alias` is relative to `Rocq`. Use the Lean name
+next to the attribute in new code. For instance, to trace the compiler
+theorem, search for `rocq_alias dimsum.examples.compiler.compiler.compile_correct`
+in [Compiler.lean](DimSum/Examples/Compiler/Compiler.lean). The Lean
+name is `DimSum.Examples.compile_correct`. Constructors and projections
+also have aliases, sometimes on an `attribute` command directly after
+their parent.
+
+For a name and order check, compile the pinned `_CoqProject`, then
+read the `prf`, `def`, `ind`, `rec`, `inst`, `ax`, `abbrev`, `constr`
+and `proj` records in each `.glob` in source offset order. Qualify the
+name by the `F` header and optional module path, keeping the first
+occurrence of a repeated name. Compare to the `dimsum.` aliases in
+the matching Lean module. The 4,176 distinct names common to the two
+lists have the same per-file order. This includes all 2,019 completed
+`prf` records. The other 32 `prf` records, five anonymous `def` records
+and three `inst` records end in `Abort`.
+
+The remaining seven source entries are `sqsupseteq_rewrite`,
+`o_le_rewrite`, `subtrace_rewrite`, `eta_state` and the local
+specializations `map_img`, `kmap` and `M`. See the encoding notes for
+`base.v`, `ordinal.v`, `trefines.v`, `compiler/codegen.v` and
+`compiler/monad.v`. The 4,222 aliases also cover names outside these
+record kinds, including record constructors, `wp_ind`, `UIPM.inj_pair2`
+and the tactic `r2a_compile`. Names and ordering alone say nothing
+about proof dependencies. The reviews below trace their uses.
+
 ### Imports and visibility
 
 Compare the `Require` commands at the top of each active source with
@@ -2962,7 +2989,7 @@ the correspondence claims for `refines_meta.v`.
 
 * (2) Lines 63–72 and 88–295. Lean has record update syntax for
   `CGState` and definitional structure eta. This replaces the
-  `Settable` instance. Binary naturals use Lean's `Nat` with explicit
+  `eta_state` registration for `Settable`. Binary naturals use Lean's `Nat` with explicit
   casts at integer instructions. `cput` results are bound to a
   wildcard as they return the old state.
 

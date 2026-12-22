@@ -14,8 +14,7 @@ namespace DimSum
 
 open ITree
 
--- Also repeated locally by spec.v 8, with the same right-hand side.
-@[rocq_alias dimsum.core.spec.void]
+-- InteractionTrees Basics.v 46. The same abbreviation appears in spec.v 9.
 abbrev void := Empty
 
 universe u v r w s t d

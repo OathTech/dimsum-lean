@@ -23,6 +23,8 @@ open Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap Iris.Std.LawfulFinit
 class SplitAssumeInj {A B : Type _} (R : A → A → Prop) (S : B → B → Prop) (f : A → B) : Prop where
   split_assume_inj : True
 
+attribute [rocq_alias dimsum.core.base.split_assume_inj] SplitAssumeInj.split_assume_inj
+
 @[rocq_alias dimsum.core.base.split_assume_inj_inj]
 instance split_assume_inj_inj (A B : Type _) (R : A → A → Prop) (S : B → B → Prop)
     (f : A → B) [Inj R S f] : SplitAssumeInj R S f := ⟨trivial⟩
@@ -31,6 +33,8 @@ instance split_assume_inj_inj (A B : Type _) (R : A → A → Prop) (S : B → B
 class SplitAssumeInj2 {A B C : Type _} (R₁ : A → A → Prop) (R₂ : B → B → Prop)
     (S : C → C → Prop) (f : A → B → C) : Prop where
   split_assume_inj2 : True
+
+attribute [rocq_alias dimsum.core.base.split_assume_inj2] SplitAssumeInj2.split_assume_inj2
 
 @[rocq_alias dimsum.core.base.split_assume_inj2_inj2]
 instance split_assume_inj2_inj2 (A B C : Type _) (R₁ : A → A → Prop) (R₂ : B → B → Prop)
@@ -41,6 +45,8 @@ instance split_assume_inj2_inj2 (A B C : Type _) (R₁ : A → A → Prop) (R₂
 class SplitAssumeInj3 {A B C D : Type _} (R₁ : A → A → Prop) (R₂ : B → B → Prop)
     (R₃ : C → C → Prop) (S : D → D → Prop) (f : A → B → C → D) : Prop where
   split_assume_inj3 : True
+
+attribute [rocq_alias dimsum.core.base.split_assume_inj3] SplitAssumeInj3.split_assume_inj3
 
 /-- Rocq generalizes the undeclared `Inj3` itself. It is a parameter of the theorem. -/
 @[rocq_alias dimsum.core.base.split_assume_inj3_inj3]
@@ -56,9 +62,6 @@ theorem split_assume_inj3_inj3 (A B C D : Type _) (R₁ : A → A → Prop) (R�
 class SqSupsetEq (A : Type _) where
   sqsupseteq : A → A → Prop
 
-attribute [rocq_alias dimsum.core.base.split_assume_inj] SplitAssumeInj.split_assume_inj
-attribute [rocq_alias dimsum.core.base.split_assume_inj2] SplitAssumeInj2.split_assume_inj2
-attribute [rocq_alias dimsum.core.base.split_assume_inj3] SplitAssumeInj3.split_assume_inj3
 attribute [rocq_alias dimsum.core.base.sqsupseteq] SqSupsetEq.sqsupseteq
 
 export SqSupsetEq (sqsupseteq)
