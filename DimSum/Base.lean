@@ -1508,17 +1508,16 @@ theorem big_sepL_impl_frame (Φ Φ' : Nat → A → PROP) (l : List A) (P : PROP
     ⊢ ([∗list] k ↦ v ∈ l, Φ k v) -∗
       □ (∀ (k : Nat) v, ⌜l[k]? = some v⌝ → P -∗ Φ k v -∗ P ∗ Φ' k v) -∗
       P -∗ ([∗list] k ↦ v ∈ l, Φ' k v) ∗ P := by
-  induction l generalizing Φ Φ' with
+  iintro Hm #Himpl HP
+  iinduction l generalizing %Φ %Φ' Himpl Hm HP with
   | nil =>
-    iintro Hm #Himpl HP
     iframe HP
     iapply bigSepL_nil.mpr
     iapply bigSepL_nil.mp $$ Hm
   | cons a l ih =>
-    iintro Hm #Himpl HP
     icases bigSepL_cons.mp $$ Hm with ⟨Ha,Ht⟩
     ihave ⟨HP,Ha'⟩ := Himpl $$ %0 %a %rfl HP Ha
-    ihave ⟨Ht',HP⟩ := ih (fun i => Φ (i+1)) (fun i => Φ' (i+1)) $$ Ht [] HP
+    ihave ⟨Ht',HP⟩ := ih $$ %(fun i => Φ (i+1)) %(fun i => Φ' (i+1)) [] Ht HP
     · iintro !> %k %v %hv HP H
       iapply Himpl $$ %(k+1) %v %hv HP H
     iframe HP
@@ -1531,19 +1530,18 @@ theorem big_sepL_impl_bupd_ex_frame [BIUpdate PROP] {B : Type _} (P : B → PROP
     ⊢ ([∗list] k ↦ v ∈ l, Φ k v) -∗
       □ (∀ (k : Nat) v c, ⌜l[k]? = some v⌝ → P c -∗ Φ k v ==∗ ∃ c', P c' ∗ Φ' k v) -∗
       P b ==∗ ∃ b', ([∗list] k ↦ v ∈ l, Φ' k v) ∗ P b' := by
-  induction l generalizing Φ Φ' b with
+  iintro Hm #Himpl HP
+  iinduction l generalizing %Φ %Φ' %b Himpl Hm HP with
   | nil =>
-    iintro Hm #Himpl HP
     imodintro
     iexists b
     iframe HP
     iapply bigSepL_nil.mpr
     iapply bigSepL_nil.mp $$ Hm
   | cons a l ih =>
-    iintro Hm #Himpl HP
     icases bigSepL_cons.mp $$ Hm with ⟨Ha,Ht⟩
     imod Himpl $$ %0 %a %b %rfl HP Ha with ⟨%c,HP,Ha'⟩
-    imod ih (fun i => Φ (i+1)) (fun i => Φ' (i+1)) c $$ Ht [] HP with ⟨%d,Ht',HP⟩
+    imod ih $$ %(fun i => Φ (i+1)) %(fun i => Φ' (i+1)) %c [] Ht HP with ⟨%d,Ht',HP⟩
     · iintro !> %k %v %c' %hv HP H
       iapply Himpl $$ %(k+1) %v %c' %hv HP H
     imodintro
@@ -1743,16 +1741,15 @@ theorem big_sepM_union_2 (Φ : K → A → PROP) (m₁ m₂ : M A) :
       ([∗map] k ↦ y ∈ m₁ ∪ m₂, Φ k y) := by
   classical
   intro ha
-  induction m₂ using LawfulFiniteMap.induction_on generalizing m₁ with
+  iintro Hm₁ Hm₂
+  iinduction m₂ using LawfulFiniteMap.induction_on generalizing %m₁ Hm₁ Hm₂ with
   | hemp =>
     rw [union_empty_right]
-    iintro Hm H
     iapply sep_emp.mp
-    iframe Hm
+    iframe Hm₁
   | hins k x m hk ih =>
-    iintro Hm₁ Hm₂
     icases (bigSepM_insert hk).mp $$ Hm₂ with ⟨Hx,Ht⟩
-    ihave H := ih m₁ $$ Hm₁ Ht
+    ihave H := ih $$ %m₁ Hm₁ Ht
     cases he : m₁ !! k with
     | some y =>
       haveI := ha k x
@@ -1780,9 +1777,10 @@ theorem big_sepM_impl_rel {K₁ K₂ M₁ M₂ A₁ A₂} [LawfulFiniteMap M₁ 
     ⊢ ([∗map] k ↦ v ∈ m₁, Φ k v) -∗ ([∗map] k ↦ v ∈ m₂, Φ' k v) := by
   classical
   intro hr
-  induction m₂ using LawfulFiniteMap.induction_on generalizing m₁ with
+  iintro H
+  iinduction m₂ using LawfulFiniteMap.induction_on generalizing %m₁ %hr H with
   | hemp =>
-    iintro -
+    iclear H
     iapply bigSepM_empty.mpr
     itrivial
   | hins k v m hk ih =>
@@ -1791,7 +1789,12 @@ theorem big_sepM_impl_rel {K₁ K₂ M₁ M₂ A₁ A₂} [LawfulFiniteMap M₁ 
         (<[k := v]> m) !! j = some y := by
       have hj : k ≠ j := by rintro rfl; simp [hk] at h
       exact (get?_insert_ne hj).trans h
-    specialize ih (PartialMap.delete m₁ i) (by
+    icases (bigSepM_delete hi).mp $$ H with ⟨Hx,Ht⟩
+    iapply (bigSepM_insert hk).mpr
+    isplitl [Hx]
+    · iapply hΦ $$ Hx
+    · iapply ih $$ %(PartialMap.delete m₁ i) [] Ht
+      ipureintro
       intro j y hj
       obtain ⟨i',x',hr',hi',he',hinj'⟩ := hr j y (lift _ _ hj)
       refine ⟨i',x',hr',get?_delete_some_iff.mpr ⟨?_,hi'⟩,he',
@@ -1800,13 +1803,7 @@ theorem big_sepM_impl_rel {K₁ K₂ M₁ M₂ A₁ A₂} [LawfulFiniteMap M₁ 
       obtain rfl := Option.some.inj (hi.symm.trans hi')
       have := hinj j y (lift _ _ hj) hr'
       subst j
-      simp [hk] at hj)
-    iintro H
-    icases (bigSepM_delete hi).mp $$ H with ⟨Hx,Ht⟩
-    iapply (bigSepM_insert hk).mpr
-    isplitl [Hx]
-    · iapply hΦ $$ Hx
-    · iapply ih $$ Ht
+      simp [hk] at hj
 
 @[rocq_alias dimsum.core.base.big_sepM_impl_frame]
 theorem big_sepM_impl_frame (Φ Φ' : K → A → PROP) (m : M A) (P : PROP) :
@@ -1814,17 +1811,16 @@ theorem big_sepM_impl_frame (Φ Φ' : K → A → PROP) (m : M A) (P : PROP) :
       □ (∀ k v, ⌜m !! k = some v⌝ → P -∗ Φ k v -∗ P ∗ Φ' k v) -∗
       P -∗ ([∗map] k ↦ v ∈ m, Φ' k v) ∗ P := by
   classical
-  induction m using LawfulFiniteMap.induction_on with
+  iintro Hm #Himpl HP
+  iinduction m using LawfulFiniteMap.induction_on generalizing Himpl Hm HP with
   | hemp =>
-    iintro Hm #Himpl HP
     iframe HP
     iapply bigSepM_empty.mpr
     iapply bigSepM_empty.mp $$ Hm
   | hins i x m hi ih =>
-    iintro Hm #Himpl HP
     icases (bigSepM_insert hi).mp $$ Hm with ⟨Hx,Ht⟩
     ihave ⟨HP,Hx'⟩ := Himpl $$ %i %x %(get?_insert_eq rfl) HP Hx
-    ihave ⟨Ht',HP⟩ := ih $$ Ht [] HP
+    ihave ⟨Ht',HP⟩ := ih $$ [] Ht HP
     · iintro !> %k %v %hv
       have hne : i ≠ k := by rintro rfl; simp [hi] at hv
       iapply Himpl $$ %k %v %((get?_insert_ne hne).trans hv)
@@ -1839,19 +1835,18 @@ theorem big_sepM_impl_bupd_ex_frame [BIUpdate PROP] {B} (P : B → PROP)
       □ (∀ k v c, ⌜m !! k = some v⌝ → P c -∗ Φ k v ==∗ ∃ c', P c' ∗ Φ' k v) -∗
       P b ==∗ ∃ b', ([∗map] k ↦ v ∈ m, Φ' k v) ∗ P b' := by
   classical
-  induction m using LawfulFiniteMap.induction_on generalizing b with
+  iintro Hm #Himpl HP
+  iinduction m using LawfulFiniteMap.induction_on generalizing %b Himpl Hm HP with
   | hemp =>
-    iintro Hm #Himpl HP
     imodintro
     iexists b
     iframe HP
     iapply bigSepM_empty.mpr
     iapply bigSepM_empty.mp $$ Hm
   | hins i x m hi ih =>
-    iintro Hm #Himpl HP
     icases (bigSepM_insert hi).mp $$ Hm with ⟨Hx,Ht⟩
     imod Himpl $$ %i %x %b %(get?_insert_eq rfl) HP Hx with ⟨%c,HP,Hx'⟩
-    imod ih c $$ Ht [] HP with ⟨%d,Ht',HP⟩
+    imod ih $$ %c [] Ht HP with ⟨%d,Ht',HP⟩
     · iintro !> %k %v %c' %hv
       have hne : i ≠ k := by rintro rfl; simp [hi] at hv
       iapply Himpl $$ %k %v %c' %((get?_insert_ne hne).trans hv)
@@ -1889,13 +1884,14 @@ theorem big_sepM2_list_to_map_2 (xs : List (K × A)) (ys : List (K × B)) (Φ : 
     ⊢ ([∗list] _k ↦ x;y ∈ xs.map Prod.snd;ys.map Prod.snd, Φ x y) -∗
       ([∗map] _k ↦ x;y ∈ (ofList xs : M A);(ofList ys : M B), Φ x y) := by
   intro h he
-  induction xs generalizing ys with
+  iintro H
+  iinduction xs generalizing %ys %he H with
   | nil =>
     cases ys with
     | nil =>
-      change ⊢ ([∗list] _k ↦ x;y ∈ [];[], Φ x y) -∗
-        ([∗map] _k ↦ x;y ∈ (∅ : M A);(∅ : M B), Φ x y)
-      exact entails_wand (bigSepL2_nil.1.trans (bigSepM2_empty _).2)
+      simp only [List.map_nil, ofList, List.foldr_nil]
+      iapply (bigSepM2_empty _).mpr
+      iapply bigSepL2_nil.mp $$ H
     | cons => simp at he
   | cons x xs ih =>
     obtain ⟨i,a⟩ := x
@@ -1906,10 +1902,9 @@ theorem big_sepM2_list_to_map_2 (xs : List (K × A)) (ys : List (K × B)) (Φ : 
       obtain ⟨hij,ht⟩ : i = j ∧ xs.map Prod.fst = ys.map Prod.fst := List.cons.inj he
       subst j
       rw [List.map_cons,List.map_cons,ofList_cons,ofList_cons]
-      iintro H
       icases bigSepL2_cons.mp $$ H with ⟨Hx,Hxs⟩
       iapply bigSepM2_insert_elim (Φ := fun _ => Φ) $$ Hx
-      iapply ih ys ht $$ Hxs
+      iapply ih $$ %ys %ht Hxs
 
 @[rocq_alias dimsum.core.base.big_sepM2_union]
 theorem big_sepM2_union (m₁ m₁' : M A) (m₂ m₂' : M B) (Φ : K → A → B → PROP) :
@@ -1918,16 +1913,14 @@ theorem big_sepM2_union (m₁ m₁' : M A) (m₂ m₂' : M B) (Φ : K → A → 
       ([∗map] k ↦ x;y ∈ m₁ ∪ m₁';m₂ ∪ m₂', Φ k x y) := by
   classical
   intro hor
-  induction m₁ using LawfulFiniteMap.induction_on generalizing m₂ with
+  iintro H₁ H₂
+  iinduction m₁ using LawfulFiniteMap.induction_on generalizing %m₂ H₁ H₂ with
   | hemp =>
-    iintro H₁ H₂
     ihave %he := bigSepM2_empty_right _ _ $$ H₁
     rw [he,union_empty_left,union_empty_left]
     iexact H₂
   | hins i x m hi ih =>
-    apply entails_wand
-    apply BI.pure_elim _ (bigSepM2_dom _ _ _)
-    intro hd
+    ihave %hd := bigSepM2_dom _ _ _ $$ H₁
     have h : dom m₂ i := by
       rw [← hd,dom,get?_insert_eq rfl]; rfl
     obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp h
@@ -1936,10 +1929,9 @@ theorem big_sepM2_union (m₁ m₁' : M A) (m₂ m₂' : M B) (Φ : K → A → 
       cases hor with
       | @l h => exact .l (t := h i)
       | @r h => exact .r (u := h i x y)
-    iintro H₁ H₂
     icases (bigSepM2_insert hi (get?_delete_eq rfl)).mp $$ H₁ with ⟨Hx,Ht⟩
     iapply bigSepM2_insert_elim $$ Hx
-    iapply ih $$ Ht H₂
+    iapply ih $$ %(PartialMap.delete m₂ i) Ht H₂
 
 @[rocq_alias dimsum.core.base.big_sepM2_delete_2]
 theorem big_sepM2_delete_2 (Φ : K → A → B → PROP) (m₁ : M A) (m₂ : M B) (i : K) :
