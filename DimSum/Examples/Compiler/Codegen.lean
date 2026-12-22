@@ -1688,6 +1688,644 @@ theorem initialize_locals_correct (s : CGState) (vars : List (Ident × Int))
 
 end Init
 
+section Arguments
+
+omit pf in
+private theorem argWrites (m : Nat) (r : Ident) (pc av : Int) (rs rs' : GMap Ident Int)
+    (hr : args_registers[m]? = some r)
+    (hp : map_preserved (ι"R9" :: args_registers.take (m + 1))
+      (<[ι"PC" := pc]>(<[r := av]>rs)) rs') :
+    map_preserved (ι"R9" :: args_registers.take m) rs rs' ∧ rs' !!! r = av := by
+  obtain ⟨hm,he⟩ := List.getElem?_eq_some_iff.mp hr
+  have htake : args_registers.take (m+1) = args_registers.take m ++ [r] :=
+    (List.take_append_getElem hm).symm.trans (by rw [he])
+  have hnd : (ι"R9" :: args_registers.take (m+1)).Nodup :=
+    (by decide : (ι"R9" :: args_registers).Nodup).sublist
+      (List.Sublist.cons_cons _ (List.take_sublist _ _))
+  rw [htake, ← List.cons_append] at hp hnd
+  obtain ⟨hp₁,hp₂⟩ := (map_preserved_app _ _ _ _).mp hp
+  have hpc : ι"PC" ∉ ι"R9" :: args_registers.take m := by
+    intro h
+    rcases List.mem_cons.mp h with h | h
+    · exact (by decide : ι"PC" ≠ ι"R9") h
+    exact (by decide : ι"PC" ∉ args_registers) (List.mem_of_mem_take h)
+  have hn : r ∉ ι"R9" :: args_registers.take m :=
+    fun h => (List.nodup_append.mp hnd).2.2 r h r List.mem_cons_self rfl
+  have hne : ι"PC" ≠ r := fun h => (by decide : ι"PC" ∉ args_registers)
+    (h.symm ▸ List.mem_of_getElem? hr)
+  constructor
+  · rw [map_preserved_insert_l_not_in _ _ _ _ _ hpc,map_preserved_insert_l_not_in _ _ _ _ _ hn] at hp₁
+    exact hp₁
+  rw [← map_preserved_elem_of_eq _ _ _ _ List.mem_cons_self hp₂,readNe _ _ _ _ hne,readEq]
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.translate_args_correct]
+theorem translate_args_correct (vs₁ : List RecVal) (s s' : CGState) (p p' : List DeepAsmInstr)
+    (n : Ordinal.{u}) (rs : GMap Ident Int) (vs : List VarVal) (vm : GMap Ident RecVal) (res : Unit) (m : Nat)
+    (K : List ExprEctx) (f : RecVal) (h : HeapState)
+    (hr : crun s (translate_args m vs) = CResult s' p (CSuccess res)) :
+    ⊢ cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vm rs -∗
+      (∀ rs' (vs' : List RecVal), ⌜s' = s⌝ -∗
+        ⌜map_preserved (ι"R9" :: args_registers.take m) rs rs'⌝ -∗
+        r2a_args m vs' rs' -∗ cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vm rs' -∗
+        sim n true p' (expr_fill K (Call (Val f) ((vs₁ ++ vs').map Val))) s' rs' h h) -∗
+      sim n true (p ++ p') (expr_fill K (Call (Val f)
+        (vs₁.map Val ++ (vs.map var_val_to_expr).map (subst_map vm)))) s rs h h := by
+  cases res
+  induction vs generalizing m s s' p p' rs vs₁ with
+  | nil =>
+    unfold translate_args at hr
+    rw [cmap] at hr
+    simplify_crun_eq
+    iintro hp hc
+    simp only [emit_append,emit_nil,List.nil_append,List.map_nil,List.append_nil]
+    ihave hc := hc $$ %rs %([] : List RecVal) %trivial %(map_preserved_eq _ _) [] hp
+    · rw [(r2a_args_nil _ _).to_eq]
+      itrivial
+    rw [List.append_nil]
+    iexact hc
+  | cons v vs ih =>
+    unfold translate_args at hr
+    rw [cmap] at hr
+    simplify_crun_eq
+    rename_i s₁ res _ s arg t hw s' q vals heq hg
+    change List DeepAsmInstr at t q
+    iintro hp hc
+    simp only [emit_append,emit_nil,List.nil_append,List.append_nil,List.append_assoc,List.map_cons]
+    have harg := List.mem_of_getElem? hg
+    have ht : arg ∈ tmp_registers ∧ arg ≠ ι"PC" :=
+      ⟨(by decide : args_registers ⊆ tmp_registers) harg,
+        fun h => (by decide : ι"PC" ∉ args_registers) (h ▸ harg)⟩
+    iapply @read_var_val_correct _ v
+      (expr_fill K (Call (Val f) (vs₁.map Val ++ subst_map vm (var_val_to_expr v) ::
+        (vs.map var_val_to_expr).map (subst_map vm)))) s s₁ t _ n arg rs s.s_stacksize vm res h h
+      (CallCtx f vs₁ ((vs.map var_val_to_expr).map (subst_map vm)) :: K) ⟨rfl⟩ hw ht $$ hp
+    iintro %pc %av %v' %hs hv hp
+    subst s₁
+    have happ (l : List RecExpr) : vs₁.map Val ++ Val v' :: l = (vs₁ ++ [v']).map Val ++ l := by
+      simp
+    simp only [expr_fill_cons,expr_fill_item,happ]
+    iapply ih (vs₁ ++ [v']) s s' q p' _ (m+1) _ $$ hp
+    · unfold translate_args
+      apply (cbind_success _ _ _ _ _ _).mpr
+      exact ⟨_,_,_,_,heq,(cret_success _ _ _ _ _).mpr ⟨rfl,rfl,rfl⟩,(List.append_nil q).symm⟩
+    iintro %rs' %vs' %hs %hm ha hp
+    obtain ⟨hpre,he⟩ := argWrites m arg pc av rs rs' hg hm
+    rw [List.append_assoc,List.singleton_append]
+    iapply hc $$ %rs' %(v'::vs') %hs %hpre [hv ha] hp
+    rw [(r2a_args_cons _ _ _ _ _ hg).to_eq,he]
+    iframe
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.call_correct]
+def call_correct (n : Ordinal.{u}) (s : CGState) (K : List ExprEctx) (INV : UPred rec_to_asmUR) : Prop :=
+  ∀ (rs : GMap Ident Int) (vs : List RecVal) (vm : GMap Ident RecVal) (p' : List DeepAsmInstr)
+    (f : RecVal) (K' : List ExprEctx) (h : HeapState),
+    ⊢ r2a_val_rel f (rs !!! ι"R9") -∗ r2a_args 0 vs rs -∗
+      cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vm rs -∗ INV -∗
+      (∀ rs' av v h', ⌜rs' !!! ι"R0" = av⌝ -∗ r2a_val_rel v av -∗
+        cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vm rs' -∗
+        sim n true p' (expr_fill (K' ++ K) (Val v)) s rs' h' h') -∗
+      sim n true (Abranch_link true ι"R9" :: p')
+        (expr_fill (K' ++ K) (Call (Val f) (vs.map Val))) s rs h h
+
+end Arguments
+
+section Operations
+
+private def OpCorrect (e : LExprOp) : Prop :=
+  ∀ (s s' : CGState) (p p' : List DeepAsmInstr) (n : Ordinal.{u}) (rs : GMap Ident Int) (vs : GMap Ident RecVal) (res : Unit) (h : HeapState)
+    (K K' : List ExprEctx) (INV : UPred rec_to_asmUR),
+    crun s (translate_lexpr_op e) = CResult s' p (CSuccess res) →
+    call_correct n s K INV → K <:+ K' →
+    ⊢ INV -∗ cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vs rs -∗
+      (∀ rs' av v h', ⌜rs' !!! ι"R0" = av⌝ -∗ ⌜s' = s⌝ -∗ r2a_val_rel v av -∗
+        cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vs rs' -∗
+        sim n true p' (expr_fill K' (Val v)) s' rs' h' h') -∗
+      sim n true (p ++ p') (expr_fill K' (subst_map vs (lexpr_op_to_expr e))) s rs h h
+
+private theorem opValue (v : VarVal) : OpCorrect.{u} (LVarVal v) := by
+  intro s s' p p' n rs vs res h K K' INV hr hcall hk
+  rw [translate_lexpr_op] at hr
+  iintro hi hp hc
+  rw [lexpr_op_to_expr]
+  iapply @read_var_val_correct _ v (expr_fill K' (subst_map vs (var_val_to_expr v)))
+    s s' p p' n ι"R0" rs s.s_stacksize vs res h h K' ⟨rfl⟩ hr (by decide) $$ hp
+  iintro %pc %av %w %hs hv hp
+  iapply hc $$ %_ %av %w %h %_ %hs hv hp
+  rw [readNe _ _ _ _ (by decide),readEq]
+
+private theorem opCall (v : VarVal) (args : List VarVal) : OpCorrect.{u} (LCall v args) := by
+  intro s s' p p' n rs vs res h K K' INV hr hcall hk
+  rw [translate_lexpr_op] at hr
+  iintro hi hp hc
+  obtain ⟨Ks,rfl⟩ := hk
+  simplify_crun_eq
+  rename_i s₁ q res₁ hf s₂ t res₂ ha
+  change List DeepAsmInstr at q t
+  simp only [emit_append,List.append_assoc,List.singleton_append,lexpr_op_to_expr,subst_map,subst_map_mapArgs]
+  let tail := (args.map var_val_to_expr).map (subst_map vs)
+  iapply @read_var_val_correct _ v
+    (expr_fill (Ks ++ K) (Call (subst_map vs (var_val_to_expr v)) tail)) s s₁ q _ n ι"R9" rs
+    s.s_stacksize vs res₁ h h (CallLCtx tail :: (Ks ++ K)) ⟨rfl⟩ hf (by decide) $$ hp
+  iintro %pc %av %f %hs hf hp
+  subst s₁
+  simp only [expr_fill_cons,expr_fill_item]
+  ihave ht := translate_args_correct [] s s₂ t (Abranch_link true ι"R9" :: p') n _ args vs
+    res₂ 0 (Ks ++ K) f h ha $$ hp [hi hf hc]
+  · iintro %rs' %vs' %hs %hm ha hp
+    subst s₂
+    simp only [List.nil_append]
+    iapply hcall rs' vs' vs p' f Ks h $$ [hf] ha hp hi
+    · rw [← map_preserved_elem_of_eq _ _ _ _ List.mem_cons_self hm,
+        readNe _ _ _ _ (by decide),readEq]
+      iexact hf
+    iintro %rs'' %av' %w %h' %he
+    iapply hc $$ %rs'' %av' %w %h' %he %trivial
+  simp only [List.map_nil,List.nil_append]
+  iexact ht
+
+private def binReg (op : RecBinOp) (a b : Int) : Int :=
+  match op with
+  | AddOp | OffsetOp => a + b
+  | EqOp => bool_to_Z (decide (a = b))
+  | LeOp => bool_to_Z (decide (a ≤ b))
+  | LtOp => bool_to_Z (decide (a < b))
+
+private def binInstr : RecBinOp → DeepAsmInstr
+  | AddOp | OffsetOp => Aadd ι"R0" ι"R1" ι"R2"
+  | EqOp => Aseq ι"R0" ι"R1" ι"R2"
+  | LeOp => Asle ι"R0" ι"R1" ι"R2"
+  | LtOp => Aslt ι"R0" ι"R1" ι"R2"
+
+omit pf in
+private theorem binValue (op : RecBinOp) (u v w : RecVal) (a b : Int)
+    (he : eval_binop op u v = some w) :
+    ⊢ r2a_val_rel u a -∗ r2a_val_rel v b -∗ r2a_val_rel w (binReg op a b) := by
+  cases op <;> cases u <;> cases v <;>
+    simp [eval_binop,val_to_Z,val_to_loc,val_to_label,val_to_bool] at he <;>
+    subst w <;> simp only [binReg,r2a_val_rel]
+  · iintro %ha %hb; ipureintro; rw [ha,hb]
+  · iintro ⟨%z,%ha,hl⟩ %hb
+    iexists z
+    simp only [offset_loc]
+    iframe
+    ipureintro
+    omega
+  · iintro %ha %hb; ipureintro; rw [ha,hb]
+  · rename_i x y
+    iintro %ha %hb
+    ipureintro
+    rw [ha,hb]
+    cases x <;> cases y <;> rfl
+  · iintro %ha %hb; ipureintro; rw [ha,hb]
+  · iintro %ha %hb; ipureintro; rw [ha,hb]
+
+private theorem opBinary (u : VarVal) (op : RecBinOp) (v : VarVal) :
+    OpCorrect.{u} (LBinOp u op v) := by
+  intro s s' p p' n rs vs res h K K' INV hr hcall hk
+  have eq : translate_lexpr_op (LBinOp u op v) =
+      (do read_var_val ι"R1" u; read_var_val ι"R2" v; cappend [binInstr op]) := by
+    cases op <;> rfl
+  rw [eq] at hr
+  iintro hi hp hc
+  simplify_crun_eq
+  rename_i s₁ q res₁ hr₁ s₂ t res₂ hr₂
+  change List DeepAsmInstr at q t
+  simp only [emit_append,List.append_assoc,List.singleton_append,lexpr_op_to_expr,subst_map]
+  let e₁ := subst_map vs (var_val_to_expr u)
+  let e₂ := subst_map vs (var_val_to_expr v)
+  iapply @read_var_val_correct _ u (expr_fill K' (BinOp e₁ op e₂)) s s₁ q _ n ι"R1" rs
+    s.s_stacksize vs res₁ h h (BinOpLCtx op e₂ :: K') ⟨rfl⟩ hr₁ (by decide) $$ hp
+  iintro %pc₁ %a %x %hs hx hp
+  subst s₁
+  simp only [expr_fill_cons,expr_fill_item]
+  let rs₁ := <[ι"PC" := pc₁]>(<[ι"R1" := a]>rs)
+  iapply @read_var_val_correct _ v (expr_fill K' (BinOp (Val x) op e₂)) s s₂ t _ n ι"R2" rs₁
+    s.s_stacksize vs res₂ h h (BinOpRCtx x op :: K') ⟨rfl⟩ hr₂ (by decide) $$ hp
+  iintro %pc₂ %b %y %hs #hy hp
+  subst s₂
+  simp only [expr_fill_cons,expr_fill_item]
+  ieval (unfold sim)
+  iintro %mem %lr %rf %hins hrf hf hi'
+  iSatStop hs
+  tstep_s
+  intro w he
+  rw [List.nil_append]
+  iSatStart hs
+  let rs₂ := <[ι"PC" := pc₂]>(<[ι"R2" := b]>rs₁)
+  let F := fun regs : GMap Ident Int => binReg op (regs !!! ι"R1") (regs !!! ι"R2")
+  have hd : deep_to_asm_instr (binInstr op) =
+      [WriteReg ι"R0" F,WriteReg ι"PC" (fun m => m !!! ι"PC" + 1)] := by
+    cases op <;> rfl
+  have hF : F rs₂ = binReg op a b := by
+    simp (disch := decide) only [F,rs₂,rs₁,readNe,readEq]
+  ihave hs := simWriteReg ι"R0" F (binInstr op) n true p' (expr_fill K' (Val w)) rs₂ s h h hd
+    (by decide) $$ [hx hy hp hc]
+  · ihave ha := binValue op x y w a b he $$ hx hy
+    rw [hF]
+    iapply to_sim
+    iapply hc $$ %_ %(binReg op a b) %w %h %_ %trivial ha
+    · rw [readNe _ _ _ _ (by decide),readEq]
+    iapply cr2a_places_inv_mono_rs _ _ _ _ _ _ (tmpPreserved _ ι"R0" _ _ (by decide)) $$ hp
+  iunfold sim at hs
+  iapply hs $$ %mem %lr %rf %hins hrf hf hi'
+
+private theorem opLoad (v : VarVal) : OpCorrect.{u} (LLoad v) := by
+  intro s s' p p' n rs vs res h K K' INV hr hcall hk
+  rw [translate_lexpr_op] at hr
+  iintro hi hp hc
+  simplify_crun_eq
+  rename_i s' q res₁ hr₁
+  change List DeepAsmInstr at q
+  simp only [emit_append,List.append_assoc,List.singleton_append,lexpr_op_to_expr,subst_map]
+  iapply @read_var_val_correct _ v (expr_fill K' (Load (subst_map vs (var_val_to_expr v))))
+    s s' q _ n ι"R1" rs s.s_stacksize vs res₁ h h (LoadCtx :: K') ⟨rfl⟩ hr₁ (by decide) $$ hp
+  iintro %pc %a %x %hs hx hp
+  subst s'
+  simp only [expr_fill_cons,expr_fill_item]
+  ieval (unfold sim)
+  iintro %mem %lr %rf %hins hrf hf hi'
+  iSatStop hs
+  tstep_s
+  rintro l ⟨⟩ w rfl hlook
+  rw [List.nil_append]
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,deep_to_asm_instr]
+  iSatStart hs
+  ieval (simp only [r2a_val_rel]) at hx
+  icases hx with ⟨%z,%he,hl⟩
+  subst a
+  iunfold cr2a_inv at hi'
+  icases hi' with ⟨%ssz,hm,hh,hreg⟩
+  ihave ⟨%av,%hmem,#hw⟩ := r2a_heap_lookup_shared h l w z mem _ ssz hlook $$ hh hm hl
+  iSatStop hs
+  tstep_i
+  simp (disch := decide) only [readNe,readEq,Int.add_zero]
+  refine ⟨some av,hmem,?_⟩
+  tstep_i
+  simp (disch := decide) only [readNe,readEq,option_trace,Bool.true_or]
+  iSatStart hs
+  ihave hs := hc $$ %(<[ι"PC" := pc + 1]>(<[ι"R0" := av]>(<[ι"PC" := pc]>(<[ι"R1" := z + l.2]>rs))))
+    %av %w %h %_ %trivial hw [hp]
+  · rw [readNe _ _ _ _ (by decide),readEq]
+  · iapply cr2a_places_inv_mono_rs _ _ _ _ _ _ (tmpPreserved _ ι"R0" _ _ (by decide)) $$ hp
+  iunfold sim at hs
+  iapply hs $$ %mem %lr %rf %_ hrf hf
+  · simp only [readEq] at hrest ⊢
+    exact hrest
+  unfold cr2a_inv
+  iexists ssz
+  iframe hm hh
+  iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
+  iapply cr2a_regs_inv_mono_insert _ _ ι"R0" _ _ (by decide) $$ hreg
+
+private theorem opStore (u v : VarVal) : OpCorrect.{u} (LStore u v) := by
+  intro s s' p p' n rs vs res h K K' INV hr hcall hk
+  rw [translate_lexpr_op] at hr
+  iintro hi hp hc
+  simplify_crun_eq
+  rename_i s₁ q res₁ hr₁ s₂ t res₂ hr₂
+  change List DeepAsmInstr at q t
+  simp only [emit_append,List.append_assoc,List.singleton_append,lexpr_op_to_expr,subst_map]
+  let e₁ := subst_map vs (var_val_to_expr u)
+  let e₂ := subst_map vs (var_val_to_expr v)
+  iapply @read_var_val_correct _ u (expr_fill K' (Store e₁ e₂)) s s₁ q _ n ι"R1" rs
+    s.s_stacksize vs res₁ h h (StoreLCtx e₂ :: K') ⟨rfl⟩ hr₁ (by decide) $$ hp
+  iintro %pc₁ %a %x %hs hx hp
+  subst s₁
+  simp only [expr_fill_cons,expr_fill_item]
+  let rs₁ := <[ι"PC" := pc₁]>(<[ι"R1" := a]>rs)
+  iapply @read_var_val_correct _ v (expr_fill K' (Store (Val x) e₂)) s s₂ t _ n ι"R0" rs₁
+    s.s_stacksize vs res₂ h h (StoreRCtx x :: K') ⟨rfl⟩ hr₂ (by decide) $$ hp
+  iintro %pc₂ %b %y %hs #hy hp
+  subst s₂
+  simp only [expr_fill_cons,expr_fill_item]
+  ieval (unfold sim)
+  iintro %mem %lr %rf %hins hrf hf hi'
+  iSatStop hs
+  tstep_s
+  rintro l ⟨⟩ rfl halive
+  rw [List.nil_append]
+  obtain ⟨w,hlook⟩ := Option.isSome_iff_exists.mp halive
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,deep_to_asm_instr]
+  iSatStart hs
+  ieval (simp only [r2a_val_rel]) at hx
+  icases hx with ⟨%z,%he,hl⟩
+  subst a
+  iunfold cr2a_inv at hi'
+  icases hi' with ⟨%ssz,hm,hh,hreg⟩
+  ihave ⟨%av,%hmem,#hw⟩ := r2a_heap_lookup_shared h l w z mem _ ssz hlook $$ hh hm hl
+  iSatStop hs
+  tstep_i
+  simp (disch := decide) only [rs₁,readNe,readEq,Int.add_zero]
+  refine ⟨some av,hmem,?_⟩
+  tstep_i
+  simp only [readEq,insert_insert_same,option_trace,Bool.true_or]
+  iSatStartBupd hs
+  imod r2a_heap_update_shared h l y z mem _ b ssz halive $$ hh hm hl hy with ⟨hh,hm⟩
+  imodintro
+  ihave hs := hc $$ %(<[ι"PC" := pc₂ + 1]>(<[ι"R0" := b]>rs₁))
+    %b %y %(heap_update h l y) %_ %trivial hy [hp]
+  · rw [readNe _ _ _ _ (by decide),readEq]
+  · iapply cr2a_places_inv_mono_rs _ _ _ _ _ _ _ $$ hp
+    rw [map_preserved_insert_r_not_in _ _ _ _ _ (by decide),
+      map_preserved_insert_l_not_in _ _ _ _ _ (by decide)]
+    exact map_preserved_eq _ _
+  iunfold sim at hs
+  iapply hs $$ %_ %lr %rf %_ hrf hf
+  · simp only [readEq] at hrest ⊢
+    exact hrest
+  unfold cr2a_inv
+  iexists ssz
+  iframe hm hh
+  iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
+  iapply cr2a_regs_inv_mono_insert_l _ _ ι"PC" _ pc₂ (by decide) $$ hreg
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.translate_lexpr_op_correct]
+theorem translate_lexpr_op_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n : Ordinal.{u})
+    (e : LExprOp) (e' : RecExpr) (rs : GMap Ident Int) (vs : GMap Ident RecVal) (res : Unit) (h : HeapState)
+    (K K' : List ExprEctx) (INV : UPred rec_to_asmUR)
+    [hf : RecExprFill e' K' (subst_map vs (lexpr_op_to_expr e))]
+    (hr : crun s (translate_lexpr_op e) = CResult s' p (CSuccess res))
+    (hcall : call_correct n s K INV) (hk : K <:+ K') :
+    ⊢ INV -∗ cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vs rs -∗
+      (∀ rs' av v h', ⌜rs' !!! ι"R0" = av⌝ -∗ ⌜s' = s⌝ -∗ r2a_val_rel v av -∗
+        cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vs rs' -∗
+        sim n true p' (expr_fill K' (Val v)) s' rs' h' h') -∗
+      sim n true (p ++ p') e' s rs h h := by
+  rw [hf.rec_expr_fill_proof]
+  have all : OpCorrect.{u} e := by
+    cases e with
+    | LVarVal v => exact opValue v
+    | LBinOp u op v => exact opBinary u op v
+    | LLoad v => exact opLoad v
+    | LStore u v => exact opStore u v
+    | LCall v args => exact opCall v args
+  exact all s s' p p' n rs vs res h K K' INV hr hcall hk
+
+end Operations
+
+section Expression
+
+omit pf in
+private theorem splitCode (pc : Int) (xs ys : List DeepAsmInstr) :
+    deep_to_asm_instrs pc xs ##ₘ deep_to_asm_instrs (pc + xs.length) ys := by
+  unfold deep_to_asm_instrs
+  rw [map_seqZ_disjoint,List.length_map]
+  exact .inl (Int.le_refl _)
+
+private theorem skipCode (n : Ordinal.{u}) (ys p' : List DeepAsmInstr) (e : RecExpr) (s : CGState) (rs : GMap Ident Int) (h : HeapState) :
+    ⊢ (∀ pc', sim n true p' e s (<[ι"PC" := pc']>rs) h h) -∗
+      sim n true (Abranch false (ImmediateOp (1 + (ys.length : Int))) :: (ys ++ p')) e s rs h h := by
+  iintro hc
+  ieval (unfold sim cr2a_inv)
+  iintro %mem %lr %rf %hins hrf hf ⟨%ssz,hm,hh,hreg⟩
+  iSatStop hs
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,deep_to_asm_instr]
+  tstep_i
+  simp only [option_trace,Bool.true_or,op_lookup,Bool.false_eq_true,ite_false]
+  have hy : deep_to_asm_instrs (rs !!! ι"PC" + (1 + (ys.length : Int))) p' ⊆ pf_ins := by
+    rw [deep_to_asm_instrs_app] at hrest
+    rw [← Int.add_assoc]
+    exact PartialMap.subset_trans (map_union_subseteq_r _ _ (splitCode _ _ _)) hrest
+  iSatStart hs
+  ihave hs := hc $$ %(rs !!! ι"PC" + (1 + (ys.length : Int)))
+  iunfold sim at hs
+  iapply hs $$ %mem %lr %rf %_ hrf hf
+  · rw [readEq]
+    exact hy
+  unfold cr2a_inv
+  iexists ssz
+  iframe hm hh
+  iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide) $$ hreg
+
+private theorem branchCode (n : Ordinal.{u}) (xs ys p' : List DeepAsmInstr) (v : RecVal)
+    (a b : RecExpr) (K : List ExprEctx) (s : CGState) (rs : GMap Ident Int) (h : HeapState) :
+    ⊢ r2a_val_rel v (rs !!! ι"R0") -∗
+      (∀ (flag : Bool) pc', sim n true
+        (if flag then xs ++ (Abranch false (ImmediateOp (1 + (ys.length : Int))) :: (ys ++ p')) else ys ++ p')
+        (expr_fill K (if flag then a else b)) s (<[ι"PC" := pc']>rs) h h) -∗
+      sim n true (Abranch_eq false (ImmediateOp (2 + (xs.length : Int))) ι"R0" (ImmediateOp 0) ::
+        (xs ++ (Abranch false (ImmediateOp (1 + (ys.length : Int))) :: (ys ++ p'))))
+        (expr_fill K (If (Val v) a b)) s rs h h := by
+  iintro hv hc
+  ieval (unfold sim cr2a_inv)
+  iintro %mem %lr %rf %hins hrf hf ⟨%ssz,hm,hh,hreg⟩
+  iSatStop hs
+  tstep_s
+  rintro flag rfl
+  rw [List.nil_append]
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,deep_to_asm_instr]
+  tstep_i
+  simp only [option_trace,Bool.true_or,op_lookup,Bool.false_eq_true,ite_false]
+  iSatStart hs
+  ieval (simp only [r2a_val_rel]) at hv
+  icases hv with %hv
+  cases flag with
+  | true =>
+    have hne : rs !!! ι"R0" ≠ 0 := by rw [hv]; decide
+    rw [ite_eq_right hne]
+    ihave hs := hc $$ %true %(rs !!! ι"PC" + 1)
+    simp only [ite_true]
+    have hy := hrest
+    iunfold sim at hs
+    iapply hs $$ %mem %lr %rf %_ hrf hf
+    · rw [readEq]
+      exact hy
+    unfold cr2a_inv
+    iexists ssz
+    iframe hm hh
+    iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide) $$ hreg
+  | false =>
+    have he : rs !!! ι"R0" = 0 := hv
+    rw [ite_eq_left he]
+    ihave hs := hc $$ %false %(rs !!! ι"PC" + (2 + (xs.length : Int)))
+    simp only [Bool.false_eq_true,ite_false]
+    have hy : deep_to_asm_instrs (rs !!! ι"PC" + (2 + (xs.length : Int))) (ys ++ p') ⊆ pf_ins := by
+      rw [deep_to_asm_instrs_app] at hrest
+      refine PartialMap.subset_trans (map_union_subseteq_r' _ _ _ (splitCode _ _ _) ?_) hrest
+      rw [deep_to_asm_instrs_cons,show rs !!! ι"PC" + (2 + (xs.length : Int)) =
+        rs !!! ι"PC" + 1 + xs.length + 1 by omega]
+      apply subset_insert
+      rw [deep_to_asm_instrs,lookup_map_seqZ_None]
+      omega
+    iunfold sim at hs
+    iapply hs $$ %mem %lr %rf %_ hrf hf
+    · rw [readEq]
+      exact hy
+    unfold cr2a_inv
+    iexists ssz
+    iframe hm hh
+    iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide) $$ hreg
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.translate_lexpr_correct]
+theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n : Ordinal.{u})
+    (e : LExpr) (e' : RecExpr) (rs : GMap Ident Int) (vs : GMap Ident RecVal) (res : Unit)
+    (K : List ExprEctx) (h : HeapState) (INV : UPred rec_to_asmUR)
+    [hf : RecExprFill e' K (subst_map vs (lexpr_to_expr e))]
+    (hr : crun s (translate_lexpr e) = CResult s' p (CSuccess res)) (hcall : call_correct n s K INV) :
+    ⊢ □ INV -∗ cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vs rs -∗
+      (∀ rs' vs' av v h', ⌜rs' !!! ι"R0" = av⌝ -∗ ⌜s' = s⌝ -∗
+        r2a_val_rel v av -∗ cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vs' rs' -∗
+        sim n true p' (expr_fill K (Val v)) s' rs' h' h') -∗
+      sim n true (p ++ p') e' s rs h h := by
+  obtain ⟨rfl⟩ := hf
+  induction e generalizing vs s' p p' rs h res with
+  | LEnd op =>
+    rw [translate_lexpr] at hr
+    rw [lexpr_to_expr]
+    iintro #hi hp hc
+    iapply @translate_lexpr_op_correct _ s s' p p' n op
+      (expr_fill K (subst_map vs (lexpr_op_to_expr op))) rs vs res h K K INV ⟨rfl⟩ hr hcall
+      ⟨[],List.nil_append _⟩ $$ hi hp
+    iintro %rs' %av %v %h' %he %hs hv hp
+    iapply hc $$ %rs' %vs %av %v %h' %he %hs hv hp
+  | LLetE x op e ih =>
+    rw [translate_lexpr] at hr
+    simplify_crun_eq
+    rename_i s₁ q res₁ ho s₂ t res₂ y hw he
+    change List DeepAsmInstr at q t y
+    iintro #hi hp hc
+    simp only [emit_append,List.append_assoc,lexpr_to_expr,subst_map]
+    let body := subst_map (delete vs x) (lexpr_to_expr e)
+    let src := expr_fill K (LetE x (subst_map vs (lexpr_op_to_expr op)) body)
+    iapply @translate_lexpr_op_correct _ s s₁ q _ n op src rs vs res₁ h K
+      (LetECtx x body :: K) INV ⟨rfl⟩ ho hcall ⟨[_],rfl⟩ $$ hi hp
+    iintro %rs₁ %av %v %h₁ %hav %hs hv hp
+    subst s₁
+    simp only [expr_fill_cons,expr_fill_item]
+    ieval (unfold sim)
+    iintro %mem %lr %rf %hins hrf hf hi'
+    iSatStop hs
+    tstep_s
+    unfold body
+    rw [← subst_subst_map_delete,List.nil_append]
+    iSatStart hs
+    ihave hsim := to_sim n true (t ++ (y ++ p')) (expr_fill K (subst_map (<[x := v]>vs) (lexpr_to_expr e)))
+      s rs₁ h₁ h₁ $$ [hp hv hc]
+    · iapply write_var_correct v _ _ t _ ι"R0" res₂ _ _ _ x _ _ vs _ _ _ hw hav $$ hp hv
+      iintro %rs₂ %he %hm hp
+      subst s₂
+      iapply ih s' y p' rs₂ _ res h₁ he $$ hi hp hc
+    iunfold sim at hsim
+    iapply hsim $$ %mem %lr %rf %hins hrf hf hi'
+  | LIf op e₁ e₂ ih₁ ih₂ =>
+    rw [translate_lexpr] at hr
+    simplify_crun_eq
+    rename_i q res₁ a s₁ b s₂ s₀ ho ha hb
+    change List DeepAsmInstr at q
+    rcases a with ⟨⟨⟩,xs⟩
+    rcases b with ⟨⟨⟩,ys⟩
+    change List DeepAsmInstr at xs ys
+    iintro #hi hp hc
+    simp only [emit_append,emit_nil,List.append_assoc,List.nil_append,List.cons_append,
+      lexpr_to_expr,subst_map]
+    let ea := subst_map vs (lexpr_to_expr e₁)
+    let eb := subst_map vs (lexpr_to_expr e₂)
+    let src := expr_fill K (If (subst_map vs (lexpr_op_to_expr op)) ea eb)
+    iapply @translate_lexpr_op_correct _ s s₀ q _ n op src rs vs res₁ h K
+      (IfCtx ea eb :: K) INV ⟨rfl⟩ ho hcall ⟨[_],rfl⟩ $$ hi hp
+    iintro %rs₀ %av %v %h₀ %hav %hs hv hp
+    subst s₀ av
+    simp only [expr_fill_cons,expr_fill_item]
+    iapply branchCode n xs ys p' v ea eb K s rs₀ h₀ $$ hv
+    iintro %flag %pc
+    ihave hp := cr2a_places_inv_mono_rs rs₀ _ _ _ (<[ι"PC" := pc]>rs₀) _
+      ((map_preserved_insert_r_not_in _ _ _ _ _ (by decide)).mpr (map_preserved_eq _ _)) $$ hp
+    cases flag with
+    | true =>
+      rw [ite_eq_left rfl,ite_eq_left rfl]
+      iapply ih₁ s₁ xs (Abranch false (ImmediateOp (1 + (ys.length : Int))) :: (ys ++ p')) _ vs () h₀ ha $$ hi hp
+      iintro %rs₁ %vs' %av %v %h₁ %he %hs hv hp
+      subst s₁
+      iapply skipCode n ys p'
+      iintro %pc
+      iapply hc $$ %_ %vs' %av %v %h₁ %_ %trivial hv
+      · rwa [readNe _ _ _ _ (by decide)]
+      iapply cr2a_places_inv_mono_rs rs₁ _ _ _ _ _
+        ((map_preserved_insert_r_not_in _ _ _ _ _ (by decide)).mpr (map_preserved_eq _ _)) $$ hp
+    | false =>
+      simp only [Bool.false_eq_true,ite_false]
+      iapply ih₂ s₂ ys p' _ vs () h₀ hb $$ hi hp
+      iintro %rs₂ %vs' %av %v %h₂ %he %hs hv hp
+      subst s₂
+      iapply hc $$ %rs₂ %vs' %av %v %h₂ %he %trivial hv hp
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.restore_callee_save_registers_correct]
+theorem restore_callee_save_registers_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Unit)
+    (n : Ordinal.{u}) (e : RecExpr) (rs : GMap Ident Int) (h : HeapState)
+    (hr : crun s restore_callee_save_registers = CResult s' p (CSuccess r))
+    (hsub : s.s_saved_registers.map Prod.fst ⊆ ι"R30" :: variable_registers) :
+    ⊢ ([∗list] j ∈ s.s_saved_registers, stack_slot s.s_stacksize j.2 (pf_rsold !!! j.1)) -∗
+      (∀ rs', ⌜s' = s⌝ -∗ ⌜map_scramble (ι"PC" :: s.s_saved_registers.map Prod.fst) rs rs'⌝ -∗
+        ⌜map_preserved (s.s_saved_registers.map Prod.fst) pf_rsold rs'⌝ -∗
+        stack_slot_uninit s.s_stacksize (s.s_saved_registers.map Prod.snd) -∗
+        sim n true p' e s' rs' h h) -∗
+      sim n true (p ++ p') e s rs h h := by
+  unfold restore_callee_save_registers at hr
+  simplify_crun_eq
+  rename_i s s' q res hr
+  change List DeepAsmInstr at q
+  simp only [emit_append,emit_nil,List.append_nil,List.nil_append]
+  generalize (0 : Nat) = j at hr
+  generalize s.s_saved_registers = saved at hr hsub ⊢
+  induction saved generalizing rs q res j with
+  | nil =>
+    rw [cmap] at hr
+    simplify_crun_eq
+    simp only [emit_nil,List.nil_append,List.map_nil,stack_slot_uninit,bigSepL_nil.to_eq]
+    iintro - hc
+    iapply hc $$ %rs %trivial %(map_scramble_eq _ _) %(map_preserved_nil _ _)
+    itrivial
+  | cons x saved ih =>
+    rcases x with ⟨r,slot⟩
+    rw [cmap] at hr
+    simplify_crun_eq
+    rename_i s₁ t value hw s₂ y vals heq
+    change List DeepAsmInstr at t y
+    simp only [emit_append, emit_nil, List.append_nil, List.append_assoc, List.map_cons, bigSepL_cons.to_eq]
+    have ht : r ∈ touched_registers ∧ r ≠ ι"SP" ∧ r ≠ ι"PC" := by
+      have hrl : r ∈ ι"R30" :: variable_registers := hsub (by simp)
+      rcases List.mem_cons.mp hrl with hr | hv
+      · subst r
+        decide
+      exact variableTouched _ hv
+    iintro ⟨hs,hsr⟩ hc
+    iapply read_stack_correct _ _ t _ r value true n slot rs (pf_rsold !!! r) _ _ _ _ hw ht $$ hs
+    iintro %he hs
+    subst s₁
+    iapply ih _ vals y _ heq (fun _ h => hsub (List.mem_cons_of_mem _ h)) $$ hsr
+    iintro %rs' %he %hsc %hall hut
+    iapply hc $$ %rs' %he %_ %_ [hs hut]
+    · have hs := map_scramble_mono _ (ι"PC" :: r :: saved.map Prod.fst) _ _ hsc (by
+        intro x hx
+        simp only [List.mem_cons] at *
+        exact hx.imp_right Or.inr)
+      rw [map_scramble_insert_l_in _ _ _ _ _ (by simp), map_scramble_insert_l_in _ _ _ _ _ (by simp)] at hs
+      exact hs
+    · refine map_preserved_cons _ _ _ _ ?_ hall
+      by_cases hr : r ∈ saved.map Prod.fst
+      · exact map_preserved_elem_of_eq _ _ _ _ hr hall
+      unfold map_scramble at hsc
+      rw [← hsc r (by simp [ht.2.2,hr]), readNe _ _ _ _ (Ne.symm ht.2.2), readEq]
+    · simp only [stack_slot_uninit, bigSepL_cons.to_eq]
+      isplitr [hut]
+      · iexists (pf_rsold !!! r)
+        iexact hs
+      · iexact hut
+
+end Expression
+
 end proof
 
 end cr2a_codegen

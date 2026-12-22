@@ -37,6 +37,16 @@ theorem map_singleton_subseteq_l (i : K) (x : V) (m : M V) :
 theorem map_union_subseteq_l (m₁ m₂ : M V) : m₁ ⊆ m₁ ∪ₘ m₂ :=
   fun i x hi => (lookup_union_Some_raw _ _ i x).mpr (.inl hi)
 
+@[rocq_alias stdpp.fin_maps.map_union_subseteq_r]
+theorem map_union_subseteq_r (m₁ m₂ : M V) (hd : m₁ ##ₘ m₂) : m₂ ⊆ m₁ ∪ₘ m₂ := by
+  rw [map_union_comm _ _ hd]
+  exact map_union_subseteq_l _ _
+
+@[rocq_alias stdpp.fin_maps.map_union_subseteq_r']
+theorem map_union_subseteq_r' (m₁ m₂ m₃ : M V) (hd : m₂ ##ₘ m₃) (hs : m₁ ⊆ m₃) :
+    m₁ ⊆ m₂ ∪ₘ m₃ :=
+  PartialMap.subset_trans hs (map_union_subseteq_r _ _ hd)
+
 @[rocq_alias stdpp.fin_maps.map_union_least]
 theorem map_union_least (m₁ m₂ m₃ : M V) (h₁ : m₁ ⊆ m₃) (h₂ : m₂ ⊆ m₃) : m₁ ∪ₘ m₂ ⊆ m₃ :=
   fun i x hi => ((lookup_union_Some_raw _ _ _ _).mp hi).elim (h₁ i x) (fun h => h₂ i x h.2)

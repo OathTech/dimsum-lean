@@ -61,7 +61,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
 
 46 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `cr2a_codegen.translate_args_correct` in `dimsum_examples/compiler/codegen.v` line 1185.
+are complete. Next is `cr2a_codegen.sim_intro` in `dimsum_examples/compiler/codegen.v` line 1467.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2898,3 +2898,38 @@ the correspondence claims for `refines_meta.v`.
   `List.Sublist.exists_perm_append` to get the same head permutation.
   `absentZip` in the initialization proofs uses the left projection
   of zip membership, which also works when a zip truncates.
+
+## Calls, operations and control flow
+
+* `compiler/codegen.v` lines 1185–1242. The `translate_args_correct`
+  induction carries the evaluated prefix in `CallCtx`. `argWrites`
+  uses the next argument register, prefix distinctness and
+  `map_preserved_app`. `r2a_args_cons` combines the result.
+  `call_correct` quantifies over concrete call sites outside the
+  entailment.
+* Lines 1243–1348. `translate_lexpr_op_correct` uses
+  `read_var_val_correct` for the operands. `opCall` invokes
+  `translate_args_correct` and the call hypothesis. `opBinary` uses
+  `binValue` to relate each operation on source values to its machine
+  result, and `simWriteReg` for the decoded instruction. The load
+  and store proofs use `r2a_heap_lookup_shared` and
+  `r2a_heap_update_shared`, respectively.
+* Lines 1350–1424. `translate_lexpr_correct` follows the linear
+  expression induction. It reestablishes the place invariant after
+  substitution under a let. `branchCode` and `skipCode` use
+  `deep_to_asm_instrs_app` and disjoint consecutive ranges to
+  recover the code at each jump destination. The std++ bridge in
+  `Stdpp/Submap` supplies both right inclusion lemmas for map union.
+* Lines 1426–1463. `restore_callee_save_registers_correct` applies
+  `read_stack_correct` to each saved slot. A later restore of the same
+  register uses preservation in the tail. Otherwise the tail's
+  scramble bound protects the value just loaded.
+
+### Encoding differences
+
+* (2) Lines 1243–1424. The five cases of the operation proof use
+  private lemmas with the same motive `OpCorrect`. The source
+  conditional step and the first jump are factored through a
+  continuation quantified over the actual branch flag and updated
+  program counter. Both successors use the original induction
+  hypotheses with the corresponding emitted code.

@@ -103,4 +103,9 @@ example : remove_dups [ι"a",ι"b",ι"a"] = [ι"b",ι"a"] := by cbv
 #print axioms cr2a_codegen.initialize_locals_correct_inv
 #print axioms cr2a_codegen.initialize_locals_correct
 
+#print axioms cr2a_codegen.translate_args_correct
+#print axioms cr2a_codegen.translate_lexpr_op_correct
+#print axioms cr2a_codegen.translate_lexpr_correct
+#print axioms cr2a_codegen.restore_callee_save_registers_correct
+
 end DimSumTest.Compiler.Codegen
