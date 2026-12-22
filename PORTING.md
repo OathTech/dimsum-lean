@@ -3522,9 +3522,13 @@ and do not count toward the 79 sources.
 * 92–365. `steps_impl_itree_equiv_mono` and `steps_spec_itree_equiv_mono`
   use well-founded induction on their respective least fixed points.
   `stutter_ind` handles finite skips of the larger tree.
-  `matched_step` transports one transition by matching observations
-  and relating the successor predicates. The specification proof
-  reverses that match. The order is one-sided in both results.
+  `matched_step` inverts the matching observation with
+  `moduleE_eq_itree_inv` and transports each continuation by
+  `supseteq_from_itree`. It keeps the same witness at a demonic
+  choice and handles each witness at an angelic one. The specification
+  proof reverses that match. Visible transitions use `steps_spec_step_end`.
+  Silent transitions use `steps_spec_step` with either `steps_spec_end`
+  or the induction hypothesis. The order is one-sided in both results.
 * 423–476, 498–693. `itree_mod_rel`, `itree_mod_impl_rel` and the
   proper lemmas transport postconditions. The continuation classes
   distinguish `≳` and `≅`. Recursive calls use `interp_recursive'_call_eq`
@@ -3540,7 +3544,7 @@ and do not count toward the 79 sources.
 
 * (2) 1–15. `void` is the `Empty` abbreviation shared by
   `ITree.Upstream` (InteractionTrees `Basics.v` 46) and `Spec`
-  (line 8). Sharing the name avoids exporting `Spec` from `ITreeMod`.
+  (line 9). Sharing the name avoids exporting `Spec` from `ITreeMod`.
 * (2) 471–476, 498–520, 963–981. Local `ITreeModEq` instances
   carry the directed hypothesis after `clear_itree` or `itree_step_hyp`.
   Lean typeclass search cannot run a Rocq `eassumption` hint.

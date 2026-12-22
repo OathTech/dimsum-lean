@@ -97,8 +97,9 @@ local notation "Tree" => itree (moduleE EV S) void
 local notation "Small" => SmallITree.itree (moduleE EV S) void
 local notation "M" => itree_trans EV S
 
-private theorem large_eq {a : Small} {t : Tree} (h : a ≈ ↓ᵢt) : ↑ᵢa = t :=
-  eq_itree_eq (ITree.eqit.trans (SmallITree_to_itree_proper h) (from_to_itree t))
+private theorem step_observation {a : Small} {t : Tree} (h : a ≈ ↓ᵢt) :
+    moduleE_eq_itree_view (observe (↑ᵢa)) (observe t) :=
+  moduleE_eq_itree_inv _ _ (ITree.eqit.trans (SmallITree_to_itree_proper h) (from_to_itree t))
 
 private theorem equiv_of_observe {a : Small} {p : itree' (moduleE EV S) void}
     (h : observe (↑ᵢa) = p) : a ≈ ↓ᵢ(go p) := by
@@ -133,81 +134,58 @@ private theorem match_flip {p q : itree' (moduleE EV S) void}
   | EqTauL hb | EqTauR hb => cases hb
 
 private theorem matched_step {a b : Small} {s : S} {κ : Option EV} {P : ITreeState EV S → Prop}
-    {R : Tree → Tree → Prop}
+    {R : Tree → Tree → Prop} {r : Small → Small → Prop}
+    (lift : ∀ x y, R x y → r (↓ᵢx) (↓ᵢy))
     (h : eqitF Eq false false id R (observe (↑ᵢa)) (observe (↑ᵢb)))
     (hs : itree_step EV S (a,s) κ P) :
-    ∃ Q, itree_step EV S (b,s) κ Q ∧ ∀ t s, Q (t,s) → ∃ t', R (↑ᵢt') (↑ᵢt) ∧ P (t',s) := by
+    ∃ Q, itree_step EV S (b,s) κ Q ∧ ∀ t s, Q (t,s) → ∃ t', r t' t ∧ P (t',s) := by
+  generalize ha : observe (↑ᵢa) = p at h
   generalize hb : observe (↑ᵢb) = q at h
-  cases hs with
-  | ITauS he =>
-    rw [large_eq he,observe_tau] at h
-    cases h with
-    | EqTau hr =>
-      refine ⟨_,ITauS (equiv_of_observe hb),?_⟩
-      rintro _ _ ⟨⟩
-      exact ⟨_,by rw [eq_itree_eq (from_to_itree _),eq_itree_eq (from_to_itree _)]; exact hr,rfl⟩
-    | EqTauL h | EqTauR h => cases h
-  | IAngelicS he =>
-    rw [large_eq he,observe_vis] at h
-    cases h with
-    | EqVis hr =>
+  cases h with
+  | @EqRet x => cases x
+  | EqTauL h | EqTauR h => cases h
+  | EqTau hr =>
+    cases hs <;> rename_i he <;> have hv := step_observation he <;>
+      simp only [ha,observe_tau,observe_vis,moduleE_eq_itree_view] at hv
+    refine ⟨_,ITauS (equiv_of_observe hb),?_⟩
+    rintro _ _ ⟨⟩
+    refine ⟨_,lift _ _ hr,?_⟩
+    rw [eq_itree_eq hv]
+  | @EqVis X e k l hr =>
+    cases hs <;> rename_i he <;> have hv := step_observation he <;> rw [ha] at hv
+    all_goals
+      rcases e with (⟨X⟩ | ⟨X⟩) | (⟨⟨ev⟩⟩ | (_ | ⟨st⟩ | _)) <;>
+        simp only [observe_tau,observe_vis,moduleE_eq_itree_view] at hv
+    · obtain ⟨rfl,hk⟩ := hv
       refine ⟨_,IAngelicS (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨x,hx⟩
       cases hx
-      refine ⟨_,?_,x,rfl⟩
-      rw [eq_itree_eq (from_to_itree _),eq_itree_eq (from_to_itree _)]
-      exact hr x
-    | EqTauR h => cases h
-  | IDemonicS x he =>
-    rw [large_eq he,observe_vis] at h
-    cases h with
-    | EqVis hr =>
+      refine ⟨_,lift _ _ (hr x),x,?_⟩
+      rw [eq_itree_eq (hk x)]
+    · obtain ⟨rfl,hk⟩ := hv
+      rename_i x _
       refine ⟨_,IDemonicS x (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
-      refine ⟨_,?_,rfl⟩
-      rw [eq_itree_eq (from_to_itree _),eq_itree_eq (from_to_itree _)]
-      exact hr _
-    | EqTauR h => cases h
-  | IVisS he =>
-    rw [large_eq he,observe_vis] at h
-    cases h with
-    | EqVis hr =>
+      refine ⟨_,lift _ _ (hr x),?_⟩
+      rw [eq_itree_eq (hk x)]
+    · obtain ⟨rfl,hk⟩ := hv
       refine ⟨_,IVisS (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
-      refine ⟨_,?_,rfl⟩
-      rw [eq_itree_eq (from_to_itree _),eq_itree_eq (from_to_itree _)]
-      exact hr _
-    | EqTauR h => cases h
-  | IGetS he =>
-    rw [large_eq he,observe_vis] at h
-    cases h with
-    | EqVis hr =>
-      refine ⟨_,IGetS (equiv_of_observe hb),?_⟩
+      refine ⟨_,lift _ _ (hr _),?_⟩
+      rw [eq_itree_eq hk]
+    · refine ⟨_,IGetS (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
-      refine ⟨_,?_,rfl⟩
-      rw [eq_itree_eq (from_to_itree _),eq_itree_eq (from_to_itree _)]
-      exact hr _
-    | EqTauR h => cases h
-  | ISetS he =>
-    rw [large_eq he,observe_vis] at h
-    cases h with
-    | EqVis hr =>
+      refine ⟨_,lift _ _ (hr s),?_⟩
+      rw [eq_itree_eq (hv s)]
+    · obtain ⟨rfl,hk⟩ := hv
       refine ⟨_,ISetS (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
-      refine ⟨_,?_,rfl⟩
-      rw [eq_itree_eq (from_to_itree _),eq_itree_eq (from_to_itree _)]
-      exact hr _
-    | EqTauR h => cases h
-  | IYieldS he =>
-    rw [large_eq he,observe_vis] at h
-    cases h with
-    | EqVis hr =>
-      refine ⟨_,IYieldS (equiv_of_observe hb),?_⟩
+      refine ⟨_,lift _ _ (hr _),?_⟩
+      rw [eq_itree_eq hk]
+    · refine ⟨_,IYieldS (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
-      refine ⟨_,?_,rfl⟩
-      rw [eq_itree_eq (from_to_itree _),eq_itree_eq (from_to_itree _)]
-      exact hr _
-    | EqTauR h => cases h
+      refine ⟨_,lift _ _ (hr _),?_⟩
+      rw [eq_itree_eq hv]
 
 theorem itree_step_inv_Tau {t : Small} {s : S} {u : Tree} {κ : Option EV}
     {P : ITreeState EV S → Prop} (ht : t ≈ ↓ᵢ(Tau u)) (hs : itree_step EV S (t,s) κ P) :
@@ -239,7 +217,8 @@ theorem steps_impl_itree_equiv_mono (t' : Small) (σ : ITreeState EV S)
   · intro a ha Q hp
     apply steps_impl_step
     intro κ A hA
-    obtain ⟨B,hB,hab⟩ := matched_step ha hA
+    obtain ⟨B,hB,hab⟩ := matched_step (r := (· ⊒ ·))
+      (fun _ _ => (supseteq_from_itree _ _).mpr) ha hA
     rcases hs κ B hB with h|⟨⟨b,u⟩,hb,hκ,hfix⟩
     · exact .inl (hp _ _ _ _ _ hab id h)
     obtain ⟨a',ha',ha⟩ := hab b u hb
@@ -277,14 +256,26 @@ theorem steps_spec_itree_equiv_mono (t' : Small) (σ : ITreeState EV S) (κ : Op
     exact steps_spec_end _ _ _ (hp _ _ ⟨he,rfl⟩ hend)
   refine stutter_ind t' t (fun a => (a,s) -{M,κ}->ₛ Q) ?_ ?_ he
   · intro a ha
-    obtain ⟨B,hB,hab⟩ := matched_step (match_flip ha) hA
-    refine (steps_spec_unfold _ _ _ _).mpr (.inr ⟨k,B,hB,hk,?_⟩)
-    rintro ⟨b,u⟩ hb
-    obtain ⟨a',ha',ha⟩ := hab b u hb
-    rcases hs _ ha with ⟨hk,h⟩|⟨hk,hfix⟩
-    · exact .inl ⟨hk,hp (a',u) (b,u) ⟨ha',rfl⟩ h⟩
-    have ih := (prop_least_fixpoint_unfold_1 _ _ hfix).1
-    exact .inr ⟨hk,ih _ ha'⟩
+    obtain ⟨B,hB,hab⟩ := matched_step (r := fun x y => y ⊒ x)
+      (fun _ _ => (supseteq_from_itree _ _).mpr) (match_flip ha) hA
+    cases k with
+    | some e =>
+      change κ = some e at hk
+      subst κ
+      refine steps_spec_step_end _ _ _ _ _ hB ?_
+      rintro ⟨b,u⟩ hb
+      obtain ⟨a',ha',ha⟩ := hab b u hb
+      rcases hs _ ha with ⟨_,h⟩|⟨h,_⟩
+      · exact hp (a',u) (b,u) ⟨ha',rfl⟩ h
+      cases h
+    | none =>
+      refine steps_spec_step _ _ _ _ _ hB ?_
+      rintro ⟨b,u⟩ hb
+      obtain ⟨a',ha',ha⟩ := hab b u hb
+      rcases hs _ ha with ⟨rfl,h⟩|⟨_,hfix⟩
+      · exact steps_spec_end _ _ _ (hp (a',u) (b,u) ⟨ha',rfl⟩ h)
+      have ih := (prop_least_fixpoint_unfold_1 _ _ hfix).1
+      exact ih _ ha'
   intro a u ha ih
   refine steps_spec_step _ _ _ _ _ (ITauS ha) ?_
   rintro _ rfl
