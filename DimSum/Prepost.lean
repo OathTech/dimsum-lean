@@ -337,7 +337,7 @@ instance uPred_small_inhabited {M : TypeOfe.{u}} [UCMRA M] [Shrink.{u,b} M] :
 universe t
 
 @[rocq_alias dimsum.core.prepost.pp_case]
-inductive PPCase (EV₁ : Type e₁) (EV₂ : Type e₂) : Type (max s e₁ e₂) where
+inductive PPCase {EV₁ : Type e₁} {EV₂ : Type e₂} : Type (max s e₁ e₂) where
   | PPOutside
   | PPRecv1 (e : EV₂)
   | PPRecv2 (e : EV₁)
@@ -357,16 +357,16 @@ section wrapper
 variable {EV₁ : Type e₁} {EV₂ : Type e₂} {S : Type t} {M : Type u} [UCMRA M] [Shrink.{u,b} M]
 
 @[rocq_alias dimsum.core.prepost.pp_case_inhabited]
-instance pp_case_inhabited : Inhabited (PPCase.{e₁,e₂,s} EV₁ EV₂) := ⟨PPOutside⟩
+instance pp_case_inhabited : Inhabited (@PPCase.{e₁,e₂,s} EV₁ EV₂) := ⟨PPOutside⟩
 
 variable (i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M)
   (o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M)
 
 @[rocq_alias dimsum.core.prepost.pp_filter_step]
 inductive pp_filter_step :
-    (PPCase.{e₁,e₂,s} EV₁ EV₂ × S) × uPred_small M →
+    (@PPCase.{e₁,e₂,s} EV₁ EV₂ × S) × uPred_small M →
     Option (SMEvent (io_event EV₁) (io_event EV₂)) →
-    ((PPCase.{e₁,e₂,s} EV₁ EV₂ × S) × uPred_small M → Prop) → Prop where
+    ((@PPCase.{e₁,e₂,s} EV₁ EV₂ × S) × uPred_small M → Prop) → Prop where
   | PPOutsideS {a x e} :
     pp_filter_step ((PPOutside,a),x) (some (SMEEmit (Incoming,e))) (· = ((PPRecv1 e,a),x))
   | PPRecv1S {a x e} :

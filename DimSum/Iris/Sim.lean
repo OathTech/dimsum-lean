@@ -1644,7 +1644,7 @@ structure SimMNames {EV : Type e} (mt ms : ModTrans.{s,e} (io_event EV)) where
   mnSσt : MName mt.m_state
   mnSσs : MName ms.m_state
   mnSκ : MName (ULift.{s} (Option (io_event EV)))
-  mnSio : MName (ULift.{s} (IOCase EV))
+  mnSio : MName (ULift.{s} (@IOCase EV))
 
 attribute [rocq_alias dimsum.core.iris.sim.SimMNames] SimMNames.mk
 attribute [rocq_alias dimsum.core.iris.sim.mnSσt] SimMNames.mnSσt
@@ -1668,13 +1668,13 @@ theorem sim_gen_sim_alloc_state [Inhabited mt.m_state] [Inhabited ms.m_state] [I
   imod mstate_var_alloc mt.m_state with ⟨%a,ha⟩
   imod mstate_var_alloc ms.m_state with ⟨%b,hb⟩
   imod mstate_var_alloc (ULift.{max s e} (Option (io_event EV))) with ⟨%c,hc⟩
-  imod mstate_var_alloc (ULift.{max s e} (IOCase EV)) with ⟨%d,hd⟩
+  imod mstate_var_alloc (ULift.{max s e} (@IOCase EV)) with ⟨%d,hd⟩
   imodintro
   iexists SimMNames.mk (mt := mt) (ms := ms) a b c d
   iframe
 
 @[rocq_alias dimsum.core.iris.sim.sim_srcP]
-def sim_srcP (γ : SimMNames mt ms) (x : mt.m_state) (ioc : IOCase EV) :
+def sim_srcP (γ : SimMNames mt ms) (x : mt.m_state) (ioc : @IOCase EV) :
     Option (io_event EV) → ms.m_state → IProp GF :=
   fun κ' y => iprop(∀ κ, γ.mnSκ ⤳↑ κ -∗
     (⌜κ = κ'⌝ ∗ (ioc,x) ⪯{io_trans mt,ms} y ∨
@@ -1702,7 +1702,7 @@ def sim_src_handler (γ : SimMNames mt ms) : DSHandler (GF := GF) true Src ms :=
 
 @[rocq_alias dimsum.core.iris.sim.sim_src_handler_elim]
 theorem sim_src_handler_elim (γ : SimMNames mt ms) (y : ms.m_state) (x : mt.m_state)
-    (ioc : IOCase EV) :
+    (ioc : @IOCase EV) :
     ⊢ γ.mnSσt ⤳ x -∗ γ.mnSio ⤳↑ ioc -∗
       y ≈≈> sim_src_handler γ -∗ y ≈≈> ⇑{Src,ms} sim_srcP γ x ioc := by
   iintro hx hi hs
@@ -1725,7 +1725,7 @@ def sim_tgtP (γ : SimMNames mt ms) : Option (io_event EV) → mt.m_state → IP
 
 -- Common continuation at 1193–1195, 1203–1206 and 1212–1215.
 private theorem sim_srcP_match (γ : SimMNames mt ms) (x : mt.m_state) (y : ms.m_state)
-    (ioc : IOCase EV) (κ : Option (io_event EV)) :
+    (ioc : @IOCase EV) (κ : Option (io_event EV)) :
     ⊢ y ≈≈> ⇑{Src,ms} sim_srcP γ x ioc -∗ γ.mnSκ ⤳↑ κ -∗
       y ≈≈> ⇑{Src,ms} (fun κ' z => iprop(⌜κ = κ'⌝ ∗ (ioc,x) ⪯{io_trans mt,ms} z)) := by
   iintro hs hk
@@ -1737,7 +1737,7 @@ private theorem sim_srcP_match (γ : SimMNames mt ms) (x : mt.m_state) (y : ms.m
 
 @[rocq_alias dimsum.core.iris.sim.sim_tgtP_elim_weak]
 theorem sim_tgtP_elim_weak (γ : SimMNames mt ms) (x : mt.m_state) (y : ms.m_state)
-    (ioc : IOCase EV) (hio : ioc ≠ IOOutside) :
+    (ioc : @IOCase EV) (hio : ioc ≠ IOOutside) :
     ⊢ γ.mnSσs ⤳ y -∗ γ.mnSio ⤳↑ ioc -∗ γ.mnSκ ⤳ - -∗
       x ≈≈> ⇑{Tgt,mt} sim_tgtP γ -∗ (ioc,x) ⪯{io_trans mt,ms} y := by
   letI : OFE mt.m_state := OFE.ofDiscrete _
@@ -1829,7 +1829,7 @@ def sim_tgt_handler (γ : SimMNames mt ms) : DSHandler (GF := GF) true Tgt mt :=
 
 @[rocq_alias dimsum.core.iris.sim.sim_tgt_handler_elim]
 theorem sim_tgt_handler_elim (γ : SimMNames mt ms) (x : mt.m_state) (y : ms.m_state)
-    (ioc : IOCase EV) (hio : ioc ≠ IOOutside) :
+    (ioc : @IOCase EV) (hio : ioc ≠ IOOutside) :
     ⊢ γ.mnSσs ⤳ y -∗ γ.mnSκ ⤳ - -∗ γ.mnSio ⤳↑ ioc -∗
       x ≈≈> sim_tgt_handler γ -∗ (ioc,x) ⪯{io_trans mt,ms} y := by
   iintro hy hk hi hs

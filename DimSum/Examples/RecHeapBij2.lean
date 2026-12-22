@@ -1042,7 +1042,7 @@ private instance bijResourceTrans (INV : UPred heap_bijUR) (b : Bool) :
 
 private abbrev BijWrapped :=
   (SeqMapCase.{s,0} rec_event × RecState.{s}) ×
-    (PPCase.{0,0,s} RecEvent RecEvent × Unit) × uPred_small heap_bijUR
+    (@PPCase.{0,0,s} RecEvent RecEvent × Unit) × uPred_small heap_bijUR
 
 private def bijBody (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident FnDef)
     (n : Ordinal.{s}) (x : RecState.{s}) (y : BijWrapped.{s}) : Prop :=

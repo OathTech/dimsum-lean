@@ -3329,7 +3329,7 @@ variable {S : Type t} {M : Type u} [UCMRA M] [Shrink.{u,w} M]
 
 private abbrev RecWrapped (S : Type t) (M : Type u) [UCMRA M] [Shrink.{u,w} M] :=
   (SeqMapCase.{s,0} rec_event × RecState.{s}) ×
-    (PPCase.{0,0,s} RecEvent RecEvent × S) × uPred_small M
+    (@PPCase.{0,0,s} RecEvent RecEvent × S) × uPred_small M
 
 private def recSuspended (R : Bool → S × UPred M → S × UPred M → Prop)
     (fns₁ fns₂ : GMap Ident FnDef) (d : Nat) (b : Bool)

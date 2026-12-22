@@ -16,7 +16,7 @@ universe s e
 variable {EV : Type e}
 
 @[rocq_alias dimsum.core.io_mod.io_case]
-inductive IOCase (EV : Type e) where
+inductive IOCase {EV : Type e} where
   | IOOutside
   | IORecv (e : EV)
   | IOInside
@@ -27,11 +27,11 @@ attribute [rocq_alias dimsum.core.io_mod.IOInside] IOCase.IOInside
 export IOCase (IOOutside IORecv IOInside)
 
 @[rocq_alias dimsum.core.io_mod.io_case_inhabited]
-instance io_case_inhabited : Inhabited (IOCase EV) := ⟨IOOutside⟩
+instance io_case_inhabited : Inhabited (@IOCase EV) := ⟨IOOutside⟩
 
 @[rocq_alias dimsum.core.io_mod.io_mod_step]
 inductive io_mod_step (m : ModTrans (io_event EV)) :
-    IOCase EV × m.m_state → Option (io_event EV) → (IOCase EV × m.m_state → Prop) → Prop where
+    @IOCase EV × m.m_state → Option (io_event EV) → (@IOCase EV × m.m_state → Prop) → Prop where
   | IOOutsideS {e σ} :
     io_mod_step m (IOOutside,σ) none (· = (IORecv e,σ))
   | IORecvS {e e' σ P} :

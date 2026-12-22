@@ -2136,7 +2136,7 @@ section Simulation
 
 private abbrev R2AWrapped :=
   (SeqMapCase.{s,0} rec_event × RecState.{s}) ×
-    (PPCase.{0,0,s} RecEvent AsmEvent × RecToAsmState) × uPred_small rec_to_asmUR
+    (@PPCase.{0,0,s} RecEvent AsmEvent × RecToAsmState) × uPred_small rec_to_asmUR
 
 -- The relation on waiting configurations used by tsim_remember_call (1565–1579).
 private def r2aSuspended (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (fns : GMap Ident FnDef)

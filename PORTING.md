@@ -777,7 +777,9 @@ unavailable, while its full statement can be used for rewriting.
 
 ## dimsum/io_mod.v
 
-* Lines 9–70. `io_mod_step` makes an unobservable choice of the
+* Lines 9–70. `IOCase` infers the event type. Use `@IOCase EV`
+  when providing it explicitly, as in `iris/sim.v` 1108.
+  `io_mod_step` makes an unobservable choice of the
   incoming event outside the module. In the receiving and inside
   phases a silent step retains the phase. `io_mod_nil_recv` and
   `io_mod_nil_inside` induct on traces, using `subtrace_all_nil_inv`.
@@ -1277,7 +1279,11 @@ the correspondence claims for `refines_meta.v`.
   and `rec_to_asm2.v` lines 43–44. `uPred_eq` gives extensionality.
   `uPred_expand_shrink` uses the inverse on resources and yields
   `uPred_shrink_inj`.
-* Lines 199–257. The six constructors of `pp_filter_step` retain
+* Lines 199–257. Both event types of `PPCase` are implicit.
+  `PPRecv1` carries an event of the second type, `PPRecv2` of
+  the first. The [client](DimSumTest/Prepost.lean) checks this
+  with `@PPCase` at different event types. The six constructors
+  of `pp_filter_step` retain
   the asymmetry of the silent steps. Reception puts the existential
   choice inside the successor predicate. Sending takes witnesses
   and premises before choosing that predicate. The old resource is

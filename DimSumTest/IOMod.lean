@@ -8,6 +8,8 @@ namespace DimSumTest.IOMod
 
 open DimSum
 
+example (e : Nat) : (IORecv e : IOCase) = (IORecv e : @IOCase Nat) := rfl
+
 @[instance_reducible] def pulse : ModTrans (io_event Nat) :=
   ⟨fun (wait : Bool) k P =>
     k = (if wait then ¿0 else ¡1) ∧ P = (· = !wait)⟩

@@ -10,6 +10,8 @@ namespace DimSumTest.Prepost
 open DimSum DimSum.IrisAdapter DimSumTest.IOMod DimSumTest.Link Iris Iris.BI Iris.ORA
 local stepindex Nat
 
+example (e : Bool) : (PPRecv1 e : PPCase) = (PPRecv1 e : @PPCase.{0,0,0} Nat Bool) := rfl
+
 section interpretation
 variable {M : Type _} [UCMRA M] (P Q : UPred M) (F : Nat → UPred M → Prop)
 
