@@ -73,6 +73,12 @@ or Pseudo, and two links between wrapped Rec and assembly. Both links
 refine the syscall specification. One implements `getc` in assembly.
 The other keeps `getc` in Rec and shares a cell with an assembly
 `read` across a syscall.
+The source-linking test selects the Rec implementation of each
+contract. The wrapper test carries a shared location through an
+assembly increment and two print calls. The buffer proof links a
+handwritten reader to a compiled main function and a compiled
+recursive callback. The linked assembly refines the specification
+of reads through the first zero and a final jump with the sum.
 The package has no dependency on the parent project.
 
 ```lean

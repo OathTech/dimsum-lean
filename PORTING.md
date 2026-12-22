@@ -81,9 +81,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/echo/echo_asm_speclang.v | Examples.Iris.Echo.EchoAsmSpeclang | echo_getc_linked_read_putc_trefines_echo_syscall (600) |
 | dimsum_examples/iris/rec_src_linking_example.v | Examples.Iris.RecSrcLinkingExample | src_linking_test_refinement (266) |
 | dimsum_examples/iris/wrapper_test.v | Examples.Iris.WrapperTest | test_refines_spec (274) |
+| dimsum_examples/iris/buffer.v | Examples.Iris.Buffer | buffer_example_compiled_trefines_spec (877) |
 
-68 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `buffer_base_addr` in `dimsum_examples/iris/buffer.v` line 11.
+69 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `yield_addr` in `dimsum_examples/coroutine.v` line 11.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3891,3 +3892,63 @@ and do not count toward the 79 sources.
   in the wrapper frame. `finish_call` (558–570) uses
   `r2a_tgt_out_Return` and the two disjointness facts from the
   source assumption to jump out of the link.
+
+## Compiled buffer callback (`dimsum_examples/iris/buffer.v`)
+
+* 11–148. `buffer_asm_instrs` has the 27 instructions at 1000.
+  `dom_buffer_asm` becomes irreducible after disjointness, with
+  `dom_buffer_asm_def` for explicit unfolding. Rec `main_rec` at
+  2000 passes the function pointer for `hash_rec` at 3000 to
+  the reader. The callback walks backwards to the zero sentinel.
+  `buffer_read_step` retains the existential and assertion on
+  output, universal choice and assumption on input, and single
+  byte memory update. `buffer_main_asm_pseudo` iterates through
+  the first zero and jumps back with the sum in R0.
+* 150–303. `sim_buffer_main_asm_pseudo` uses `bi_loop_ind_fixed`,
+  `unfold_iter` under bind and `memUR_update`. `buffer_read_body`,
+  `buffer_result` and `buffer_jump` name subexpressions.
+  `sim_hash_buffer` uses `rec_hoare_ctx` and `ord_loeb`.
+  `offset_tail` shifts the list ownership in both directions.
+  `sim_main` invokes the reader contract with the callback.
+* 305–502. `iLoadInstr` uses `asm_instrs_big_lookup_deep'`.
+  The register tactics take explicit hypothesis names, with
+  `omega` on individual arithmetic goals. `sim_buffer_asm`
+  stores below SP and uses `bi_loop_ind_fixed` over `buffer_inv`,
+  including descending cells and the absence of zero. A nonzero
+  read restores this invariant. A zero read invokes the callback
+  via `sim_gen_expr_bind0` and `sim_gen_expr_wand_strong`.
+  `release_stack` uses `buffer_cells`, `reverse_seqZ` and the
+  full reversal permutation directly for `bigSepL_perm`, then
+  `asm_mem_stack_delete`. The final stack size is existential
+  as at 493. The proof stops via the silent steps and `sim_gen_stop`.
+* 509–630. `buffer_example_refines_spec` permits any Rec domain
+  containing both entry points and disjoint from the reader.
+  `sim_io_intro` and `asmgs_alloc` supply shared resources before
+  `sim_buffer_main_asm_pseudo`. `ready_wrap` uses `sim_prepost_init`,
+  `sat_alloc_open` and the exchange and stack initializers. The
+  full table yields the singleton for main and an inclusion for
+  the wrapper. `sim_main` and `r2a_tgt_out_Call` expose PC and
+  the callback in R0 through `r2a_f2i_full_singleton`. The stack
+  goes to assembly for `sim_buffer_asm`.
+* 631–809. `drive_reader` coinduces over `suspended` paired
+  with the source loop, splitting on zero after `bi_loop_unfold`.
+  `callback` routes the jump back via `sim_gen_asm_Jump_external_post`
+  and `r2a_waiting_tgt_intro_Call`. `buffer_asm_cells` and
+  `buffer_rec_cells` realize the block at negated indices using
+  `big_sepM_kmap_intro` and `big_sepM_map_seq_0`. Allocation,
+  register preservation and `rec_gen_waiting_mod_intro_Call`
+  enable `sim_hash_buffer`. `r2a_tgt_out_Return` and `buf_unique`
+  recover the block for deallocation. `resume` restores saved
+  registers and uses both waiting return rules. `finish_jump`
+  discharges the external jump by register lookups.
+* 811–886. Both domain variants reach traces via `sim_io_adequacy`.
+  `main_compiled_correct` and `hash_compiled_correct` apply
+  `compile_correct` separately. `main_length` and `hash_length`
+  compute the output lengths 14 and 61 for the layout proofs.
+  `main_hash_compiled_asm_refines_rec` uses `asm_syn_link_refines_link`,
+  `asm_link_trefines`, `rec_to_asm_combine`, `rec_to_asm_trefines`
+  and `rec_link_refines_syn_link`. A second assembly link and
+  `buffer_example_trefines_spec` finish the compiled result.
+  The Lean test checks both complete compiler outputs against
+  `Eval vm_compute` on `compile main_hash_f2i main_base_addr main_rec`
+  and `compile main_hash_f2i hash_base_addr hash_rec` in Rocq.
