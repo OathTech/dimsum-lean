@@ -163,11 +163,12 @@ scoped infixl:65 " +ₗ " => offset_loc
 theorem loc_eq (l₁ l₂ : Loc) : l₁ = l₂ ↔ l₁.1 = l₂.1 ∧ l₁.2 = l₂.2 := Prod.ext_iff
 
 @[rocq_alias dimsum.examples.rec.offset_loc_0]
-theorem offset_loc_0 (l : Loc) : l +ₗ 0 = l := by simp [offset_loc]
+theorem offset_loc_0 (l : Loc) : l +ₗ 0 = l :=
+  (loc_eq _ _).mpr ⟨rfl,Int.add_zero l.2⟩
 
 @[rocq_alias dimsum.examples.rec.offset_loc_assoc]
-theorem offset_loc_assoc (l : Loc) (n₁ n₂ : Int) : l +ₗ n₁ +ₗ n₂ = l +ₗ (n₁ + n₂) := by
-  simp [offset_loc,Int.add_assoc]
+theorem offset_loc_assoc (l : Loc) (n₁ n₂ : Int) : l +ₗ n₁ +ₗ n₂ = l +ₗ (n₁ + n₂) :=
+  (loc_eq _ _).mpr ⟨rfl,Int.add_assoc l.2 n₁ n₂⟩
 
 @[rocq_alias dimsum.examples.rec.offset_loc_inj_r]
 instance offset_loc_inj_r (l : Loc) : Inj Eq Eq (fun i => l +ₗ i) where
@@ -179,13 +180,15 @@ instance offset_loc_inj_r2 (l : Loc) (i : Int) : Inj Eq Eq (fun j => l +ₗ i +�
 
 @[rocq_alias dimsum.examples.rec.offset_loc_S]
 theorem offset_loc_S (l : Loc) (i : Nat) : l +ₗ (i + 1 : Nat) = l +ₗ 1 +ₗ i := by
-  rw [offset_loc_assoc]
-  congr 1
+  refine (loc_eq _ _).mpr ⟨rfl,?_⟩
+  dsimp only [offset_loc]
   omega
 
 @[rocq_alias dimsum.examples.rec.offset_loc_add_sub]
 theorem offset_loc_add_sub (l : Loc) (i j : Int) (h : i = -j) : l +ₗ i +ₗ j = l := by
-  rw [offset_loc_assoc,show i + j = 0 by omega,offset_loc_0]
+  refine (loc_eq _ _).mpr ⟨rfl,?_⟩
+  dsimp only [offset_loc]
+  omega
 
 /-! ## Label parameters and syntax (141–251) -/
 
@@ -881,8 +884,8 @@ theorem h_heap_difference_block (h : HeapState) (p : Prov) :
   dsimp only
   by_cases he : p = q
   · subst q
-    rw [h_block_lookup]
-    cases h.h_heap !! (p,z) <;> simp
+    rw [h_block_lookup2 h (p,z)]
+    cases h_block h p !! z <;> simp
   simp [he,Ne.symm he]
 
 @[rocq_alias dimsum.examples.rec.h_block_dom_eq]
@@ -1167,8 +1170,11 @@ theorem heap_update_big_update (h : HeapState) (l : Loc) (v : RecVal) (m : GMap 
 
 theorem heap_filter_lookup (m : GMap Loc RecVal) (P : Prov → Prop) [DecidablePred P] (l : Loc) :
     PartialMap.filter (fun k _ => decide (P k.1)) m !! l = if P l.1 then m !! l else none := by
+  by_cases hp : P l.1
+  · rw [ite_eq_left hp]
+    exact map_lookup_filter_true (fun a : Loc × RecVal => P a.1.1) m l (fun _ _ => hp)
   rw [get?_filter]
-  by_cases hp : P l.1 <;> cases m !! l <;> simp [hp]
+  cases m !! l <;> simp [hp]
 
 @[rocq_alias dimsum.examples.rec.heap_update_block]
 def heap_update_block (h : HeapState) (p : Prov) (b : GMap Int RecVal) : HeapState :=
@@ -1241,7 +1247,7 @@ theorem heap_alloc_h_is_Some (m : GMap Loc RecVal) (p : Prov) (n : Int) (l : Loc
     (heap_alloc_h m p n !! l).isSome ↔ (m !! l).isSome ∨ l.1 = p ∧ 0 ≤ l.2 ∧ l.2 < n := by
   rw [heap_alloc_h,lookup_union_is_Some,lookup_kmap_block,or_comm]
   by_cases he : p = l.1
-  · simp [he,zero_block_lookup_is_Some]
+  · rw [ite_eq_left he,← mem_dom_set (S := GSet Int),elem_of_dom_zero_block,he,and_iff_right rfl]
   simp [he,Ne.symm he]
 
 attribute [irreducible] heap_alloc_h
@@ -1512,24 +1518,32 @@ instance heap_merge_assoc : Std.Associative heap_merge where
 @[rocq_alias dimsum.examples.rec.h_block_heap_merge]
 theorem h_block_heap_merge (h₁ h₂ : HeapState) (p : Prov) (hd : h₁.h_provs ## h₂.h_provs) :
     h_block (heap_merge h₁ h₂) p = if p ∈ h₁.h_provs then h_block h₁ p else h_block h₂ p := by
+  have hd' : h₁.h_heap ##ₘ h₂.h_heap := by
+    intro l hl
+    obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp hl.1
+    obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp hl.2
+    exact hd l.1 ⟨lookup_heap_Some_elem_of_h_provs l h₁ x hx,lookup_heap_Some_elem_of_h_provs l h₂ y hy⟩
   apply LawfulPartialMap.equiv_iff_eq.mp
   intro z
+  apply Option.ext
+  intro v
   rw [h_block_lookup]
   dsimp only [heap_merge]
+  rw [lookup_union_Some _ _ _ _ hd']
   split
   · rename_i hp
-    rw [h_block_lookup]
-    exact lookup_union_l _ _ _ (not_elem_of_h_provs_lookup_heap _ _ (not_elem_of_disjoint _ _ _ hp hd))
+    rw [h_block_lookup,or_iff_left]
+    exact fun hv => hd p ⟨hp,lookup_heap_Some_elem_of_h_provs _ h₂ v hv⟩
   · rename_i hp
-    rw [h_block_lookup]
-    exact lookup_union_r _ _ _ (not_elem_of_h_provs_lookup_heap _ _ hp)
+    rw [h_block_lookup,or_iff_right]
+    exact fun hv => hp (lookup_heap_Some_elem_of_h_provs _ h₁ v hv)
 
 @[rocq_alias dimsum.examples.rec.h_blocks_heap_merge]
 theorem h_blocks_heap_merge (h₁ h₂ : HeapState) (hd : h₁.h_provs ## h₂.h_provs) :
     h_blocks (heap_merge h₁ h₂) = h_blocks h₁ ∪ₘ h_blocks h₂ := by
   have hd' : h_blocks h₁ ##ₘ h_blocks h₂ := by
     intro p
-    rw [h_blocks_lookup_is_Some,h_blocks_lookup_is_Some]
+    rw [← mem_dom_set (S := GSet Prov),← mem_dom_set (S := GSet Prov),h_blocks_dom,h_blocks_dom]
     exact hd p
   apply LawfulPartialMap.equiv_iff_eq.mp
   intro p
@@ -1724,7 +1738,7 @@ theorem heap_range_alloc (h : HeapState) (l : Loc) (z : Int) (hf : heap_is_fresh
   intro l' he
   dsimp only [heap_alloc]
   rw [heap_alloc_h_is_Some,hf.2.1,Int.zero_add,he,and_iff_right rfl,or_iff_right]
-  exact fun hi => hf.1 (he ▸ h.heap_wf l' hi)
+  exact fun hi => hf.1 (he ▸ lookup_heap_is_Some_elem_of_h_provs l' h hi)
 
 @[rocq_alias dimsum.examples.rec.heap_range_alloc_other]
 theorem heap_range_alloc_other (h : HeapState) (l : Loc) (z : Int) (l' : Loc) (z' : Int)
@@ -1926,6 +1940,20 @@ private theorem static_lookup (f : Ident) (ss : List (Ident × Int)) (p : Prov) 
   rintro ⟨i,_,⟨s,hs,rfl⟩,rfl,rfl⟩
   exact ⟨i,s,hs,⟨rfl,List.getElem?_eq_some_iff.mp hs |>.choose⟩,rfl⟩
 
+omit params in
+private theorem lookup_snoc_Some {A : Type u} {l : List A} {a b : A} {i : Nat} :
+    (l ++ [a])[i]? = some b ↔ l[i]? = some b ∨ i = l.length ∧ a = b := by
+  rw [List.getElem?_append,List.getElem?_singleton]
+  split
+  · rename_i h
+    rw [or_iff_left (fun he => (Nat.ne_of_lt h) he.1)]
+  rename_i h
+  rw [List.getElem?_eq_none (by omega)]
+  split
+  · rename_i he; simp [show i = l.length by omega]
+  rename_i he
+  simp [show i ≠ l.length by omega]
+
 @[rocq_alias dimsum.examples.rec.fd_init_heap_snoc]
 theorem fd_init_heap_snoc (f : Ident) (statics : List (Ident × Int)) (s : Ident × Int) :
     fd_init_heap f (statics ++ [s]) =
@@ -1934,22 +1962,22 @@ theorem fd_init_heap_snoc (f : Ident) (statics : List (Ident × Int)) (s : Ident
   intro p
   apply Option.ext
   intro b
-  rw [get?_insert_some_iff,static_lookup,static_lookup,List.map_append,List.map_singleton]
+  rw [get?_insert_some_iff,fd_init_heap_lookup_Some,fd_init_heap_lookup_Some,static_provs_snoc]
+  simp only [lookup_snoc_Some,static_provs_length,static_provs_lookup_Some]
   constructor
-  · rintro ⟨i,z,hi,rfl,rfl⟩
-    by_cases hl : i < statics.length
-    · rw [List.getElem?_append_left (by simpa)] at hi
-      exact .inr ⟨fun he => (by have := (Prov.ProvStatic.inj he).2; omega),i,z,hi,rfl,rfl⟩
-    rw [List.getElem?_append_right (by simpa using Nat.le_of_not_lt hl),List.length_map] at hi
-    have hi' := (List.getElem?_eq_some_iff.mp hi).choose
-    simp only [List.length_singleton] at hi'
-    have he : i = statics.length := by omega
-    simp [he] at hi
-    subst z
-    exact .inl ⟨by rw [he],rfl⟩
-  rintro (⟨rfl,rfl⟩ | ⟨_,i,z,hi,rfl,rfl⟩)
-  · exact ⟨_,_,by rw [List.getElem?_append_right (by simp),List.length_map,Nat.sub_self]; rfl,rfl,rfl⟩
-  exact ⟨i,z,by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).choose,hi],rfl,rfl⟩
+  · rintro ⟨i,x,hx,hp,rfl⟩
+    rcases hx with hx | ⟨rfl,rfl⟩
+    · have hi := (List.getElem?_eq_some_iff.mp hx).choose
+      have he := (hp.resolve_right (fun h => (Nat.ne_of_lt hi) h.1)).1
+      refine .inr ⟨?_,i,x,hx,⟨he,hi⟩,rfl⟩
+      rw [he]
+      intro he'
+      have := (Prov.ProvStatic.inj he').2
+      omega
+    exact .inl ⟨(hp.resolve_left (fun h => Nat.lt_irrefl _ h.2)).2,rfl⟩
+  rintro (⟨rfl,rfl⟩ | ⟨_,i,x,hi,hp,rfl⟩)
+  · exact ⟨_,s,.inr ⟨rfl,rfl⟩,.inr ⟨rfl,rfl⟩,rfl⟩
+  exact ⟨i,x,.inl hi,.inl hp,rfl⟩
 
 @[rocq_alias dimsum.examples.rec.fd_init_heap_ext]
 theorem fd_init_heap_ext (f : Ident) (s₁ s₂ : List (Ident × Int)) (he : s₁.map Prod.snd = s₂.map Prod.snd) :
@@ -2271,8 +2299,10 @@ theorem step_by_val (K K' : List ExprEctx) (e₁' redex : RecExpr) (h : HeapStat
     | nil =>
       change _ = redex at he
       subst redex
-      have hk := head_fill_step_val _ _ _ _ _ _ _ hn hs
-      simp at hk
+      rw [expr_fill_app] at hs
+      have hv := fill_val K e₁' (head_ctx_step_val Ki _ _ _ _ _ _ hs)
+      rw [hn] at hv
+      contradiction
     | append_singleton K' Ki' =>
       rw [expr_fill_app,expr_fill_app] at he
       have hi := expr_fill_item_no_val_inj Ki Ki' _ _ (fill_not_val K e₁' hn)

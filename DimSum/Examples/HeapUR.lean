@@ -379,7 +379,8 @@ theorem heapUR_block_excl (p : Prov) (d₁ d₂ : GMap Int RecVal) :
 private theorem block_disjoint_fresh (p : Prov) (b : GMap Int RecVal) (h : HeapState)
     (hp : p ∉ h.h_provs) : (FiniteMap.kmap (Prod.mk p) b : GMap Loc RecVal) ##ₘ h.h_heap := by
   intro l hl
-  have hne : p ≠ l.1 := fun e => hp (e.symm ▸ h.heap_wf l hl.2)
+  obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp hl.2
+  have hne : p ≠ l.1 := fun e => hp (e.symm ▸ lookup_heap_Some_elem_of_h_provs l h x hx)
   rw [lookup_kmap_block,ite_eq_right hne] at hl
   exact Bool.false_ne_true hl.1
 
@@ -851,12 +852,10 @@ theorem heapUR_init_valid : ✓ heapUR_init :=
 @[rocq_alias dimsum.examples.heapUR.heapUR_init_own]
 theorem heapUR_init_own :
     bi_own O heapUR_init ⊢ heapUR_inv O ∅ := by
-  unfold heapUR_init heapUR_inv heapUR_ptsto_auth heapUR_dom_auth heapUR_heap_inj heapUR_dom_inj
-  rw [Prod.mk_split,h_blocks_empty]
-  change _ ⊢ bi_own O (HeapView.Auth (.own 1) (PartialMap.map toAgree (∅ : GMap Loc RecVal)),
-    UORA.unit) ∗ _
-  rw [map_empty,map_empty,map_empty]
-  exact (bi_own_op O _ _).mp
+  unfold heapUR_init heapUR_inv
+  rw [Prod.mk_split]
+  refine (bi_own_op O _ _).mp.trans (sep_mono .rfl (heapUR_dom_auth_ext O ∅ _ ?_))
+  rw [h_blocks_empty,map_empty]
 
 end Blocks
 
@@ -1130,7 +1129,14 @@ theorem heapUR_heap_trader_equalize [BiWeakEmbedBUpd W₂] (h₁ h₂ : HeapStat
     ?_ ?_ ?_ ?_ (h_blocks h₁) h₁ rfl
   · rintro p b bs hp₁ _ ih h rfl
     have hp := (h_blocks_lookup_None _ _).mp hp₁
-    have he := h_blocks_heap_merge_block p b h hp
+    have hd : (heap_from_blocks (<[p := b]>∅)).h_provs ## h.h_provs := by
+      intro q hq
+      by_cases e : p = q
+      · exact hp (e ▸ hq.2)
+      rw [h_provs_heap_from_blocks,mem_dom_set,get?_insert_ne e,get?_empty] at hq
+      exact Bool.false_ne_true hq.1
+    have he : h_blocks (heap_merge (heap_from_blocks (<[p := b]>∅)) h) = <[p := b]>(h_blocks h) := by
+      rw [h_blocks_heap_merge _ _ hd,h_blocks_heap_from_blocks,← insert_union_l,map_empty_union]
     have step := ih _ he
     unfold equalizeGoal heapUR_heap_trader at step ⊢
     iintro ⟨hh,hbs⟩ hh₂

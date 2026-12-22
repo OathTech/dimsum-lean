@@ -1917,14 +1917,17 @@ the correspondence claims for `refines_meta.v`.
   used blocks and the additional set. The small update alters an
   existing cell. The bulk update uses weak union.
 * Lines 869–1132. Block replacement uses a rekeyed map and a filter.
-  Allocation overlays a zero block. Freeing preserves the provenance,
+  `heap_filter_lookup` invokes `map_lookup_filter_true` on the retained
+  keys. `heap_alloc_h_is_Some` uses `elem_of_dom_zero_block` to
+  describe the overlay. Freeing preserves the provenance,
   `heap_remove_prov` removes it and `heap_remove_loc` drops one cell.
   `h_blocks_lookup_Some` factors the block equations through insertion,
   replacement and alteration. See `heapUR.v` lines 299 and 330 and
   the separate free and removal cases in the Lean client.
 * Lines 1133–1259. Merge takes the left map first. Disjointness
-  excludes cells from the other heap in each contributing block.
-  Restriction retains the provenances. `map_uncurry` and block lookup
+  follows first for the cell maps by `lookup_heap_Some_elem_of_h_provs`,
+  then for the block maps by `h_blocks_dom`. Both merge proofs use
+  `lookup_union_Some`. Restriction retains the provenances. `map_uncurry` and block lookup
   prove both inverse equations for `heap_from_blocks`. See `heapUR.v`
   lines 758–761 and 861 and `rec_to_asm2.v` line 1123.
 
@@ -1951,8 +1954,10 @@ the correspondence claims for `refines_meta.v`.
   listed provenance. Static allocation zips function-indexed provenances
   with zero blocks. The insert proof uses commutation by disjointness
   for distinct functions. Lookup uses weak fold induction and the
-  union and disjointness results use finite map induction. See
-  `rec_heap_bij2.v` lines 734 and 1298–1300.
+  union and disjointness results use finite map induction.
+  `fd_init_heap_snoc` applies `static_provs_snoc`, the last-element
+  lookup rule and `static_provs_lookup_Some` to the two zipped lists.
+  See `rec_heap_bij2.v` lines 734 and 1298–1300.
 * Lines 1589–1678. The event setters preserve the call name or
   select the first return value with default zero. The values
   equation needs the length condition as at `rec_heap_bij2.v`
@@ -2140,7 +2145,8 @@ the correspondence claims for `refines_meta.v`.
   to change. `heapUR_free_list` produces a witness heap and
   `heapUR_free_heap_free_list` consumes the given heap transition,
   as required at `iris/rec.v` lines 500 and 648. The tests instantiate
-  the interface at `UPred heapUR`, derive ownership from `heapUR_init`,
+  the interface at `UPred heapUR`, derive ownership from `heapUR_init`
+  by product splitting and `heapUR_dom_auth_ext`,
   free a block and remove the resulting empty entry. Only removal drops
   the provenance.
 
@@ -2203,9 +2209,10 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 746–829. `equalizeGoal` and `equalizeBlock` name the
   generalized induction motives. The inner proof has one Lean helper
   per nonterminal case. They pass the outer induction hypothesis
-  explicitly at the updated heap. The block allocation branch uses
-  Rec's `h_blocks_heap_merge_block`, which already proves the singleton
-  merge equation. `Stdpp.KMap` supplies deletion under an injective
+  explicitly at the updated heap. The block allocation branch
+  uses `h_blocks_heap_merge` and `h_blocks_heap_from_blocks` for
+  both the induction hypothesis and the map of traders.
+  `Stdpp.KMap` supplies deletion under an injective
   key map and the unchanged-insertion law.
 * (2) Lines 1209–1247 and 1280–1292. Iris-Lean's `bigSepL_lookup_acc`
   allows the element to be replaced. `List.set_getElem_self` restores
