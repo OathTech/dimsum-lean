@@ -31,9 +31,10 @@ universe s
 theorem tmp_var_ne_ssa_var (n₁ : Nat) (s : Ident) (n₂ : Nat) :
     tmp_var n₁ ≠ ssa_var s n₂ := by
   intro he
-  have h := congrArg (fun v => (string_to_list v).getLast?) he
+  rw [string_list_eq,tmp_var,ssa_var,string_to_list_app,string_to_list_app] at he
+  have h := congrArg List.getLast? he
   have hl : (pretty_N n₂).getLast? = some (pretty_N_char (n₂ % 10)) := pretty_N_last n₂
-  simp only [tmp_var,ssa_var,string_to_list,List.getLast?_append,hl] at h
+  simp only [string_to_list,List.getLast?_append,hl] at h
   have hc : (36 : UInt8) = pretty_N_char (n₂ % 10) := Option.some.inj h
   exact (by decide : (36 : UInt8) ∉ digits) (hc.symm ▸ pretty_N_char_digits _)
 

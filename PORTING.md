@@ -2793,7 +2793,9 @@ the correspondence claims for `refines_meta.v`.
 * Lines 140–380. `pass_state_mono` uses `simplify_crun_eq` and
   induction on the arguments of `cmap`. `linearIf` uses it for the
   branch skipped at execution. `pass_correct` uses `static_expr_ind`
-  with the same source and destination substitutions. `linearArgs`
+  with the same source and destination substitutions. Loads, stores,
+  binary operators and the two branch continuations use `tsim_mono_b`.
+  The call case uses `tsim_mono_b_false`. `linearArgs`
   carries the already evaluated prefix, extending `List.Forall₂` via
   `lookup_var_val_mono`. `linearCall` uses `lookup_var_val_to_expr_fmap`
   and `rec_proof_call` before binding the returned value.
@@ -2925,7 +2927,10 @@ the correspondence claims for `refines_meta.v`.
   two instances of the place invariant, including register uniqueness.
 * Lines 1036–1104. `initialize_args_correct` uses `r2a_args_cons`,
   `write_var_correct` and `r2a_args_mono` for the unread suffix.
-  `initialize_statics_correct` recurs on later declarations first.
+  `elem_of_drop` reduces noninterference to membership in the full
+  register list. `initialize_statics_correct` recurs on later
+  declarations first. It strips the PC write and uses
+  `map_scramble_insert_l_not_in` for the additional R0 write.
   The address for each static comes from its prefix offset. Earlier
   declarations replace later ones without assuming distinct names.
 * Lines 1106–1183. `initialize_locals_correct_inv` uses the positive
@@ -3024,7 +3029,8 @@ the correspondence claims for `refines_meta.v`.
 ## Rec-to-Asm compiler
 
 * `compiler/compiler.v` lines 11–45. `tmp_var_ne_ssa_var` compares
-  the last byte using `pretty_N_last` and `pretty_N_char_digits`.
+  the last byte after `string_list_eq` and `string_to_list_app`,
+  using `pretty_N_last` and `pretty_N_char_digits`.
   `compile_ssa` first converts the static body. `compile_linear`
   eliminates the empty error type, `compile_mem2reg` maps over that
   result and `compile` binds it to code generation with `CodegenError`.

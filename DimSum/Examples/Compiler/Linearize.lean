@@ -288,7 +288,7 @@ private theorem linearLoad {a : StaticExpr} (ha : LinearSim n fns₁ fns₂ a) :
   simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_i
   rw [← subst_subst_map_delete]
-  apply tsim_mono_b_false
+  apply tsim_mono_b _ _ _ _ false
   exact cont _ _ _ _ (get?_insert_eq rfl) (g.tmp ready v' (Nat.le_refl _))
 
 private theorem linearBin {a b : StaticExpr} (op : RecBinOp) (ha : LinearSim n fns₁ fns₂ a)
@@ -314,7 +314,7 @@ private theorem linearBin {a b : StaticExpr} (op : RecBinOp) (ha : LinearSim n f
   simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_i
   rw [← subst_subst_map_delete]
-  apply tsim_mono_b_false
+  apply tsim_mono_b _ _ _ _ false
   exact cont _ _ _ _ (get?_insert_eq rfl) ((g.append g').tmp ready v' (Nat.le_refl _))
 
 private theorem linearStore {a b : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
@@ -340,7 +340,7 @@ private theorem linearStore {a b : StaticExpr} (ha : LinearSim n fns₁ fns₂ a
   simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_i
   rw [← subst_subst_map_delete]
-  apply tsim_mono_b_false
+  apply tsim_mono_b _ _ _ _ false
   exact cont _ _ _ _ (get?_insert_eq rfl) ((g.append g').tmp ready z (Nat.le_refl _))
 
 private theorem linearLet (x : Ident) {a b : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
@@ -399,7 +399,7 @@ private theorem linearIf {a b c : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
     rw [lookup_var_val_to_expr _ _ _ hv]
     tstep_i
     rw [← subst_subst_map_delete]
-    apply tsim_mono_b_false
+    apply tsim_mono_b _ _ _ _ false
     have gc : Growth (assigned_vars (static_expr_to_expr c)) r k m m' :=
       ⟨Nat.le_trans hu g'.le, g'.sub, g'.keys⟩
     exact cont _ _ _ _ (get?_insert_eq rfl)
@@ -412,7 +412,7 @@ private theorem linearIf {a b c : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
     rw [lookup_var_val_to_expr _ _ _ hv]
     tstep_i
     rw [← subst_subst_map_delete]
-    apply tsim_mono_b_false
+    apply tsim_mono_b _ _ _ _ false
     exact cont _ _ _ _ (get?_insert_eq rfl)
       ((g.append (g'.more (List.subset_append_left _ _))).tmp ready v hk)
 

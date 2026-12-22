@@ -479,8 +479,11 @@ theorem cr2a_regs_inv_mono_insert_l (rs : GMap Ident Int) (s : CGState) (r : Ide
     (hr : r ∈ touched_registers ∧ r ≠ ι"SP") :
     ⊢ cr2a_regs_inv s lr (<[r := v]>rs) -∗ cr2a_regs_inv s lr rs := by
   unfold cr2a_regs_inv
-  rw [readNe _ _ _ _ hr.2, map_scramble_insert_r_in _ _ _ _ _ hr.1]
-  iintro h; iexact h
+  rw [readNe _ _ _ _ hr.2]
+  iintro ⟨hsp,hs,%hm,hf,ha⟩
+  iframe
+  ipureintro
+  exact Trans.trans hm ((map_scramble_insert_l_in _ _ _ _ _ hr.1).mpr (map_scramble_eq _ _))
 
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_places_inv]
 def cr2a_places_inv (sz : Nat) (ps : GMap Ident Place) (sr : List (Ident × Nat)) (vs : GMap Ident RecVal) (rs : GMap Ident Int) :
@@ -955,7 +958,8 @@ section Variables
 omit pf in
 private theorem tmpTouched (r : Ident) (rt : r ∈ tmp_registers ∧ r ≠ ι"PC") :
     r ∈ touched_registers ∧ r ≠ ι"SP" ∧ r ≠ ι"PC" :=
-  ⟨List.mem_append_left _ rt.1, fun he => (by decide : ι"SP" ∉ tmp_registers) (he ▸ rt.1), rt.2⟩
+  ⟨list_elem_of_weaken tmp_registers touched_registers r rt.1 (by decide),
+   fun he => (by decide : ι"SP" ∉ tmp_registers) (he ▸ rt.1), rt.2⟩
 
 omit pf in
 private theorem tmpPreserved (rs : GMap Ident Int) (r : Ident) (av pc : Int) (ht : r ∈ tmp_registers) :
@@ -1019,7 +1023,7 @@ theorem read_var_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident)
 omit pf in
 private theorem variableTouched (r : Ident) (h : r ∈ variable_registers) :
     r ∈ touched_registers ∧ r ≠ ι"SP" ∧ r ≠ ι"PC" :=
-  ⟨(by decide : variable_registers ⊆ touched_registers) h,
+  ⟨list_elem_of_weaken variable_registers touched_registers r h (by decide),
    fun he => (by decide : ι"SP" ∉ variable_registers) (he ▸ h),
    fun he => (by decide : ι"PC" ∉ variable_registers) (he ▸ h)⟩
 
@@ -1464,7 +1468,7 @@ theorem initialize_args_correct (s : CGState) (xs : List Ident) (s' : CGState) (
     · iapply r2a_args_mono _ _ _ _ _ $$ ha
       apply map_scramble_preserved _ _ _ _ hm
       intro z hz hz'
-      have hz' := List.mem_of_mem_drop hz'
+      have hz' := elem_of_drop z _ args_registers hz'
       rcases List.mem_cons.mp hz with rfl | hz
       · exact (by decide : ι"PC" ∉ args_registers) hz'
       exact (List.nodup_append.mp NoDup_touched_registers).2.2 _
@@ -1526,11 +1530,9 @@ theorem initialize_statics_correct (s : CGState) (base : Int) (statics : List (I
       rfl
     iintro %rs₂ %hs %hm' hp
     iapply hc $$ %rs₂ %hs %_
-    · have hm'' := map_scramble_mono _ (ι"R0" :: ι"PC" :: variable_registers) _ _ hm'
-        (fun _ h => List.mem_cons_of_mem _ h)
-      rw [map_scramble_insert_l_in _ _ _ _ _ (by simp),
-        map_scramble_insert_l_in _ _ _ _ _ (by simp)] at hm''
-      exact Trans.trans hm hm''
+    · rw [map_scramble_insert_l_in _ _ _ _ _ (by simp),
+        map_scramble_insert_l_not_in _ _ _ _ _ (by decide)] at hm'
+      exact Trans.trans hm hm'.2
     subst s'
     simp only [List.map_cons,List.zipWith_cons_cons,List.zip_cons_cons,ofList_cons,← insert_union_l]
     iexact hp
@@ -2154,9 +2156,12 @@ private theorem branchCode (n : Ordinal.{u}) (xs ys p' : List DeepAsmInstr) (v :
     have hy : deep_to_asm_instrs (rs !!! ι"PC" + (2 + (xs.length : Int))) (ys ++ p') ⊆ pf_ins := by
       rw [deep_to_asm_instrs_app] at hrest
       refine PartialMap.subset_trans (map_union_subseteq_r' _ _ _ (splitCode _ _ _) ?_) hrest
-      rw [deep_to_asm_instrs_cons,show rs !!! ι"PC" + (2 + (xs.length : Int)) =
-        rs !!! ι"PC" + 1 + xs.length + 1 by omega]
-      apply subset_insert
+      rw [deep_to_asm_instrs_cons]
+      refine PartialMap.subset_trans ?_ (subset_insert ?_)
+      · letI : Std.Refl (α := GMap Int asm_instr) (· ⊆ ·) := ⟨PartialMap.subset_refl⟩
+        apply subseteq_eq
+        congr 1
+        omega
       rw [deep_to_asm_instrs,lookup_map_seqZ_None]
       omega
     iunfold sim at hs
