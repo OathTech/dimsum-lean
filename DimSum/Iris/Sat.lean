@@ -394,14 +394,17 @@ def satI_def (γ : SatName M) (P : UPred M) : IProp GF :=
   iprop(∃ m : M, ⌜∀ hv, P.holds_unpacked 0 m hv⌝ ∗
     (⌜m ≼ unit⌝ ∨ constantOwn (A := Auth M) γ.sat_name_name (◯ m)))
 
-@[rocq_alias dimsum.core.iris.sat.satI]
-def satI (γ : SatName M) (P : UPred M) : IProp GF := satI_def γ P
+@[rocq_alias dimsum.core.iris.sat.satI_aux]
+private opaque satI_aux :
+    { f : ∀ {GF : BundledGFunctors.{v,v,v}} {M : Type u} [UCMRA M] [SatG GF M],
+        SatName M → UPred M → IProp GF // @f = @satI_def.{u,v} } :=
+  ⟨@satI_def, rfl⟩
+
+@[no_expose, rocq_alias dimsum.core.iris.sat.satI]
+def satI (γ : SatName M) (P : UPred M) : IProp GF := satI_aux.val γ P
 
 @[rocq_alias dimsum.core.iris.sat.satI_unseal]
-private theorem satI_unseal (γ : SatName M) (P : UPred M) :
-    satI (GF := GF) γ P = satI_def γ P := rfl
-
-attribute [irreducible] satI
+private theorem satI_unseal : @satI.{u,v} = @satI_def.{u,v} := satI_aux.property
 
 @[rocq_alias dimsum.core.iris.sat.sat_embed]
 def sat_embed (γ : SatName M) : WeakEmbed (UPred M) (IProp GF) where
@@ -459,7 +462,7 @@ theorem satI_def_of_extension (P : UPred M) (H : M → Prop)
 instance sat_ne : NonExpansive (sat_embed (GF := GF) γ).weak_embed where
   ne n P Q he := by
     change satI (GF := GF) γ P ≡{n}≡ satI γ Q
-    rw [satI_unseal,satI_unseal]
+    rw [satI_unseal]
     unfold satI_def
     refine BI.exists_ne fun m => ?_
     rcases AxClassic (✓{0} m) with hv|hv
@@ -475,7 +478,7 @@ instance sat_ne : NonExpansive (sat_embed (GF := GF) γ).weak_embed where
 theorem sat_mono (P₁ P₂ : UPred M) (h : P₁ ⊢@{UPred M} P₂) :
     ⌈P₁ @ᵂ sat_embed (GF := GF) γ⌉ ⊢ ⌈P₂ @ᵂ sat_embed (GF := GF) γ⌉ := by
   change satI (GF := GF) γ P₁ ⊢ satI γ P₂
-  rw [satI_unseal,satI_unseal]
+  rw [satI_unseal]
   unfold satI_def
   iintro ⟨%m,hp,(he|hm)⟩
   · icases hp with %hp

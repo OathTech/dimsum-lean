@@ -33,6 +33,14 @@ section clients
 variable {GF : BundledGFunctors.{v,v,v}} {M : Type u} [UCMRA M] [SatG GF M]
 local bi (IProp GF)
 
+/-- The seal survives even full transparency in a separate module. -/
+example (γ : SatName M) (P : UPred M) :
+    (sat_embed (GF := GF) γ).weak_embed P = satI (GF := GF) γ P := by
+  fail_if_success
+    exact (fun _ : satI (GF := GF) γ P = satI_def (GF := GF) γ P => True.intro)
+      (by with_unfolding_all rfl)
+  rfl
+
 example (γ : SatName M) (P : UPred M) :
     satI_def (GF := GF) γ P =
       iprop(∃ m : M, ⌜∃ hv, P.holds_unpacked 0 m hv⌝ ∗

@@ -1100,9 +1100,11 @@ the correspondence claims for `refines_meta.v`.
   Unused indices carry the trivial function algebra. `SubG` supplies
   the target indices and equalities of functors, including for either
   side of an append. `«subG_satΣ»` builds `ElemG` from this witness.
-  `satI` uses irreducibility and a private unfolding lemma in place of
-  the local seal record `satI_aux`. The private lemma specializes the
-  equation to a name and predicate. `sat_closed` is transparent so that
+  The opaque local seal `satI_aux` is a private subtype value carrying
+  the function and its equation. `satI` projects the function and
+  `satI_unseal` projects the equation before specialization, as in
+  lines 324–330. `DimSumTest.Iris.Sat` rejects definitional unfolding
+  even with full transparency. `sat_closed` is transparent so that
   `imod` can specialize it directly.
 * (2) Lines 324–474. `UPred` requires validity. `satI_def_of_extension`
   proves independence from any choice of raw truth values on invalid
