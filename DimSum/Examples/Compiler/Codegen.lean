@@ -1151,7 +1151,7 @@ theorem read_var_val_correct (e : VarVal) (e' : RecExpr) (s s' : CGState) (p p' 
     rw [read_var_val] at hr
     simp only [var_val_to_expr,subst_map]
     cases hx : vs !! x with
-    | none => iapply @sim_Var _ s _ true n rs h h' _ K x ⟨rfl⟩
+    | none => iapply sim_Var s _ true n rs h h' (expr_fill K (Var x)) _ x
     | some v =>
       iapply read_var_correct _ _ _ _ _ _ _ n _ x v _ _ _ _ sz hr rt hx $$ hp
       iintro %pc %av %he hv hp
@@ -1679,11 +1679,11 @@ theorem initialize_locals_correct (s : CGState) (vars : List (Ident × Int))
   intro hpos
   rw [List.nil_append]
   iSatStart hs
-  let body := FreeA (ls.zip sizes)
-    (subst_l (vars.map Prod.fst) (List.zipWith ValLoc ls (sizes.map (fun _ => ()))) e)
-  ihave hsim := @initialize_locals_correct_inv _ K s vars s' p p' r n body rs vm h' h ls
-    (expr_fill K body) ssz ⟨rfl⟩ hr hd ha hpos $$ hp [hc]
+  let body := subst_l (vars.map Prod.fst) (List.zipWith ValLoc ls (sizes.map (fun _ => ()))) e
+  ihave hsim := initialize_locals_correct_inv _ s vars s' p p' r n body rs vm h' h ls
+    (expr_fill K (FreeA (ls.zip sizes) body)) ssz hr hd ha hpos $$ hp [hc]
   · iintro %rs' %adrs %he %hl %ho %hb ha hp
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item,body,sizes]
     iapply hc $$ %rs' %ls %adrs %h' %he %hl %ho %hb ha hp
   iunfold sim at hsim
   iapply hsim $$ %mem %lr %rf %hins hrf hf hi
@@ -1760,12 +1760,14 @@ theorem translate_args_correct (vs₁ : List RecVal) (s s' : CGState) (p p' : Li
     iapply @read_var_val_correct _ v
       (expr_fill K (Call (Val f) (vs₁.map Val ++ subst_map vm (var_val_to_expr v) ::
         (vs.map var_val_to_expr).map (subst_map vm)))) s s₁ t _ n arg rs s.s_stacksize vm res h h
-      (CallCtx f vs₁ ((vs.map var_val_to_expr).map (subst_map vm)) :: K) ⟨rfl⟩ hw ht $$ hp
+      _ (rec_expr_fill_expr_fill _ K
+        [CallCtx f vs₁ ((vs.map var_val_to_expr).map (subst_map vm))] _ (he := ⟨rfl⟩))
+      hw ht $$ hp
     iintro %pc %av %v' %hs hv hp
     subst s₁
     have happ (l : List RecExpr) : vs₁.map Val ++ Val v' :: l = (vs₁ ++ [v']).map Val ++ l := by
       simp
-    simp only [expr_fill_cons,expr_fill_item,happ]
+    simp only [List.cons_append,List.nil_append,expr_fill_cons,expr_fill_item,happ]
     iapply ih (vs₁ ++ [v']) s s' q p' _ (m+1) _ $$ hp
     · unfold translate_args
       apply (cbind_success _ _ _ _ _ _).mpr
@@ -1809,9 +1811,10 @@ private theorem opValue (v : VarVal) : OpCorrect.{u} (LVarVal v) := by
   rw [translate_lexpr_op] at hr
   iintro hi hp hc
   rw [lexpr_op_to_expr]
-  iapply @read_var_val_correct _ v (expr_fill K' (subst_map vs (var_val_to_expr v)))
-    s s' p p' n ι"R0" rs s.s_stacksize vs res h h K' ⟨rfl⟩ hr (by decide) $$ hp
+  iapply read_var_val_correct v (expr_fill K' (subst_map vs (var_val_to_expr v)))
+    s s' p p' n ι"R0" rs s.s_stacksize vs res h h _ hr (by decide) $$ hp
   iintro %pc %av %w %hs hv hp
+  rw [List.nil_append]
   iapply hc $$ %_ %av %w %h %_ %hs hv hp
   rw [readNe _ _ _ _ (by decide),readEq]
 
@@ -1825,12 +1828,12 @@ private theorem opCall (v : VarVal) (args : List VarVal) : OpCorrect.{u} (LCall 
   change List DeepAsmInstr at q t
   simp only [emit_append,List.append_assoc,List.singleton_append,lexpr_op_to_expr,subst_map,subst_map_mapArgs]
   let tail := (args.map var_val_to_expr).map (subst_map vs)
-  iapply @read_var_val_correct _ v
+  iapply read_var_val_correct v
     (expr_fill (Ks ++ K) (Call (subst_map vs (var_val_to_expr v)) tail)) s s₁ q _ n ι"R9" rs
-    s.s_stacksize vs res₁ h h (CallLCtx tail :: (Ks ++ K)) ⟨rfl⟩ hf (by decide) $$ hp
+    s.s_stacksize vs res₁ h h _ hf (by decide) $$ hp
   iintro %pc %av %f %hs hf hp
   subst s₁
-  simp only [expr_fill_cons,expr_fill_item]
+  simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
   ihave ht := translate_args_correct [] s s₂ t (Abranch_link true ι"R9" :: p') n _ args vs
     res₂ 0 (Ks ++ K) f h ha $$ hp [hi hf hc]
   · iintro %rs' %vs' %hs %hm ha hp
@@ -1895,17 +1898,17 @@ private theorem opBinary (u : VarVal) (op : RecBinOp) (v : VarVal) :
   simp only [emit_append,List.append_assoc,List.singleton_append,lexpr_op_to_expr,subst_map]
   let e₁ := subst_map vs (var_val_to_expr u)
   let e₂ := subst_map vs (var_val_to_expr v)
-  iapply @read_var_val_correct _ u (expr_fill K' (BinOp e₁ op e₂)) s s₁ q _ n ι"R1" rs
-    s.s_stacksize vs res₁ h h (BinOpLCtx op e₂ :: K') ⟨rfl⟩ hr₁ (by decide) $$ hp
+  iapply read_var_val_correct u (expr_fill K' (BinOp e₁ op e₂)) s s₁ q _ n ι"R1" rs
+    s.s_stacksize vs res₁ h h _ hr₁ (by decide) $$ hp
   iintro %pc₁ %a %x %hs hx hp
   subst s₁
-  simp only [expr_fill_cons,expr_fill_item]
+  simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
   let rs₁ := <[ι"PC" := pc₁]>(<[ι"R1" := a]>rs)
-  iapply @read_var_val_correct _ v (expr_fill K' (BinOp (Val x) op e₂)) s s₂ t _ n ι"R2" rs₁
-    s.s_stacksize vs res₂ h h (BinOpRCtx x op :: K') ⟨rfl⟩ hr₂ (by decide) $$ hp
+  iapply read_var_val_correct v (expr_fill K' (BinOp (Val x) op e₂)) s s₂ t _ n ι"R2" rs₁
+    s.s_stacksize vs res₂ h h _ hr₂ (by decide) $$ hp
   iintro %pc₂ %b %y %hs #hy hp
   subst s₂
-  simp only [expr_fill_cons,expr_fill_item]
+  simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
   ieval (unfold sim)
   iintro %mem %lr %rf %hins hrf hf hi'
   iSatStop hs
@@ -1939,11 +1942,11 @@ private theorem opLoad (v : VarVal) : OpCorrect.{u} (LLoad v) := by
   rename_i s' q res₁ hr₁
   change List DeepAsmInstr at q
   simp only [emit_append,List.append_assoc,List.singleton_append,lexpr_op_to_expr,subst_map]
-  iapply @read_var_val_correct _ v (expr_fill K' (Load (subst_map vs (var_val_to_expr v))))
-    s s' q _ n ι"R1" rs s.s_stacksize vs res₁ h h (LoadCtx :: K') ⟨rfl⟩ hr₁ (by decide) $$ hp
+  iapply read_var_val_correct v (expr_fill K' (Load (subst_map vs (var_val_to_expr v))))
+    s s' q _ n ι"R1" rs s.s_stacksize vs res₁ h h _ hr₁ (by decide) $$ hp
   iintro %pc %a %x %hs hx hp
   subst s'
-  simp only [expr_fill_cons,expr_fill_item]
+  simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
   ieval (unfold sim)
   iintro %mem %lr %rf %hins hrf hf hi'
   iSatStop hs
@@ -1992,17 +1995,17 @@ private theorem opStore (u v : VarVal) : OpCorrect.{u} (LStore u v) := by
   simp only [emit_append,List.append_assoc,List.singleton_append,lexpr_op_to_expr,subst_map]
   let e₁ := subst_map vs (var_val_to_expr u)
   let e₂ := subst_map vs (var_val_to_expr v)
-  iapply @read_var_val_correct _ u (expr_fill K' (Store e₁ e₂)) s s₁ q _ n ι"R1" rs
-    s.s_stacksize vs res₁ h h (StoreLCtx e₂ :: K') ⟨rfl⟩ hr₁ (by decide) $$ hp
+  iapply read_var_val_correct u (expr_fill K' (Store e₁ e₂)) s s₁ q _ n ι"R1" rs
+    s.s_stacksize vs res₁ h h _ hr₁ (by decide) $$ hp
   iintro %pc₁ %a %x %hs hx hp
   subst s₁
-  simp only [expr_fill_cons,expr_fill_item]
+  simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
   let rs₁ := <[ι"PC" := pc₁]>(<[ι"R1" := a]>rs)
-  iapply @read_var_val_correct _ v (expr_fill K' (Store (Val x) e₂)) s s₂ t _ n ι"R0" rs₁
-    s.s_stacksize vs res₂ h h (StoreRCtx x :: K') ⟨rfl⟩ hr₂ (by decide) $$ hp
+  iapply read_var_val_correct v (expr_fill K' (Store (Val x) e₂)) s s₂ t _ n ι"R0" rs₁
+    s.s_stacksize vs res₂ h h _ hr₂ (by decide) $$ hp
   iintro %pc₂ %b %y %hs #hy hp
   subst s₂
-  simp only [expr_fill_cons,expr_fill_item]
+  simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
   ieval (unfold sim)
   iintro %mem %lr %rf %hins hrf hf hi'
   iSatStop hs
@@ -2190,8 +2193,8 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
     rw [translate_lexpr] at hr
     rw [lexpr_to_expr]
     iintro #hi hp hc
-    iapply @translate_lexpr_op_correct _ s s' p p' n op
-      (expr_fill K (subst_map vs (lexpr_op_to_expr op))) rs vs res h K K INV ⟨rfl⟩ hr hcall
+    iapply translate_lexpr_op_correct s s' p p' n op
+      (expr_fill K (subst_map vs (lexpr_op_to_expr op))) rs vs res h K _ INV hr hcall
       ⟨[],List.nil_append _⟩ $$ hi hp
     iintro %rs' %av %v %h' %he %hs hv hp
     iapply hc $$ %rs' %vs %av %v %h' %he %hs hv hp
@@ -2204,11 +2207,11 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
     simp only [emit_append,List.append_assoc,lexpr_to_expr,subst_map]
     let body := subst_map (delete vs x) (lexpr_to_expr e)
     let src := expr_fill K (LetE x (subst_map vs (lexpr_op_to_expr op)) body)
-    iapply @translate_lexpr_op_correct _ s s₁ q _ n op src rs vs res₁ h K
-      (LetECtx x body :: K) INV ⟨rfl⟩ ho hcall ⟨[_],rfl⟩ $$ hi hp
+    iapply translate_lexpr_op_correct s s₁ q _ n op src rs vs res₁ h K
+      _ INV ho hcall ⟨[_],rfl⟩ $$ hi hp
     iintro %rs₁ %av %v %h₁ %hav %hs hv hp
     subst s₁
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     ieval (unfold sim)
     iintro %mem %lr %rf %hins hrf hf hi'
     iSatStop hs
@@ -2238,11 +2241,11 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
     let ea := subst_map vs (lexpr_to_expr e₁)
     let eb := subst_map vs (lexpr_to_expr e₂)
     let src := expr_fill K (If (subst_map vs (lexpr_op_to_expr op)) ea eb)
-    iapply @translate_lexpr_op_correct _ s s₀ q _ n op src rs vs res₁ h K
-      (IfCtx ea eb :: K) INV ⟨rfl⟩ ho hcall ⟨[_],rfl⟩ $$ hi hp
+    iapply translate_lexpr_op_correct s s₀ q _ n op src rs vs res₁ h K
+      _ INV ho hcall ⟨[_],rfl⟩ $$ hi hp
     iintro %rs₀ %av %v %h₀ %hav %hs hv hp
     subst s₀ av
-    simp only [expr_fill_cons,expr_fill_item]
+    simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     iapply branchCode n xs ys p' v ea eb K s rs₀ h₀ $$ hv
     iintro %flag %pc
     ihave hp := cr2a_places_inv_mono_rs rs₀ _ _ _ (<[ι"PC" := pc]>rs₀) _
@@ -2800,12 +2803,11 @@ private theorem passBody (n : Ordinal.{u}) (K : List ExprEctx) (f : Ident) (fn :
     s_stacksize := s₂.s_stacksize + sum_list_with Int.toNat (fn.lfd_vars.map Prod.snd)
     s_sp_above := false}
   let frees := ls.zip (fn.lfd_vars.map Prod.snd)
-  have hfree (e : RecExpr) : expr_fill K (FreeA (ls.zip (fn.lfd_vars.map Prod.snd)) e) =
-      expr_fill (FreeACtx frees :: K) e := rfl
-  rw [hfree]
   have hca := passCall n K _ st frees _ _ he rfl hcall
-  iapply @translate_lexpr_correct _ st s₇ p₇ _ n fn.lfd_body _ _ _ u₇ (FreeACtx frees :: K) h'
-    (staticInv pf_statics_base f fn.lfd_static_vars) ⟨rfl⟩ hexpr hca $$ hi [hp]
+  iapply @translate_lexpr_correct _ st s₇ p₇ _ n fn.lfd_body _ _ _ u₇ _ h'
+    (staticInv pf_statics_base f fn.lfd_static_vars)
+    (rec_expr_fill_expr_fill _ K _ _ (he := rec_expr_fill_FreeA _ _ _ frees (he := rec_expr_fill_end _)))
+    hexpr hca $$ hi [hp]
   · iapply cr2a_places_inv_mono_rs rs₅ _ _ _ _ _ _
     · simp (disch := decide) only [map_preserved_insert_r_not_in,map_preserved_eq']
     iapply cr2a_places_inv_mono_sz s₂.s_stacksize _ _ _ _ _ _ $$ [hp]
@@ -2814,6 +2816,7 @@ private theorem passBody (n : Ordinal.{u}) (K : List ExprEctx) (f : Ident) (fn :
       iexact hp
   iintro %rs₇ %vm %av %v %h₇ %hr %hstate hv hp
   subst s₇
+  simp only [List.nil_append,List.cons_append,frees]
   iapply passExit n K _ rc st _ _ p₈ p₉ u₈ u₉ rs₇ vm ls adrs (fn.lfd_vars.map Prod.snd)
     av v h₇ hup hrest hr _ _ _ hlz hb hret $$ hi hc ha hv hp
   · exact List.mem_map.mpr ⟨(ι"R30",slot),hsaved List.mem_cons_self,rfl⟩

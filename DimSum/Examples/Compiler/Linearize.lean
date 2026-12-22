@@ -242,7 +242,8 @@ section cases
 variable {n : Ordinal.{s}} {fns₁ fns₂ : GMap Ident FnDef}
 
 private def LinearSim (n : Ordinal.{s}) (fns₁ fns₂ : GMap Ident FnDef) (e : StaticExpr) : Prop :=
-  ∀ (ei' : LExpr) (Ki : List ExprEctx) (ei : LExpr → LExpr) (Ks : List ExprEctx) h ς v s s' vsi vss,
+  ∀ (ei' : LExpr) (Ki : List ExprEctx) (ei : LExpr → LExpr) (Ks : List ExprEctx) es h ς v s s' vsi vss
+      [RecExprFill es Ks (subst_map vss (static_expr_to_expr e))],
     crun s (pass e) = CResult s' ei (CSuccess v) →
     vss ⊆ vsi → Ready (assigned_vars (static_expr_to_expr e)) s vsi →
     (∀ h' ς' v' vsi', lookup_var_val vsi' v = some v' →
@@ -252,10 +253,10 @@ private def LinearSim (n : Ordinal.{s}) (fns₁ fns₂ : GMap Ident FnDef) (e : 
       Rec (expr_fill Ks (Val v')) h' ς' fns₂) →
     Rec (expr_fill Ki (subst_map vsi (lexpr_to_expr (ei ei')))) h ς fns₁
         ⪯{rec_trans, rec_trans, n, false}
-    Rec (expr_fill Ks (subst_map vss (static_expr_to_expr e))) h ς fns₂
+    Rec es h ς fns₂
 
 private theorem linearVar (x : Ident) : LinearSim n fns₁ fns₂ (SVar x) := by
-  intro ei' Ki ei Ks h ς v s t vsi vss hr hsub _ cont
+  rintro ei' Ki ei Ks es h ς v s t vsi vss ⟨rfl⟩ hr hsub _ cont
   rw [pass] at hr
   simplify_crun_eq
   simp only [static_expr_to_expr, subst_map]
@@ -264,22 +265,23 @@ private theorem linearVar (x : Ident) : LinearSim n fns₁ fns₂ (SVar x) := by
   | some w => exact cont _ _ _ _ (lookup_weaken vss vsi _ _ hx hsub) (.refl _ _ _)
 
 private theorem linearVal (x : StaticVal) : LinearSim n fns₁ fns₂ (SVal x) := by
-  intro ei' Ki ei Ks h ς v s t vsi vss hr _ _ cont
+  rintro ei' Ki ei Ks es h ς v s t vsi vss ⟨rfl⟩ hr _ _ cont
   rw [pass] at hr
   simplify_crun_eq
   exact cont _ _ _ _ rfl (.refl _ _ _)
 
 private theorem linearLoad {a : StaticExpr} (ha : LinearSim n fns₁ fns₂ a) :
     LinearSim n fns₁ fns₂ (SLoad a) := by
-  intro ei' Ki ei Ks h ς v s t vsi vss hr sub ready cont
+  rintro ei' Ki ei Ks es h ς v s t vsi vss ⟨rfl⟩ hr sub ready cont
   simp only [pass, fresh_var] at hr
   simplify_crun_eq
   rename_i p x u hr
   simp only [static_expr_to_expr, assigned_vars, subst_map] at ready cont ⊢
-  refine ha (LLetE (tmp_var u) (LLoad x) ei') Ki p (LoadCtx :: Ks) h ς x s u vsi vss
+  refine ha (LLetE (tmp_var u) (LLoad x) ei') Ki p _ _ h ς x s u vsi vss
     hr sub ready ?_
   intro h ς w m hw g
-  simp only [expr_fill_cons, expr_fill_item, lexpr_to_expr, lexpr_op_to_expr, subst_map]
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item,
+    lexpr_to_expr, lexpr_op_to_expr, subst_map]
   rw [lookup_var_val_to_expr _ _ _ hw]
   tstep_s
   rintro l ι v' rfl hv
@@ -293,18 +295,20 @@ private theorem linearLoad {a : StaticExpr} (ha : LinearSim n fns₁ fns₂ a) :
 
 private theorem linearBin {a b : StaticExpr} (op : RecBinOp) (ha : LinearSim n fns₁ fns₂ a)
     (hb : LinearSim n fns₁ fns₂ b) : LinearSim n fns₁ fns₂ (SBinOp a op b) := by
-  intro ei' Ki ei Ks h ς v s t vsi vss hr sub ready cont
+  rintro ei' Ki ei Ks es h ς v s t vsi vss ⟨rfl⟩ hr sub ready cont
   simp only [pass, fresh_var] at hr
   simplify_crun_eq
   rename_i r p x hra q y u hrb
   simp only [static_expr_to_expr, assigned_vars, subst_map] at ready cont ⊢
   let tail := LLetE (tmp_var u) (LBinOp x op y) ei'
-  refine ha (q tail) Ki p (BinOpLCtx op _ :: Ks) h ς x s r vsi vss hra sub ready.left ?_
+  refine ha (q tail) Ki p _ _ h ς x s r vsi vss hra sub ready.left ?_
   intro h ς w m hw g
-  refine hb tail Ki q (BinOpRCtx w op :: Ks) h ς y r u m vss hrb (subset_trans sub g.sub)
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
+  refine hb tail Ki q _ _ h ς y r u m vss hrb (subset_trans sub g.sub)
     (ready.after g) ?_
   intro h ς z m' hz g'
-  simp only [tail, expr_fill_cons, expr_fill_item, lexpr_to_expr, lexpr_op_to_expr, subst_map]
+  simp only [tail, List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item,
+    lexpr_to_expr, lexpr_op_to_expr, subst_map]
   rw [lookup_var_val_to_expr _ _ _ (lookup_var_val_mono _ _ _ _ hw g'.sub),
     lookup_var_val_to_expr _ _ _ hz]
   tstep_s
@@ -319,18 +323,20 @@ private theorem linearBin {a b : StaticExpr} (op : RecBinOp) (ha : LinearSim n f
 
 private theorem linearStore {a b : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
     (hb : LinearSim n fns₁ fns₂ b) : LinearSim n fns₁ fns₂ (SStore a b) := by
-  intro ei' Ki ei Ks h ς v s t vsi vss hr sub ready cont
+  rintro ei' Ki ei Ks es h ς v s t vsi vss ⟨rfl⟩ hr sub ready cont
   simp only [pass, fresh_var] at hr
   simplify_crun_eq
   rename_i r p x hra q y u hrb
   simp only [static_expr_to_expr, assigned_vars, subst_map] at ready cont ⊢
   let tail := LLetE (tmp_var u) (LStore x y) ei'
-  refine ha (q tail) Ki p (StoreLCtx _ :: Ks) h ς x s r vsi vss hra sub ready.left ?_
+  refine ha (q tail) Ki p _ _ h ς x s r vsi vss hra sub ready.left ?_
   intro h ς w m hw g
-  refine hb tail Ki q (StoreRCtx w :: Ks) h ς y r u m vss hrb (subset_trans sub g.sub)
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
+  refine hb tail Ki q _ _ h ς y r u m vss hrb (subset_trans sub g.sub)
     (ready.after g) ?_
   intro h ς z m' hz g'
-  simp only [tail, expr_fill_cons, expr_fill_item, lexpr_to_expr, lexpr_op_to_expr, subst_map]
+  simp only [tail, List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item,
+    lexpr_to_expr, lexpr_op_to_expr, subst_map]
   rw [lookup_var_val_to_expr _ _ _ (lookup_var_val_mono _ _ _ _ hw g'.sub),
     lookup_var_val_to_expr _ _ _ hz]
   tstep_s
@@ -345,7 +351,7 @@ private theorem linearStore {a b : StaticExpr} (ha : LinearSim n fns₁ fns₂ a
 
 private theorem linearLet (x : Ident) {a b : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
     (hb : LinearSim n fns₁ fns₂ b) : LinearSim n fns₁ fns₂ (SLetE x a b) := by
-  intro ei' Ki ei Ks h ς v s t vsi vss hr sub ready cont
+  rintro ei' Ki ei Ks es h ς v s t vsi vss ⟨rfl⟩ hr sub ready cont
   rw [pass] at hr
   simplify_crun_eq
   simp only [static_expr_to_expr, assigned_vars, subst_map, List.cons_append, List.nil_append]
@@ -354,10 +360,11 @@ private theorem linearLet (x : Ident) {a b : StaticExpr} (ha : LinearSim n fns�
   have perm := List.perm_middle (a := x) (l₁ := assigned_vars (static_expr_to_expr a))
     (l₂ := assigned_vars (static_expr_to_expr b))
   have ready' := ready.perm perm.symm
-  refine ha (LLetE x (LVarVal y) (q ei')) Ki p (LetECtx x _ :: Ks) h ς y s r vsi vss
+  refine ha (LLetE x (LVarVal y) (q ei')) Ki p _ _ h ς y s r vsi vss
     hra sub ready'.left ?_
   intro h ς w m hw g
-  simp only [expr_fill_cons, expr_fill_item, lexpr_to_expr, lexpr_op_to_expr, subst_map]
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item,
+    lexpr_to_expr, lexpr_op_to_expr, subst_map]
   rw [lookup_var_val_to_expr _ _ _ hw]
   tstep_s
   tstep_i
@@ -365,7 +372,7 @@ private theorem linearLet (x : Ident) {a b : StaticExpr} (ha : LinearSim n fns�
   apply tsim_mono_b_false
   have rest : Ready ([x] ++ assigned_vars (static_expr_to_expr b)) r m := ready'.after g
   have gx := rest.left.letVar w
-  refine hb ei' Ki q Ks h ς v r t (<[x := w]>m) (<[x := w]>vss) hrb
+  refine hb ei' Ki q Ks _ h ς v r t (<[x := w]>m) (<[x := w]>vss) hrb
     (insert_subset_insert (subset_trans sub g.sub)) (rest.after gx) ?_
   intro h ς z m' hz g'
   exact cont h ς z m' hz ((g.append (gx.append g')).more (fun _ hv => perm.mem_iff.mp hv))
@@ -373,16 +380,17 @@ private theorem linearLet (x : Ident) {a b : StaticExpr} (ha : LinearSim n fns�
 private theorem linearIf {a b c : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
     (hb : LinearSim n fns₁ fns₂ b) (hc : LinearSim n fns₁ fns₂ c) :
     LinearSim n fns₁ fns₂ (SIf a b c) := by
-  intro ei' Ki ei Ks h ς v s t vsi vss hr sub ready cont
+  rintro ei' Ki ei Ks es h ς v s t vsi vss ⟨rfl⟩ hr sub ready cont
   simp only [pass, fresh_var] at hr
   simplify_crun_eq
   rename_i p x r hra u q hrb z k hrc
   simp only [static_expr_to_expr, assigned_vars, subst_map] at ready cont ⊢
   let tail := LIf (LVarVal x) (q.2 (LLetE (tmp_var k) (LVarVal q.1) ei'))
     (z.2 (LLetE (tmp_var k) (LVarVal z.1) ei'))
-  refine ha tail Ki p (IfCtx _ _ :: Ks) h ς x s r vsi vss hra sub ready.left ?_
+  refine ha tail Ki p _ _ h ς x s r vsi vss hra sub ready.left ?_
   intro h ς w m hw g
-  simp only [tail, expr_fill_cons, expr_fill_item, lexpr_to_expr, lexpr_op_to_expr, subst_map]
+  simp only [tail, List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item,
+    lexpr_to_expr, lexpr_op_to_expr, subst_map]
   rw [lookup_var_val_to_expr _ _ _ hw]
   tstep_s
   rintro d rfl
@@ -390,9 +398,9 @@ private theorem linearIf {a b c : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
   apply tsim_mono_b_false
   have rest := ready.after g
   have sub' := subset_trans sub g.sub
-  cases d
+  cases d <;> simp only [Bool.false_eq_true, ite_true, ite_false]
   · have hu := pass_state_mono _ _ _ _ _ hrb
-    refine hc (LLetE (tmp_var k) (LVarVal z.1) ei') Ki z.2 Ks h ς z.1 u k m vss
+    refine hc (LLetE (tmp_var k) (LVarVal z.1) ei') Ki z.2 Ks _ h ς z.1 u k m vss
       hrc sub' (rest.right.later hu) ?_
     intro h ς v m' hv g'
     simp only [lexpr_to_expr, lexpr_op_to_expr, subst_map]
@@ -405,7 +413,7 @@ private theorem linearIf {a b c : StaticExpr} (ha : LinearSim n fns₁ fns₂ a)
     exact cont _ _ _ _ (get?_insert_eq rfl)
       ((g.append (gc.more (List.subset_append_right _ _))).tmp ready v (Nat.le_refl _))
   · have hk := pass_state_mono _ _ _ _ _ hrc
-    refine hb (LLetE (tmp_var k) (LVarVal q.1) ei') Ki q.2 Ks h ς q.1 r u m vss
+    refine hb (LLetE (tmp_var k) (LVarVal q.1) ei') Ki q.2 Ks _ h ς q.1 r u m vss
       hrb sub' rest.left ?_
     intro h ς v m' hv g'
     simp only [lexpr_to_expr, lexpr_op_to_expr, subst_map]
@@ -445,8 +453,8 @@ private theorem linearArgs (args : List StaticExpr) (hs : ∀ a ∈ args, Linear
     simplify_crun_eq
     simp only [List.map_cons, List.flatten_cons] at ready cont ⊢
     rename_i r p x hra t q ys hrl
-    refine hs a (.head _) (q ei') Ki p (CallCtx f va _ :: Ks) h ς x s r vsi vss
-      hra sub ready.left ?_
+    refine @hs a (.head _) (q ei') Ki p (CallCtx f va _ :: Ks) _ h ς x s r vsi vss
+      ⟨rfl⟩ hra sub ready.left ?_
     intro h ς w m' hw g
     have ha := hall.imp (S := fun x v => lookup_var_val m' x = some v)
       (fun hv => lookup_var_val_mono _ _ _ _ hv g.sub)
@@ -467,14 +475,14 @@ private theorem linearArgs (args : List StaticExpr) (hs : ∀ a ∈ args, Linear
 private theorem linearCall {a : StaticExpr} {args : List StaticExpr}
     (hcall : rec_proof_call n fns₁ fns₂) (ha : LinearSim n fns₁ fns₂ a)
     (hs : ∀ e ∈ args, LinearSim n fns₁ fns₂ e) : LinearSim n fns₁ fns₂ (SCall a args) := by
-  intro ei' Ki ei Ks h ς v s t vsi vss hr sub ready cont
+  rintro ei' Ki ei Ks es h ς v s t vsi vss ⟨rfl⟩ hr sub ready cont
   simp only [pass, pass_mapArgs, fresh_var] at hr
   simplify_crun_eq
   rename_i r p x hra q ys u hrb
   simp only [static_expr_to_expr, static_expr_to_expr_mapArgs, assigned_vars,
     assigned_vars_mapArgs, subst_map, subst_map_mapArgs] at ready cont ⊢
   let tail := LLetE (tmp_var u) (LCall x ys) ei'
-  refine ha (q tail) Ki p (CallLCtx _ :: Ks) h ς x s r vsi vss hra sub ready.left ?_
+  refine ha (q tail) Ki p _ _ h ς x s r vsi vss hra sub ready.left ?_
   intro h ς w m hw g
   refine linearArgs args hs tail Ki Ks w 0 q ys r u m vss [] [] h ς hrb
     (subset_trans sub g.sub) (ready.after g) .nil ?_
@@ -491,7 +499,7 @@ private theorem linearCall {a : StaticExpr} {args : List StaticExpr}
     | nil => exact .nil
     | cons _ _ ih => exact .cons rfl ih
   refine hcall n f _ _ (LetECtx (tmp_var u) _ :: Ki) Ks (vs.map Val) (vs.map Val)
-    vs vs h h ς ς _ ⟨rfl⟩ ⟨rfl⟩ (o_le.refl _) hall hall rfl rfl rfl ?_
+    vs vs h h ς ς _ inferInstance inferInstance (o_le.refl _) hall hall rfl rfl rfl ?_
   intro v' h ς
   simp only [expr_fill_cons, expr_fill_item]
   tstep_i
@@ -522,11 +530,10 @@ theorem pass_correct (ei' : LExpr) (Ki : List ExprEctx) (ei : LExpr → LExpr) (
     Rec (expr_fill Ki (subst_map vsi (lexpr_to_expr (ei ei')))) h ς fns₁
       ⪯{rec_trans, rec_trans, n, false}
     Rec es h ς fns₂ := by
-  rw [hes.rec_expr_fill_proof]
   have hs : ∀ e, LinearSim n fns₁ fns₂ e := static_expr_ind _ linearVar linearVal
     (fun _ op _ => linearBin op) (fun _ => linearLoad) (fun _ _ => linearStore)
     (fun _ _ _ => linearIf) (fun x _ _ => linearLet x) (fun _ _ => linearCall hcall)
-  exact hs es' ei' Ki ei Ks h ς v s s' vsi vss hr sub ⟨hn, ht, hd, hb⟩
+  exact @hs es' ei' Ki ei Ks es h ς v s s' vsi vss hes hr sub ⟨hn, ht, hd, hb⟩
     (fun h ς w m hw g => cont h ς w m g.le hw g.sub g.keys)
 
 @[rocq_alias dimsum.examples.compiler.linearize.cr2a_linearize.pass_fn]
@@ -636,10 +643,11 @@ theorem pass_fn_correct (f : Ident) (fn : StaticFnDef) (fn' : LFnDef)
   apply tsim_mono_b_false
   have ready := inputs _ _ _ vs ws us _ hn ht
   let K := FreeACtx (ls.zip (fn.sfd_vars.map Prod.snd))
-  refine @pass_correct params (LEnd (LVarVal v)) (K :: Ki) p (K :: Ks) _ fn.sfd_body n h' ς'
-    _ _ v 0 s _ _ ⟨rfl⟩ call hr (subset_refl _) ready.nodup ready.notmp ready.disj ready.bound ?_
+  refine pass_correct (LEnd (LVarVal v)) (K :: Ki) p _ _ fn.sfd_body n h' ς'
+    _ _ v 0 s _ _ call hr (subset_refl _) ready.nodup ready.notmp ready.disj ready.bound ?_
   intro h ς w m _ hw _ _
-  simp only [K, expr_fill_cons, expr_fill_item, lexpr_to_expr, lexpr_op_to_expr]
+  simp only [K, List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item,
+    lexpr_to_expr, lexpr_op_to_expr]
   rw [lookup_var_val_to_expr _ _ _ hw]
   tstep_s
   intro h' ς' hf hl

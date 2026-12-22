@@ -146,16 +146,17 @@ private theorem Fresh.after {vsi : GMap Ident RecVal} {s : Nat} (hv : Fresh vsi 
   exact fun x t ht => hv x t (by omega)
 
 private def PassSim (n : Ordinal.{s}) (fns₁ fns₂ : GMap Ident FnDef) (e : StaticExpr) : Prop :=
-  ∀ ren s vsi vss h ς Ki Ks, Renames ren vsi vss → Fresh vsi s →
+  ∀ (es ei : RecExpr) ren s vsi vss h ς Ks Ki
+      [RecExprFill es Ks (subst_map vss (static_expr_to_expr e))]
+      [RecExprFill ei Ki (subst_map vsi (static_expr_to_expr (pass ren e s).2))],
+    Renames ren vsi vss → Fresh vsi s →
     (∀ h' ς' v',
       Rec (expr_fill Ki (Val v')) h' ς' fns₁ ⪯{rec_trans, rec_trans, n, false}
       Rec (expr_fill Ks (Val v')) h' ς' fns₂) →
-    Rec (expr_fill Ki (subst_map vsi (static_expr_to_expr (pass ren e s).2))) h ς fns₁
-        ⪯{rec_trans, rec_trans, n, false}
-    Rec (expr_fill Ks (subst_map vss (static_expr_to_expr e))) h ς fns₂
+    Rec ei h ς fns₁ ⪯{rec_trans, rec_trans, n, false} Rec es h ς fns₂
 
 private theorem passVar (x : Ident) : PassSim n fns₁ fns₂ (SVar x) := by
-  intro ren s vsi vss h ς Ki Ks hvs _ cont
+  rintro es ei ren s vsi vss h ς Ks Ki ⟨rfl⟩ ⟨rfl⟩ hvs _ cont
   simp only [pass, static_expr_to_expr, subst_map]
   cases hx : vss !! x with
   | none => tstep_s
@@ -167,14 +168,14 @@ private theorem passVar (x : Ident) : PassSim n fns₁ fns₂ (SVar x) := by
 private theorem passBin {a b : StaticExpr} (op : RecBinOp)
     (ha : PassSim n fns₁ fns₂ a) (hb : PassSim n fns₁ fns₂ b) :
     PassSim n fns₁ fns₂ (SBinOp a op b) := by
-  intro ren s vsi vss h ς Ki Ks hvs fresh cont
+  rintro es ei ren s vsi vss h ς Ks Ki ⟨rfl⟩ ⟨rfl⟩ hvs fresh cont
   simp only [pass, static_expr_to_expr, subst_map]
-  refine ha ren s vsi vss h ς (BinOpLCtx op _ :: Ki) (BinOpLCtx op _ :: Ks) hvs fresh ?_
+  refine ha _ _ ren s vsi vss h ς _ _ hvs fresh ?_
   intro h ς v₁
-  refine hb ren _ vsi vss h ς (BinOpRCtx v₁ op :: Ki) (BinOpRCtx v₁ op :: Ks)
-    hvs (fresh.after ren a) ?_
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
+  refine hb _ _ ren _ vsi vss h ς _ _ hvs (fresh.after ren a) ?_
   intro h ς v₂
-  simp only [expr_fill_cons, expr_fill_item]
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_s
   intro v hv
   tstep_i
@@ -182,11 +183,11 @@ private theorem passBin {a b : StaticExpr} (op : RecBinOp)
 
 private theorem passLoad {a : StaticExpr} (ha : PassSim n fns₁ fns₂ a) :
     PassSim n fns₁ fns₂ (SLoad a) := by
-  intro ren s vsi vss h ς Ki Ks hvs fresh cont
+  rintro es ei ren s vsi vss h ς Ks Ki ⟨rfl⟩ ⟨rfl⟩ hvs fresh cont
   simp only [pass, static_expr_to_expr, subst_map]
-  refine ha ren s vsi vss h ς (LoadCtx :: Ki) (LoadCtx :: Ks) hvs fresh ?_
+  refine ha _ _ ren s vsi vss h ς _ _ hvs fresh ?_
   intro h ς v
-  simp only [expr_fill_cons, expr_fill_item]
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_s
   rintro l ι w rfl hw
   tstep_i
@@ -194,14 +195,14 @@ private theorem passLoad {a : StaticExpr} (ha : PassSim n fns₁ fns₂ a) :
 
 private theorem passStore {a b : StaticExpr} (ha : PassSim n fns₁ fns₂ a)
     (hb : PassSim n fns₁ fns₂ b) : PassSim n fns₁ fns₂ (SStore a b) := by
-  intro ren s vsi vss h ς Ki Ks hvs fresh cont
+  rintro es ei ren s vsi vss h ς Ks Ki ⟨rfl⟩ ⟨rfl⟩ hvs fresh cont
   simp only [pass, static_expr_to_expr, subst_map]
-  refine ha ren s vsi vss h ς (StoreLCtx _ :: Ki) (StoreLCtx _ :: Ks) hvs fresh ?_
+  refine ha _ _ ren s vsi vss h ς _ _ hvs fresh ?_
   intro h ς v₁
-  refine hb ren _ vsi vss h ς (StoreRCtx v₁ :: Ki) (StoreRCtx v₁ :: Ks)
-    hvs (fresh.after ren a) ?_
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
+  refine hb _ _ ren _ vsi vss h ς _ _ hvs (fresh.after ren a) ?_
   intro h ς v₂
-  simp only [expr_fill_cons, expr_fill_item]
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_s
   rintro l ι rfl hl
   tstep_i
@@ -210,33 +211,33 @@ private theorem passStore {a b : StaticExpr} (ha : PassSim n fns₁ fns₂ a)
 private theorem passIf {a b c : StaticExpr} (ha : PassSim n fns₁ fns₂ a)
     (hb : PassSim n fns₁ fns₂ b) (hc : PassSim n fns₁ fns₂ c) :
     PassSim n fns₁ fns₂ (SIf a b c) := by
-  intro ren s vsi vss h ς Ki Ks hvs fresh cont
+  rintro es ei ren s vsi vss h ς Ks Ki ⟨rfl⟩ ⟨rfl⟩ hvs fresh cont
   simp only [pass, static_expr_to_expr, subst_map]
-  refine ha ren s vsi vss h ς (IfCtx _ _ :: Ki) (IfCtx _ _ :: Ks) hvs fresh ?_
+  refine ha _ _ ren s vsi vss h ς _ _ hvs fresh ?_
   intro h ς v
-  simp only [expr_fill_cons, expr_fill_item]
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_s
   rintro d rfl
   tstep_i
   apply tsim_mono_b_false
-  cases d
-  · exact hc ren _ vsi vss h ς Ki Ks hvs ((fresh.after ren a).after ren b) cont
-  · exact hb ren _ vsi vss h ς Ki Ks hvs (fresh.after ren a) cont
+  cases d <;> simp only [Bool.false_eq_true, ite_false, ite_true]
+  · exact hc _ _ ren _ vsi vss h ς Ks Ki hvs ((fresh.after ren a).after ren b) cont
+  · exact hb _ _ ren _ vsi vss h ς Ks Ki hvs (fresh.after ren a) cont
 
 private theorem passLet (x : Ident) {a b : StaticExpr} (ha : PassSim n fns₁ fns₂ a)
     (hb : PassSim n fns₁ fns₂ b) : PassSim n fns₁ fns₂ (SLetE x a b) := by
-  intro ren s vsi vss h ς Ki Ks hvs fresh cont
+  rintro es ei ren s vsi vss h ς Ks Ki ⟨rfl⟩ ⟨rfl⟩ hvs fresh cont
   simp only [pass, static_expr_to_expr, subst_map]
   have hnext : Fresh vsi (s+1) := fun y t ht => fresh y t (by omega)
-  refine ha ren (s+1) vsi vss h ς (LetECtx (ssa_var x s) _ :: Ki)
-    (LetECtx x _ :: Ks) hvs hnext ?_
+  refine ha _ _ ren (s+1) vsi vss h ς _ _ hvs hnext ?_
   intro h ς v
-  simp only [expr_fill_cons, expr_fill_item]
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_i
   tstep_s
   rw [← subst_subst_map_delete, ← subst_subst_map_delete]
   apply tsim_mono_b_false
-  refine hb (<[x := ssa_var x s]>ren) _ _ _ h ς Ki Ks ?_ ?_ cont
+  refine hb _ _ (<[x := ssa_var x s]>ren) (pass ren a (s+1)).1
+    (<[ssa_var x s := v]>vsi) (<[x := v]>vss) h ς Ks Ki ?_ ?_ cont
   · intro i w hw
     rcases get?_insert_some_iff.mp hw with ⟨rfl, rfl⟩ | ⟨hne, hi⟩
     · exact ⟨_, get?_insert_eq rfl, get?_insert_eq rfl⟩
@@ -256,10 +257,10 @@ private theorem passLet (x : Ident) {a b : StaticExpr} (ha : PassSim n fns₁ fn
 private theorem passCall {e : StaticExpr} {args : List StaticExpr} (hcall : rec_proof_call n fns₁ fns₂)
     (he : PassSim n fns₁ fns₂ e) (hs : ∀ a ∈ args, PassSim n fns₁ fns₂ a) :
     PassSim n fns₁ fns₂ (SCall e args) := by
-  intro ren s vsi vss h ς Ki Ks hvs fresh cont
+  rintro es ei ren s vsi vss h ς Ks Ki ⟨rfl⟩ ⟨rfl⟩ hvs fresh cont
   simp only [pass, static_expr_to_expr, subst_map, pass_mapArgs, static_expr_to_expr_mapArgs,
     subst_map_mapArgs]
-  refine he ren s vsi vss h ς (CallLCtx _ :: Ki) (CallLCtx _ :: Ks) hvs fresh ?_
+  refine he _ _ ren s vsi vss h ς _ _ hvs fresh ?_
   intro h' ς' v
   suffices ∀ t (vs : List RecVal) h ς, Fresh vsi t →
       Rec (expr_fill Ki (Call (Val v) (vs.map Val ++
@@ -278,13 +279,13 @@ private theorem passCall {e : StaticExpr} {args : List StaticExpr} (hcall : rec_
       induction vs with
       | nil => exact .nil
       | cons _ _ ih => exact .cons rfl ih
-    exact hcall n f _ _ Ki Ks _ _ vs vs h h ς ς _ ⟨rfl⟩ ⟨rfl⟩ (o_le.refl _) hall hall
-      rfl rfl rfl (fun w h ς => cont h ς w)
+    exact hcall n f _ _ Ki Ks (vs.map Val) (vs.map Val) vs vs h h ς ς _
+      inferInstance inferInstance (o_le.refl _) hall hall rfl rfl rfl (fun w h ς => cont h ς w)
   | cons a args ih =>
     intro t vs h ς ht
     simp only [List.map_cons, state_bind]
-    refine hs a (.head _) ren t vsi vss h ς (CallCtx v vs _ :: Ki)
-      (CallCtx v vs _ :: Ks) hvs ht ?_
+    refine @hs a (.head _) _ _ ren t vsi vss h ς (CallCtx v vs _ :: Ks)
+      (CallCtx v vs _ :: Ki) ⟨rfl⟩ ⟨rfl⟩ hvs ht ?_
     intro h ς w
     simpa only [expr_fill_cons, expr_fill_item, List.map_append, List.map_cons, List.map_nil,
       List.append_assoc, List.cons_append, List.nil_append] using
@@ -305,9 +306,11 @@ theorem pass_correct (Ki Ks : List ExprEctx) (ei es : RecExpr) (es' : StaticExpr
       Rec (expr_fill Ki (Val v')) h' ς' fns₁ ⪯{rec_trans, rec_trans, n, false}
       Rec (expr_fill Ks (Val v')) h' ς' fns₂) :
     Rec ei h ς fns₁ ⪯{rec_trans, rec_trans, n, false} Rec es h ς fns₂ := by
-  rw [hei.rec_expr_fill_proof, hes.rec_expr_fill_proof]
-  suffices ∀ e, PassSim n fns₁ fns₂ e from this es' ren s vsi vss h ς Ki Ks hvs hvars cont
-  exact static_expr_ind _ passVar (fun _ _ _ _ _ _ _ _ _ _ _ hk => hk _ _ _)
+  suffices ∀ e, PassSim n fns₁ fns₂ e from
+    @this es' es ei ren s vsi vss h ς Ks Ki hes hei hvs hvars cont
+  exact static_expr_ind _ passVar (by
+    rintro _ _ _ _ _ _ _ _ _ _ _ ⟨rfl⟩ ⟨rfl⟩ _ _ hk
+    exact hk _ _ _)
     (fun _ op _ => passBin op) (fun _ => passLoad) (fun _ _ => passStore)
     (fun _ _ _ => passIf) (fun x _ _ => passLet x) (fun _ _ => passCall hcall)
 
@@ -479,12 +482,11 @@ theorem pass_fn_correct (f : Ident) (fn : StaticFnDef) :
     allSubst fn vs xs ys hv' hxs hys]
   rw (occs := .pos [1]) [initialBody]
   apply tsim_mono_b_false
-  let K := FreeACtx (ls.zip (fn.sfd_vars.map Prod.snd))
-  refine @pass_correct params (K :: Ki) (K :: Ks) _ _ fn.sfd_body n h' ς' _ _ (names fn).length
-    _ _ _ ⟨rfl⟩ ⟨rfl⟩ call (initialRenames fn (vs ++ (xs ++ ys)) ?_) (initialFresh fn _) ?_
+  refine pass_correct _ _ _ _ fn.sfd_body n h' ς' _ _ (names fn).length
+    _ _ _ call (initialRenames fn (vs ++ (xs ++ ys)) ?_) (initialFresh fn _) ?_
   · simp only [names, List.length_append, List.length_map, hv', hxs, hys]
   intro h'' ς'' v
-  simp only [K, expr_fill_cons, expr_fill_item]
+  simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_s
   intro h₃ ς₃ hf hl
   tstep_i

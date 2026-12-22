@@ -2877,6 +2877,10 @@ the correspondence claims for `refines_meta.v`.
   freshness with `pass_state`, use `subst_subst_map_delete` under
   a let and invoke `rec_proof_call` after traversing the arguments
   in `CallCtx`. Undefined variables still use `rec_step_Var_s`.
+  `PassSim` quantifies over both filled expressions and the two
+  `RecExprFill` witnesses. Instance search follows the corresponding
+  left and right operands. The proof chooses the prefix of a call
+  explicitly, as in the `instantiate` steps at lines 170–174.
 * Lines 181–338. `pass_fn_vars` includes parameters, statics, locals
   and lets. `pass_fn_correct` applies `rec_proof`, synchronizes
   allocation, applies `pass_correct` and returns after both frees.
@@ -2917,6 +2921,9 @@ the correspondence claims for `refines_meta.v`.
   carries the already evaluated prefix, extending `List.Forall₂` via
   `lookup_var_val_mono`. `linearCall` uses `lookup_var_val_to_expr_fmap`
   and `rec_proof_call` before binding the returned value.
+  `LinearSim` keeps the filled expressions in the induction motive.
+  Each recursive step obtains its evaluation context by `RecExprFill`,
+  apart from the explicit argument prefix at lines 354–357.
 * Lines 382–455. `compiler_success_fmap_success` exposes a successful
   body and the unchanged function headers. The full proof invokes
   `rec_proof`, the allocation and label length lemmas, then
@@ -2948,6 +2955,9 @@ the correspondence claims for `refines_meta.v`.
   from those to shared blocks. In `pass_correct` a shadowing let uses
   `rec_heap_bij_sim_refl_static` for its body. The other lets and
   conditionals use `LLetM_sim` and the induction hypotheses.
+  `lexpr_tsim_var_val` and `pass_lexpr_op_correct` use the same
+  context instances as SSA. The argument induction nests two
+  `rec_expr_fill_expr_fill` applications with a singleton `CallCtx`.
 * Lines 523–768. `heap_bij_alloc_elim` splits the allocation at the
   selected index, sharing the prefix and suffix. `heap_bij_free_elim`
   consumes that private block on return. `pass_correct_refines` applies
@@ -3057,6 +3067,8 @@ the correspondence claims for `refines_meta.v`.
   `sim_alloc_shared` and `write_var_correct`. `initialize_locals_correct`
   supplies a fresh allocation and passes the address bounds, sharing
   assertions and updated bindings to the continuation under `FreeA`.
+  The application to the inner body infers `rec_expr_fill_FreeA`.
+  The pass proof uses this rule again on entry to the compiled body.
 
 ### Encoding differences
 
@@ -3075,7 +3087,9 @@ the correspondence claims for `refines_meta.v`.
   `call_correct` quantifies over concrete call sites outside the
   entailment.
 * Lines 1243–1348. `translate_lexpr_op_correct` uses
-  `read_var_val_correct` for the operands. `opCall` invokes
+  `read_var_val_correct` for the operands. `RecExprFill` selects
+  the operand or function position and later the test of `If` or
+  the bound expression of `LetE`. `opCall` invokes
   `translate_args_correct` and the call hypothesis. `opBinary` uses
   `binValue` to relate each operation on source values to its machine
   result, and `simWriteReg` for the decoded instruction. The load
