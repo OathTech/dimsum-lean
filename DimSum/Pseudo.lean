@@ -103,7 +103,7 @@ local notation "Post" R:max => itree E R → IProp GF
 @[rocq_alias dimsum.core.pseudo.sim_gen_sel_check]
 theorem sim_gen_sel_check (sel : X → A → Prop) (π : Handle A) (e : X) (Φ : Post A) :
     ⊢ sel_checkI ts sel e (fun x => Φ (Ret x)) -∗
-      WP (@sel_check E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+      WP (sel_check sel e) @ π {{ Φ }} := by
   iintro h
   unfold sel_check
   sim_bind
@@ -127,7 +127,7 @@ theorem sim_gen_sel_select (sel : X → A → Prop) (π : Handle (Option A)) (e 
     (Φ : Post (Option A)) :
     ⊢ (sel_checkI ts sel e (fun x => Φ (Ret (some x))) ∨/∧{ts}
       ⌜∀ x, ¬ sel e x⌝ ∗/-∗{ts} Φ (Ret none)) -∗
-      WP (@sel_select E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+      WP (sel_select sel e) @ π {{ Φ }} := by
   iintro h
   unfold sel_select
   sim_bind
@@ -162,7 +162,7 @@ theorem sim_gen_sel_select (sel : X → A → Prop) (π : Handle (Option A)) (e 
 @[rocq_alias dimsum.core.pseudo.sim_gen_sel_select_Some]
 theorem sim_gen_sel_select_Some (sel : X → A → Prop) (π : Handle (Option A)) (e : X)
     (Φ : Post (Option A)) (x : A) (hinj : Inj Eq And (sel e)) (hx : sel e x) :
-    ⊢ Φ (Ret (some x)) -∗ WP (@sel_select E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+    ⊢ Φ (Ret (some x)) -∗ WP (sel_select sel e) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_sel_select
   iapply ts_or_and_left
@@ -177,7 +177,7 @@ theorem sim_gen_sel_select_Some (sel : X → A → Prop) (π : Handle (Option A)
 @[rocq_alias dimsum.core.pseudo.sim_gen_sel_select_None]
 theorem sim_gen_sel_select_None (sel : X → A → Prop) (π : Handle (Option A)) (e : X)
     (Φ : Post (Option A)) (hn : ∀ x, ¬ sel e x) :
-    ⊢ Φ (Ret none) -∗ WP (@sel_select E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+    ⊢ Φ (Ret none) -∗ WP (sel_select sel e) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_sel_select
   iapply ts_or_and_right
@@ -196,7 +196,7 @@ theorem sim_gen_sel_select_None (sel : X → A → Prop) (π : Handle (Option A)
 theorem sim_gen_sel_select_or (sel : X → A → Prop) (π : Handle (Option A)) (e : X)
     (Φ : Post (Option A)) (hinj : Inj Eq And (sel e)) :
     ⊢ ((∃ x, ⌜sel e x⌝ ∗ Φ (Ret (some x))) ∨ ⌜∀ x, ¬ sel e x⌝ ∗ Φ (Ret none)) -∗
-      WP (@sel_select E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+      WP (sel_select sel e) @ π {{ Φ }} := by
   iintro (⟨%x,%hx,h⟩|⟨%hn,h⟩)
   · iapply sim_gen_sel_select_Some sel π e Φ x hinj hx $$ h
   iapply sim_gen_sel_select_None sel π e Φ hn $$ h
@@ -564,7 +564,7 @@ local notation "Interp" => HasInsStateInterp (ig := ig) (gs := gs) (lift := lift
 
 @[rocq_alias dimsum.core.pseudo.sim_gen_getInS]
 theorem sim_gen_getInS (π : Handle T) (Φ : Post T) (t : T) [hs : Interp] :
-    ⊢ Tok t -∗ (Tok t -∗ Φ (Ret t)) -∗ WP (@getInS T S E gs.itreegs_stateE I) @ π {{ Φ }} := by
+    ⊢ Tok t -∗ (Tok t -∗ Φ (Ret t)) -∗ WP (getInS I) @ π {{ Φ }} := by
   iintro ht h
   unfold getInS
   sim_bind
@@ -583,7 +583,7 @@ theorem sim_gen_getInS (π : Handle T) (Φ : Post T) (t : T) [hs : Interp] :
 omit hi in
 @[rocq_alias dimsum.core.pseudo.sim_gen_getInS']
 theorem sim_gen_getInS' (π : Handle T) (Φ : Post T) [hs : Interp] :
-    ⊢ (∀ t, Φ (Ret t)) -∗ WP (@getInS T S E gs.itreegs_stateE I) @ π {{ Φ }} := by
+    ⊢ (∀ t, Φ (Ret t)) -∗ WP (getInS I) @ π {{ Φ }} := by
   iintro h
   unfold getInS
   sim_bind
@@ -600,7 +600,7 @@ theorem sim_gen_getInS' (π : Handle T) (Φ : Post T) [hs : Interp] :
 @[rocq_alias dimsum.core.pseudo.sim_gen_setInS]
 theorem sim_gen_setInS (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (t t' : T) [hs : Interp] :
     ⊢ Tok t -∗ (Tok t' -∗ Φ (Ret .unit)) -∗
-      WP (@setInS T S E gs.itreegs_stateE I t') @ π {{ Φ }} := by
+      WP (setInS I t') @ π {{ Φ }} := by
   iintro ht h
   unfold setInS
   iapply sim_gen_modify_state (gs := gs) ts π

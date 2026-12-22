@@ -50,6 +50,9 @@ attribute [rocq_alias dimsum.core.iris.itree.itreegs_angelic_interp] ITreeGS.itr
 attribute [rocq_alias dimsum.core.iris.itree.itreegs_get_state_interp] ITreeGS.itreegs_get_state_interp
 attribute [rocq_alias dimsum.core.iris.itree.itreegs_set_state_interp] ITreeGS.itreegs_set_state_interp
 attribute [rocq_alias dimsum.core.iris.itree.itree_state_interp] ITreeGS.itree_state_interp
+-- Use these projections after the structural injections from ReSum.
+attribute [instance_reducible, instance 800] ITreeGS.itreegs_visibleE ITreeGS.itreegs_choiceE
+  ITreeGS.itreegs_stateE
 export ITreeGS (itreegs_interp itreegs_visibleE itreegs_choiceE itreegs_stateE itreegs_visible_interp
   itreegs_demonic_interp itreegs_angelic_interp itreegs_get_state_interp
   itreegs_set_state_interp itree_state_interp)
@@ -256,13 +259,13 @@ theorem sim_gen_visible_strong (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1})
       ▷ₒ? ts (π.ds_handler_name ⤳ σ ~[(some e) @ π]~> (∃ σ' : St, ∃ t : itree E PUnit.{b+1},
         ⌜σ'.1 ≈ ↓ᵢ(ITree.bind (Interp t) K)⌝ ∗ StateI σ'.2 ∗ π.ds_handler_name ⤳ σ' ∗
           WP t @ π {{ Φ }}))) -∗
-    WP (@visible E EV gs.itreegs_visibleE e) @ π {{ Φ }} := by
+    WP (visible e) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_expr_steps
   iintro %σ %K %ht hs
   rcases σ with ⟨t,s⟩
   let k (x : PUnit.{b+1}) := ITree.bind (Interp (Tau (Ret x))) K
-  change t ≈ ↓ᵢ(ITree.bind (Interp (@visible E EV gs.itreegs_visibleE e)) K) at ht
+  change t ≈ ↓ᵢ(ITree.bind (Interp (visible e)) K) at ht
   unfold visible send subevent at ht
   rw [interp_effect _ _ (gs.itreegs_visible_interp e)] at ht
   change t ≈ ↓ᵢ(ITree.bind (visible e) k) at ht
@@ -288,7 +291,7 @@ variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_visible]
 theorem sim_gen_visible (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (e : EV) :
     ⊢ (▷ₒ? ts (|~[(some e) @ π]~> Φ (Ret .unit))) -∗
-      WP (@visible E EV gs.itreegs_visibleE e) @ π {{ Φ }} := by
+      WP (visible e) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_visible_strong
   iintro %σ %K %he hs
@@ -321,12 +324,12 @@ variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_get_state]
 theorem sim_gen_get_state (π : Handle S) (Φ : Post S) :
     ⊢ (∀ s, StateI s ==∗ (StateI s ∗ ▷ₒ? ts Φ (Ret s))) -∗
-      WP (@get_state E S gs.itreegs_stateE) @ π {{ Φ }} := by
+      WP (get_state (S := S)) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_expr_steps
   iintro %σ %K %ht hs
   rcases σ with ⟨t,s⟩
-  change t ≈ ↓ᵢ(ITree.bind (Interp (@get_state E S gs.itreegs_stateE)) K) at ht
+  change t ≈ ↓ᵢ(ITree.bind (Interp (get_state (S := S))) K) at ht
   unfold get_state send subevent at ht
   rw [interp_effect _ _ gs.itreegs_get_state_interp] at ht
   imod h $$ %s hs with ⟨hs,h⟩
@@ -368,12 +371,12 @@ variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_set_state]
 theorem sim_gen_set_state (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (s' : S) :
     ⊢ (∀ s, StateI s ==∗ (StateI s' ∗ ▷ₒ? ts Φ (Ret .unit))) -∗
-      WP (@set_state E S gs.itreegs_stateE s') @ π {{ Φ }} := by
+      WP (set_state s') @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_expr_steps
   iintro %σ %K %ht hs
   rcases σ with ⟨t,s⟩
-  change t ≈ ↓ᵢ(ITree.bind (Interp (@set_state E S gs.itreegs_stateE s')) K) at ht
+  change t ≈ ↓ᵢ(ITree.bind (Interp (set_state s')) K) at ht
   unfold set_state send subevent at ht
   rw [interp_effect _ _ (gs.itreegs_set_state_interp s')] at ht
   imod h $$ %s hs with ⟨hs,h⟩
@@ -402,12 +405,12 @@ variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_modify_state]
 theorem sim_gen_modify_state (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (f : S → S) :
     ⊢ (∀ s, StateI s ==∗ (StateI (f s) ∗ ▷ₒ? ts Φ (Ret .unit))) -∗
-      WP (@modify_state E S gs.itreegs_stateE f) @ π {{ Φ }} := by
+      WP (modify_state f) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_expr_steps
   iintro %σ %K %ht hs
   rcases σ with ⟨t,s⟩
-  change t ≈ ↓ᵢ(ITree.bind (Interp (@modify_state E S gs.itreegs_stateE f)) K) at ht
+  change t ≈ ↓ᵢ(ITree.bind (Interp (modify_state f)) K) at ht
   unfold modify_state get_state send subevent at ht
   rw [interp_bind,ITree.bind_bind,interp_effect _ _ gs.itreegs_get_state_interp] at ht
   simp only [interp_tau,interp_ret,ITree.bind_tau,ITree.bind_ret_l] at ht
@@ -430,7 +433,7 @@ theorem sim_gen_modify_state (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (
   obtain ⟨ht₂,hs₂⟩ := hp
   change s₂ = s at hs₂
   subst s₂
-  change t₂ ≈ ↓ᵢ(ITree.bind (Interp (@set_state E S gs.itreegs_stateE (f s))) K) at ht₂
+  change t₂ ≈ ↓ᵢ(ITree.bind (Interp (set_state (f s))) K) at ht₂
   unfold set_state send subevent at ht₂
   rw [interp_effect _ _ (gs.itreegs_set_state_interp (f s))] at ht₂
   imodintro
@@ -466,13 +469,13 @@ local notation "Source" R:max => DSHandler GF true Src (mtrans (Lang R))
 variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_angelic]
 theorem sim_gen_angelic (X : Type b) (π : Handle X) (Φ : Post X) :
-    ⊢ (∃/∀{ts} x : X, ▷ₒ? ts Φ (Ret x)) -∗ WP (@angelic E gs.itreegs_choiceE X) @ π {{ Φ }} := by
+    ⊢ (∃/∀{ts} x : X, ▷ₒ? ts Φ (Ret x)) -∗ WP (angelic X) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_expr_steps
   iintro %σ %K %ht hs
   rcases σ with ⟨t,s⟩
   let k (x : X) := ITree.bind (Interp (Tau (Ret x))) K
-  change t ≈ ↓ᵢ(ITree.bind (Interp (@angelic E gs.itreegs_choiceE X)) K) at ht
+  change t ≈ ↓ᵢ(ITree.bind (Interp (angelic X)) K) at ht
   unfold angelic send subevent at ht
   rw [interp_effect _ _ (gs.itreegs_angelic_interp X)] at ht
   change t ≈ ↓ᵢ(ITree.bind (angelic X) k) at ht
@@ -519,7 +522,7 @@ theorem sim_gen_angelic (X : Type b) (π : Handle X) (Φ : Post X) :
 
 @[rocq_alias dimsum.core.iris.itree.sim_tgt_angelic]
 theorem sim_tgt_angelic (X : Type b) (π : Target X) (Φ : Post X) (x : X) :
-    ⊢ (▷ₒ Φ (Ret x)) -∗ TGT (@angelic E gs.itreegs_choiceE X) @ π {{ Φ }} := by
+    ⊢ (▷ₒ Φ (Ret x)) -∗ TGT (angelic X) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_angelic
   simp only [ts_ex_all,ts_ord_later]
@@ -528,7 +531,7 @@ theorem sim_tgt_angelic (X : Type b) (π : Target X) (Φ : Post X) (x : X) :
 
 @[rocq_alias dimsum.core.iris.itree.sim_src_angelic]
 theorem sim_src_angelic (X : Type b) (π : Source X) (Φ : Post X) :
-    ⊢ (∀ x, Φ (Ret x)) -∗ SRC (@angelic E gs.itreegs_choiceE X) @ π {{ Φ }} := by
+    ⊢ (∀ x, Φ (Ret x)) -∗ SRC (angelic X) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_angelic
   simp only [ts_ex_all,ts_ord_later]
@@ -537,13 +540,13 @@ theorem sim_src_angelic (X : Type b) (π : Source X) (Φ : Post X) :
 variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_demonic]
 theorem sim_gen_demonic (X : Type b) (π : Handle X) (Φ : Post X) :
-    ⊢ (∀/∃{ts} x : X, ▷ₒ? ts Φ (Ret x)) -∗ WP (@demonic E gs.itreegs_choiceE X) @ π {{ Φ }} := by
+    ⊢ (∀/∃{ts} x : X, ▷ₒ? ts Φ (Ret x)) -∗ WP (demonic X) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_expr_steps
   iintro %σ %K %ht hs
   rcases σ with ⟨t,s⟩
   let k (x : X) := ITree.bind (Interp (Tau (Ret x))) K
-  change t ≈ ↓ᵢ(ITree.bind (Interp (@demonic E gs.itreegs_choiceE X)) K) at ht
+  change t ≈ ↓ᵢ(ITree.bind (Interp (demonic X)) K) at ht
   unfold demonic send subevent at ht
   rw [interp_effect _ _ (gs.itreegs_demonic_interp X)] at ht
   change t ≈ ↓ᵢ(ITree.bind (demonic X) k) at ht
@@ -590,7 +593,7 @@ theorem sim_gen_demonic (X : Type b) (π : Handle X) (Φ : Post X) :
 
 @[rocq_alias dimsum.core.iris.itree.sim_tgt_demonic]
 theorem sim_tgt_demonic (X : Type b) (π : Target X) (Φ : Post X) :
-    ⊢ (∀ x, ▷ₒ Φ (Ret x)) -∗ TGT (@demonic E gs.itreegs_choiceE X) @ π {{ Φ }} := by
+    ⊢ (∀ x, ▷ₒ Φ (Ret x)) -∗ TGT (demonic X) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_demonic
   simp only [ts_all_ex,ts_ord_later]
@@ -598,7 +601,7 @@ theorem sim_tgt_demonic (X : Type b) (π : Target X) (Φ : Post X) :
 
 @[rocq_alias dimsum.core.iris.itree.sim_src_demonic]
 theorem sim_src_demonic (X : Type b) (π : Source X) (Φ : Post X) (x : X) :
-    ⊢ Φ (Ret x) -∗ SRC (@demonic E gs.itreegs_choiceE X) @ π {{ Φ }} := by
+    ⊢ Φ (Ret x) -∗ SRC (demonic X) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_demonic
   simp only [ts_all_ex,ts_ord_later]
@@ -607,7 +610,7 @@ theorem sim_src_demonic (X : Type b) (π : Source X) (Φ : Post X) (x : X) :
 
 @[rocq_alias dimsum.core.iris.itree.sim_tgt_nb]
 theorem sim_tgt_nb (R : Type r) (π : Target R) (Φ : Post R) :
-    ⊢ TGT (@NB E R gs.itreegs_choiceE) @ π {{ Φ }} := by
+    ⊢ TGT (NB (R := R)) @ π {{ Φ }} := by
   unfold NB
   sim_bind
   iapply sim_tgt_demonic
@@ -616,7 +619,7 @@ theorem sim_tgt_nb (R : Type r) (π : Target R) (Φ : Post R) :
 
 @[rocq_alias dimsum.core.iris.itree.sim_src_ub]
 theorem sim_src_ub (R : Type r) (π : Source R) (Φ : Post R) :
-    ⊢ SRC (@UB E R gs.itreegs_choiceE) @ π {{ Φ }} := by
+    ⊢ SRC (UB (R := R)) @ π {{ Φ }} := by
   unfold UB
   sim_bind
   iapply sim_src_angelic
@@ -625,7 +628,7 @@ theorem sim_src_ub (R : Type r) (π : Source R) (Φ : Post R) :
 
 @[rocq_alias dimsum.core.iris.itree.sim_tgt_assume]
 theorem sim_tgt_assume (P : Prop) (π : Target PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (hp : P) :
-    ⊢ (▷ₒ Φ (Ret .unit)) -∗ TGT (@assume E gs.itreegs_choiceE P) @ π {{ Φ }} := by
+    ⊢ (▷ₒ Φ (Ret .unit)) -∗ TGT (assume P) @ π {{ Φ }} := by
   iintro h
   unfold assume
   sim_bind
@@ -637,7 +640,7 @@ theorem sim_tgt_assume (P : Prop) (π : Target PUnit.{b+1}) (Φ : Post PUnit.{b+
 
 @[rocq_alias dimsum.core.iris.itree.sim_src_assume]
 theorem sim_src_assume (P : Prop) (π : Source PUnit.{b+1}) (Φ : Post PUnit.{b+1}) :
-    ⊢ (⌜P⌝ -∗ Φ (Ret .unit)) -∗ SRC (@assume E gs.itreegs_choiceE P) @ π {{ Φ }} := by
+    ⊢ (⌜P⌝ -∗ Φ (Ret .unit)) -∗ SRC (assume P) @ π {{ Φ }} := by
   iintro h
   unfold assume
   sim_bind
@@ -650,7 +653,7 @@ theorem sim_src_assume (P : Prop) (π : Source PUnit.{b+1}) (Φ : Post PUnit.{b+
 variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_assume]
 theorem sim_gen_assume (P : Prop) (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) :
-    ⊢ (⌜P⌝ ∗/-∗{ts} ▷ₒ? ts Φ (Ret .unit)) -∗ WP (@assume E gs.itreegs_choiceE P) @ π {{ Φ }} := by
+    ⊢ (⌜P⌝ ∗/-∗{ts} ▷ₒ? ts Φ (Ret .unit)) -∗ WP (assume P) @ π {{ Φ }} := by
   iintro h
   cases ts <;> simp only [ts_star_wand,ts_ord_later]
   · icases h with ⟨%hp,h⟩
@@ -659,7 +662,7 @@ theorem sim_gen_assume (P : Prop) (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+
 
 @[rocq_alias dimsum.core.iris.itree.sim_tgt_assert]
 theorem sim_tgt_assert (P : Prop) (π : Target PUnit.{b+1}) (Φ : Post PUnit.{b+1}) :
-    ⊢ (⌜P⌝ -∗ ▷ₒ Φ (Ret .unit)) -∗ TGT (@assert E gs.itreegs_choiceE P) @ π {{ Φ }} := by
+    ⊢ (⌜P⌝ -∗ ▷ₒ Φ (Ret .unit)) -∗ TGT (assert P) @ π {{ Φ }} := by
   iintro h
   unfold assert
   sim_bind
@@ -673,7 +676,7 @@ theorem sim_tgt_assert (P : Prop) (π : Target PUnit.{b+1}) (Φ : Post PUnit.{b+
 
 @[rocq_alias dimsum.core.iris.itree.sim_src_assert]
 theorem sim_src_assert (P : Prop) (π : Source PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (hp : P) :
-    ⊢ Φ (Ret .unit) -∗ SRC (@assert E gs.itreegs_choiceE P) @ π {{ Φ }} := by
+    ⊢ Φ (Ret .unit) -∗ SRC (assert P) @ π {{ Φ }} := by
   iintro h
   unfold assert
   sim_bind
@@ -685,7 +688,7 @@ theorem sim_src_assert (P : Prop) (π : Source PUnit.{b+1}) (Φ : Post PUnit.{b+
 variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_assert]
 theorem sim_gen_assert (P : Prop) (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) :
-    ⊢ (⌜P⌝ -∗/∗{ts} ▷ₒ? ts Φ (Ret .unit)) -∗ WP (@assert E gs.itreegs_choiceE P) @ π {{ Φ }} := by
+    ⊢ (⌜P⌝ -∗/∗{ts} ▷ₒ? ts Φ (Ret .unit)) -∗ WP (assert P) @ π {{ Φ }} := by
   iintro h
   cases ts <;> simp only [ts_wand_star,ts_ord_later]
   · iapply sim_tgt_assert $$ h

@@ -3583,8 +3583,11 @@ and do not count toward the 79 sources.
 ## dimsum/iris/itree.v → Iris.ITree
 
 * 5–64. `ITreeGS` supplies an interpreter, three injections, five
-  interpretation laws and the state predicate. `itree_mod_lang`
-  relates a small tree to the interpretation bound to the concrete
+  interpretation laws and the state predicate. The three injections
+  are instances below the structural `ReSum` instances. The effect
+  rules and Pseudo use them by inference. `DimSumTest.Iris.ITree`
+  checks each projection and the priority of a direct sum injection.
+  `itree_mod_lang` relates a small tree to the interpretation bound to the concrete
   continuation. `sim_gen_expr_itree_proper` and `sim_gen_itree_norm`
   require strong equality. Weak equality does not suffice for a
   postcondition that distinguishes silent steps.
@@ -3604,13 +3607,8 @@ and do not count toward the 79 sources.
 
 ### Encoding differences
 
-* (2) 5–25, 31–50, 66–101. The injection projections are explicit
-  in polymorphic statements. An instance for `choiceE -< E` cannot
-  determine `GF`, `EV` or `S`. The plain interpreter client also needs
-  `(gs := interpret GF)` at `sim_src_angelic` because the universe
-  equation `max (b+1) e = 1` cannot recover `e`. Concrete programs
-  still use normal subevent inference. Annotating `mtrans` by
-  `itree_mod_lang` recovers the expression language for `WP`.
+* (2) 31–50, 66–101. Annotating `mtrans` by `itree_mod_lang`
+  recovers the expression language for `WP`.
   In `sim_gen_itree_bind` the handler precedes both return types,
   so its type uses `itree_trans EV S` directly. The two judgments
   specify `itree_mod_lang R` and `itree_mod_lang U` explicitly.

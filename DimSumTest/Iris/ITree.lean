@@ -6,6 +6,20 @@ open DimSum DimSum.ITree Iris Iris.BI
 open scoped DimSum.Hotpot
 local stepindex Nat
 
+section Effects
+universe u v e b
+variable {GF : BundledGFunctors.{u,u,u}} {EV : Type e} {S : Type b} {E : Type b → Type v}
+  [gs : ITreeGS GF EV S E]
+
+example : (inferInstance : choiceE -< E) = gs.itreegs_choiceE := rfl
+example : (inferInstance : visibleE EV -< E) = gs.itreegs_visibleE := rfl
+example : (inferInstance : stateE S -< E) = gs.itreegs_stateE := rfl
+
+example [ITreeGS GF EV S (choiceE +' E)] (X : Type b) :
+    subevent (F := choiceE +' E) X (EDemonic X) = inl1 (EDemonic X) := rfl
+
+end Effects
+
 variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
 local bi (IProp GF)
 
@@ -32,10 +46,10 @@ theorem choose_visible (π : DSHandler GF true Src (mtrans (Lang Unit)))
       SRC (ITree.bind (angelic Nat) (fun n => visible n)) @ π {{ Φ }} := by
   iintro h
   sim_bind
-  iapply sim_src_angelic (gs := interpret GF) Nat π
+  iapply sim_src_angelic Nat π
   iintro %n
   sim_norm
-  iapply sim_gen_visible (gs := interpret GF) Src π
+  iapply sim_gen_visible Src π
   simp only [ts_ord_later]
   iapply h $$ %n
 
@@ -43,7 +57,7 @@ theorem write_unit (π : DSHandler GF true Tgt (mtrans (Lang Unit)))
     (Φ : itree E Unit → IProp GF) :
     ⊢ (▷ₒ Φ (Ret ())) -∗ TGT (modify_state (fun _ : Unit => ())) @ π {{ Φ }} := by
   iintro h
-  iapply sim_gen_modify_state (gs := interpret GF) Tgt π
+  iapply sim_gen_modify_state Tgt π
   iintro %s hs
   imodintro
   isplitl [hs]
