@@ -69,8 +69,10 @@ theorem invoke {A : Type} (π : DSHandler (GF := GF) true Tgt (mtrans RecLang))
 omit [DimsumGS GF] in
 theorem single_cell (l : Loc) (v : RecVal) :
     ([∗map] k ↦ w ∈ array l [v], k ↦ w) ⊣⊢ l ↦ v := by
-  rw [array_singleton]
-  exact bigSepM_singleton
+  rw [array,(big_sepM_kmap_intro _ _ _).to_eq,map_seqZ_cons,map_seqZ_nil]
+  refine bigSepM_singleton.trans ?_
+  rw [offset_loc_0]
+  exact .rfl
 
 theorem bind_let (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) (s : Ident) (a e : RecExpr) (Φ : RecExpr → IProp GF) :
     ⊢ TGT a @ π {{ x, TGT (LetE s x e) @ π {{ Φ }} }} -∗ TGT (LetE s a e) @ π {{ Φ }} :=

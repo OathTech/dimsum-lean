@@ -81,6 +81,10 @@ private theorem enter [AsmPreGS GF] [RecGS GF]
     (hpc : echo_wrapped_addr ∈ A) (haddr : full !! ι"echo" = some echo_wrapped_addr)
     (hsub : PartialMap.submap fns full)
     (hfull : ∀ f i, i ∈ A → full !! f = some i → fns !! f = some i)
+    (init : ∀ [AsmGS GF] (ω : SN) (mem : Mem),
+      ⊢ rec_inv ∅ -∗ asm_mem_inv ∅ -∗ ⌈{sat ω}⌉ -∗ ⌈r2a_in_inj [] @ᵂ sat ω⌉ -∗
+        ⌈r2a_heapUR_inv ∅ @ᵂ sat ω⌉ -∗ ⌈r2a_memUR_inv mem @ᵂ sat ω⌉ ==∗
+        asm_mem_inv mem ∗ r2a_exchange ω [])
     (step : ∀ [AsmGS GF] (γ : simNames A B) (δ : linkNames A) (ρ : PP rec_trans.{1}) (ω : SN),
       let πe := EPi γ δ ρ ω;
       ⊢ rec_fn_auth prog -∗ asm_instrs_auth code -∗ ⌈r2a_f2i_full full @ᵂ sat ω⌉ -∗
@@ -144,7 +148,7 @@ private theorem enter [AsmPreGS GF] [RecGS GF]
   subst a
   ieval (unfold r2a_heap_inv) at hres
   icases hres with ⟨hmw,hmm,⟨hhw,hinj⟩,-,#hfull⟩
-  imod r2a_exchange_init ω mem $$ hh hm hω hinj hhw hmw with ⟨hm,hx⟩
+  imod init ω mem $$ hh hm hω hinj hhw hmw with ⟨hm,hx⟩
   imodintro
   iexists regs,mem,ssz,ι"echo",[],[],(regs !!! PC),(regs !!! LR)
   isplit
@@ -294,6 +298,7 @@ private theorem write_syscall (γ : simNames A B) (δ : linkNames A)
   iintro ht
   iapply sim_tgt_switch_out γ $$ hγ
   iintro hγ
+  ihave %_ := memUR_lookup asm_mem_own mem _ _ _ $$ hm hv
   ieval (unfold echo_syscall_write)
   iexists args,mem,a
   isplit
@@ -630,7 +635,8 @@ theorem echo_linked_getc_putc_refines_echo_syscall [AsmPreGS GF] (rGS : RecGS GF
         SrcMod Echo := by
   letI : RecGS GF := rGS
   refine enter (GF := GF) Echo (Right getc_asm) (<[ι"echo" := echo_wrapped_addr]>∅)
-    echo_f2i echo_prog (getc_asm ∪ₘ putc_asm) ?_ (mem_singleton.mpr rfl) ?_ ?_ ?_ ?_
+    echo_f2i echo_prog (getc_asm ∪ₘ putc_asm) ?_ (mem_singleton.mpr rfl) ?_ ?_ ?_
+    (fun ω => r2a_exchange_init ω) ?_
   · exact get?_insert_eq rfl
   · exact get?_insert_eq rfl
   · exact (map_singleton_subseteq_l _ _ _).mpr (get?_insert_eq rfl)
@@ -817,9 +823,25 @@ theorem echo_getc_linked_read_putc_refines_echo_syscall [AsmPreGS GF] (rGS : Rec
         SrcMod Both := by
   letI : RecGS GF := rGS
   refine enter (GF := GF) Both (Right read_asm) Entries echo_getc_f2i Small (read_asm ∪ₘ putc_asm)
-    ?_ (mem_union.mpr (.inl (mem_singleton.mpr rfl))) (get?_insert_eq rfl) entries_sub entries_full ?_
+    ?_ (mem_union.mpr (.inl (mem_singleton.mpr rfl))) (get?_insert_eq rfl) entries_sub entries_full ?_ ?_
   · rw [echo_prog,lookup_union,get?_insert_eq rfl]
     rfl
+  · intro ag ω mem
+    iintro hh hm hω hinj hhw hmw
+    ihave ht := memUR_trader_init weak_embed_id (sat ω) asm_mem_own r2a_mem ∅ $$ [hm] []
+    · simp only [weak_embed_id,weak_embed_id_embed,id_eq]; iexact hm
+    · rw [bigSepM_empty.to_eq]
+      itrivial
+    ihave hbr := heapUR_broker_open weak_embed_id (sat ω) rec_heap_own r2a_heap ∅ $$ [hh] hhw
+    · simp only [weak_embed_id,weak_embed_id_embed,id_eq]; iexact hh
+    iapply weak_embed_bupd_elim weak_embed_id $$ []
+    · simp only [weak_embed_id,weak_embed_id_embed]
+      itrivial
+    imod memUR_trader_switch weak_embed_id (sat ω) asm_mem_own r2a_mem mem $$ ht hmw with ⟨ht,hm⟩
+    ihave hx := r2a_exchange_open ω $$ hbr hinj hω ht
+    iintro !> _ !>
+    ieval (simp only [weak_embed_id,weak_embed_id_embed,id_eq]) at hm
+    iframe hm hx
   intro ag γ δ ρ ω πe
   iintro #hf #hcode #hfull - %Φ hloop hinv
   unfold echo_step
@@ -837,7 +859,8 @@ theorem echo_getc_linked_read_putc_refines_echo_syscall [AsmPreGS GF] (rGS : Rec
   iintro %es %Φr ⟨%l,%vs,%he,hvs,%hl,hΦr⟩
   subst es
   obtain ⟨v,rfl⟩ := List.length_eq_one_iff.mp (show vs.length = 1 by omega)
-  rw [(single_cell _ _).to_eq]
+  rw [array_cons,array_nil]
+  icases (bigSepM_insert (get?_empty l)).mp $$ hvs with ⟨hvs,-⟩
   iapply run_read γ δ ρ ω echo_getc_f2i _ l v Φr
     (by rw [echo_getc_f2i,get?_insert_ne (by decide),get?_insert_ne (by decide),get?_insert_eq rfl])
     read_entry (map_union_subseteq_l _ putc_asm) read_putc_outside $$ [] hcode hfull hinv hvs

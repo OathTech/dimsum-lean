@@ -195,6 +195,7 @@ theorem full_rec_refines_echo_rw :
   iintro ht
   iapply sim_tgt_switch_out γ $$ hγ
   iintro hγ
+  ihave %_ := heapUR_lookup_big rec_heap_own h _ (.own 1) $$ hi hvs
   iexists h,l'
   iframe hi hvs
   iapply switch_mod_redirect $$ ht
