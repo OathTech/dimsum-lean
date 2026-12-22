@@ -29,6 +29,11 @@ theorem reopen (P : UPred rec_to_asmUR) (hs : satisfiable P) :
   letI := wrapper_cancel
   exact DimSumTest.Stock.reopen P hs
 
+-- frame_here_absorbing leaves True after framing a cell in r2a_mem_uninit_trade.
+example : (emp : UPred rec_to_asmUR) = iprop(True) := by
+  fail_if_success rfl
+  exact true_emp.symm.to_eq
+
 section Trade
 variable {GF : BundledGFunctors.{2,2,2}} [SatG GF rec_to_asmUR]
   (γ₁ γ₂ : SatName rec_to_asmUR)

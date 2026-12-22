@@ -2523,6 +2523,16 @@ the correspondence claims for `refines_meta.v`.
   impossible, so the only key is `.inl ()`. `lock` proves the
   identity and the client checks that reflexivity alone fails.
   The actual guard size and all default limits are unchanged.
+* (4) Lines 758–769. `r2a_mem_uninit_trade` frames a cell under the
+  existential via `frame_weak_embed`. In both proof modes
+  `frame_here_absorbing` leaves `True`. In Rocq
+  `iris/base_logic/bi.v` line 19 defines `uPred_emp` as pure truth.
+  `Set Printing All.` followed by `Print r2a_mem_uninit_trade.` shows
+  `make_weak_embed_emp`. Iris-Lean defines `UPred.emp` as `ownM unit`
+  in `Instances/UPred/Instance.lean` line 183, so Lean selects
+  `make_weak_embed_pure` instead. The [client](DimSumTest/Examples/RecToAsm2.lean)
+  checks that equality here needs `true_emp`. Both instances are
+  available and the same ownership and token are returned.
 * (2) Lines 817–830. The Rocq guard case follows a premise that
   already excludes that case. Lean splits on the entire guard and
   stack interval first, then uses both `r2a_guard_page_lookup` and
@@ -2788,8 +2798,9 @@ the correspondence claims for `refines_meta.v`.
   `rhbv_recombine_a` and `rhbv_recombine_b` replace just the cores.
   `rhbv_core_b_proj_fresh` identifies new zero-offset entries.
 * Lines 285–451. The single-value rules invert the shared lookups
-  and add offsets. Lists and maps follow by induction on the
-  intermediate collection for composition and on the implementation
+  and add offsets. `iinduction` generalizes the collections and
+  the embedded resources. The proof recurses on the intermediate
+  collection for composition and on the implementation
   collection for splitting. `rhbv_alloc_residual` allocates empty
   blocks on both sides of the intermediate heap and reindexes by
   `big_sepS_map_img_1`.
@@ -2840,6 +2851,8 @@ the correspondence claims for `refines_meta.v`.
   trader before moving function inclusions. `r2av_split_val` uses
   the original orientation. For both operations the list interface
   puts Rec values first and the map interface puts integers first.
+  The induction hypotheses retain the persistent trader and generalize
+  both remaining collections or just the specification collection.
 * Lines 431–636. `r2av_alloc_residual` allocates in the Rec-to-Asm
   heap and the implementation heap of the second wrapper.
   `big_sepM_r2av_core_a_b` again derives uniqueness from exclusivity.

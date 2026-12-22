@@ -402,16 +402,15 @@ theorem r2av_combine_val_list (inja : GMap Prov Int) (injb : GMap Prov Loc)
       ⌈[∗list] _k ↦ x;y ∈ vm;vi, r2a_val_rel x y @ᵂ sat γa⌉ -∗
       ⌈[∗list] _k ↦ x;y ∈ vm;vs, val_in_bij x y @ᵂ sat γb⌉ -∗
       ⌈[∗list] _k ↦ x;y ∈ vs;vi, r2a_val_rel x y @ᵂ sat γ⌉ := by
-  induction vm generalizing vi vs with
+  iintro #ht ha hb hc hi hs
+  iinduction vm generalizing %vi %vs ha hb hc hi hs with
   | nil =>
-    iintro - - - - hi hs
     ihave %hi := weak_embed_mono (sat γa) bigSepL2_nil_inv_left $$ hi
     ihave %hs := weak_embed_mono (sat γb) bigSepL2_nil_inv_left $$ hs
     subst vi vs
-    rw [bigSepL2_nil.to_eq,(weak_embed_emp _).to_eq]
+    rw [bigSepL2_nil.to_eq]
     itrivial
   | cons m ms ih =>
-    iintro #ht ha hb hc hi hs
     icases weak_embed_mono (sat γb) bigSepL2_cons_inv_left.mp $$ hs with ⟨%w,%ws,%hw,hv,hs⟩
     icases weak_embed_mono (sat γa) bigSepL2_cons_inv_left.mp $$ hi with ⟨%u,%us,%hu,hu',hi⟩
     subst vi vs
@@ -419,7 +418,7 @@ theorem r2av_combine_val_list (inja : GMap Prov Int) (injb : GMap Prov Loc)
     rw [bigSepL2_cons.to_eq]
     isplit
     · iexact h
-    iapply ih $$ ht ha hb hc hi hs
+    iapply ih $$ %us %ws ha hb hc hi hs
 
 @[rocq_alias dimsum.examples.r2a_bij_vertical2.r2av_combine_val_map]
 theorem r2av_combine_val_map {K M} [LawfulFiniteMap M K]
@@ -434,16 +433,15 @@ theorem r2av_combine_val_map {K M} [LawfulFiniteMap M K]
       ⌈[∗map] _k ↦ x;y ∈ vm;vs, val_in_bij x y @ᵂ sat γb⌉ -∗
       ⌈[∗map] _k ↦ x;y ∈ vi;vs, r2a_val_rel y x @ᵂ sat γ⌉ := by
   classical
-  induction vm using LawfulFiniteMap.induction_on generalizing vi vs with
+  iintro #ht ha hb hc hi hs
+  iinduction vm using LawfulFiniteMap.induction_on generalizing %vi %vs ha hb hc hi hs with
   | hemp =>
-    iintro - - - - hi hs
     ihave %hi := weak_embed_mono (sat γa) (bigSepM2_empty_left _ _) $$ hi
     ihave %hs := weak_embed_mono (sat γb) (bigSepM2_empty_right _ _) $$ hs
     subst vi vs
-    rw [(bigSepM2_empty _).to_eq,(weak_embed_emp _).to_eq]
+    rw [(bigSepM2_empty _).to_eq]
     itrivial
   | hins k m ms hk ih =>
-    iintro #ht ha hb hc hi hs
     have hm : (<[k := m]>ms) !! k = some m := get?_insert_eq rfl
     icases weak_embed_mono (sat γb) (bigSepM2_delete_left hm).mp $$ hs with ⟨%w,%hw,hv,hs⟩
     icases weak_embed_mono (sat γa) (bigSepM2_delete_right hm).mp $$ hi with ⟨%u,%hu,hu',hi⟩
@@ -452,7 +450,7 @@ theorem r2av_combine_val_map {K M} [LawfulFiniteMap M K]
     rw [(bigSepM2_delete hu hw).to_eq]
     isplit
     · iexact h
-    iapply ih $$ ht ha hb hc hi hs
+    iapply ih $$ %(delete vi k) %(delete vs k) ha hb hc hi hs
 
 @[rocq_alias dimsum.examples.r2a_bij_vertical2.r2av_split_val]
 theorem r2av_split_val (inja : GMap Prov Int) (injb : GMap Prov Loc)
@@ -515,23 +513,28 @@ theorem r2av_split_val_list (inja : GMap Prov Int) (injb : GMap Prov Loc)
       ⌈[∗list] _k ↦ x;y ∈ vs;vi, r2a_val_rel x y @ᵂ sat γ⌉ -∗
       ∃ vm : List RecVal, ⌈[∗list] _k ↦ x;y ∈ vm;vi, r2a_val_rel x y @ᵂ sat γa⌉ ∗
         ⌈[∗list] _k ↦ x;y ∈ vm;vs, val_in_bij x y @ᵂ sat γb⌉ := by
-  induction vi generalizing vs with
+  iintro #ht ha hb hc hv
+  iinduction vi generalizing %vs ha hb hc hv with
   | nil =>
-    iintro - - - - hv
     ihave %hs := weak_embed_mono (sat γ) bigSepL2_nil_inv_right $$ hv
     subst vs
     iexists ([] : List RecVal)
-    simp only [bigSepL2_nil.to_eq,(weak_embed_emp _).to_eq]
+    simp only [bigSepL2_nil.to_eq]
     isplit <;> itrivial
   | cons i is' ih =>
-    iintro #ht ha hb hc hv
     icases weak_embed_mono (sat γ) bigSepL2_cons_inv_right.mp $$ hv with ⟨%w,%ws,%hw,hv,hs⟩
     subst vs
     ihave ⟨%m,#hu,#hw⟩ := r2av_split_val _ _ _ _ _ i w $$ ht ha hb hc hv
-    ihave ⟨%ms,hi,hs⟩ := ih ws $$ ht ha hb hc hs
+    ihave ⟨%ms,#hi,#hs⟩ := ih $$ %ws ha hb hc hs
     iexists (m::ms)
-    simp only [bigSepL2_cons.to_eq,(weak_embed_sep _ _ _).to_eq]
-    iframe hu hw hi hs
+    simp only [bigSepL2_cons.to_eq]
+    isplit
+    · isplit
+      · iexact hu
+      iexact hi
+    isplit
+    · iexact hw
+    iexact hs
 
 @[rocq_alias dimsum.examples.r2a_bij_vertical2.r2av_split_val_map]
 theorem r2av_split_val_map {K M} [LawfulFiniteMap M K]
@@ -546,21 +549,20 @@ theorem r2av_split_val_map {K M} [LawfulFiniteMap M K]
       ∃ vm : M RecVal, ⌈[∗map] _k ↦ x;y ∈ vi;vm, r2a_val_rel y x @ᵂ sat γa⌉ ∗
         ⌈[∗map] _k ↦ x;y ∈ vm;vs, val_in_bij x y @ᵂ sat γb⌉ := by
   classical
-  induction vi using LawfulFiniteMap.induction_on generalizing vs with
+  iintro #ht ha hb hc hv
+  iinduction vi using LawfulFiniteMap.induction_on generalizing %vs ha hb hc hv with
   | hemp =>
-    iintro - - - - hv
     ihave %hs := weak_embed_mono (sat γ) (bigSepM2_empty_right _ _) $$ hv
     subst vs
     iexists (∅ : M RecVal)
-    simp only [(bigSepM2_empty _).to_eq,(weak_embed_emp _).to_eq]
+    simp only [(bigSepM2_empty _).to_eq]
     isplit <;> itrivial
   | hins k i is' hk ih =>
-    iintro #ht ha hb hc hv
     have hi : (<[k := i]>is') !! k = some i := get?_insert_eq rfl
     icases weak_embed_mono (sat γ) (bigSepM2_delete_left hi).mp $$ hv with ⟨%w,%hw,hv,hs⟩
     simp only [delete_insert_cancel hk]
     ihave ⟨%m,#hu,#hw'⟩ := r2av_split_val _ _ _ _ _ i w $$ ht ha hb hc hv
-    ihave ⟨%ms,hi,hs⟩ := ih (delete vs k) $$ ht ha hb hc hs
+    ihave ⟨%ms,hi,hs⟩ := ih $$ %(delete vs k) ha hb hc hs
     iexists (<[k := m]>ms)
     isplitl [hi]
     · iapply weak_embed_emp_valid_2 (sat γa) _ (bigSepM2_insert_elim (Φ := fun _ x y => r2a_val_rel y x) (i := k)) $$ hu hi
