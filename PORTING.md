@@ -38,10 +38,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/nb_mod.v | NBMod | nb_trans_has_trace |
 | dimsum/iris/mono_ord.v | Iris.MonoOrd | mono_ord_update |
 | dimsum/iris/ord_later.v | Iris.OrdLater | from_modal_ord_later |
+| dimsum/iris/sim.v | Iris.Sim | sim_io_adequacy and final opacity declarations |
 
-25 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. The partial `Iris.Sim` currently reaches `sim_adequacy`.
-Next is `sim_mnames` at `dimsum/iris/sim.v` line 1104.
+26 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `mod_lang` at `dimsum/iris/expr.v` line 10.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1411,3 +1411,75 @@ the correspondence claims for `refines_meta.v`.
   explicitly. Since distinct transition systems can have the same
   state type, `⇑{ts,m}` supplies the module when `⇑{ts}` cannot infer
   it. The final update uses the pinned Iris-Lean syntax `|={E|}=>`.
+### I/O handlers and switching
+
+* Lines 1104–1160. `sim_gen_sim_alloc_state` allocates four full
+  variables in one signature. `sim_src_handler` uses `sim_srcP`,
+  including the alternative to keep running after a silent step.
+  Its continuation proof uses `sim_gen_bind` and the raw strong
+  wand. Its eliminator threads target state and phase through the
+  unary wand.
+* Lines 1161–1242. `sim_tgtP` checks the direction or exact input
+  against the current phase. `sim_tgtP_elim_weak` uses weak unary
+  induction and unfolds the binary simulation. It excludes
+  `IOOutside`, splits the event variable on stopping or observing
+  an event, and recurses on silent steps of `IORecvS` and `IOInsideS`.
+  The common `sim_srcP_match` uses bind and wand to spend the
+  other event half. The target continuation merges event halves
+  before applying the weak eliminator. `sim_tgt_handler_elim`
+  uses that eliminator after a change of handler by wand.
+* Lines 1244–1406. A suspension needs half a state and its resumption
+  condition. The placeholder suspends the obligation itself.
+  `switch_mod` takes one state half and a suspension for the other
+  handler. Its modal elimination reverses the condition implication
+  through `sim_suspended_mono`. Redirection supplies a third
+  suspension. `switch_mod_elim` accepts the expanded obligation,
+  used at `iris/expr.v` line 261.
+* Lines 1408–1563. Same-handler silent switches use
+  `ds_handler_continue`. Flattening a nested silent switch uses
+  both switch and suspension elimination. The disabled rule at
+  lines 1456–1463 is absent. `switch_recv` universally quantifies
+  target events and separates equality, but fixes the source event.
+  `switch_end` supplies the conclusion of the two wand instances.
+* Lines 1565–1684. The four `Γ` predicates describe the phase and
+  event halves. Target switches merge and split the phase or pass
+  it through unchanged. Source switches merge event halves and
+  use the phase to re-enter the target handler. The output case
+  first unfolds the binary simulation and handles `IOOutsideS`,
+  giving the environment its choice of the next input.
+  `sim_tgt_switch_in_continue` constructs a switch back to the
+  source using both handler eliminators.
+* Lines 1686–1735. `sim_io_intro` allocates all four names and
+  consumes the initial outside step. Splitting the source state and
+  phase supplies the first target obligation and the initial source
+  suspension. `sim_io_adequacy'` applies `sim_adequacy` to the I/O
+  wrapper. `sim_io_adequacy` composes the implementation's
+  `RespectfulIO` proof with this result. Both require `VisNoAng`
+  on the specification.
+* The [input client](DimSumTest/Iris/Sim.lean) proves `RespectfulIO`
+  by `io_proof_recv`, then uses `sim_io_intro`, both input switches
+  and `sim_io_adequacy`. Its target admits **both** Boolean inputs.
+  Equality from `sim_tgt_switch_in` selects the source step. In
+  `dimsum_examples/iris/echo/echo_rec_speclang.v` see lines
+  24, 39, 45, 66, 69, 146 and 505 for the corresponding initialization,
+  switches, continuation pattern and adequacy with a larger signature.
+
+### Encoding differences
+
+* (2) Lines 1104–1126 and 1569–1579. Lean universes are
+  noncumulative. The state variable stores values at one level,
+  while the event and `IOCase` can be smaller. `SimMNames` uses
+  `ULift` on those two payloads. Local `⤳↑` inserts `ULift.up`.
+  The projections are inverse by constructor reduction and eta.
+  Agreement uses `ULift.up.inj`, including in the switches above.
+  The input client has states in `Type 1` and events in `Type`.
+  The two module state types share a universe containing the event
+  level. The package exposes `IOMod` since `IOCase` and `io_trans`
+  occur in public types and exposed definitions.
+* (2) Lines 1246–1563 and 1734–1735. Handler relatedness is an
+  explicit premise to `sim_suspended_ne` and `switch_mod_ne`.
+  The modality and wand instances include the input/output modes
+  of Iris-Lean's proof mode. Switch syntax parenthesizes compound
+  events, e.g. `|~[(¿e) @ π ⤳ ψ]~> P`, since Lean parses `@` as
+  explicit application. The five final opacity directives use
+  `irreducible`. Explicit unfolding remains possible.

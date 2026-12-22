@@ -149,4 +149,91 @@ theorem adequate : trefines once once := by
 #print axioms DimSum.sim_adequacy
 #print axioms adequate
 
+/-! The input discipline and switching rules at two different levels. -/
+
+instance : Inhabited Phase := ⟨ready⟩
+
+abbrev receiveOne : ModTrans.{1,0} (io_event Bool) :=
+  ⟨fun (x : Phase) κ p => x = ready ∧ (∃ a : Bool, κ = ¿a) ∧ p = (· = done)⟩
+
+abbrev receiver : Module (io_event Bool) := ⟨receiveOne,ready⟩
+
+instance : VisNoAng receiveOne where
+  vis_no_all _ _ _ h := by
+    obtain ⟨_,_,rfl⟩ := h
+    exact ⟨done,fun _ => .rfl⟩
+
+instance : RespectfulIO receiver where
+  respectfulIO := by
+    apply tsim_implies_trefines
+    intro n
+    refine io_proof_recv receiveOne ready (· = ready) n rfl ?_ ?_
+    · rintro _ _ _ _ ⟨_,⟨a,rfl⟩,rfl⟩
+      exact ⟨a,rfl,by rintro z rfl; nofun⟩
+    · exact fun _ _ _ hn h => (hn h.1).elim
+
+section
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
+local bi (IProp GF)
+
+theorem input : ⊢ receiver ⪯¿¡ receiver := by
+  iapply sim_io_intro (mt := receiver) (ms := receiver)
+  iintro %γ hs hx %a ht
+  iapply sim_tgt_step_end
+  iintro %κ %p %h
+  obtain ⟨_,⟨b,rfl⟩,rfl⟩ := h
+  imodintro
+  iexists done
+  isplit
+  · ipureintro
+    rfl
+  iapply ord_later_intro
+  imod mstate_var_split _ done $$ hx with ⟨hx,hx'⟩
+  imodintro
+  iapply switch_mod_elim_suspended $$ hx hs
+  iapply sim_tgt_switch_in γ $$ ht
+  iintro %he hr hy
+  subst b
+  iapply sim_gen_step_end
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  iexists (¿a), (fun x => x = done)
+  isplit
+  · ipureintro
+    exact ⟨trivial,⟨a,rfl⟩,rfl⟩
+  iintro !> %y %he
+  subst y
+  imod mstate_var_split _ done $$ hy with ⟨hy,-⟩
+  imodintro
+  iapply switch_mod_elim (sim_src_handler γ) (sim_tgt_handler γ) (¿a) (Γ_tgt γ none) $$ hy [hr]
+  · iapply sim_src_switch_in $$ hr
+    iintro h
+    iexact h
+  iintro %z hz -
+  icases mstate_var_merge $$ hz hx' with ⟨%he,-⟩
+  subst z
+  iapply sim_tgt_step_end
+  iintro %κ %p %h
+  cases h.1
+
+end
+
+theorem input_adequate : trefines receiver receiver := by
+  apply sim_io_adequacy (toBundled «dimsumΣ».{1}) Bool receiver receiver
+  intro inv ord
+  letI : DimsumGS (toBundled «dimsumΣ».{1}) := ⟨inv,ord,inferInstance⟩
+  imodintro
+  exact input
+
+#print axioms DimSum.sim_gen_sim_alloc_state
+#print axioms DimSum.sim_tgtP_elim_weak
+#print axioms DimSum.sim_tgt_handler_elim
+#print axioms DimSum.switch_mod_redirect
+#print axioms DimSum.switch_recv_elim_tgt
+#print axioms DimSum.sim_src_switch_out
+#print axioms DimSum.sim_tgt_switch_in_continue
+#print axioms DimSum.sim_io_intro
+#print axioms DimSum.sim_io_adequacy'
+#print axioms DimSum.sim_io_adequacy
+#print axioms input_adequate
+
 end DimSumTest.Sim

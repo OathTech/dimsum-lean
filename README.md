@@ -21,9 +21,9 @@ an authoritative minimum algebra over the original ordinal trees.
 The ordinal later modality includes allocation, Löb induction,
 strict-decrease elimination and proof mode instances. Hotpot's ghost
 signature supports packaged states with state-sized ordinal choices
-and fancy-update soundness. The partial simulation module also includes
-the impredicative loop, unary handlers, alternating binary simulation
-and its trace adequacy theorem.
+and fancy-update soundness. The simulation module includes the
+impredicative loop, unary handlers, alternating binary simulation,
+suspension, switching and both trace and I/O adequacy.
 The package has no dependency on the parent project.
 
 ```lean
