@@ -8,8 +8,8 @@ public import DimSum.ProofTechniques
 public import DimSum.Examples.RecHeapBij2
 import all DimSum.Examples.RecHeapBij2
 import DimSum.Stdpp.Deletion
-public import DimSum.Examples.Compiler.Monad
-public import DimSum.Examples.Compiler.LinearRec
+import DimSum.Examples.Compiler.Monad
+import DimSum.Examples.Compiler.LinearRec
 public import DimSum.Examples.Compiler.Linearize
 
 /-! Promoting local variables to let bindings in Linear Rec. -/

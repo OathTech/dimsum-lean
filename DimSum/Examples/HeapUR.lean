@@ -6,7 +6,7 @@ module
 
 public import Iris.Algebra.HeapView
 public import DimSum.Iris.BiOwn
-public import DimSum.Iris.WeakEmbed
+import DimSum.Iris.WeakEmbed
 public import DimSum.Examples.Rec
 public import DimSum.Stdpp.KMap
 

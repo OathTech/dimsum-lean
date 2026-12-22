@@ -6,6 +6,7 @@ module
 
 public import DimSum.ProofTechniques
 public import DimSum.Spec
+import DimSum.Axioms
 
 /-! Module semantics, congruence and step rules for specifications. -/
 

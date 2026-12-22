@@ -4,8 +4,8 @@ Copyright: developers and contributors. See LICENSE.
 -/
 module
 
-public import DimSum.Iris.Spec
-public import DimSum.Examples.Iris.Rec
+import DimSum.Iris.Spec
+import DimSum.Examples.Iris.Rec
 public import DimSum.Examples.Iris.Echo.EchoProgs
 import DimSum.Examples.Iris.Echo.Proofs
 

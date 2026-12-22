@@ -6,9 +6,9 @@ module
 
 public import DimSum.ProofTechniques
 public import DimSum.ITreeMod
-public import DimSum.Examples.Rec
-public import DimSum.Examples.Asm
-public import DimSum.Examples.RecToAsm2
+import DimSum.Examples.Rec
+import DimSum.Examples.Asm
+import DimSum.Examples.RecToAsm2
 public import DimSum.Examples.Compiler.Compiler
 
 /-! Integer and pointer casts with angelic choice over previously exposed provenances. -/

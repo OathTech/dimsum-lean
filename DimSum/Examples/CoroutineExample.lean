@@ -5,11 +5,11 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.ProofTechniques
-public import DimSum.SpecMod
-public import DimSum.Examples.Rec
-public import DimSum.Examples.Asm
-public import DimSum.Examples.RecToAsm2
-public import DimSum.Examples.Print
+import DimSum.SpecMod
+import DimSum.Examples.Rec
+import DimSum.Examples.Asm
+import DimSum.Examples.RecToAsm2
+import DimSum.Examples.Print
 public import DimSum.Examples.PrintProofs
 public import DimSum.Examples.Coroutine
 public import DimSum.Examples.Compiler.Compiler

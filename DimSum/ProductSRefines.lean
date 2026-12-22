@@ -6,7 +6,7 @@ module
 
 public import DimSum.ProofTechniques
 public import DimSum.SRefines
-public import DimSum.Filter
+import DimSum.Filter
 public import DimSum.Product
 import DimSum.Axioms
 

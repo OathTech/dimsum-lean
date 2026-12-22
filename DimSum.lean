@@ -49,11 +49,7 @@ public import DimSum.Examples.Compiler.Mem2Reg
 public import DimSum.Examples.Compiler.Codegen
 public import DimSum.Examples.Compiler.Compiler
 public import DimSum.Examples.Iris.RecBasic
-public import DimSum.ITree.Adapter.Definition
-public import DimSum.ITree.Adapter.Eqit
-public import DimSum.ITree.Adapter.Interp
 public import DimSum.ITree.Upstream
-public import DimSum.ITree.Adapter.Shallow
 public import DimSum.Spec
 public import DimSum.SpecMod
 public import DimSum.Iris.Spec

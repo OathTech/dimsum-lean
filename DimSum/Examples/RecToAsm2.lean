@@ -13,6 +13,8 @@ public import DimSum.Prepost
 import DimSum.Link
 import DimSum.Axioms
 import DimSum.Iris.WeakEmbed
+import DimSum.Examples.Rec
+import DimSum.Examples.Asm
 import DimSum.Iris.Adapter.BigOp
 public import DimSum.Examples.HeapUR
 public import DimSum.Examples.MemUR

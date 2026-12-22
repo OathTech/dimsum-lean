@@ -102,6 +102,31 @@ with a different Lean idiom, (3) a requirement of an actual client, or
 (4) a limitation of the pinned Iris-Lean interface. A blocked consumer
 remains open. Comments and aborted proofs supply no results.
 
+## Reading Rocq names
+
+### Imports and visibility
+
+Compare the `Require` commands at the top of each active source with
+the Lean module header. Counting each pair of active files once gives
+297 direct dependencies. All 115 `Require Export` edges have direct
+`public import` counterparts. Another 70 imports are public because
+Lean checks that the types and exposed bodies of public declarations
+only use publicly available constants (2). For example, `Product`
+exposes `Filter` through `map_trans`. `RecToAsmExamples` exposes
+`RecToAsm2`, which already makes the Rec and Asm types available
+via `HeapUR` and `MemUR`. Some proof files share extra support
+modules outside this count.
+
+For a proof-only dependency a Lean `module` client may need a
+separate import where a qualified name works in Rocq (2). Compare
+`From dimsum.examples.compiler Require Import compiler.` and
+`Check @r2a_bij_vertical2.r2a_bij_vertical_N.` with a Lean module
+importing only `DimSum.Examples.Compiler.Compiler`. The Lean proof
+of `compile_correct` uses `DimSum.Examples.r2a_bij_vertical_N`
+internally. To use the latter directly, also import
+`DimSum.Examples.R2ABijVertical2`. The root `DimSum` reexports all
+79 counterparts.
+
 Qualified names matter for `Local Definition`, `Local Fixpoint` and
 `Local Lemma`. For example, after `From dimsum.core.iris Require
 Import sat.`, `Locate satI_unseal.` reports `sat.satI_unseal`.
@@ -1250,7 +1275,8 @@ the correspondence claims for `refines_meta.v`.
 ### Encoding differences
 
 * (2) Lines 1–4, 16–38, 199–257. Public signatures and exposed
-  definitions need the link, I/O and Iris imports. `Prepost` has an
+  definitions need the link and Iris imports. `Link` already
+  reexports `IOMod`. `Prepost` has an
   independent universe for `pp_quant`. As in the source each tree
   chooses one level for its quantifier domains. `PPCase` can occupy
   the ambient state level. Wrapper comparisons instantiate a common
@@ -1761,8 +1787,8 @@ the correspondence claims for `refines_meta.v`.
   stays as an argument of `sim_mapP`. As in `SeqProduct` the tuples
   are explicitly left-associated. `seq_map_resume` uses the
   injectivity of `seq_map_state_trans` to collect the repeated
-  tuple-equality simplifications in the four rules. Imports whose
-  declarations occur in public types or exposed bodies are public.
+  tuple-equality simplifications in the four rules. `Prepost` and
+  `Iris.Sim` make the other required public names available.
 * (2) Lines 425–799. As for `sim_io_adequacy` the module state
   universe covers the event types. Here it also covers the wrapper
   state and shrunk carrier. The original resource and `pp_quant`
@@ -2555,9 +2581,8 @@ the correspondence claims for `refines_meta.v`.
 ### Encoding differences
 
 * (2) Lines 1–4 and 82–85. Lean public definitions mention the
-  imported Rec and Asm types, so the public imports include them
-  and the wrapper. Lean rejects their use in public declarations
-  with a private import. Local string notation uses `Ident.ofString`.
+  imported Rec and Asm types. `RecToAsm2` makes those types public
+  through `HeapUR` and `MemUR`. Local string notation uses `Ident.ofString`.
   The proof scripts use the individual stepping rules, `readSame`
   and `readOther`. `wfAdd` and `wfClient` name the computed table
   facts needed at lines 91, 119 and 211.

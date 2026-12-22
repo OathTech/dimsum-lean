@@ -5,10 +5,10 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.Examples.Iris.Pseudo
-public import DimSum.Examples.Iris.Asm
-public import DimSum.Examples.Iris.Rec
+import DimSum.Examples.Iris.Asm
+import DimSum.Examples.Iris.Rec
 public import DimSum.Examples.Iris.RecToAsm
-public import DimSum.Examples.RecToAsm2
+import DimSum.Examples.RecToAsm2
 import DimSum.Examples.Iris.Echo.Proofs
 
 /-! Echo programs, client triples and their Hotpot simulation proofs. -/

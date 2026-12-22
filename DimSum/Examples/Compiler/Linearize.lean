@@ -5,7 +5,7 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.ProofTechniques
-public import DimSum.Examples.Rec
+import DimSum.Examples.Rec
 public import DimSum.Examples.Compiler.Monad
 public import DimSum.Examples.Compiler.LinearRec
 public import DimSum.Stdpp.Pretty

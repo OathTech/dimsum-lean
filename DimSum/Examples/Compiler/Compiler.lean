@@ -5,14 +5,14 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.ProofTechniques
-public import DimSum.Examples.Rec
-public import DimSum.Examples.Asm
-public import DimSum.Examples.RecToAsm2
-public import DimSum.Examples.R2ABijVertical2
-public import DimSum.Examples.Compiler.Monad
-public import DimSum.Examples.Compiler.LinearRec
+import DimSum.Examples.Rec
+import DimSum.Examples.Asm
+import DimSum.Examples.RecToAsm2
+import DimSum.Examples.R2ABijVertical2
+import DimSum.Examples.Compiler.Monad
+import DimSum.Examples.Compiler.LinearRec
 public import DimSum.Examples.Compiler.SSA
-public import DimSum.Examples.Compiler.Linearize
+import DimSum.Examples.Compiler.Linearize
 public import DimSum.Examples.Compiler.Mem2Reg
 public import DimSum.Examples.Compiler.Codegen
 

@@ -8,8 +8,8 @@ public import DimSum.ProofTechniques
 public import DimSum.Satisfiable
 public import DimSum.SeqProduct
 public import DimSum.Link
-public import DimSum.IOMod
-public import DimSum.Iris.WeakEmbed
+import DimSum.IOMod
+import DimSum.Iris.WeakEmbed
 public import DimSum.Iris.Sat
 import DimSum.Axioms
 

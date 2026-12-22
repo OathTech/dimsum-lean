@@ -4,10 +4,10 @@ Copyright: developers and contributors. See LICENSE.
 -/
 module
 
-public import DimSum.Examples.Iris.Asm
-public import DimSum.Examples.Iris.Rec
-public import DimSum.Examples.RecToAsm2
-public import DimSum.Examples.Iris.RecToAsm
+import DimSum.Examples.Iris.Asm
+import DimSum.Examples.Iris.Rec
+import DimSum.Examples.RecToAsm2
+import DimSum.Examples.Iris.RecToAsm
 public import DimSum.Examples.Iris.Echo.EchoProgs
 import DimSum.Examples.Iris.Echo.Proofs
 import DimSum.Examples.Iris.WrapperProofs

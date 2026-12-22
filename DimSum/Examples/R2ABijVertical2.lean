@@ -6,8 +6,8 @@ module
 
 public import DimSum.Examples.RecToAsm2
 public import DimSum.Examples.RecHeapBij2
-public import DimSum.Iris.WeakEmbed
-public import DimSum.Iris.Sat
+import DimSum.Iris.WeakEmbed
+import DimSum.Iris.Sat
 public import DimSum.Stdpp.Difference
 import DimSum.Iris.Adapter.BigOp
 

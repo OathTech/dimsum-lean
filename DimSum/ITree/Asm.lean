@@ -7,7 +7,7 @@ module
 public import DimSum.ITree.Upstream
 public import DimSum.ITree.Events
 import DimSum.Universes
-public import DimSum.Module
+import DimSum.Module
 import DimSum.Axioms
 public import DimSum.ITreeMod
 public import DimSum.Examples.Asm

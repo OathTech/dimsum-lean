@@ -4,12 +4,12 @@ Copyright: developers and contributors. See LICENSE.
 -/
 module
 
-public import DimSum.Product
-public import DimSum.SeqProduct
-public import DimSum.StateTransform
+import DimSum.Product
+import DimSum.SeqProduct
+import DimSum.StateTransform
 public import DimSum.Prepost
-public import DimSum.Link
-public import DimSum.Iris.Sat
+import DimSum.Link
+import DimSum.Iris.Sat
 public import DimSum.Iris.Sim
 
 /-! Hotpot rules for map, sequential product, state transformation, wrappers and linking. -/

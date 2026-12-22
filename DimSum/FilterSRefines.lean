@@ -5,7 +5,7 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.Module
-public import DimSum.SRefines
+import DimSum.SRefines
 public import DimSum.Filter
 public import DimSum.RefinementExamples
 

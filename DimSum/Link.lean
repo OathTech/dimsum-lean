@@ -5,9 +5,9 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.ProofTechniques
-public import DimSum.Product
+import DimSum.Product
 public import DimSum.SeqProduct
-public import DimSum.StateTransform
+import DimSum.StateTransform
 public import DimSum.IOMod
 
 /-! Linking via the sequential product, stateful mapping and state transformation. -/

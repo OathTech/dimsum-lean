@@ -5,8 +5,8 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.ProofTechniques
-public import DimSum.Examples.Rec
-public import DimSum.Examples.Asm
+import DimSum.Examples.Rec
+import DimSum.Examples.Asm
 public import DimSum.Examples.RecToAsm2
 
 /-! The addition routine, its stack-using client and their combined refinement. -/
