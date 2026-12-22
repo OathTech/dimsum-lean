@@ -79,15 +79,6 @@ def locle_spec_strong : spec rec_event Bases void :=
     Spec.bind (TPut (<[l₂.1 := z₂]>ps)) fun _ =>
     TVis (Outgoing,ERReturn (ValBool (decide (z₁ + l₁.2 ≤ z₂ + l₂.2))) x.2 ()))
 
-private theorem read_same {K : Type} [Ord K] [Std.TransOrd K] [Std.LawfulEqOrd K]
-    {r : K} {rs : GMap K Int} {v : Int} : (<[r := v]>rs) !!! r = v :=
-  lookup_total_correct _ _ _ (get?_insert_eq rfl)
-
-private theorem read_ne {r j : Ident} {rs : Regs} {v : Int} (h : r ≠ j) :
-    (<[r := v]>rs) !!! j = rs !!! j := by
-  unfold getD
-  rw [get?_insert_ne h]
-
 private abbrev compare_trans := rec_to_asm_trans (Dom locle_asm) locle_f2i
   (spec_trans rec_event Bases)
 
@@ -164,7 +155,7 @@ theorem locle_asm_refines_spec_strong :
   tstep_i
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_same,read_ne,hpc,op_lookup]
+  simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne,hpc,op_lookup]
   rw [locle_asm,deep_to_asm_instrs_lookup_nat 1 _ _ _ (by omega)]
   simp only [List.getElem?_cons_succ,List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
@@ -220,7 +211,7 @@ theorem locle_asm_refines_spec_strong :
   clear_spec
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_same,read_ne,insert_insert_same]
+  simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne,insert_insert_same]
   unfold locle_asm at hlr
   simp only [hlr,hr₁,hr₂]
   tstep_s
@@ -230,9 +221,9 @@ theorem locle_asm_refines_spec_strong :
   let b := decide (z₁ + l₁.2 ≤ z₂ + l₂.2)
   refine ⟨<[PC := rs !!! LR]>(<[R0 := bool_to_Z b]>rs),m,sz,[bool_to_Z b],rs,[],?_,?_,?_,
     inv_res (<[l₂.1 := z₂]>(<[l₁.1 := z₁]>ps)),?_,rfl,rfl,?_⟩
-  · rw [read_same]
+  · rw [lookup_total_insert_eq]
   · constructor
-    · rw [read_ne (by decide : PC ≠ R0),read_same]
+    · rw [lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ R0),lookup_total_insert_eq]
       rfl
     rw [map_preserved_insert_r_not_in _ _ _ _ _ (by decide),
       map_preserved_insert_r_not_in _ _ _ _ _ (by decide)]
@@ -240,7 +231,8 @@ theorem locle_asm_refines_spec_strong :
   · rw [map_scramble_insert_r_in _ _ _ _ _ (by decide),
       map_scramble_insert_r_in _ _ _ _ _ (by decide)]
     exact map_scramble_eq _ _
-  · simp only [read_ne (by decide : PC ≠ SP),read_ne (by decide : R0 ≠ SP),
+  · simp only [lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ SP),
+      lookup_total_insert_ne _ _ _ _ (by decide : R0 ≠ SP),
       heap_of_event,vals_of_event,bigSepL2_cons.to_eq,bigSepL2_nil.to_eq,r2a_val_rel,inv_res]
     iSatMono hs''
     iframe

@@ -15,12 +15,6 @@ open Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap Iris.Std.LawfulFinit
 
 variable {K M A B} [LawfulFiniteMap M K]
 
-@[rocq_alias stdpp.fin_maps.lookup_total_correct]
-theorem lookup_total_correct [Inhabited A] (m : M A) (i : K) (x : A)
-    (h : m !! i = some x) : m !!! i = x := by
-  rw [PartialMap.getD,h]
-  rfl
-
 @[rocq_alias stdpp.fin_maps.map_imap]
 def map_imap (f : K → A → Option B) (m : M A) : M B :=
   (FiniteMap.toList m).foldr

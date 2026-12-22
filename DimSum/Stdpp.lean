@@ -109,6 +109,35 @@ scoped infixl:75 " !! " => Iris.Std.PartialMap.get?
 scoped notation:75 m:75 " !!! " i:76 => Iris.Std.PartialMap.getD m i default
 scoped notation:75 "<[" i " := " x "]>" m:76 => Iris.Std.PartialMap.insert m i x
 
+@[rocq_alias stdpp.fin_maps.lookup_total_correct]
+theorem lookup_total_correct [PartialMap M K] [Inhabited A] (m : M A) (i : K) (x : A)
+    (h : m !! i = some x) : m !!! i = x := by
+  rw [PartialMap.getD,h]
+  rfl
+
+section TotalLookup
+variable [LawfulPartialMap M K] [Inhabited A]
+
+@[rocq_alias stdpp.fin_maps.lookup_total_insert]
+theorem lookup_total_insert [DecidableEq K] (m : M A) (i j : K) (x : A) :
+    (<[i := x]> m) !!! j = if i = j then x else m !!! j := by
+  unfold PartialMap.getD
+  rw [get?_insert]
+  split <;> rfl
+
+@[rocq_alias stdpp.fin_maps.lookup_total_insert_eq]
+theorem lookup_total_insert_eq (m : M A) (i : K) (x : A) :
+    (<[i := x]> m) !!! i = x :=
+  lookup_total_correct _ _ _ (get?_insert_eq rfl)
+
+@[rocq_alias stdpp.fin_maps.lookup_total_insert_ne]
+theorem lookup_total_insert_ne (m : M A) (i j : K) (x : A) (hne : i ≠ j) :
+    (<[i := x]> m) !!! j = m !!! j := by
+  unfold PartialMap.getD
+  rw [get?_insert_ne hne]
+
+end TotalLookup
+
 @[rocq_alias stdpp.fin_maps.map_agree]
 def map_agree [PartialMap M K] (m₁ m₂ : M A) : Prop :=
   ∀ i, match m₁ !! i, m₂ !! i with

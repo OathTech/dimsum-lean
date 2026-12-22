@@ -136,6 +136,54 @@ example (x y : Nat) (hne : x ≠ y) : (ofList [(1,x),(1,y)] : NatMap Nat) !! 1 �
   | zero => exact hne (Prod.mk.inj (Option.some.inj hj)).2
   | succ j => exact hfirst 0 1 rfl (Nat.zero_lt_succ j) rfl
 
+example (m : NatMap Nat) (x : Nat) : (<[3 := 1]> (<[2 := x]> m)) !!! 2 = x := by
+  simplify_map_eq'
+
+example (m : NatMap Nat) (x i j : Nat) (h : i ≠ j) : (<[i := 1]> (<[j := x]> m)) !!! j = x := by
+  simpl_map_total (disch := assumption)
+
+example (m : NatMap Nat) (x i j : Nat) (h : j ≠ i) : (<[i := 1]> (<[j := x]> m)) !!! j = x := by
+  simplify_map_eq' (disch := exact Ne.symm h)
+
+example (m : NatMap Nat) (x i : Nat) (h : m !! i = some x) : m !!! i = x := by
+  simplify_map_eq'
+
+example (m : NatMap Nat) (x i : Nat) (h : m !! i = some x) (h' : m !!! i = 42) : x = 42 := by
+  simplify_map_eq'
+  assumption
+
+example (m : NatMap Nat) (i : Nat) (h : 42 = m !!! i) : m !!! i = 42 := by
+  simplify_map_eq'
+
+example (m : NatMap Nat) (x i j : Nat) (h : i ≠ j) : (<[i := 1]> (<[j := x]> m)) !! j = some x := by
+  simplify_map_eq'
+
+example (m : NatMap Nat) (i j : Nat) (h : j ≠ i) (h' : (<[i := 1]> m) !!! j = 1) : m !!! j = 1 := by
+  simplify_map_eq' (disch := exact Ne.symm h)
+
+-- Simplifying the lookup in h' should keep the equation available.
+example (m : NatMap Nat) (i j : Nat) (h : j ≠ i) (h' : (<[i := 1]> m) !!! j = 1) :
+    ∃ v, m !!! j = v := by
+  simplify_map_eq' (disch := exact Ne.symm h)
+  exact ⟨m !!! j,h'.symm⟩
+
+-- Opposite rewrites should stop after one orientation.
+example (m : NatMap Nat) (i j : Nat) (h : m !!! i = m !!! j) (_ : m !!! j = m !!! i) : m !!! i = m !!! j := by
+  simplify_map_eq'
+
+example (m : NatMap Nat) (i j : Nat) : (<[i := 1]> m) !!! j = if i = j then 1 else m !!! j := by
+  fail_if_success solve | simplify_map_eq'
+  exact lookup_total_insert _ _ _ _
+
+example (m : NatMap Nat) (i j : Nat) (h : i = j) (x : Nat) :
+    (<[i := x]> m) !! j = some x := by
+  simplify_map_eq'/=
+
+example {α : Type} (m : GMap Nat α) (x : α) (h : m !! 1 = some x) :
+    (<[2 := x]> m) !! 1 = some x := by
+  simplify_map_eq'
+  exact h
+
 -- Updates cannot add keys to the domain of the second argument.
 example (m : NatMap Nat) (k v : Nat) (hk : m !! k = none) :
     map_union_weak (<[k := v]> ∅) m !! k = none := by

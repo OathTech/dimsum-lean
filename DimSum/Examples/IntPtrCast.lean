@@ -76,15 +76,6 @@ def int_to_ptr_spec : itree (moduleE rec_event Bases) void :=
       visible (Outgoing,ERReturn (ValNum (ps' !!! l.1 + l.2)) x.2 ())
     else NB)
 
-private theorem read_same {K : Type} [Ord K] [Std.TransOrd K] [Std.LawfulEqOrd K]
-    {r : K} {rs : GMap K Int} {v : Int} : (<[r := v]>rs) !!! r = v :=
-  lookup_total_correct _ _ _ (get?_insert_eq rfl)
-
-private theorem read_ne {r j : Ident} {rs : Regs} {v : Int} (h : r ≠ j) :
-    (<[r := v]>rs) !!! j = rs !!! j := by
-  unfold getD
-  rw [get?_insert_ne h]
-
 private abbrev casts := rec_to_asm_trans (Dom int_to_ptr_asm) int_to_ptr_f2i
   (itree_trans rec_event Bases)
 
@@ -184,19 +175,20 @@ theorem int_to_ptr_asm_refines_spec :
     tstep_i
     intro a he
     subst a
-    rw [read_same,hlr]
+    rw [lookup_total_insert_eq,hlr]
     tstep_s
     clear_itree
     tstep_s
 
     refine ⟨<[PC := rs !!! LR]>rs,m,sz,[z],rs,[],?_,?_,?_,inv_res ps,?_,rfl,rfl,?_⟩
-    · rw [read_same]
-    · exact ⟨(read_ne (by decide : PC ≠ R0)).trans hr,by
+    · rw [lookup_total_insert_eq]
+    · exact ⟨(lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ R0)).trans hr,by
         rw [map_preserved_insert_r_not_in _ _ _ _ _ (by decide)]
         exact map_preserved_eq _ _⟩
     · rw [map_scramble_insert_r_in _ _ _ _ _ (by decide)]
       exact map_scramble_eq _ _
-    · simp only [read_ne (by decide : PC ≠ SP),heap_of_event,vals_of_event,bigSepL2_cons.to_eq,
+    · simp only [lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ SP),heap_of_event,
+        vals_of_event,bigSepL2_cons.to_eq,
         bigSepL2_nil.to_eq,r2a_val_rel,inv_res]
       iSatMono hs'
       iframe
@@ -247,19 +239,20 @@ theorem int_to_ptr_asm_refines_spec :
     tstep_i
     intro a he
     subst a
-    rw [read_same,hlr]
+    rw [lookup_total_insert_eq,hlr]
     tstep_s
 
     refine ⟨<[PC := rs !!! LR]>rs,m,sz,[z + l.2],rs,[],?_,?_,?_,
       inv_res (<[l.1 := z]>ps),?_,rfl,rfl,?_⟩
-    · rw [read_same]
-    · exact ⟨(read_ne (by decide : PC ≠ R0)).trans hr,by
+    · rw [lookup_total_insert_eq]
+    · exact ⟨(lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ R0)).trans hr,by
         rw [map_preserved_insert_r_not_in _ _ _ _ _ (by decide)]
         exact map_preserved_eq _ _⟩
     · rw [map_scramble_insert_r_in _ _ _ _ _ (by decide)]
       exact map_scramble_eq _ _
-    · simp only [read_ne (by decide : PC ≠ SP),heap_of_event,vals_of_event,bigSepL2_cons.to_eq,
-        bigSepL2_nil.to_eq,r2a_val_rel,inv_res,read_same,← heq]
+    · simp only [lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ SP),heap_of_event,
+        vals_of_event,bigSepL2_cons.to_eq,
+        bigSepL2_nil.to_eq,r2a_val_rel,inv_res,lookup_total_insert_eq,← heq]
       iSatMono hs'
       iframe
       isplitl
@@ -320,7 +313,7 @@ local macro "cast_return" : tactic =>
     subst e ok
     cases hp
     clear_itree
-    simp only [link_to_case,ite_true,read_same,get?_empty,Option.getD_none]
+    simp only [link_to_case,ite_true,lookup_total_insert_eq,get?_empty,Option.getD_none]
     simpl_rec
     tstep_i
     refine ⟨(fun _ _ _ _ _ _ he => by cases he),?_⟩
@@ -577,7 +570,7 @@ theorem exit_asm_refines_spec :
   tstep_i
   tstep_i
   rintro pc rfl
-  simp (disch := decide) only [read_same,read_ne,hp,Int.reduceAdd]
+  simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne,hp,Int.reduceAdd]
   rw [exit_asm,get?_insert_ne (by decide),get?_insert_eq rfl]
   tstep_i
   tstep_s
@@ -589,12 +582,12 @@ theorem exit_asm_refines_spec :
   tstep_s
   refine ⟨?_,?_⟩
   · change some ((<[PC := 101]>(<[R8 := NR_EXIT]>rs)) !!! R0) = _
-    simp (disch := decide) only [read_ne]
+    simp (disch := decide) only [lookup_total_insert_ne]
   clear_itree
   tstep_s
   refine ⟨?_,?_⟩
   · change some ((<[PC := 101]>(<[R8 := NR_EXIT]>rs)) !!! R8) = _
-    simp (disch := decide) only [read_ne,read_same]
+    simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq]
   clear_itree
   tstep_s
   refine ⟨rfl,?_⟩
@@ -610,14 +603,14 @@ theorem exit_asm_refines_spec :
   tstep_i
   refine tsim_remember spin _ _ _ _ ?_ (fun _ _ _ _ _ h => h) ?_
   · refine ⟨rfl,?_,rfl⟩
-    simp (disch := decide) only [read_same,read_ne,Int.reduceAdd]
+    simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne,Int.reduceAdd]
   rintro j _ loop ⟨_,rs',_,_⟩ y ⟨rfl,hpc,rfl⟩
   tstep_i
   rintro a rfl
   rw [hpc,exit_asm,get?_insert_ne (by decide),get?_insert_ne (by decide),get?_insert_eq rfl]
   tstep_i
   apply loop j _ _ (Std.Refl.refl _)
-  exact ⟨rfl,read_same.trans hpc,rfl⟩
+  exact ⟨rfl,(lookup_total_insert_eq _ _ _).trans hpc,rfl⟩
 
 local notation "Ins" => (main_asm_dom ∪ Dom int_to_ptr_asm)
 local notation "AT" => itree_trans asm_event Unit

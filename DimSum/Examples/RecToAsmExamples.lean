@@ -69,17 +69,6 @@ def full_asm_add : GMap Int asm_instr := asm_add ∪ₘ asm_add_client
 @[rocq_alias dimsum.examples.rec_to_asm_examples.full_rec_add_prog]
 def full_rec_add_prog : GMap Ident FnDef := rec_add_prog ∪ₘ rec_add_client_prog
 
-private theorem readSame {rs : GMap Ident Int} {i : Ident} {v : Int} :
-    (<[i := v]>rs) !!! i = v := by
-  unfold getD
-  rw [get?_insert_eq rfl]
-  rfl
-
-private theorem readOther {rs : GMap Ident Int} {i j : Ident} {v : Int} (hne : i ≠ j) :
-    (<[i := v]>rs) !!! j = rs !!! j := by
-  unfold getD
-  rw [get?_insert_ne hne]
-
 private theorem wfAdd : f2i_fns_ins_wf (<[ι"add" := 100]>∅)
     (FiniteMap.dom_set rec_add_prog) (FiniteMap.dom_set asm_add) := by
   constructor
@@ -119,17 +108,17 @@ theorem asm_add_refines_rec_add :
   rw [asm_add,get?_insert_eq rfl]
   tstep_i
   tstep_i
-  simp (disch := decide) only [readOther,hpc,Int.reduceAdd]
+  simplify_map_eq'
   tstep_i
   intro p hp
   subst p
-  simp (disch := decide) only [readSame,get?_insert_eq,get?_insert_ne]
+  simplify_map_eq'
   tstep_i
   tstep_s
   refine ⟨[],[],h,(),⟨rfl,rfl⟩,label_state_alloc_list_default [] [],?_⟩
   intro _
   simp (disch := decide) only [rec_add,List.nil_append,List.map_nil,List.zip_nil_left,
-    subst_l,subst_static,subst,ite_eq_left,ite_eq_right,readOther,insert_insert_same]
+    subst_l,subst_static,subst,ite_eq_left,ite_eq_right,lookup_total_insert_ne,insert_insert_same]
   tstep_s
   rintro n₁ n₂ rfl rfl
   simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
@@ -142,15 +131,15 @@ theorem asm_add_refines_rec_add :
   icases hv₁ with %he₁
   icases hv₂ with %he₂
   iSatStop hs''
-  refine hret _ mem ssz (n₁ + n₂) _ h lr rf readSame ?_ ?_ ?_
-  · simp (disch := decide) only [readOther]
+  refine hret _ mem ssz (n₁ + n₂) _ h lr rf (lookup_total_insert_eq _ _ _) ?_ ?_ ?_
+  · simplify_map_eq'
     iSatMono hs''
     iframe
     simp only [r2a_val_rel]
     ipureintro
     trivial
   · constructor
-    · simp (disch := decide) only [readOther,readSame,he₁,he₂]
+    · simplify_map_eq'
     simplify_map_list
   simplify_map_list
   exact hsc
@@ -197,39 +186,39 @@ theorem asm_add_client_refines_rec_add_client :
   rw [asm_add_client,get?_insert_eq rfl]
   tstep_i
   tstep_i
-  simp (disch := decide) only [readOther,hpc,Int.reduceAdd]
+  simplify_map_eq'
   tstep_i
   intro p hp
   subst p
-  simp (disch := decide) only [readSame,get?_insert_eq,get?_insert_ne]
+  simplify_map_eq'
   tstep_i
   tstep_i
-  simp (disch := decide) only [readOther,readSame,Int.reduceAdd]
+  simplify_map_eq'
   tstep_i
   intro p hp
   subst p
-  simp (disch := decide) only [readSame,get?_insert_eq,get?_insert_ne]
+  simplify_map_eq'
   tstep_i
-  simp (disch := decide) only [readOther]
+  simplify_map_eq'
   iSatStart hs'
   ihave %he := r2a_mem_exists 1 _ _ _ (by decide) $$ hm
   iSatStop hs''
   obtain ⟨mv,hmem⟩ := he
   tstep_i
-  simp (disch := decide) only [readOther,readSame,id_eq]
+  simplify_map_eq'
   refine ⟨mv,hmem,?_⟩
   cases mv with
   | none => tstep_i
   | some v =>
     tstep_i
-    simp (disch := decide) only [readOther,readSame,Int.reduceAdd]
+    simplify_map_eq'
     tstep_i
     intro p hp
     subst p
-    simp (disch := decide) only [readSame,get?_insert_eq,get?_insert_ne]
+    simplify_map_eq'
     tstep_i
     tstep_i
-    simp only [readSame,Int.reduceAdd]
+    simplify_map_eq'
     rw [← asm_add_client]
     let l := heap_fresh ∅ h
     tstep_s
@@ -259,8 +248,8 @@ theorem asm_add_client_refines_rec_add_client :
       (l.1 ⤚h (FiniteMap.dom_set (zero_block 1))) ∗ (l ↦h (ValNum 1)) ∗
       r2a_f2i_incl (<[ι"add_client" := 200]>(<[ι"add" := 100]>∅)) (FiniteMap.dom_set asm_add_client) ∗ rc)
     refine hcall [FreeACtx [(l,1)]] _ _ ι"add" [Val (ValNum 1),Val (ValNum 1)] [ValNum 1,ValNum 1]
-      100 (ssz - 1) _ lr rf X (.cons rfl (.cons rfl .nil)) readSame ?_ ?_ ?_ ?_
-    · simp (disch := decide) only [readOther,readSame]
+      100 (ssz - 1) _ lr rf X (.cons rfl (.cons rfl .nil)) (lookup_total_insert_eq _ _ _) ?_ ?_ ?_ ?_
+    · simplify_map_eq'
       iSatMonoBupd hs''
       imod r2a_mem_alloc 1 _ _ _ v hmem (by decide) $$ hm with ⟨%_,hm,hu⟩
       simp only [r2a_mem_uninit,seqZ_cons _ 1 (by decide),seqZ_nil _ (1 - 1) (by decide),
@@ -284,30 +273,26 @@ theorem asm_add_client_refines_rec_add_client :
       isplit
       · rw [(r2a_args_cons 0 _ _ _ ι"R0" rfl).to_eq,(r2a_args_cons 1 _ _ _ ι"R1" rfl).to_eq,
           (r2a_args_nil _ _).to_eq]
-        simp (disch := decide) only [r2a_val_rel,readSame,readOther]
-        isplit
-        · ipureintro
-          trivial
-        isplit
-        · ipureintro
-          trivial
-        itrivial
+        simp only [r2a_val_rel]
+        iSplit! <;> simplify_map_eq'
       iapply r2a_f2i_incl_single _ _ _ _ _ $$ ht
       rw [get?_insert_ne (by decide),get?_insert_eq rfl]
-    · simp (disch := decide) only [readOther,readSame,asm_add_client,get?_insert_ne,get?_insert_eq]
+    · unfold asm_add_client
+      simplify_map_eq'
       rfl
     · simplify_map_list
       exact hsc
     iSatClear
     intro rs' sz' mem' av val h' rf' lr' hpc' hs hregs hsc'
-    simp (disch := decide) only [readOther,readSame] at hpc'
     obtain ⟨hr₀,hpres⟩ := hregs
+    simplify_map_eq'
     simplify_map_list
     obtain ⟨hsp,hpres⟩ := hpres
     tstep_i
     intro p hp
     subst p
-    simp (disch := decide) only [hpc',asm_add_client,get?_insert_eq,get?_insert_ne]
+    unfold asm_add_client
+    simplify_map_eq'
     iSatStart hs
     unfold X
     iintro ⟨hm,hh,#hv,-,hr,ha,hd,hl,-,hc⟩
@@ -318,22 +303,23 @@ theorem asm_add_client_refines_rec_add_client :
     · simpa only [id_eq,hsp] using he
     tstep_i
     tstep_i
-    simp (disch := decide) only [readOther,hsp,hpc',Int.sub_add_cancel,Int.reduceAdd]
+    simplify_map_eq'
     tstep_i
     intro p hp
     subst p
-    simp (disch := decide) only [readSame,get?_insert_eq,get?_insert_ne]
+    simplify_map_eq'
     simp only [expr_fill_cons,expr_fill_item,expr_fill_nil]
     tstep_s
     rintro h'' ⟨⟩ ⟨hb,_,he⟩ _
     change h'' = heap_free h' l at he
     subst h''
+    rw [Int.sub_add_cancel]
     tstep_i
-    simp (disch := decide) only [readOther,readSame,insert_insert_same,List.nil_append]
-    refine hret _ mem' (sz' + 1) av val _ lr' rf' readSame ?_ ?_ ?_
-    · simp (disch := decide) only [readOther,readSame]
+    simplify_map_eq'
+    simp only [List.nil_append]
+    refine hret _ mem' (sz' + 1) av val _ lr' rf' (lookup_total_insert_eq _ _ _) ?_ ?_ ?_
+    · simplify_map_eq'
       iSatMonoBupd hs'
-      rw [hsp]
       imod r2a_mem_delete 1 _ _ _ (by decide) $$ hm [ha] with hm
       · simp only [r2a_mem_uninit,seqZ_cons _ 1 (by decide),seqZ_nil _ (1 - 1) (by decide),
           bigSepL_cons.to_eq,bigSepL_nil.to_eq]
@@ -364,7 +350,7 @@ theorem asm_add_client_refines_rec_add_client :
       imodintro
       iframe
       iframe hv
-    · exact ⟨by simp (disch := decide) only [readOther,hr₀],
+    · exact ⟨by simplify_map_eq',
         by simplify_map_list; exact hpres⟩
     simplify_map_list
     exact hsc'

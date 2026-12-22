@@ -117,6 +117,69 @@ end
 scoped macro "split!" : tactic =>
   `(tactic| focus repeat repeat1' split_step)
 
+/-! ## Total lookup and map simplification (171–202) -/
+
+meta section
+open Lean Meta Elab Tactic Lean.Parser.Tactic
+
+/-- Normalize updates first, then index the remaining lookup equations by
+their local declarations. The simplifier omits a rule when simplifying
+its own source. Closed values can also occur on the left of a lookup. -/
+def simplifyLookups (totalOnly : Bool) (disch : TSyntax ``Lean.Parser.Tactic.discharger) : TacticM Unit := focus do
+  let base ← if totalOnly then
+    `(tactic| simp (config := {failIfUnchanged := false}) $disch:discharger
+      only [lookup_total_insert_eq,lookup_total_insert_ne,insert_insert_same])
+  else
+    `(tactic| simp (config := {failIfUnchanged := false}) $disch:discharger
+      only [lookup_total_insert_eq,lookup_total_insert_ne,insert_insert_same,get?_empty,
+        get?_insert_eq rfl,get?_insert_eq,get?_insert_ne,get?_delete_eq rfl,get?_delete_ne,
+        Option.some.injEq,
+        reduceCtorEq,Int.reduceAdd,id_eq])
+  let {ctx,simprocs,dischargeWrapper,..} ← withMainContext do mkSimpContext base false
+  dischargeWrapper.with fun discharge? => do
+    discard <| simpLocation ctx simprocs discharge? .wildcard
+    if (← getGoals).isEmpty then return
+    withMainContext do
+      let mut rules := ctx.simpTheorems
+      let mut seen : ExprSet := {}
+      for d in ← getLCtx do
+        if d.isImplementationDetail then continue
+        let some (_,a,b) := (← instantiateMVars d.type).consumeMData.eq? | continue
+        let pf ←
+          if a.isAppOf ``Iris.Std.PartialMap.get? && b.isAppOf ``Option.some then
+            -- A partial lookup need not have an inhabited value type.
+            let some pf ← observing? (mkAppM ``lookup_total_correct
+              #[a.appFn!.appArg!,a.appArg!,b.appArg!,d.toExpr]) | continue
+            pure pf
+          else if a.isAppOf ``Iris.Std.PartialMap.getD then
+            pure d.toExpr
+          else if b.isAppOf ``Iris.Std.PartialMap.getD && !a.hasFVar && !a.hasExprMVar then
+            mkEqSymm d.toExpr
+          else continue
+        let some (_,lhs,rhs) := (← instantiateMVars (← inferType pf)).eq? | throwError "expected a lookup equality"
+        -- Keep one orientation, even when reverse equations are present.
+        if seen.contains lhs || (rhs.find? fun e => e == lhs || seen.contains e).isSome then continue
+        seen := seen.insert lhs
+        rules ← rules.addTheorem (.fvar d.fvarId) pf ctx.indexConfig
+      discard <| simpLocation (ctx.setSimpTheorems rules) simprocs discharge? .wildcard
+
+scoped elab "simpl_map_total" t:Lean.Parser.Tactic.discharger : tactic =>
+  simplifyLookups true t
+
+scoped elab "simplify_map_eq'" t:Lean.Parser.Tactic.discharger : tactic =>
+  simplifyLookups false t
+
+scoped macro "simplify_map_eq'" "/=" t:Lean.Parser.Tactic.discharger : tactic =>
+  `(tactic| ((try dsimp only at *) <;> simplify_map_eq' $t:discharger))
+
+scoped macro "simplify_map_eq'" "/=" : tactic =>
+  `(tactic| simplify_map_eq'/= (disch := first | assumption | decide))
+
+scoped macro "simplify_map_eq'" : tactic =>
+  `(tactic| simplify_map_eq' (disch := first | assumption | decide))
+
+end
+
 /-! ## Proof-mode decomposition (224–258) -/
 
 meta section

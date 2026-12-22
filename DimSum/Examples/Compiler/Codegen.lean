@@ -453,25 +453,12 @@ theorem stack_slot_mono (sz sz' slot : Nat) (v : Int) (h : sz ≤ sz') :
   ipureintro
   exact Nat.lt_of_lt_of_le hs h
 
-omit pf in
-private theorem readEq (rs : GMap Ident Int) (i : Ident) (z : Int) :
-    (<[i := z]>rs) !!! i = z := by
-  unfold getD
-  rw [get?_insert_eq rfl]
-  rfl
-
-omit pf in
-private theorem readNe (rs : GMap Ident Int) (i j : Ident) (z : Int) (hne : i ≠ j) :
-    (<[i := z]>rs) !!! j = rs !!! j := by
-  unfold getD
-  rw [get?_insert_ne hne]
-
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_regs_inv_mono_insert]
 theorem cr2a_regs_inv_mono_insert (rs : GMap Ident Int) (s : CGState) (r : Ident) (lr : GMap Ident Int) (v : Int)
     (hr : r ∈ touched_registers ∧ r ≠ ι"SP") :
     ⊢ cr2a_regs_inv s lr rs -∗ cr2a_regs_inv s lr (<[r := v]>rs) := by
   unfold cr2a_regs_inv
-  rw [readNe _ _ _ _ hr.2, map_scramble_insert_r_in _ _ _ _ _ hr.1]
+  rw [lookup_total_insert_ne _ _ _ _ hr.2, map_scramble_insert_r_in _ _ _ _ _ hr.1]
   iintro h; iexact h
 
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_regs_inv_mono_insert_l]
@@ -479,7 +466,7 @@ theorem cr2a_regs_inv_mono_insert_l (rs : GMap Ident Int) (s : CGState) (r : Ide
     (hr : r ∈ touched_registers ∧ r ≠ ι"SP") :
     ⊢ cr2a_regs_inv s lr (<[r := v]>rs) -∗ cr2a_regs_inv s lr rs := by
   unfold cr2a_regs_inv
-  rw [readNe _ _ _ _ hr.2]
+  rw [lookup_total_insert_ne _ _ _ _ hr.2]
   iintro ⟨hsp,hs,%hm,hf,ha⟩
   iframe
   ipureintro
@@ -632,12 +619,12 @@ private theorem simWriteReg (r : Ident) (F : GMap Ident Int → Int) (d : DeepAs
   rw [hcode,hd]
   tstep_i
   tstep_i
-  rw [readNe _ _ _ _ hr.2.2]
+  rw [lookup_total_insert_ne _ _ _ _ hr.2.2]
   simp only [option_trace,Bool.true_or]
   iSatStart hs
   unfold iSat_end
   iapply hc $$ %mem %lr %rf %_ hrf hf
-  · rw [readEq]; exact hrest
+  · rw [lookup_total_insert_eq]; exact hrest
   iexists ssz
   iframe hm hh
   iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
@@ -686,7 +673,7 @@ theorem sim_Astore (r r₁ : Ident) (o : Int) (n : Ordinal.{u}) (b : Bool) (p' :
   imodintro
   unfold iSat_end
   iapply hc $$ ha %_ %lr %rf %_ hrf hf
-  · rw [readEq]; exact hrest
+  · rw [lookup_total_insert_eq]; exact hrest
   iexists ssz
   iframe hm hh
   iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide) $$ hr
@@ -732,18 +719,18 @@ theorem move_sp_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Unit) (
   rw [hcode,deep_to_asm_instr]
   tstep_i
   tstep_i
-  simp (disch := decide) only [readNe,option_trace,Bool.true_or,op_lookup]
+  simp (disch := decide) only [lookup_total_insert_ne,option_trace,Bool.true_or,op_lookup]
   iSatStart hs
   unfold iSat_end
   iapply hc $$ %_ %_ %rfl %mem %lr %rf %_ hrf hf
-  · rw [readEq]; exact hrest
+  · rw [lookup_total_insert_eq]; exact hrest
   iexists sz
   iframe hm hh
   iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
   unfold cr2a_regs_inv
   icases hr with ⟨%h₁,%h₂,%h₃,%h₄,%h₅⟩
   ipureintro
-  rw [readEq,map_scramble_insert_r_in _ _ _ _ _ (by decide)]
+  rw [lookup_total_insert_eq,map_scramble_insert_r_in _ _ _ _ _ (by decide)]
   refine ⟨h₁,?_,h₃,h₄,h₅⟩
   dsimp only
   rw [hsp]
@@ -783,13 +770,13 @@ theorem alloc_stack_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Nat
   | none => tstep_i
   | some v =>
     tstep_i
-    simp (disch := decide) only [readNe,option_trace,Bool.true_or]
+    simp (disch := decide) only [lookup_total_insert_ne,option_trace,Bool.true_or]
     iSatStartBupd hs
     imod r2a_mem_alloc sz _ ssz mem v hv ⟨Int.le_of_lt hn,hguard⟩ $$ hm with ⟨%_,hm,ha⟩
     imodintro
     unfold iSat_end
     iapply hc $$ %_ %v %rfl %rfl ha %mem %lr %rf %_ hrf hf
-    · rw [readEq]; exact hrest
+    · rw [lookup_total_insert_eq]; exact hrest
     iexists (ssz - (sz : Int).toNat)
     simp only [Int.natCast_add, Int.sub_sub]
     iframe hm hh
@@ -851,12 +838,12 @@ theorem read_stack_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Iden
     refine Eq.trans (congrArg (fun a : Int => mem !! a) ?_) hv
     split <;> omega
   tstep_i
-  rw [readNe _ _ _ _ ht.2.2]
+  rw [lookup_total_insert_ne _ _ _ _ ht.2.2]
   simp only [option_trace,Bool.true_or]
   iSatStart hs
   unfold iSat_end
   iapply hc $$ %trivial hv %mem %lr %rf %_ hrf hf
-  · rw [readEq]; exact hrest
+  · rw [lookup_total_insert_eq]; exact hrest
   iexists ssz
   iframe hm hh
   iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
@@ -917,7 +904,7 @@ theorem clear_mem_correct_inv (s s' : CGState) (p p' : List DeepAsmInstr) (r : I
     iapply sim_Astore ι"R1" r o n true _ e rs s h h' (rs !!! r + o) v (by omega) $$ hv
     iintro hv
     iapply ih q res (<[ι"PC" := rs !!! ι"PC" + 1]>rs)
-      (readNe _ _ _ _ (Ne.symm hn.1)) ((readNe _ _ _ _ (by decide)).trans h₁)
+      (lookup_total_insert_ne _ _ _ _ (Ne.symm hn.1)) ((lookup_total_insert_ne _ _ _ _ (by decide)).trans h₁)
       (by rw [cmap_S]; exact heq) $$ ha
     iintro %rs' %hs %hm ha
     iapply hc $$ %rs' %hs %_
@@ -945,8 +932,8 @@ theorem clear_mem_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident
   iapply sim_Amov ι"R1" (ImmediateOp 0) n true _ e rs s h h' (by decide)
   simp only [op_lookup]
   iapply clear_mem_correct_inv s s' q p' r res n _ e h h' sz (rs !!! r) heq
-    (by rw [readNe _ _ _ _ (Ne.symm hn.1),readNe _ _ _ _ (Ne.symm hn.2)])
-    (by rw [readNe _ _ _ _ (by decide),readEq]) hn $$ ha
+    (by rw [lookup_total_insert_ne _ _ _ _ (Ne.symm hn.1),lookup_total_insert_ne _ _ _ _ (Ne.symm hn.2)])
+    (by rw [lookup_total_insert_ne _ _ _ _ (by decide),lookup_total_insert_eq]) hn $$ ha
   iintro %rs' %hs %hm ha
   iapply hc $$ %rs' %hs %_ ha
   refine Trans.trans (r := map_scramble [ι"PC",ι"R1"]) ?_ (map_scramble_mono _ [ι"PC",ι"R1"] _ _ hm (by decide))
@@ -1068,7 +1055,7 @@ theorem write_var_correct (v' : RecVal) (s s' : CGState) (p p' : List DeepAsmIns
     isplitl [hp hv]
     · isplitl [hv]
       · iexists (rs !!! r)
-        simp only [get?_insert_eq rfl,readEq]
+        simp only [get?_insert_eq rfl,lookup_total_insert_eq]
         iframe hv
         ipureintro
         exact ⟨hr',trivial,hs⟩
@@ -1085,13 +1072,13 @@ theorem write_var_correct (v' : RecVal) (s s' : CGState) (p p' : List DeepAsmIns
         icases hp with ⟨%hr'',%he,%hs'⟩
         have hn : r' ≠ r'' := by rintro rfl; exact hne (hb _ _ _ hpl hk)
         ipureintro
-        exact ⟨hr'',(readNe _ _ _ _ hn).trans he,hs'⟩
+        exact ⟨hr'',(lookup_total_insert_ne _ _ _ _ hn).trans he,hs'⟩
     ipureintro
     refine ⟨hsub,?_,hb⟩
     intro u hu
     by_cases h : r' = u
     · exact Or.inl (h ▸ hs)
-    rw [readNe _ _ _ _ h]
+    rw [lookup_total_insert_ne _ _ _ _ h]
     exact ha u hu
   | PStack slot =>
     dsimp only at heq
@@ -1195,7 +1182,7 @@ theorem save_r30_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Unit) 
   iapply write_stack_correct _ s₂ t p' ι"R30" res true n _ _ v _ _ _ _ hw $$ hv
   iintro %he hv
   subst s₂
-  simp (disch := decide) only [insert_insert_same,readNe,readEq,hs,hp]
+  simp (disch := decide) only [insert_insert_same,lookup_total_insert_ne,lookup_total_insert_eq,hs,hp]
   unfold sim cr2a_inv cr2a_regs_inv
   iapply hc $$ %_ %w %s.s_stacksize %rfl
   iapply cr2a_places_inv_mono_rs pf_rsold _ _ _ _ _ (tmpPreserved _ ι"R17" _ _ (by decide))
@@ -1395,7 +1382,8 @@ theorem allocate_places_correct (s : CGState) (ns vars : List Ident) (s' : CGSta
         omega
       have hreg := variableTouched v hv
       have h17 : ι"R17" ≠ v := fun e => (by decide : ι"R17" ∉ variable_registers) (e.symm ▸ hv)
-      rw [readNe _ _ _ _ (Ne.symm hreg.2.2),readNe _ _ _ _ h17,readEq]
+      rw [lookup_total_insert_ne _ _ _ _ (Ne.symm hreg.2.2),
+        lookup_total_insert_ne _ _ _ _ h17,lookup_total_insert_eq]
       iapply sim_mono_s _ _ _ _ _ st _ _ _
       iintro %lr %mem hi
       isplit
@@ -1528,7 +1516,8 @@ theorem initialize_statics_correct (s : CGState) (base : Int) (statics : List (I
     iapply sim_Amov ι"R0" (ImmediateOp base) _ _ _ _ _ _ _ _ (by decide)
     rw [op_lookup]
     iapply write_var_correct (ValLoc (prov,0) ()) _ s' t p' ι"R0" r _ _ _ sv.1 base
-      _ _ _ _ sz hw (by rw [readNe _ _ _ _ (by decide),readEq]) $$ [hp] [hprov]
+      _ _ _ _ sz hw (by rw [lookup_total_insert_ne _ _ _ _ (by decide),
+        lookup_total_insert_eq]) $$ [hp] [hprov]
     · iapply cr2a_places_inv_mono_rs _ _ _ _ _ sz (tmpPreserved _ ι"R0" _ _ (by decide)) $$ hp
     · simp only [r2a_val_rel]
       iexists base
@@ -1603,17 +1592,18 @@ theorem initialize_locals_correct_inv (K : List ExprEctx) (s : CGState) (vars : 
     rw [Int.toNat_of_nonneg (Int.le_of_lt hz)]
     rw [List.cons_append,List.append_assoc]
     iapply sim_Aadd ι"R0" ι"SP" _ _ _ _ _ _ _ _ _ (by decide)
-    simp (disch := decide) only [readNe,readEq,op_lookup,hsp]
+    simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq,op_lookup,hsp]
     let addr := pf_sp - (s.s_stacksize : Int) - sz
     iapply clear_mem_correct _ s₂ t _ ι"R0" res' n _ _ _ _ sz addr hcl
-      (by rw [readNe _ _ _ _ (by decide),readEq]; unfold addr; omega) (by decide) $$ hm
+      (by rw [lookup_total_insert_ne _ _ _ _ (by decide),
+        lookup_total_insert_eq]; unfold addr; omega) (by decide) $$ hm
     iintro %rs₁ %hs %hm ha
     subst s₂
     iapply sim_alloc_shared n true _ _ _ _ h h' sz l addr hl $$ ha
     iintro #hl
     have hval : rs₁ !!! ι"R0" = addr := by
       unfold map_scramble at hm
-      rw [← hm _ (by decide),readNe _ _ _ _ (by decide),readEq]
+      rw [← hm _ (by decide),lookup_total_insert_ne _ _ _ _ (by decide),lookup_total_insert_eq]
       unfold addr
       omega
     iapply write_var_correct (ValLoc l ()) _ s₃ y _ ι"R0" res true n rs₁ v addr
@@ -1734,7 +1724,8 @@ private theorem argWrites (m : Nat) (r : Ident) (pc av : Int) (rs rs' : GMap Ide
       rw [map_preserved_insert_r_not_in _ _ _ _ _ (fun h => hpc (List.mem_of_mem_take h)),
         map_preserved_insert_r_not_in _ _ _ _ _ hn]
       exact map_preserved_eq _ _
-  rw [← map_preserved_elem_of_eq _ _ _ _ List.mem_cons_self hp₂,readNe _ _ _ _ hne,readEq]
+  rw [← map_preserved_elem_of_eq _ _ _ _ List.mem_cons_self hp₂,
+    lookup_total_insert_ne _ _ _ _ hne,lookup_total_insert_eq]
 
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.translate_args_correct]
 theorem translate_args_correct (vs₁ : List RecVal) (s s' : CGState) (p p' : List DeepAsmInstr)
@@ -1832,7 +1823,7 @@ private theorem opValue (v : VarVal) : OpCorrect.{u} (LVarVal v) := by
   iintro %pc %av %w %hs hv hp
   rw [List.nil_append]
   iapply hc $$ %_ %av %w %h %_ %hs hv hp
-  rw [readNe _ _ _ _ (by decide),readEq]
+  rw [lookup_total_insert_ne _ _ _ _ (by decide),lookup_total_insert_eq]
 
 private theorem opCall (v : VarVal) (args : List VarVal) : OpCorrect.{u} (LCall v args) := by
   intro s s' p p' n rs vs res h K K' INV hr hcall hk
@@ -1857,7 +1848,7 @@ private theorem opCall (v : VarVal) (args : List VarVal) : OpCorrect.{u} (LCall 
     simp only [List.nil_append]
     iapply hcall rs' vs' vs p' f Ks h $$ [hf] ha hp hi
     · rw [← map_preserved_elem_of_eq _ _ _ _ List.mem_cons_self hm,
-        readNe _ _ _ _ (by decide),readEq]
+        lookup_total_insert_ne _ _ _ _ (by decide),lookup_total_insert_eq]
       iexact hf
     iintro %rs'' %av' %w %h' %he
     iapply hc $$ %rs'' %av' %w %h' %he %trivial
@@ -1938,14 +1929,14 @@ private theorem opBinary (u : VarVal) (op : RecBinOp) (v : VarVal) :
       [WriteReg ι"R0" F,WriteReg ι"PC" (fun m => m !!! ι"PC" + 1)] := by
     cases op <;> rfl
   have hF : F rs₂ = binReg op a b := by
-    simp (disch := decide) only [F,rs₂,rs₁,readNe,readEq]
+    simp (disch := decide) only [F,rs₂,rs₁,lookup_total_insert_ne,lookup_total_insert_eq]
   ihave hs := simWriteReg ι"R0" F (binInstr op) n true p' (expr_fill K' (Val w)) rs₂ s h h hd
     (by decide) $$ [hx hy hp hc]
   · ihave ha := binValue op x y w a b he $$ hx hy
     rw [hF]
     iapply to_sim
     iapply hc $$ %_ %(binReg op a b) %w %h %_ %trivial ha
-    · rw [readNe _ _ _ _ (by decide),readEq]
+    · rw [lookup_total_insert_ne _ _ _ _ (by decide),lookup_total_insert_eq]
     iapply cr2a_places_inv_mono_rs _ _ _ _ _ _ (tmpPreserved _ ι"R0" _ _ (by decide)) $$ hp
   iunfold sim at hs
   iapply hs $$ %mem %lr %rf %hins hrf hf hi'
@@ -1982,18 +1973,18 @@ private theorem opLoad (v : VarVal) : OpCorrect.{u} (LLoad v) := by
   ihave ⟨%av,%hmem,#hw⟩ := r2a_heap_lookup_shared h l w z mem _ ssz hlook $$ hh hm hl
   iSatStop hs
   tstep_i
-  simp (disch := decide) only [readNe,readEq,Int.add_zero]
+  simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq,Int.add_zero]
   refine ⟨some av,hmem,?_⟩
   tstep_i
-  simp (disch := decide) only [readNe,readEq,option_trace,Bool.true_or]
+  simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq,option_trace,Bool.true_or]
   iSatStart hs
   ihave hs := hc $$ %(<[ι"PC" := pc + 1]>(<[ι"R0" := av]>(<[ι"PC" := pc]>(<[ι"R1" := z + l.2]>rs))))
     %av %w %h %_ %trivial hw [hp]
-  · rw [readNe _ _ _ _ (by decide),readEq]
+  · rw [lookup_total_insert_ne _ _ _ _ (by decide),lookup_total_insert_eq]
   · iapply cr2a_places_inv_mono_rs _ _ _ _ _ _ (tmpPreserved _ ι"R0" _ _ (by decide)) $$ hp
   iunfold sim at hs
   iapply hs $$ %mem %lr %rf %_ hrf hf
-  · simp only [readEq] at hrest ⊢
+  · simp only [lookup_total_insert_eq] at hrest ⊢
     exact hrest
   unfold cr2a_inv
   iexists ssz
@@ -2042,23 +2033,23 @@ private theorem opStore (u v : VarVal) : OpCorrect.{u} (LStore u v) := by
   ihave ⟨%av,%hmem,#hw⟩ := r2a_heap_lookup_shared h l w z mem _ ssz hlook $$ hh hm hl
   iSatStop hs
   tstep_i
-  simp (disch := decide) only [rs₁,readNe,readEq,Int.add_zero]
+  simp (disch := decide) only [rs₁,lookup_total_insert_ne,lookup_total_insert_eq,Int.add_zero]
   refine ⟨some av,hmem,?_⟩
   tstep_i
-  simp only [readEq,insert_insert_same,option_trace,Bool.true_or]
+  simp only [lookup_total_insert_eq,insert_insert_same,option_trace,Bool.true_or]
   iSatStartBupd hs
   imod r2a_heap_update_shared h l y z mem _ b ssz halive $$ hh hm hl hy with ⟨hh,hm⟩
   imodintro
   ihave hs := hc $$ %(<[ι"PC" := pc₂ + 1]>(<[ι"R0" := b]>rs₁))
     %b %y %(heap_update h l y) %_ %trivial hy [hp]
-  · rw [readNe _ _ _ _ (by decide),readEq]
+  · rw [lookup_total_insert_ne _ _ _ _ (by decide),lookup_total_insert_eq]
   · iapply cr2a_places_inv_mono_rs _ _ _ _ _ _ _ $$ hp
     rw [map_preserved_insert_r_not_in _ _ _ _ _ (by decide),
       map_preserved_insert_l_not_in _ _ _ _ _ (by decide)]
     exact map_preserved_eq _ _
   iunfold sim at hs
   iapply hs $$ %_ %lr %rf %_ hrf hf
-  · simp only [readEq] at hrest ⊢
+  · simp only [lookup_total_insert_eq] at hrest ⊢
     exact hrest
   unfold cr2a_inv
   iexists ssz
@@ -2120,7 +2111,7 @@ private theorem skipCode (n : Ordinal.{u}) (ys p' : List DeepAsmInstr) (e : RecE
   ihave hs := hc $$ %(rs !!! ι"PC" + (1 + (ys.length : Int)))
   iunfold sim at hs
   iapply hs $$ %mem %lr %rf %_ hrf hf
-  · rw [readEq]
+  · rw [lookup_total_insert_eq]
     exact hy
   unfold cr2a_inv
   iexists ssz
@@ -2161,7 +2152,7 @@ private theorem branchCode (n : Ordinal.{u}) (xs ys p' : List DeepAsmInstr) (v :
     have hy := hrest
     iunfold sim at hs
     iapply hs $$ %mem %lr %rf %_ hrf hf
-    · rw [readEq]
+    · rw [lookup_total_insert_eq]
       exact hy
     unfold cr2a_inv
     iexists ssz
@@ -2185,7 +2176,7 @@ private theorem branchCode (n : Ordinal.{u}) (xs ys p' : List DeepAsmInstr) (v :
       omega
     iunfold sim at hs
     iapply hs $$ %mem %lr %rf %_ hrf hf
-    · rw [readEq]
+    · rw [lookup_total_insert_eq]
       exact hy
     unfold cr2a_inv
     iexists ssz
@@ -2275,7 +2266,7 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
       iapply skipCode n ys p'
       iintro %pc
       iapply hc $$ %_ %vs' %av %v %h₁ %_ %trivial hv
-      · rwa [readNe _ _ _ _ (by decide)]
+      · rwa [lookup_total_insert_ne _ _ _ _ (by decide)]
       iapply cr2a_places_inv_mono_rs rs₁ _ _ _ _ _
         ((map_preserved_insert_r_not_in _ _ _ _ _ (by decide)).mpr (map_preserved_eq _ _)) $$ hp
     | false =>
@@ -2342,7 +2333,8 @@ theorem restore_callee_save_registers_correct (s s' : CGState) (p p' : List Deep
       by_cases hr : r ∈ saved.map Prod.fst
       · exact map_preserved_elem_of_eq _ _ _ _ hr hall
       unfold map_scramble at hsc
-      rw [← hsc r (by simp [ht.2.2,hr]), readNe _ _ _ _ (Ne.symm ht.2.2), readEq]
+      rw [← hsc r (by simp [ht.2.2,hr]), lookup_total_insert_ne _ _ _ _ (Ne.symm ht.2.2),
+        lookup_total_insert_eq]
     · simp only [stack_slot_uninit, bigSepL_cons.to_eq]
       isplitr [hut]
       · iexists (pf_rsold !!! r)
@@ -2555,7 +2547,8 @@ private theorem passCall (n : Ordinal.{u}) (K : List ExprEctx) (INV : UPred rec_
   tstep_i
   tstep_s
   rintro f rfl
-  simp (disch := decide) only [ite_true,op_lookup,readNe,List.nil_append,option_trace,Bool.true_or]
+  simp (disch := decide) only [ite_true,op_lookup,lookup_total_insert_ne,List.nil_append,
+    option_trace,Bool.true_or]
   rw [← List.singleton_append, ← List.append_assoc, expr_fill_app K, hf₂]
   simp only [hab,Bool.false_eq_true,ite_false] at hsp₂
   let X := iprop(cr2a_places_inv s.s_stacksize s.s_places s.s_saved_registers vm rs ∗
@@ -2568,8 +2561,9 @@ private theorem passCall (n : Ordinal.{u}) (K : List ExprEctx) (INV : UPred rec_
     induction vs with
     | nil => exact .nil
     | cons _ _ ih => exact .cons rfl ih
-  refine hcall (K' ++ [FreeACtx ls]) _ _ f _ vs (rs !!! ι"R9") sz _ lr rf X hvs (readEq _ _ _) ?_ ?_ ?_ ?_
-  · simp (disch := decide) only [readNe,hsp₂]
+  refine hcall (K' ++ [FreeACtx ls]) _ _ f _ vs (rs !!! ι"R9") sz _ lr rf X hvs
+    (lookup_total_insert_eq _ _ _) ?_ ?_ ?_ ?_
+  · simp (disch := decide) only [lookup_total_insert_ne,hsp₂]
     rw [← hf₂]
     iSatMono hs
     unfold X
@@ -2577,11 +2571,11 @@ private theorem passCall (n : Ordinal.{u}) (K : List ExprEctx) (INV : UPred rec_
     iframe hm hh hv hi hrf hp hc hf
     iapply r2a_args_mono _ _ _ _ _ $$ hvs
     simp (disch := decide) only [map_preserved_insert_r_not_in,map_preserved_eq']
-  · simpa (disch := decide) only [readNe,readEq] using hret
+  · simpa (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq] using hret
   · simpa (disch := decide) only [map_scramble_insert_r_in] using hsc
   iSatClear
   rintro rs' sz' mem' av v h' rf' lr' hpc hs' ⟨hr,hpre⟩ hsc'
-  simp (disch := decide) only [readNe,readEq] at hpc
+  simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq] at hpc
   simp (disch := decide) only [map_preserved_insert_l_not_in] at hpre
   rw [← expr_fill_app,List.append_assoc,List.singleton_append,← hf₂]
   unfold X at hs'
@@ -2627,8 +2621,8 @@ private theorem savedAtReturn (saved : List Ident) (pc sp av : Int) (rs rs' : GM
   unfold map_scramble at hsc
   constructor
   · have hn : ι"R0" ∉ saved := fun h => (by decide : ι"R0" ∉ ι"R30" :: variable_registers) (hsub h)
-    rw [readNe _ _ _ _ (by decide),← hsc _ (by simp [hn]; decide)]
-    simp (disch := decide) only [readNe,hr]
+    rw [lookup_total_insert_ne _ _ _ _ (by decide),← hsc _ (by simp [hn]; decide)]
+    simp (disch := decide) only [lookup_total_insert_ne,hr]
   rw [map_preserved_insert_r_not_in _ _ _ _ _ (by decide),
     show saved_registers = variable_registers ++ [ι"SP"] by rfl, map_preserved_app]
   refine ⟨?_,map_preserved_cons _ _ _ _ (hsp₀.trans hsp.symm) (map_preserved_nil _ _)⟩
@@ -2638,7 +2632,7 @@ private theorem savedAtReturn (saved : List Ident) (pc sp av : Int) (rs rs' : GM
   · exact map_preserved_elem_of_eq _ _ _ _ hs hp
   have ht := variableTouched _ hm
   rw [(hall r hm).resolve_left hs,← hsc r (by simp [ht.2.2,hs]),
-    readNe _ _ _ _ (Ne.symm ht.2.2),readNe _ _ _ _ (Ne.symm ht.2.1)]
+    lookup_total_insert_ne _ _ _ _ (Ne.symm ht.2.2),lookup_total_insert_ne _ _ _ _ (Ne.symm ht.2.1)]
 
 private theorem passExit (n : Ordinal.{u}) (K : List ExprEctx) (INV rc : UPred rec_to_asmUR)
     (s s₁ s₂ : CGState) (p q : List DeepAsmInstr) (u₁ u₂ : Unit) (rs : GMap Ident Int) (vs : GMap Ident RecVal)
@@ -2687,9 +2681,9 @@ private theorem passExit (n : Ordinal.{u}) (K : List ExprEctx) (INV rc : UPred r
   change rs' !!! ι"SP" = pf_sp at hsp
   rw [hf]
   refine hret _ _ (sz + (pf_sp - (pf_sp - (s.s_stacksize : Int))).toNat) av v _ lr _ ?_ ?_ ?_ ?_
-  · rw [readEq]
+  · rw [lookup_total_insert_eq]
     exact (map_preserved_elem_of_eq ι"R30" _ _ _ hsaved hp').symm
-  · rw [readNe _ _ _ _ (by decide),hsp]
+  · rw [lookup_total_insert_ne _ _ _ _ (by decide),hsp]
     iSatMonoBupd hs₁
     ihave hs : stack_slot_uninit s.s_stacksize
         (s.s_saved_registers.map Prod.snd ++ s_stack_places s.s_places) $$ [hs hp]

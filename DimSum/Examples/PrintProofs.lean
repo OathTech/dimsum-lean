@@ -88,16 +88,6 @@ theorem initial_sat (ft : GMap Ident Int) (ins : GSet Int) (mo : Mem) (rs : Regs
   iframe
   iframe hc hi ht
 
-private theorem read_same {r : Ident} {rs : Regs} {v : Int} : (<[r := v]>rs) !!! r = v := by
-  unfold getD
-  rw [get?_insert_eq rfl]
-  rfl
-
-private theorem read_ne {r j : Ident} {rs : Regs} {v : Int} (h : r ≠ j) :
-    (<[r := v]>rs) !!! j = rs !!! j := by
-  unfold getD
-  rw [get?_insert_ne h]
-
 theorem print_addr_mem : print_addr ∈ Dom print_asm := by
   rw [mem_dom_set,print_asm,deep_to_asm_instrs_is_Some]
   decide
@@ -108,7 +98,7 @@ private abbrev after_print (rs : Regs) (a : Int) :=
 private theorem after_value (rs : Regs) (a : Int) :
     r2a_regs_ret (after_print rs a) rs a := by
   constructor
-  · rw [after_print,read_ne (by decide : PC ≠ R0),read_same]
+  · rw [after_print,lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ R0),lookup_total_insert_eq]
   rw [after_print,map_preserved_insert_r_not_in _ _ _ _ _ (by decide),
     map_preserved_insert_r_not_in _ _ _ _ _ (by decide),
     map_preserved_insert_r_not_in _ _ _ _ _ (by decide)]
@@ -220,7 +210,7 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
     tstep_i
     rintro side s e ok ⟨he,rfl,_,rfl,hside,_⟩ _
     subst e
-    rw [read_same,ite_eq_left hl] at hside
+    rw [lookup_total_insert_eq,ite_eq_left hl] at hside
     subst side
     simp only [link_to_case,ite_true]
     intro p' hp'
@@ -230,12 +220,14 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
     tstep_i
     refine ⟨false,h,sz,[ValNum ret],[ret],_,_,⟨rfl,rfl⟩,rs,cs,?_,after_value rs ret,
       r2a_f2i_full ft,?_,?_⟩
-    · rw [read_same]
+    · rw [lookup_total_insert_eq]
     · change satisfiable iprop(rest ∗
         (payload (after_print rs ret) m sz h [ValNum ret] [ret] ∗ True) ∗ r2a_f2i_full ft)
       unfold payload
-      rw [after_print,read_ne (by decide : PC ≠ SP),read_ne (by decide : R0 ≠ SP),
-        read_ne (by decide : R8 ≠ SP),bigSepL2_cons.to_eq,bigSepL2_nil.to_eq,r2a_val_rel]
+      rw [after_print,lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ SP),
+        lookup_total_insert_ne _ _ _ _ (by decide : R0 ≠ SP),
+        lookup_total_insert_ne _ _ _ _ (by decide : R8 ≠ SP),bigSepL2_cons.to_eq,
+          bigSepL2_nil.to_eq,r2a_val_rel]
       iSatMono hs
       iframe
       iframe hfull

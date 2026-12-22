@@ -228,14 +228,6 @@ theorem coro_regs_mem_n_lookup_None (rs : Regs) (i : Nat) (j : Int) :
     coro_get_regs,List.length_map,coro_saved_regs_length]
   omega
 
-private theorem read_same {r : Ident} {rs : Regs} {v : Int} : (<[r := v]>rs) !!! r = v :=
-  lookup_total_correct _ _ _ (get?_insert_eq rfl)
-
-private theorem read_ne {r j : Ident} {rs : Regs} {v : Int} (h : r ≠ j) :
-    (<[r := v]>rs) !!! j = rs !!! j := by
-  unfold getD
-  rw [get?_insert_ne h]
-
 @[rocq_alias dimsum.examples.coroutine.coro_regs_mem_n_insert]
 theorem coro_regs_mem_n_insert (rs : Regs) (i : Nat) (v : Int) (r : Ident)
     (hk : coro_saved_regs[i]? = some r) :
@@ -249,7 +241,7 @@ theorem coro_regs_mem_n_insert (rs : Regs) (i : Nat) (v : Int) (r : Ident)
   · subst j
     rw [get?_insert_eq rfl]
     exact ((coro_regs_mem_n_lookup_Some i _ _ _ _ (by omega) rfl).mpr
-      ⟨r,hk,by omega,read_same.symm⟩).symm
+      ⟨r,hk,by omega,(lookup_total_insert_eq _ _ _).symm⟩).symm
   rw [get?_insert_ne he]
   simp only [coro_regs_mem_n,lookup_map_seqZ,List.getElem?_map,List.getElem?_take]
   by_cases hj : coro_state_addr ≤ j
@@ -268,7 +260,7 @@ theorem coro_regs_mem_n_insert (rs : Regs) (i : Nat) (v : Int) (r : Ident)
         rintro rfl
         have := (List.Nodup.getElem?_inj hlt saved_nodup).mp (hk.trans hx.symm)
         omega
-      rw [read_ne hne]
+      rw [lookup_total_insert_ne _ _ _ _ hne]
     · rw [ite_eq_right hj',ite_eq_right (by omega : ¬ (j - coro_state_addr).toNat < i+1)]
   · rw [ite_eq_right hj,ite_eq_right hj]
 
@@ -406,10 +398,10 @@ private theorem save_slot (old rs : Regs) (m : Mem) (i : Nat) (r : Ident)
   intro j
   by_cases he : r = j
   · subst j
-    rw [read_same]
+    rw [lookup_total_insert_eq]
     unfold getD
     rw [lookup_union_r _ _ _ hn]
-  · rw [read_ne he]
+  · rw [lookup_total_insert_ne _ _ _ _ he]
 
 private theorem restore_slot (old : Regs) (i : Nat) (hi : i < 12) :
     <[saved(i) := old !!! saved(i)]>(coro_regs_regs_n old i) = coro_regs_regs_n old (i+1) := by
@@ -476,24 +468,24 @@ private theorem swap_next (old rs : Regs) (m : Mem) (t : spec asm_event Regs voi
   have hr := read_slot old rs m i _ (coro_saved_regs_lookup_saved i hi)
   tstep_i
   rintro p rfl
-  rw [yield_lookup i 0 hi (by decide) _ (by rw [swap_regs,read_same]; omega)]
+  rw [yield_lookup i 0 hi (by decide) _ (by rw [swap_regs,lookup_total_insert_eq]; omega)]
   simp only [yield_swap_reg,List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
-  simp (disch := decide) only [swap_regs,read_ne,read_same]
+  simp (disch := decide) only [swap_regs,lookup_total_insert_ne,lookup_total_insert_eq]
   refine ⟨_,hr,?_⟩
   tstep_i
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_ne,read_same]
+  simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq]
   rw [yield_lookup i 1 hi (by decide) _ (by omega)]
   simp only [yield_swap_reg,List.getElem?_cons_succ,List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
-  simp (disch := first | assumption | decide) only [read_ne,read_same]
+  simp (disch := first | assumption | decide) only [lookup_total_insert_ne,lookup_total_insert_eq]
   refine ⟨_,hr,?_⟩
   tstep_i
   tstep_i
   rintro p rfl
-  simp only [read_same]
+  simp only [lookup_total_insert_eq]
   rw [yield_lookup i 2 hi (by decide) _ (by omega)]
   simp only [yield_swap_reg,List.getElem?_cons_succ,List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
@@ -501,7 +493,7 @@ private theorem swap_next (old rs : Regs) (m : Mem) (t : spec asm_event Regs voi
   apply ih _ _ _ (o_le.refl _)
   refine ⟨i+1,old !!! saved(i),show i+1 ≤ 12 by omega,rfl,rfl,?_,?_,rfl,rfl⟩
   · simp (disch := first | assumption | exact Ne.symm hpc | decide) only
-      [op_lookup,read_ne,read_same,insert_insert_same]
+      [op_lookup,lookup_total_insert_ne,lookup_total_insert_eq,insert_insert_same]
     rw [swap_regs,← restore_slot old i hi,← insert_union_l,
       insert_insert_comm hpc,insert_insert_same,insert_insert_comm (show PC ≠ R16 by decide),
       insert_insert_same,insert_insert_comm hpc,insert_insert_same,
@@ -553,30 +545,30 @@ private theorem swap_finish (old rs : Regs) (m : Mem) (t : spec asm_event Regs v
   have hlen : saved_registers.length = 12 := rfl
   tstep_i
   rintro p rfl
-  rw [yield_last 0 _ (by rw [swap_regs,read_same]; omega)]
+  rw [yield_last 0 _ (by rw [swap_regs,lookup_total_insert_eq]; omega)]
   simp only [List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
-  simp (disch := decide) only [swap_regs,read_ne,read_same,hlen]
+  simp (disch := decide) only [swap_regs,lookup_total_insert_ne,lookup_total_insert_eq,hlen]
   refine ⟨_,hr,?_⟩
   tstep_i
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_ne,read_same]
+  simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq]
   rw [yield_last 1 _ (by omega)]
   simp only [List.getElem?_cons_succ,List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
-  simp (disch := decide) only [read_ne,read_same,he,hlen]
+  simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq,he,hlen]
   refine ⟨_,hr,?_⟩
   tstep_i
   tstep_i
   rintro p rfl
-  simp only [read_same]
+  simp only [lookup_total_insert_eq]
   rw [yield_last 2 _ (by omega)]
   simp only [List.getElem?_cons_succ,List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_same,read_ne,op_lookup,ite_true]
+  simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne,op_lookup,ite_true]
   rw [yield_absent _ hp]
   apply post _ (o_le.refl _)
   rw [yield_output,save_pc _ _ _ hm]
@@ -618,7 +610,7 @@ private theorem start_swaps (old rs : Regs) (m : Mem) (t : spec asm_event Regs v
   tstep_i
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_ne,read_same,hpc]
+  simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq,hpc]
   rw [yield_asm,deep_to_asm_instrs_lookup_nat 1 _ _ _ (by omega)]
   change (⟨ARunning (deep_to_asm_instr (Amov R16 (ImmediateOp 0))),_,m,yield_asm⟩ : AsmState.{1})
     ⪯{asm_trans,spec_trans asm_event Regs,n,true} _
@@ -628,7 +620,7 @@ private theorem start_swaps (old rs : Regs) (m : Mem) (t : spec asm_event Regs v
   have h := run_swaps old rs m t n hp hm post
   have he := union_subset_saved hm
   rw [swap_regs,swap_mem,coro_regs_regs_n_0,coro_regs_mem_n_0,map_empty_union,map_empty_union,he] at h
-  simp (disch := decide) only [op_lookup,read_ne,read_same]
+  simp (disch := decide) only [op_lookup,lookup_total_insert_ne,lookup_total_insert_eq]
   rw [insert_insert_comm (show PC ≠ R16 by decide),insert_insert_same]
   exact h
 
@@ -685,7 +677,7 @@ theorem yield_asm_refines_spec (regs : Regs) (hp : regs !!! PC ∉ yield_asm_dom
   intro t' ht'
   refine ih _ _ _ hj ⟨ht',rfl,rfl,?_⟩
   change yield_saved_pc rs !!! PC ∉ yield_asm_dom
-  rw [yield_saved_pc,read_same]
+  rw [yield_saved_pc,lookup_total_insert_eq]
   exact hlr
 
 /-! ## Coroutine linking (438–523) -/
@@ -1055,22 +1047,26 @@ private abbrev restore_regs (yr rs : Regs) (a b : Int) :=
 
 private theorem restore_entry (yr rs : Regs) (a b : Int) :
     restore_regs yr rs a b !!! PC = yr !!! PC := by
-  rw [restore_regs,read_ne (by decide : R16 ≠ PC),read_ne (by decide : R17 ≠ PC)]
+  rw [restore_regs,lookup_total_insert_ne _ _ _ _ (by decide : R16 ≠ PC),
+    lookup_total_insert_ne _ _ _ _ (by decide : R17 ≠ PC)]
   exact coro_regs_regs_lookup_in _ _ _ (by decide)
 
 private theorem restore_stack (yr rs : Regs) (a b : Int) :
     restore_regs yr rs a b !!! SP = yr !!! SP := by
-  rw [restore_regs,read_ne (by decide : R16 ≠ SP),read_ne (by decide : R17 ≠ SP)]
+  rw [restore_regs,lookup_total_insert_ne _ _ _ _ (by decide : R16 ≠ SP),
+    lookup_total_insert_ne _ _ _ _ (by decide : R17 ≠ SP)]
   exact coro_regs_regs_lookup_in _ _ _ (by decide)
 
 private theorem restore_lr (yr rs : Regs) (a b : Int) :
     restore_regs yr rs a b !!! LR = rs !!! LR := by
-  rw [restore_regs,read_ne (by decide : R16 ≠ LR),read_ne (by decide : R17 ≠ LR)]
+  rw [restore_regs,lookup_total_insert_ne _ _ _ _ (by decide : R16 ≠ LR),
+    lookup_total_insert_ne _ _ _ _ (by decide : R17 ≠ LR)]
   exact coro_regs_regs_lookup_not_in _ _ _ (by decide)
 
 private theorem restore_value (yr rs : Regs) (a b : Int) :
     restore_regs yr rs a b !!! R0 = rs !!! R0 := by
-  rw [restore_regs,read_ne (by decide : R16 ≠ R0),read_ne (by decide : R17 ≠ R0)]
+  rw [restore_regs,lookup_total_insert_ne _ _ _ _ (by decide : R16 ≠ R0),
+    lookup_total_insert_ne _ _ _ _ (by decide : R17 ≠ R0)]
   exact coro_regs_regs_lookup_not_in _ _ _ (by decide)
 
 private theorem restore_args (yr rs : Regs) (a b : Int) :
@@ -1184,7 +1180,7 @@ private theorem yield_first {d : Layout} {yr rs : Regs} {m : Mem} {ssz sz : Nat}
         active d (yield_saved_pc rs) sz rest combined) := by
   unfold yield_sat call_res active payload at *
   rw [restore_stack,restore_entry,show yield_saved_pc rs !!! SP = rs !!! SP from
-    read_ne (by decide : PC ≠ SP)]
+    lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ SP)]
   iSatMonoBupd hs
   iintro ⟨hrest,⟨⟨hm,hh,hv⟩,-⟩,hy,h₁,#h₂,hs,hc,ho,hx⟩
   ihave ⟨hm,hs'⟩ := r2a_mem_swap_stack _ _ _ _ _ $$ hm hs
@@ -1202,7 +1198,8 @@ private theorem yield_return {d : Layout} {yr rs : Regs} {m : Mem} {ssz sz : Nat
       (payload (restore_regs yr rs a b) (coro_regs_mem (yield_saved_pc rs) ∪ₘ m) ssz h [v]
         [rs !!! R0] ∗ True) ∗ active d (yield_saved_pc rs) sz rest combined) := by
   unfold yield_sat call_res active payload at *
-  rw [restore_stack,show yield_saved_pc rs !!! SP = rs !!! SP from read_ne (by decide : PC ≠ SP),
+  rw [restore_stack,show yield_saved_pc rs !!! SP = rs !!! SP from
+    lookup_total_insert_ne _ _ _ _ (by decide : PC ≠ SP),
     bigSepL2_cons.to_eq,bigSepL2_nil.to_eq]
   iSatMonoBupd hs
   iintro ⟨hrest,⟨⟨hm,hh,hv⟩,-⟩,hy,h₁,h₂,hs,hc,ho,hx⟩
@@ -1285,8 +1282,8 @@ private theorem yield_to_right (d : Layout) (l r : RT) (n : Ordinal.{1})
     refine ⟨cret,cregs,rest,_,rx,rfl,rfl,rfl,ht',rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,hret,
       sz,rs,restore_regs yr rs a b !!! LR,restore_regs yr rs a b,rfl,rfl,rfl,?_,saved_preserved rs,
       restore_touched yr rs lr lr₁ a b hsc hscr,.rfl,rfl,rfl,rfl,rfl,?_⟩
-    · rw [yield_saved_pc,read_same]
-    · rwa [yield_saved_pc,read_same]
+    · rw [yield_saved_pc,lookup_total_insert_eq]
+    · rwa [yield_saved_pc,lookup_total_insert_eq]
   | none =>
     obtain ⟨regs₁,ret₂,regs₂,rfl,hkeep⟩ := hc
     obtain _|⟨v,_|⟨w,ws⟩⟩ := vs <;> try cases hlen
@@ -1299,8 +1296,8 @@ private theorem yield_to_right (d : Layout) (l r : RT) (n : Ordinal.{1})
     refine ⟨cret,cregs,rest,_,rx,rfl,rfl,rfl,ht',rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,hret,
       sz,rs,ret₂,regs₂,rfl,rfl,rfl,?_,saved_preserved rs,
       restore_touched yr rs lr lr₁ a b hsc hscr,.rfl,rfl,rfl,rfl,rfl,?_⟩
-    · rw [yield_saved_pc,read_same]
-    · rwa [yield_saved_pc,read_same]
+    · rw [yield_saved_pc,lookup_total_insert_eq]
+    · rwa [yield_saved_pc,lookup_total_insert_eq]
 
 private theorem yield_to_left (d : Layout) (l r : RT) (n : Ordinal.{1})
     (x : l.m_state) (y : r.m_state) (yt : YT) (yr : Regs)
@@ -1358,8 +1355,8 @@ private theorem yield_to_left (d : Layout) (l r : RT) (n : Ordinal.{1})
   refine ⟨cret,cregs,_,rest,rx,rfl,rfl,rfl,ht',rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,hret,
     sz,rfl,rfl,rfl,rfl,restore_touched yr rs lr lr₂ a b hsc hscr,.rfl,rfl,rfl,
     ⟨rs,ret₂,regs₂,?_,saved_preserved rs⟩,rfl,?_,trivial⟩
-  · rw [yield_saved_pc,read_same]
-  · rwa [yield_saved_pc,read_same]
+  · rw [yield_saved_pc,lookup_total_insert_eq]
+  · rwa [yield_saved_pc,lookup_total_insert_eq]
 
 private theorem outside_pc {d : Layout} {yr rs : Regs} {m : Mem} {ssz sz : Nat} {h : HeapState}
     {vs : List RecVal} {avs : List Int} {rest other combined : Res} {f : Ident}

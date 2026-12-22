@@ -189,6 +189,17 @@ unavailable, while its full statement can be used for rewriting.
   both event setters (`dimsum_examples/rec.v` 1651, 1677).
   The [Base client](DimSumTest/Base.lean) includes an unmarked
   function, a disjunction and a known `some` lookup.
+* Lines 171–202. `simpl_map_total` normalizes total reads across
+  insertions, collapses shadowed writes and rewrites reads from
+  successful partial lookups. `simplify_map_eq'` also covers partial
+  operations. Both use `lookup_total_correct` and
+  `lookup_total_insert_eq` / `lookup_total_insert_ne` from
+  [Stdpp](DimSum/Stdpp.lean) (std++ `fin_maps.v` 303 and 767–774).
+  The [code generator](DimSum/Examples/Compiler/Codegen.lean) uses
+  the inequality lemma explicitly to retain the stack pointer in
+  `cr2a_regs_inv_mono_insert`. [Base](DimSumTest/Base.lean) checks
+  local equations in both directions, cyclic rewrites, an unknown key
+  and partial lookup without a default.
 * Lines 224–258. The scoped `iDestruct?` repeatedly opens pure facts,
   separating conjunctions, existentials and boxes in the Iris context,
   discards `emp` and handles truth and falsity. `iDestruct!` also
@@ -304,6 +315,15 @@ unavailable, while its full statement can be used for rewriting.
   that Rocq generalizes the identifier `Inj3` itself. The Lean theorem
   keeps that parameter. Lean cannot infer the arbitrary family from the
   conclusion, so only the first two rules participate in instance search.
+* **Lean idiom (2), lines 171–202.** Both simplifiers use Lean's
+  `(disch := tac)` argument for side conditions. The default for
+  `simplify_map_eq'` tries a local proof and computation. The `/=`
+  form also runs definitional simplification. Given several equations
+  for a read, the first becomes a rewrite rule. Each equation can
+  simplify the others. The simplifier skips a rule that would
+  reintroduce a previously oriented lookup. Use explicit map laws for
+  operations outside the selected insertion, deletion and empty-map
+  rules. This delegates std++'s open-ended hint search to the caller.
 * **Lean idiom (2), lines 224–258.** Import `Iris.ProofMode` for
   proof-mode goals and open `DimSum` for these tactics. `Base` makes
   the context parser in `Iris.ProofMode.Expr` available to public
@@ -2742,8 +2762,10 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 1–4 and 82–85. Lean public definitions mention the
   imported Rec and Asm types. `RecToAsm2` makes those types public
   through `HeapUR` and `MemUR`. Local string notation uses `Ident.ofString`.
-  The proof scripts use the individual stepping rules, `readSame`
-  and `readOther`. `wfAdd` and `wfClient` name the computed table
+  The proofs use `tstep_i`, `tstep_s`, `simplify_map_eq'`
+  and `simplify_map_list`. `iSplit!` separates the pure argument
+  obligations at line 159. The explicit `Int.sub_add_cancel` rewrite at
+  line 179 restores the stack pointer. `wfAdd` and `wfClient` name the computed table
   facts needed at lines 91, 119 and 211.
 * (2) Lines 187–190 and 199–219. Extensionality proves equality of
   the one-cell domains via `zero_block_lookup_is_Some`. The eight

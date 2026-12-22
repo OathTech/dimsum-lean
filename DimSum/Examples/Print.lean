@@ -49,16 +49,6 @@ def print_spec : spec asm_event Unit void :=
     Spec.bind (TReceive (fun y : Int × Mem => (Incoming,EASyscallRet y.1 y.2))) fun y =>
     TVis (Outgoing,EAJump (<[PC := x.1 !!! LR]>(<[R0 := y.1]>(<[R8 := NR_PRINT]>x.1))) y.2))
 
-private theorem read_same {r : Ident} {rs : Regs} {v : Int} : (<[r := v]>rs) !!! r = v := by
-  unfold getD
-  rw [get?_insert_eq rfl]
-  rfl
-
-private theorem read_ne {r j : Ident} {rs : Regs} {v : Int} (h : r ≠ j) :
-    (<[r := v]>rs) !!! j = rs !!! j := by
-  unfold getD
-  rw [get?_insert_ne h]
-
 private def print_inv (_ : Ordinal.{1}) (a : AsmState.{1}) (s : SpecState asm_event Unit) :=
   s.1 ≈ print_spec ∧ a.asm_cur_instr = AWaiting ∧ a.asm_instrs = print_asm
 
@@ -98,7 +88,7 @@ theorem print_asm_refines_spec :
   tstep_i
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_same,read_ne,hpc,op_lookup]
+  simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne,hpc,op_lookup]
   rw [deep_to_asm_instrs_lookup_nat 1 _ _ _ (by omega)]
   simp only [List.getElem?_cons_succ,List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
@@ -109,9 +99,9 @@ theorem print_asm_refines_spec :
   refine ⟨?_,?_⟩
   · refine ⟨List.length_map ..,?_,?_⟩
     · change some ((<[PC := print_addr+1]>(<[R8 := NR_PRINT]>rs)) !!! R0) = _
-      simp (disch := decide) only [read_ne]
+      simp (disch := decide) only [lookup_total_insert_ne]
     · change some ((<[PC := print_addr+1]>(<[R8 := NR_PRINT]>rs)) !!! R8) = _
-      simp (disch := decide) only [read_ne,read_same]
+      simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq]
   clear_spec
   tstep_s
   refine ⟨rfl,?_⟩
@@ -127,13 +117,13 @@ theorem print_asm_refines_spec :
   tstep_i
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_same,read_ne]
+  simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne]
   rw [deep_to_asm_instrs_lookup_nat 2 _ _ _ (by omega)]
   simp only [List.getElem?_cons_succ,List.getElem?_cons_zero,Option.map_some,deep_to_asm_instr]
   tstep_i
   tstep_i
   rintro p rfl
-  simp (disch := decide) only [read_same,read_ne]
+  simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne]
   rw [← print_asm,hlr]
   tstep_s
   rw [insert_insert_same,insert_insert_comm (show PC ≠ R0 by decide),insert_insert_same]
