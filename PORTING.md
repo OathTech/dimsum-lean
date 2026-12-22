@@ -69,9 +69,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/rec.v | Examples.Iris.Rec | rec_link_right_handler_Return_external and opacity of the two waiting predicates |
 | dimsum_examples/iris/asm.v | Examples.Iris.Asm | asm_link_right_handler_Syscall and opacity of the waiting predicates |
 | dimsum_examples/iris/rec_to_asm.v | Examples.Iris.RecToAsm | asm_mem_stack_store_below_sp |
+| dimsum/itree/events.v | ITree.Events | step |
+| dimsum/itree/small_itree.v | ITree.SmallITree | SmallITree_supseteq_preorder and both inference checks |
 
-56 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `stateE` in `dimsum/itree/events.v` line 8.
+58 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `itree_step` in `dimsum/itree_mod.v` line 15.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3402,3 +3404,67 @@ and do not count toward the 79 sources.
   three times. The wrapper still discharges the cancellation premise of
   the generic handler. Stack sizes and frame lengths use `Nat`, with
   signed offsets and address comparisons in `Int`.
+
+## dimsum/itree/events.v → ITree.Events
+
+* 8–161. The four state actions, the choice operators and visible events
+  use `send` and `ITree.bind`. Translation instances use the equality
+  of the two injections at the reply type. The test injects into
+  `callE Nat Nat +' moduleE Nat Nat`, as in `itree_mod.v` 653–661.
+  A second test rejects a different injection into a duplicated sum.
+* 163–240. `moduleE_eq_itree_inv` specializes `eqit_inv` by eliminating
+  equality of replies and then equality of their events. The view
+  distinguishes all six event constructors, including heterogeneous
+  choice continuations. See `itree_mod.v` 709–830.
+* 242–337. All four shrinking instances reconstruct the original event
+  and continuation. The two branches of a sum use the corresponding
+  component law. `step` includes the original option failures, empty
+  choices and trailing visible event.
+
+### Encoding differences
+
+* (2) 8–161. Replies use `PUnit` and `PEmpty` at the state witness
+  level. A propositional choice uses `ULift (PLift P)`. Its inhabitant
+  supplies a proof by two projections. The choice over an empty type
+  still has no possible reply. The option postfixes are `?ᵢ` and `!ᵢ`
+  because Lean uses unspaced punctuation in identifiers.
+* (2) 28–52, 89–143, 152–158. `TCEq` search on direct composition
+  failed at the recursive-call injection in `DimSumTest/ITree/Events.lean`.
+  An explicit lambda and a reducible `ITree.subevent` expose the two
+  projections during instance search. Action definitions retain ordinary
+  transparency for proofs. They do not unfold during instance search.
+* (2) 238–319. Lean does not cumulatively embed a smaller reply type in a
+  larger universe. `ShrinkEvents` records the reconstructed reply type
+  and the projection to a small reply. The built-in sums combine these
+  maps. The state, choice and visible instances use identity maps.
+  `small_events_roundtrip` packages the equality at the original reply
+  type, event and reply map. This is the instance of 249–251 with
+  `Y := X`, `k := id` and `f` the dependent tuple constructor.
+  `small_events_eq` recovers the law for every result universe by
+  applying the chosen handler to that tuple.
+
+## dimsum/itree/small_itree.v → ITree.SmallITree
+
+* 12–87. `itreeF` has return, silent and small visible cases. The
+  carrier wraps the final coalgebra for `small_events E`.
+  `go_observe` and `observe_go` prove the constructor and destructor
+  inverse. `from_itree` and `to_itree` use the two guarded maps with
+  the source unfolding equations. `from_to_itree` uses `eqit_coind`
+  and `small_events_eq` on the visible branch.
+* 89–160. Both equivalence and `⊒` are induced by `to_itree`. Only
+  the source-to-small-to-source round trip is required. The proper
+  lemmas, equivalence and preorder use the respective `eqit` laws.
+  The large-reply client shrinks a sum of events replying with
+  `ULift.{1} Nat` to a tree of type `Type 1` replying with `Nat`.
+
+### Encoding differences
+
+* (2) 161–168. The second Rocq `Check` leaves a `ShrinkEvents`
+  metavariable. Import `dimsum.core.itree.small_itree` and
+  `dimsum.core.universes` and try `Definition embed : TypeState :=
+  itree choiceE nat.` The pin reports `State < Ordinal` and
+  `Ordinal ≤ … ≤ itree.u2`, the return universe. The Lean test fixes
+  the same levels with `ULift.{2} Nat`, a state at level one and
+  reply types at level zero. It verifies that synthesis fails there.
+  The universe-polymorphic Lean library also supports a lower return
+  universe. The test checks this extra case separately.

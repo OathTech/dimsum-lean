@@ -51,6 +51,8 @@ single function. The compiler tests compare both complete instruction
 lists and prove refinement of the recursive sum example.
 The interaction-tree modules include strong and weak bisimulation,
 translation, recursive calls and the guarded interpreter used by DimSum.
+The state, choice and visible events include shrinking into small trees
+with a strong round-trip theorem.
 `DimSum.Spec` provides the smaller specification language and proves
 its weak equivalence and sequencing laws via interaction trees.
 `DimSum.SpecMod` connects it to traces and the two step tactics.

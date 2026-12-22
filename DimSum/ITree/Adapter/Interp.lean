@@ -39,7 +39,7 @@ class ReSum (E : Type u → Type v) (F : Type u → Type w) where
 scoped infix:50 " -< " => ReSum
 
 @[rocq_alias ITree.Core.Subevent.subevent]
-def subevent [h : E -< F] : E ~>₁ F := h.resum
+abbrev subevent [h : E -< F] : E ~>₁ F := h.resum
 
 instance (priority := 1100) ReSum_id : E -< E := ⟨fun _ e => e⟩
 
