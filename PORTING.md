@@ -402,9 +402,9 @@ remains open. Comments and aborted proofs supply no results.
   hypotheses. The generated Lean recursor additionally traverses the
   two auxiliaries. No ordinal or matching obligation changes.
 * **Lean idiom (2), lines 165–170 and 257–264.** Lean's
-  `coinductive_fixpoint` supplies the greatest fixed point of `simF`,
-  with an explicit monotonicity proof. `sim.unfold` is the two-way
-  equation. `sim.coinduct` supplies the post-fixed relation principle
+  `coinductive` elaborator generates the greatest fixed point,
+  the `sim_step` constructor, cases and a monotonicity proof.
+  `sim.unfold` identifies the generated body with `simF`. `sim.coinduct` supplies the post-fixed relation principle
   used for the guarded Rocq proof.
 * **Lean idiom (2), lines 395–405, 497–616 and 647–681.** `Trans`
   carries the transitivity hypotheses. `outParam` and low-priority

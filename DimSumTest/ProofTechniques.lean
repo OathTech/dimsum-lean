@@ -14,6 +14,16 @@ theorem self (m : ModTrans Nat) (i : m.m_state) : sim m m i i := by
   rw [tapp_tnil_r]
   exact subtrace.refl _
 
+-- The source simulation constructor and case analysis are available to clients.
+example (mi ms : ModTrans Nat) (x : mi.m_state) (y : ms.m_state) (h : sim mi ms x y) :
+    simF mi ms (sim mi ms) x y := by
+  cases h with
+  | sim_step step => exact step
+
+example (mi ms : ModTrans Nat) (x : mi.m_state) (y : ms.m_state)
+    (h : simF mi ms (sim mi ms) x y) : sim mi ms x y :=
+  sim_step mi ms h
+
 example (m : Module Nat) : trefines m m :=
   (sim_trefines m m).mp (self m.m_trans m.m_init)
 

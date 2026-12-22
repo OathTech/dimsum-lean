@@ -262,28 +262,19 @@ def simF (m₁ m₂ : ModTrans EV) (R : m₁.m_state → m₂.m_state → Prop)
   ∀ P κ, m₁.m_step i κ P →
     ∃ Q, t ~{m₂, option_trace κ}~>ₜ Q ∧ ∀ y, Q y → ∃ x, P x ∧ R x y
 
-def sim (m₁ m₂ : ModTrans.{s,e} EV) (i : m₁.m_state) (t : m₂.m_state) : Prop :=
-  simF m₁ m₂ (sim m₁ m₂) i t
-coinductive_fixpoint monotonicity by
-  intro R S hrs i t h P κ hs
-  obtain ⟨Q,ht,hq⟩ := h P κ hs
-  refine ⟨Q,ht,?_⟩
-  intro y hy
-  obtain ⟨x,hx,hr⟩ := hq y hy
-  exact ⟨x,hx,hrs x y hr⟩
+coinductive sim (m₁ m₂ : ModTrans.{s,e} EV) : m₁.m_state → m₂.m_state → Prop where
+  | sim_step {i t} :
+      (∀ P κ, m₁.m_step i κ P →
+        ∃ Q, t ~{m₂, option_trace κ}~>ₜ Q ∧ ∀ y, Q y → ∃ x, P x ∧ sim m₁ m₂ x y) →
+      sim m₁ m₂ i t
 
 attribute [rocq_alias dimsum.core.proof_techniques.sim] sim
+attribute [rocq_alias dimsum.core.proof_techniques.sim_step] sim.sim_step
+export sim (sim_step)
 
 theorem sim.unfold {m₁ m₂ : ModTrans EV} {i : m₁.m_state} {t : m₂.m_state} :
     sim m₁ m₂ i t ↔ simF m₁ m₂ (sim m₁ m₂) i t :=
-  iff_of_eq (sim.eq_1 _ _ _ _)
-
-@[rocq_alias dimsum.core.proof_techniques.sim_step]
-theorem sim_step {m₁ m₂ : ModTrans EV} {i : m₁.m_state} {t : m₂.m_state} :
-    (∀ P κ, m₁.m_step i κ P →
-      ∃ Q, t ~{m₂, option_trace κ}~>ₜ Q ∧ ∀ y, Q y → ∃ x, P x ∧ sim m₁ m₂ x y) →
-    sim m₁ m₂ i t :=
-  sim.unfold.mpr
+  iff_of_eq (congrFun (congrFun (sim.eq_1 m₁ m₂) i) t)
 
 @[rocq_alias dimsum.core.proof_techniques.sim_wp]
 theorem sim_wp (m₁ m₂ : ModTrans EV) (i : m₁.m_state) (t : m₂.m_state) :
