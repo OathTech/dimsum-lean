@@ -88,11 +88,19 @@ example {M : Type 1} [UCMRA M] [ORA.Discrete M] [∀ x : M, CoreCancelable x]
       ⌈{sat γ}⌉ ∗ ⌈P @ᵂ sat γ⌉ :=
   open_close_open P hs
 
-/-! A direct slot reduces to ordinary ownership. The larger signature
+/-! The direct construction uses ordinary ownership. As in Rocq, the
+instance assembled from it stays opaque to clients. The larger signature
 stores exactly the same authoritative element at the singleton. -/
+
+example {M : Type u} [UCMRA M] : SatG (toBundled («satΣ» M)) M := by
+  let GF := toBundled («satΣ» M)
+  fail_if_success
+    have : «subG_satΣ» GF M = SatG.ofSubG M inferInstance := by with_unfolding_all rfl
+  infer_instance
 
 example {M : Type u} [UCMRA M] (γ : GName) (x : Auth M) :
     let GF := toBundled («satΣ» M);
+    letI : SatG GF M := SatG.ofSubG M inferInstance
     constantOwn (GF := GF) (g := SatG.sat_inG (M := M)) γ x =
       iOwn (GF := GF) (F := constantRF (Auth M)) (E := (SatG.sat_inG (M := M)).elem) γ x := rfl
 
@@ -102,6 +110,7 @@ example {M : Type} [UCMRA M] (γ : GName) (x : Auth M) :
       iOwn (GF := GF) (F := constantRF (PUnit.{3} → Auth M))
         (E := (SatG.sat_inG (M := M)).elem) γ (fun _ => x) := rfl
 
+#print axioms DimSum.«subG_satΣ»
 #print axioms DimSum.IrisAdapter.ConstantG.store_updateP
 #print axioms DimSum.IrisAdapter.ConstantG.store_update
 #print axioms DimSum.IrisAdapter.constantOwn_and_total

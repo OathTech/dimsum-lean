@@ -228,14 +228,28 @@ local instance min_ord_pcore_instance : HasPCore min_ord where
   pcore := some
   pcore_idem _ := rfl
 
-/-- In Iris-Lean the operation already carries associativity and commutativity. -/
+namespace MonoOrd
+
+def minOrdOp (x y : min_ord) : min_ord :=
+  Quotient.liftOn₂ x y (fun a b => MinOrd (ord_max_min a b))
+    fun _ _ _ _ ha hb => MinOrd_eq_iff.mpr (MonoOrd.o_mono_equiv_proper _ _ ha _ _ hb)
+
+theorem minOrdAssoc (x y z : min_ord) :
+    minOrdOp x (minOrdOp y z) = minOrdOp (minOrdOp x y) z :=
+  Quotient.inductionOn₃ x y z fun a b c => MinOrd_eq_iff.mpr (ord_max_min_assoc a b c)
+
+theorem minOrdComm (x y : min_ord) : minOrdOp x y = minOrdOp y x :=
+  Quotient.inductionOn₂ x y fun a b => MinOrd_eq_iff.mpr (ord_max_min_comm a b)
+
+end MonoOrd
+open MonoOrd
+
+/-- Iris-Lean needs both laws here as well as in the mixin below. -/
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_op_instance]
 local instance min_ord_op_instance : HasOp min_ord where
-  op x y := Quotient.liftOn₂ x y (fun a b => MinOrd (ord_max_min a b))
-    fun _ _ _ _ ha hb => MinOrd_eq_iff.mpr (MonoOrd.o_mono_equiv_proper _ _ ha _ _ hb)
-  assoc {x y z} := Quotient.inductionOn₃ x y z fun a b c =>
-    MinOrd_eq_iff.mpr (ord_max_min_assoc a b c)
-  comm {x y} := Quotient.inductionOn₂ x y fun a b => MinOrd_eq_iff.mpr (ord_max_min_comm a b)
+  op := minOrdOp
+  assoc := minOrdAssoc _ _ _
+  comm := minOrdComm _ _
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_op_min]
 theorem min_ord_op_min (x y : OrdinalMax) :
@@ -259,20 +273,35 @@ theorem min_ord_included_mk (x y : OrdinalMax) : MinOrd x ≼ MinOrd y ↔ y ⊆
   exact ⟨fun h => Trans.trans hy.2 (Trans.trans h hx.1),
     fun h => Trans.trans hy.1 (Trans.trans h hx.2)⟩
 
-@[instance_reducible, rocq_alias dimsum.core.iris.mono_ord.min_ord_ra_mixin]
-def min_ord_ra_mixin : CMRA min_ord :=
-  CMRA.ofDiscreteTotal PCore.core (· • ·) (✓ ·)
-    (fun _ _ _ => HasOp.assoc) (fun _ _ => HasOp.comm)
-    (fun x => Quotient.inductionOn x fun a => by
-      change MinOrd a • MinOrd a = MinOrd a
-      rw [min_ord_op_min]
-      exact MinOrd_eq_iff.mpr (ord_max_min_id a))
-    (fun _ => rfl) (fun _ _ _ => trivial) (fun _ y => ⟨y,rfl⟩)
+/-- The proof arguments of `CMRA.ofDiscreteTotal`. Separating them keeps
+the mixin opaque and the operations of the canonical structure reducible. -/
+structure TotalRAMixin {A : Type _} (core : A → A) (op : A → A → A) (valid : A → Prop) : Prop where
+  assoc (x y z : A) : op x (op y z) = op (op x y) z
+  comm (x y : A) : op x y = op y x
+  core_op_left (x : A) : op (core x) x = x
+  core_idem (x : A) : core (core x) = core x
+  valid_op_left (x y : A) : valid (op x y) → valid x
+  core_op_mono (x y : A) : ∃ z, core (op x y) = op (core x) z
+
+@[rocq_alias dimsum.core.iris.mono_ord.min_ord_ra_mixin]
+theorem min_ord_ra_mixin : TotalRAMixin (A := min_ord) PCore.core (· • ·) (✓ ·) where
+  assoc := minOrdAssoc
+  comm := minOrdComm
+  core_op_left x := Quotient.inductionOn x fun a => by
+    change MinOrd a • MinOrd a = MinOrd a
+    rw [min_ord_op_min]
+    exact MinOrd_eq_iff.mpr (ord_max_min_id a)
+  core_idem _ := rfl
+  valid_op_left _ _ _ := trivial
+  core_op_mono _ y := ⟨y,rfl⟩
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ordR]
 abbrev min_ordR := min_ord
 
-instance : CMRA min_ordR := min_ord_ra_mixin
+instance : CMRA min_ordR :=
+  CMRA.ofDiscreteTotal PCore.core (· • ·) (✓ ·)
+    min_ord_ra_mixin.assoc min_ord_ra_mixin.comm min_ord_ra_mixin.core_op_left
+    min_ord_ra_mixin.core_idem min_ord_ra_mixin.valid_op_left min_ord_ra_mixin.core_op_mono
 
 @[rocq_alias dimsum.core.iris.mono_ord.min_ord_cmra_discrete]
 instance min_ord_cmra_discrete : ORA.Discrete min_ordR where

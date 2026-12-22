@@ -116,8 +116,9 @@ theorem steps_impl_spec_proper (EV : Type e) (S : Type b)
 theorem steps_impl_spec_proper_flip (EV : Type e) (S : Type b)
     {σ τ : SpecState EV S} (he : specStateRel σ τ)
     {P Q : SpecPost EV S} (hp : steps_impl_spec_equiv_rel Q P) (ht : τ -{spec_trans EV S}-> Q) :
-    σ -{spec_trans EV S}-> P :=
-  steps_impl_spec_proper EV S he.symm hp ht
+    σ -{spec_trans EV S}-> P := by
+  have h := steps_impl_spec_equiv_mono _ _ _ _ hp ht (spec_equiv_equiv.symm he.1)
+  rwa [← he.2] at h
 
 @[rocq_alias dimsum.core.spec_mod.steps_spec_spec_equiv_mono]
 theorem steps_spec_spec_equiv_mono (t' : spec EV S void) (σ : SpecState EV S) (κ : Option EV)

@@ -171,9 +171,9 @@ ownership seals (`iris/rec_basic.v` 142–146 and `iris/asm.v` 50–54,
 
 Rocq `Qed` instances with data, such as `player_eq_dec`, the Rec
 decisions, `Shrink`, `ShrinkEvents` and signature inclusions, use
-`@[instance] opaque`. The two cases where a Lean instance also
-packages operations are described under `iris/sat.v` and
-`iris/mono_ord.v`. For proofs in `Prop` the Lean form is `theorem`,
+`@[instance] opaque`. The `satG` construction and the laws supplied
+to the ordinal algebra keep their opaque proofs separate from the
+operations. For proofs in `Prop` the Lean form is `theorem`,
 including the projected seal equations, rewrite witnesses,
 `min_ord_op_min` and the generated `wp_ind`. Lean identifies proofs
 of the same proposition definitionally. Unfolding a proof body is
@@ -1288,10 +1288,11 @@ the correspondence claims for `refines_meta.v`.
   natural numbers. `toBundled_get` proves lookup on every source index.
   Unused indices carry the trivial function algebra. `SubG` supplies
   the target indices and equalities of functors, including for either
-  side of an append. `SatG.ofSubG` builds the opaque `ElemG` from
-  this witness. `«subG_satΣ»` applies `ConstantG.direct` to it.
-  Making the whole instance opaque also hid the storage type from
-  the direct ownership check below. Only this adapter reduces.
+  side of an append. `SatG.ofSubG` applies `ConstantG.direct`
+  to the supplied `ElemG`, so at equal levels the representation
+  uses ordinary ownership by reflexivity. The instance `«subG_satΣ»`
+  is opaque, as in line 317. [Tests](DimSumTest/Iris/Sat.lean) check
+  this distinction under full transparency.
   The opaque local seal `satI_aux` is a protected subtype value carrying
   the function and its equation. `satI` projects the function and
   `satI_unseal` projects the equation before specialization, as in
@@ -1514,16 +1515,16 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 121–157. The five local instances provide the unit,
   validity, indexed validity, partial core and operation. Iris-Lean's
   `HasOp` requires associativity and commutativity already at the
-  operation, so those two proofs precede inclusion. The mixin then
-  uses `CMRA.ofDiscreteTotal`, the pinned `ra_total_mixin`, with the
-  identity core. `min_ordR` and `min_ordUR` are carrier abbreviations
-  with corresponding `CMRA` and `UCMRA` instances. Rocq's
-  `RAMixin` packages laws about separate operations. The pinned
-  `CMRA.ofDiscreteTotal` (`Algebra/CMRA.lean` 4018–4033) returns
-  the operations together with their laws. `min_ord_ra_mixin`
-  therefore reduces for instance search. An opaque result already
-  blocks `min_ord_cmra_discrete` because its indexed validity would
-  no longer be `min_ord_validN_instance`. `min_ord_ucmra_mixin` proves
+  operation. `MonoOrd.minOrdAssoc` and `MonoOrd.minOrdComm`
+  supply them both there and in `min_ord_ra_mixin`. `TotalRAMixin`
+  collects exactly the six proof arguments of `CMRA.ofDiscreteTotal`,
+  the pinned `ra_total_mixin` (`Algebra/CMRA.lean` 4018–4033).
+  This keeps the proof opaque as in Rocq. An opaque `CMRA` would
+  also hide the operations and block `min_ord_cmra_discrete`.
+  `min_ordR` and `min_ordUR` name the carrier. The associated
+  `CMRA` and `UCMRA` instances supply the structures. The former
+  takes the fields of `min_ord_ra_mixin` with the identity core.
+  `min_ord_ucmra_mixin` proves
   the three `Unital` laws separately. `UORA.ofUCMRAData` pairs these
   with `min_ord_unit_instance`. [Tests](DimSumTest/Iris/MonoOrd.lean)
   recover all five local operations by reflexivity for any `SIdx SI`.

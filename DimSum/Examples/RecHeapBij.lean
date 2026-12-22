@@ -2018,7 +2018,11 @@ theorem heap_bij_inv_share_inits (hi hs : HeapState) (fns : GMap Ident (List (Id
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_init_bij]
 def heap_bij_init_bij (h₀ : Blocks) : HeapBij :=
   hb_update_const_s_big h₀ (hb_update_const_i_big h₀ ∅
-    (by rw [hb_shared_i_empty]; exact LawfulSet.disjoint_empty_right))
+    (by
+      rintro p ⟨_,hp⟩
+      obtain ⟨q,hq⟩ := (elem_of_hb_shared_i ..).mp hp
+      rw [show hb_bij ∅ = ∅ from rfl,get?_empty] at hq
+      contradiction))
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_init]
 theorem heap_bij_init (ps : PS) : satisfiable iprop(heap_bij_auth ∅ ∗ heap_bij_statics ps) := by

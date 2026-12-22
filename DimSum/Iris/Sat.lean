@@ -364,16 +364,16 @@ attribute [local instance] SatG.sat_inG
 def «satΣ» (M : Type u) [UCMRA M] : GFunctors.{u} :=
   [⟨constantRF (Auth M)⟩]
 
-/- Keep the actual inclusion witness opaque. Only the identity representation
-used for same-level carriers reduces. -/
-opaque SatG.ofSubG {GF : BundledGFunctors.{u,u,u}} (M : Type u) [UCMRA M]
-    (h : SubG («satΣ» M) GF) : ElemG GF (constantRF (Auth M)) :=
-  h.get ⟨0,Nat.zero_lt_succ 0⟩
+/-- Use identity storage when no universe lift is required. -/
+@[instance_reducible]
+def SatG.ofSubG {GF : BundledGFunctors.{u,u,u}} (M : Type u) [UCMRA M]
+    (h : SubG («satΣ» M) GF) : SatG GF M where
+  sat_inG := ConstantG.direct (h.get ⟨0,Nat.zero_lt_succ 0⟩)
 
-@[rocq_alias dimsum.core.iris.sat.«subG_satΣ»]
-instance «subG_satΣ» (GF : BundledGFunctors.{u,u,u}) (M : Type u) [UCMRA M]
-    [h : SubG («satΣ» M) GF] : SatG GF M where
-  sat_inG := ConstantG.direct (SatG.ofSubG M h)
+@[instance, rocq_alias dimsum.core.iris.sat.«subG_satΣ»]
+opaque «subG_satΣ» (GF : BundledGFunctors.{u,u,u}) (M : Type u) [UCMRA M]
+    [h : SubG («satΣ» M) GF] : SatG GF M :=
+  SatG.ofSubG M h
 
 /-- The same signature placed in a higher universe, e.g. next to the module-state package. -/
 def «satLiftΣ» (M : Type u) [UCMRA M] : GFunctors.{max u v} :=

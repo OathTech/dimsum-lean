@@ -244,8 +244,9 @@ variable (EV S) in
 @[rocq_alias dimsum.core.itree_mod.steps_impl_itree_proper_flip]
 theorem steps_impl_itree_proper_flip {σ τ : ITreeState EV S} (he : σ.1 ⊒ τ.1 ∧ σ.2 = τ.2)
     {P Q : ITreePost EV S} (hp : steps_impl_itree_equiv_rel Q P) (ht : τ -{M}-> Q) :
-    σ -{M}-> P :=
-  steps_impl_itree_proper EV S ⟨he.1,he.2.symm⟩ hp ht
+    σ -{M}-> P := by
+  have h := steps_impl_itree_equiv_mono _ _ _ _ hp ht he.1
+  rwa [← he.2] at h
 
 @[rocq_alias dimsum.core.itree_mod.steps_spec_itree_equiv_mono]
 theorem steps_spec_itree_equiv_mono (t' : Small) (σ : ITreeState EV S) (κ : Option EV)
@@ -297,8 +298,9 @@ variable (EV S) in
 theorem steps_spec_itree_proper_flip {σ τ : ITreeState EV S} (he : σ.1 ⊒ τ.1 ∧ σ.2 = τ.2)
     {κ κ' : Option EV} (hk : κ = κ') {P Q : ITreeState EV S → Prop}
     (hp : ∀ x y, x.1 ⊒ y.1 ∧ x.2 = y.2 → Q y → P x) (ht : τ -{M,κ'}->ₛ Q) :
-    σ -{M,κ}->ₛ P :=
-  steps_spec_itree_proper EV S ⟨he.1,he.2.symm⟩ hk.symm (fun x y h => hp y x ⟨h.1,h.2.symm⟩) ht
+    σ -{M,κ}->ₛ P := by
+  have h := steps_spec_itree_equiv_mono _ _ _ _ _ (fun x y h => hp y x ⟨h.1,h.2.symm⟩) ht he.1
+  rwa [← he.2,← hk] at h
 
 @[rocq_alias dimsum.core.itree_mod.itree_mod_rel]
 def itree_mod_rel {E : Type u → Type v} {R : Type r} {S : Type s} [ShrinkEvents.{u,v,b,w} E]
