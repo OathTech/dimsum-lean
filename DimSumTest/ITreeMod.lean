@@ -1,0 +1,67 @@
+import DimSum.ITreeMod
+
+namespace DimSumTest.ITreeMod
+open DimSum DimSum.ITree itree_test
+
+/-- Additional client for the goal aborted at itree_mod.v 1006. -/
+theorem test_itree_self : trefines (itree_mod test_itree 0) (itree_mod test_itree 0) := by
+  apply tsim_implies_trefines
+  intro n
+  change (↓ᵢtest_itree,0) ⪯{itree_trans Nat Nat,itree_trans Nat Nat,n,false} (↓ᵢtest_itree,0)
+  unfold test_itree
+  tstep_i; clear_itree
+  tstep_i; clear_itree
+  tstep_i; clear_itree
+  tstep_i; clear_itree
+  tstep_i; clear_itree
+  tstep_s; clear_itree
+  tstep_s; clear_itree
+  tstep_s; clear_itree
+  tstep_s; clear_itree
+  tstep_s; clear_itree
+  refine ⟨rfl,?_⟩
+  clear_itree
+  tstep_s; clear_itree
+  tstep_i; clear_itree
+
+abbrev E := moduleE Nat Nat
+
+theorem step_ret (t : itree E Nat) (x : SmallITree.itree E Nat)
+    (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) : x ⊒ ↓ᵢt := by
+  itree_step
+  exact h
+
+example (f : Nat → itree (callE Nat Nat +' E) Nat) :
+    ITreeTStep true (interp (recursive' f) (get_state (S := Nat))) (get_state (S := Nat)) := inferInstance
+
+theorem step_pair (t : itree E Nat) (x y : SmallITree.itree E Nat)
+    (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => ITree.bind (Ret true) (fun _ => t))))
+    (h' : y ⊒ ↓ᵢt) : x ⊒ ↓ᵢt ∧ y ⊒ ↓ᵢt := by
+  repeat itree_step
+  exact ⟨h,h'⟩
+
+example (P : Prop) (k : PUnit → itree E void) :
+    ITreeTStepI (ITree.bind (assert P) k) 0
+      (fun G => P → G true none (fun G' => G' (k .unit) 0)) := inferInstance
+
+example (o : Option Nat) (k : Nat → itree E void) :
+    ITreeTStepS (ITree.bind (assume_option o) k) 0 none
+      (fun G => ∀ x, o = some x → G (k x) 0) := inferInstance
+
+#print axioms step_pair
+#print axioms interp_translate
+#print axioms itree_step_mono
+#print axioms steps_impl_itree_equiv_mono
+#print axioms steps_spec_itree_equiv_mono
+#print axioms itree_mod_rel_elim
+#print axioms itree_tstep_s
+#print axioms itree_tstep_i
+#print axioms itree_tstep_interp_rec_call
+#print axioms itree_tstep_interp_rec_inr
+#print axioms itree_step_Exist_i
+#print axioms itree_step_Assume_i
+#print axioms itree_step_AssumeOpt_s
+#print axioms test_itree_self
+#print axioms step_ret
+
+end DimSumTest.ITreeMod

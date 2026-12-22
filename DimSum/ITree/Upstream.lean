@@ -14,6 +14,10 @@ namespace DimSum
 
 open ITree
 
+-- Also repeated locally by spec.v 8, with the same right-hand side.
+@[rocq_alias dimsum.core.spec.void]
+abbrev void := Empty
+
 universe u v r w s t d
 variable {E : Type u → Type v} {R : Type r} {S : Type s} {T : Type t}
 variable {F : Type u → Type w} {G : Type u → Type t}

@@ -17,9 +17,6 @@ namespace DimSum
 
 open Coinductive Coalgebra
 
-@[rocq_alias dimsum.core.spec.void]
-abbrev void := Empty
-
 universe e b r t u v
 variable {EV : TypeEvent.{e}} {S : TypeBelowState.{b}} {R : Type r} {T : Type t} {U : Type u}
   {A : Type v}

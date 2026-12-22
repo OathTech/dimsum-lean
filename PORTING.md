@@ -71,9 +71,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/rec_to_asm.v | Examples.Iris.RecToAsm | asm_mem_stack_store_below_sp |
 | dimsum/itree/events.v | ITree.Events | step |
 | dimsum/itree/small_itree.v | ITree.SmallITree | SmallITree_supseteq_preorder and both inference checks |
+| dimsum/itree_mod.v | ITreeMod | itree_test.test_itree (986) |
 
-58 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `itree_step` in `dimsum/itree_mod.v` line 15.
+59 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `itreeGS` in `dimsum/iris/itree.v` line 5.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3468,3 +3469,38 @@ and do not count toward the 79 sources.
   reply types at level zero. It verifies that synthesis fails there.
   The universe-polymorphic Lean library also supports a lower return
   universe. The test checks this extra case separately.
+
+## dimsum/itree_mod.v → ITreeMod
+
+* 15–57. `itree_step` has all seven rules, including yield and
+  a predicate of successors for angelic choice. `itree_mod` shrinks
+  the initial tree. `itree_vis_no_all` uses the visible case alone.
+* 92–365. `steps_impl_itree_equiv_mono` and `steps_spec_itree_equiv_mono`
+  use well-founded induction on their respective least fixed points.
+  `stutter_ind` handles finite skips of the larger tree.
+  `matched_step` transports one transition by matching observations
+  and relating the successor predicates. The specification proof
+  reverses that match. The order is one-sided in both results.
+* 423–476, 498–693. `itree_mod_rel`, `itree_mod_impl_rel` and the
+  proper lemmas transport postconditions. The continuation classes
+  distinguish `≳` and `≅`. Recursive calls use `interp_recursive'_call_eq`
+  and `tau_euttge`. Non-call events use `ITreeToTranslate`,
+  `interp_translate` (InteractionTrees 5.2.1, `InterpFacts.v` 295–310)
+  and `interp_trigger_h_ge`.
+* 695–1007. Both sides use the source choice polarities, including
+  empty choices and option failure. The inversion helpers use
+  `moduleE_eq_itree_inv`. `DimSumTest.ITreeMod.test_itree_self`
+  completes the tactic sequence for the aborted goal separately.
+
+### Encoding differences
+
+* (2) 1–15. `void` is the `Empty` abbreviation shared by
+  `ITree.Upstream` (InteractionTrees `Basics.v` 46) and `Spec`
+  (line 8). Sharing the name avoids exporting `Spec` from `ITreeMod`.
+* (2) 471–476, 498–520, 963–981. Local `ITreeModEq` instances
+  carry the directed hypothesis after `clear_itree` or `itree_step_hyp`.
+  Lean typeclass search cannot run a Rocq `eassumption` hint.
+  The original hypothesis remains available. For a hand-introduced
+  `h : x ⊒ ↓ᵢt` use `haveI : ITreeModEq x t := ⟨h⟩`.
+  `step_pair` checks that `itree_step` can skip a stuck hypothesis
+  and reduce a nested bind repeatedly.

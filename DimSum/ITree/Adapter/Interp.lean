@@ -172,6 +172,22 @@ theorem interp_bind (h : E ~>₁ itree F) (t : itree E R) (k : R → itree E S) 
     simp only [bind_tau]
     exact .bind_tau_prefix _ (fun _ => ⟨_,rfl,rfl⟩)
 
+@[rocq_alias ITree.Interp.InterpFacts.interp_translate]
+theorem interp_translate (f : E ~>₁ F) (g : F ~>₁ itree G) (t : itree E R) :
+    interp g (translate f t) ≅ interp (fun _ e => g _ (f _ e)) t := by
+  apply eq_itree_iff.mpr
+  refine coind_bind (fun a b => ∃ t, a = interp g (translate f t) ∧
+    b = interp (fun _ e => g _ (f _ e)) t) ?_ ⟨t,rfl,rfl⟩
+  rintro _ _ ⟨t,rfl,rfl⟩
+  cases t using treeCases with
+  | ret => rw [translate_ret,interp_ret,interp_ret]; exact .ret _
+  | tau =>
+    rw [translate_tau,interp_tau,interp_tau]
+    exact .tau (.base ⟨_,rfl,rfl⟩)
+  | vis =>
+    rw [translate_vis,interp_vis,interp_vis]
+    exact .bind_tau_prefix _ (fun _ => ⟨_,rfl,rfl⟩)
+
 def trigger_h : E ~>₁ itree E := fun _ e => trigger e
 
 theorem interp_id_h (t : itree E R) : interp trigger_h t ≳ t := by
