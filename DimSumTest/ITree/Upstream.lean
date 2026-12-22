@@ -36,6 +36,33 @@ example (hin : Reply -< (Reply +' Reply)) (n : Nat) :
     ITreeToTranslate (ITree.bind (Ret n) (fun i => Ret (i+2))) hin
       (ITree.bind (Ret n) (fun i => Ret (i+2))) := inferInstance
 
+example (hin : Reply -< (Reply +' Reply)) (n : Nat) :
+    ITreeToTranslate (ITree.bind (Ret n) (fun i => Ret (i+2))) hin
+      (ITree.bind (Ret n) (fun i => Ret (i+2))) := by
+  have h := (inferInstance : ITreeToTranslate (ITree.bind (Ret n) (fun i => Ret (i+2))) hin _)
+  exact h
+
+-- ReSum need not be injective. Keep both possible source events.
+inductive Ask : Type → Type where
+  | ask (flag : Bool) : Ask Bool
+
+@[instance_reducible] def dropTag : Ask -< Ask := ⟨fun _ e => match e with | .ask _ => .ask false⟩
+
+theorem sendTag (tag : Bool) :
+    ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask tag)) :=
+  ITreeToTranslate_trigger Bool Ask Ask Ask (.ask tag) dropTag ReSum_id dropTag rfl
+
+local instance tagTrue :
+    ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask true)) := sendTag true
+local instance tagFalse :
+    ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask false)) := sendTag false
+
+example :
+    ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask true)) ∧
+    ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask false)) :=
+  ⟨inferInstance,inferInstance⟩
+
+#print axioms sendTag
 #print axioms interp_id_h
 #print axioms translate_bind
 #print axioms interp_bind

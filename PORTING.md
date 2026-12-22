@@ -3598,8 +3598,12 @@ and do not count toward the 79 sources.
   `itree_mod.v` and `itree/rec.v`.
 * 239–258, `ITreeToTranslate` and its rules. The trigger rule requires
   equality of the two injections. Bind uses `translate_bind` and
-  pointwise translation of continuations. The output is inferred
-  using `outParam`, including for nested returns. Arguments of the
+  pointwise translation of continuations. `semiOutParam` and
+  `RuleResult` support either a given or an inferred output,
+  including under a bind. `ReSum` itself does not enforce injectivity.
+  [Translation.v](review/Translation.v) and
+  [Translation.lean](review/Translation.lean) check the two preimages
+  of a single event under an operation that forgets a tag. Arguments of the
   trigger, bind and return rules follow the pin. Lean takes the two
   premises of `ITreeToTranslate_bind` as instance arguments, so search
   recurses under the continuation.
@@ -4905,8 +4909,12 @@ for the same example.
   `DiscreteO`, `FromMathlib.Relation.ReflTransGen` and
   `Relation.Iterate`. The source defines `pure_steps_tp` twice in
   different scopes with the same expansion. The Lean abbreviation
-  at the first occurrence (241) remains visible after the section (347). `PureExec` has output parameters for the side condition,
-  count and result, following the hint mode. The ordinary
+  at the first occurrence (241) remains visible after the section
+  (347). For `PureExec` the side condition, count and result can
+  each be given or inferred. `PureExec.Match` selects by all the
+  supplied fields. The [yielding language](DimSumTest/ITree/ProgramLogic/Language.lean)
+  checks all eight combinations with a zero-step rule and a
+  one-step rule registered together. The ordinary
   `Iris.ProgramLogic.Language` has neither the yield argument of
   `prim_step` nor the configuration index at 109–117. DimSum's
   record and both step relations remain separate. The excluded

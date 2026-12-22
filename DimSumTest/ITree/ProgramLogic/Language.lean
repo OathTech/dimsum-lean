@@ -64,6 +64,47 @@ example (Λ : Language) : DimSum.Inj Eq Eq Λ.of_val := inferInstance
 example (Λ : Language) (vs : List Λ.val) :
     Iris.Std.TCForall AsVal (vs.map Λ.of_val) := inferInstance
 
+-- A zero-step stay and a guarded transition with the same initial expression.
+section
+local instance bypass : PureExec (Λ := lang) True 0 (Action.run true) (Action.run true) :=
+  ⟨fun _ => .rfl _⟩
+local instance advance : PureExec (Λ := lang) (readVal (Action.run true) = none) 1 (Action.run true) Action.done :=
+  ⟨fun _ => .tail _ (.rfl _) pure_yield⟩
+
+local notation "moving" => PureExec (Λ := lang) (readVal (Action.run true) = none) 1 (Action.run true) Action.done
+local notation "still" => PureExec (Λ := lang) True 0 (Action.run true) (Action.run true)
+
+example : still ∧ moving := ⟨inferInstance,inferInstance⟩
+
+example : still := by
+  have h := (inferInstance : PureExec (Λ := lang) True 0 (Action.run true) _)
+  exact h
+
+example : still := by
+  have h := (inferInstance : PureExec (Λ := lang) True _ (Action.run true) (Action.run true))
+  exact h
+
+example : still := by
+  have h := (inferInstance : PureExec (Λ := lang) _ 0 (Action.run true) (Action.run true))
+  exact h
+
+example : still := by
+  have h := (inferInstance : PureExec (Λ := lang) True _ (Action.run true) _)
+  exact h
+
+example : still := by
+  have h := (inferInstance : PureExec (Λ := lang) _ 0 (Action.run true) _)
+  exact h
+
+example : still := by
+  have h := (inferInstance : PureExec (Λ := lang) _ _ (Action.run true) (Action.run true))
+  exact h
+
+example : moving := by
+  have h := (inferInstance : PureExec (Λ := lang) _ _ (Action.run true) _)
+  exact h
+end
+
 #print axioms no_switch
 #print axioms after_yield
 #print axioms erased

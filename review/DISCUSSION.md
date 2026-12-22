@@ -150,6 +150,22 @@ result while keeping the output mode used inside Iris tactics.
 See the [framing](../DimSumTest/Iris/WeakEmbed.lean) and
 [modality introduction](../DimSumTest/Iris/OrdLater.lean) examples.
 
+## When an output is not unique
+
+[Translation.v](Translation.v) and [Translation.lean](Translation.lean)
+give two valid translations into the same event by forgetting a
+Boolean tag. Each uses the library's trigger lemma. Given the
+translated tree and the event map, either original tree must be
+selectable. The clients reject an event with the wrong tag.
+
+The same clients use a zero-step and a one-step `PureExec` rule
+for a common starting expression. Both examples failed in Lean
+when an earlier instance was hidden by the later one. The
+[concrete language](../DimSumTest/ITree/ProgramLogic/Language.lean)
+uses the yielding transition and identity iteration to check
+the inferred fields. Zero steps are allowed at line 245 of the
+pinned `language.v`.
+
 ## The linearizer's error sort
 
 Rocq infers `Prop` for the empty inductive at

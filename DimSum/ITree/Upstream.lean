@@ -5,6 +5,7 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.ITree.Adapter.Interp
+public import DimSum.HintMode
 
 /-! DimSum extensions to InteractionTrees. Recursive interpretation, equations and translation search. -/
 
@@ -223,12 +224,22 @@ theorem interp_recursive'_call_eq (f : A → itree (callE A B +' E) B) (x : A) :
 
 @[rocq_alias dimsum.core.itree.upstream.ITreeToTranslate]
 class ITreeToTranslate {F : Type u → Type w} {E : Type u → Type v} {R : Type r}
-    (i : itree F R) (h : E -< F) (o : outParam (itree E R)) : Prop where
+    (i : itree F R) (h : E -< F) (o : semiOutParam (itree E R)) : Prop where
   itree_to_translate : i ≅ translate h.resum o
 
 attribute [rocq_alias dimsum.core.itree.upstream.Build_ITreeToTranslate] ITreeToTranslate.mk
 attribute [rocq_alias dimsum.core.itree.upstream.itree_to_translate] ITreeToTranslate.itree_to_translate
 export ITreeToTranslate (itree_to_translate)
+
+section Search
+variable {F : Type u → Type w} {R : Type r} {i : itree F R} {h : E -< F} {o : itree E R}
+
+instance [hi : ITreeToTranslate i h o] : RuleResult (ITreeToTranslate i h) o := ⟨hi⟩
+
+@[default_instance] theorem ITreeToTranslate.select
+    [hi : RuleResult (ITreeToTranslate i h) o] : ITreeToTranslate i h o := hi.selected
+
+end Search
 
 @[rocq_alias dimsum.core.itree.upstream.ITreeToTranslate_trigger]
 theorem ITreeToTranslate_trigger (X : Type u) (D : Type u → Type d)
