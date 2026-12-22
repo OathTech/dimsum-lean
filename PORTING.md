@@ -48,7 +48,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
 
 33 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `rec_proof_call` in `dimsum_examples/rec.v` line 2398.
+are complete. Next is `rec_closed_event` in `dimsum_examples/rec.v` line 2638.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1961,3 +1961,35 @@ the correspondence claims for `refines_meta.v`.
   cases beat general binary operations. The implicit expression
   parameters of `rec_step_If_i` and `rec_step_If_s` occur after
   the branches as in Rocq's `About` output.
+
+### Proof techniques for Rec
+
+* Lines 2397–2509. `rec_proof` uses two nested applications of
+  `tsim_remember`. The first carries the waiting contexts and
+  conditional return continuation. The second carries the bodies,
+  argument length and unconditional continuation. Calls within the
+  module recur on the body invariant. External calls reenter the
+  waiting invariant at a smaller index. See `compiler/ssa.v` line 241
+  and `compiler/linearize.v` line 431.
+* Lines 2511–2626. `rec_prepost_proof` uses `tsim_remember_call`
+  with the depth, public and private transitions, and a separate
+  return relation. `uPred_shrink_inj` identifies the middle resource.
+  The two filter directions use `pp_to_all_mono` and `pp_to_ex_mono`
+  with the resource factors in the source order. Resumption recovers
+  the waiting context via `expr_fill_Waiting_inj`. The call and
+  return hypotheses match the ones used at `rec_heap_bij2.v`
+  lines 875–893.
+* The Lean clients `fold_constants` and `fold_constants_wrapped`
+  compare a single function adding two constants with one returning
+  the result. The wrapper client uses `prepost_id` at state level
+  one and assumes uniqueness of the label change at the call.
+  Neither proof principle assumes this uniqueness.
+
+### Encoding differences
+
+* (2) Lines 2443–2486 and 2563–2592. Named private definitions
+  `waitInv`, `bodyInv`, `recSuspended` and `recResumed` hold the
+  inline invariants. `Trans` is a data class, so the proof of
+  transitivity is a local instance in the wrapper theorem.
+  `expr_fill_nil` and `expr_fill_cons` expose definitional equalities
+  for normalizing contexts before step search.

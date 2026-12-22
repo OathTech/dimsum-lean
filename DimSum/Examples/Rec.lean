@@ -576,6 +576,11 @@ theorem expr_fill_item_no_val_inj (Ki₁ Ki₂ : ExprEctx) (e₁ e₂ : RecExpr)
 def expr_fill (K : List ExprEctx) (e : RecExpr) : RecExpr :=
   K.foldl (flip expr_fill_item) e
 
+@[simp] theorem expr_fill_nil (e : RecExpr) : expr_fill [] e = e := rfl
+
+@[simp] theorem expr_fill_cons (Ki : ExprEctx) (K : List ExprEctx) (e : RecExpr) :
+    expr_fill (Ki :: K) e = expr_fill K (expr_fill_item Ki e) := rfl
+
 @[rocq_alias dimsum.examples.rec.expr_fill_app]
 theorem expr_fill_app (K₁ K₂ : List ExprEctx) (e : RecExpr) :
     expr_fill (K₂ ++ K₁) e = expr_fill K₁ (expr_fill K₂ e) := List.foldl_append
@@ -3103,6 +3108,327 @@ instance (priority := 990) rec_step_If_s (fns : GMap Ident FnDef) (h : HeapState
     cases v <;> try contradiction
     cases hb
     exact h' _ rfl
+
+/-! ## Call and return proof principles (2397–2626) -/
+
+@[rocq_alias dimsum.examples.rec.rec_proof_call]
+def rec_proof_call (n : Ordinal.{s}) (fns₁ fns₂ : GMap Ident FnDef) : Prop :=
+  ∀ n' f es₁' es₂' K₁' K₂' es₁ es₂ vs₁' vs₂' h₁' h₂' ς₁' ς₂' b,
+    RecExprFill es₁' K₁' (Call (Val (ValFn f)) es₁) →
+    RecExprFill es₂' K₂' (Call (Val (ValFn f)) es₂) →
+    n' ⊆ n →
+    List.Forall₂ (fun e v => e = Val v) es₁ vs₁' →
+    List.Forall₂ (fun e v => e = Val v) es₂ vs₂' →
+    vs₁' = vs₂' → h₁' = h₂' → ς₁' = ς₂' →
+    (∀ v'' h'' ς'',
+      Rec (expr_fill K₁' (Val v'')) h'' ς'' fns₁ ⪯{rec_trans, rec_trans, n', false}
+      Rec (expr_fill K₂' (Val v'')) h'' ς'' fns₂) →
+    Rec es₁' h₁' ς₁' fns₁ ⪯{rec_trans, rec_trans, n', b} Rec es₂' h₂' ς₂' fns₂
+
+private theorem vals_eq (es : List RecExpr) (vs : List RecVal)
+    (hv : List.Forall₂ (fun e v => e = Val v) es vs) : es = vs.map Val := by
+  induction hv with
+  | nil => rfl
+  | cons he _ ih => rw [List.map_cons,he,ih]
+
+private def waitInv (fns₁ fns₂ : GMap Ident FnDef) (n : Ordinal.{s}) (x y : RecState.{s}) : Prop :=
+  ∃ K₁ K₂, ∃ b : Bool,
+    x.st_fns = fns₁ ∧ y.st_fns = fns₂ ∧ x.st_heap = y.st_heap ∧ x.st_label = y.st_label ∧
+    x.st_expr = expr_fill K₁ (Waiting b) ∧ y.st_expr = expr_fill K₂ (Waiting b) ∧
+    ∀ v' h' ς', b →
+      Rec (expr_fill K₁ (Val v')) h' ς' fns₁ ⪯{rec_trans, rec_trans, n, false}
+      Rec (expr_fill K₂ (Val v')) h' ς' fns₂
+
+private def bodyInv (fns₁ fns₂ : GMap Ident FnDef) (n : Ordinal.{s}) (x y : RecState.{s}) : Prop :=
+  ∃ K₁ K₂ f vs, ∃ fn₁ fn₂ : FnDef,
+    x.st_fns = fns₁ ∧ y.st_fns = fns₂ ∧ x.st_heap = y.st_heap ∧ x.st_label = y.st_label ∧
+    fns₁ !! f = some fn₁ ∧ fns₂ !! f = some fn₂ ∧
+    x.st_expr = expr_fill K₁ (AllocA fn₁.fd_vars (subst_static f fn₁.fd_static_vars
+      (static_labels f (fn₁.fd_static_vars.map Prod.snd) x.st_label) (subst_l fn₁.fd_args vs fn₁.fd_body))) ∧
+    y.st_expr = expr_fill K₂ (AllocA fn₂.fd_vars (subst_static f fn₂.fd_static_vars
+      (static_labels f (fn₂.fd_static_vars.map Prod.snd) y.st_label) (subst_l fn₂.fd_args vs fn₂.fd_body))) ∧
+    vs.length = fn₁.fd_args.length ∧
+    ∀ v' h' ς',
+      Rec (expr_fill K₁ (Val v')) h' ς' fns₁ ⪯{rec_trans, rec_trans, n, false}
+      Rec (expr_fill K₂ (Val v')) h' ς' fns₂
+
+@[rocq_alias dimsum.examples.rec.rec_proof]
+theorem rec_proof (fns₁ fns₂ : GMap Ident FnDef)
+    (hf : ∀ f, fns₁ !! f = none ↔ fns₂ !! f = none)
+    (hc : ∀ (n : Ordinal.{s}) (K₁ K₂ : List ExprEctx) (f : Ident) (fn₁ : FnDef)
+        (vs : List RecVal) (h : HeapState) (ς : label_state),
+      fns₁ !! f = some fn₁ →
+      ∃ fn₂ : FnDef, fns₂ !! f = some fn₂ ∧ fn₁.fd_args.length = fn₂.fd_args.length ∧ (
+        vs.length = fn₁.fd_args.length →
+        rec_proof_call n fns₁ fns₂ →
+        (∀ n' v₁' v₂' h₁' h₂' ς₁' ς₂' b,
+          n' ⊆ n → v₁' = v₂' → h₁' = h₂' → ς₁' = ς₂' →
+          Rec (expr_fill K₁ (Val v₁')) h₁' ς₁' fns₁ ⪯{rec_trans, rec_trans, n', b}
+          Rec (expr_fill K₂ (Val v₂')) h₂' ς₂' fns₂) →
+        Rec (expr_fill K₁ (AllocA fn₁.fd_vars (subst_static f fn₁.fd_static_vars
+          (static_labels f (fn₁.fd_static_vars.map Prod.snd) ς) (subst_l fn₁.fd_args vs fn₁.fd_body)))) h ς fns₁
+          ⪯{rec_trans, rec_trans, n, false}
+        Rec (expr_fill K₂ (AllocA fn₂.fd_vars (subst_static f fn₂.fd_static_vars
+          (static_labels f (fn₂.fd_static_vars.map Prod.snd) ς) (subst_l fn₂.fd_args vs fn₂.fd_body)))) h ς fns₂)) :
+    trefines (rec_mod.{s} fns₁) (rec_mod fns₂) := by
+  apply tsim_implies_trefines
+  intro n₀
+  refine tsim_remember (waitInv fns₁ fns₂) _ _ _ _ ?_ ?_ ?_
+  · exact ⟨[],[],false,rfl,rfl,rfl,rfl,rfl,rfl,fun _ _ _ h => by contradiction⟩
+  · rintro n n' x y hn ⟨K₁,K₂,b,h₁,h₂,hh,hl,e₁,e₂,hk⟩
+    exact ⟨K₁,K₂,b,h₁,h₂,hh,hl,e₁,e₂,fun v h ς hb =>
+      tsim_mono _ _ _ _ _ _ (hk v h ς hb) hn⟩
+  rintro n₁ _ waitLoop ⟨ei,hi,si,fi⟩ ⟨es,hs,ss,fs⟩ hw
+  dsimp only [waitInv] at hw
+  obtain ⟨K₁,K₂,b,rfl,rfl,rfl,rfl,rfl,rfl,hk⟩ := hw
+  tstep_both
+  constructor
+  case right =>
+    intro v h ς hb
+    tstep_s
+    refine .inr ⟨v,h,ς,hb,tnil,.cons .nil,?_⟩
+    tend
+    exact tsim_mono_b _ _ _ _ _ (hk v h ς hb)
+  intro f fn₁ vs h ς h₁
+  obtain ⟨fn₂,h₂,hargs,_⟩ := hc n₀ [] [] f fn₁ [] h ς h₁
+  tstep_s
+  refine .inl ⟨f,fn₂,vs,h,ς,h₂,tnil,.cons .nil,?_⟩
+  tend
+  tstep_both
+  constructor
+  case right => intro hn; rw [hn] at h₁; contradiction
+  intro fn ς' he hl
+  cases Option.some.inj (h₁.symm.trans he)
+  tstep_s
+  refine .inl ⟨fn₂,ς',h₂,hl,?_⟩
+  intro ha
+  tend
+  have hlen := ha.trans hargs.symm
+  refine ⟨hlen,?_⟩
+  refine tsim_remember (bodyInv fi fs) _ _ _ _ ?_ ?_ ?_
+  · refine ⟨ReturnExtCtx b :: K₁,ReturnExtCtx b :: K₂,f,vs,fn₁,fn₂,
+      rfl,rfl,rfl,rfl,h₁,h₂,rfl,rfl,hlen,?_⟩
+    intro v h' ς''
+    change Rec (expr_fill K₁ (ReturnExt b (Val v))) h' ς'' _ ⪯{rec_trans, rec_trans, n₁, false}
+      Rec (expr_fill K₂ (ReturnExt b (Val v))) h' ς'' _
+    tstep_both
+    tstep_s
+    refine ⟨tnil,.cons .nil,?_⟩
+    tend
+    exact waitLoop n₁ _ _ (o_le.refl _) ⟨K₁,K₂,b,rfl,rfl,rfl,rfl,rfl,rfl,hk⟩
+  · rintro n n' x y hn ⟨L₁,L₂,g,ws,f₁,f₂,hx,hy,hh,hs,hf₁,hf₂,ex,ey,ha,hk'⟩
+    exact ⟨L₁,L₂,g,ws,f₁,f₂,hx,hy,hh,hs,hf₁,hf₂,ex,ey,ha,fun v h ς =>
+      tsim_mono _ _ _ _ _ _ (hk' v h ς) (o_lt_impl_le _ _ hn)⟩
+  rintro n₂ hn₂ bodyLoop ⟨ei',hi',si',fi'⟩ ⟨es',hs',ss',fs'⟩ hb
+  dsimp only [bodyInv] at hb
+  obtain ⟨L₁,L₂,g,ws,f₁,f₂,rfl,rfl,rfl,rfl,hf₁,hf₂,rfl,rfl,hw,hk'⟩ := hb
+  obtain ⟨f₂',he₂,_,hbody⟩ := hc n₂ L₁ L₂ g f₁ ws _ _ hf₁
+  cases Option.some.inj (hf₂.symm.trans he₂)
+  apply hbody hw
+  · rintro n' f' x y U V es₁ es₂ vs₁ vs₂ h₁' h₂' ς₁' ς₂' b' ⟨rfl⟩ ⟨rfl⟩ hn he₁ he₂ rfl rfl rfl hret
+    rw [vals_eq _ _ he₁,vals_eq _ _ he₂]
+    tstep_both
+    constructor
+    · intro fn₁' s' hi hlabel
+      obtain ⟨fn₂',hs,harg,_⟩ := hc n₀ [] [] f' fn₁' [] h ς hi
+      tstep_s
+      refine .inl ⟨fn₂',s',hs,hlabel,?_⟩
+      intro ha'
+      tend
+      refine ⟨ha'.trans harg.symm,?_⟩
+      exact bodyLoop n' _ _ hn ⟨U,V,f',_,fn₁',fn₂',rfl,rfl,rfl,rfl,hi,hs,rfl,rfl,
+        ha'.trans harg.symm,hret⟩
+    intro hi
+    tstep_s
+    refine .inr ⟨(hf _).mp hi,tnil,.cons .nil,?_⟩
+    tend
+    exact waitLoop n' _ _ (o_le.trans hn (o_lt_impl_le _ _ hn₂))
+      ⟨U,V,true,rfl,rfl,rfl,rfl,rfl,rfl,fun v h ς _ => hret v h ς⟩
+  rintro n' v _ h _ ς _ b' hn rfl rfl rfl
+  exact tsim_mono _ _ _ _ _ _ (tsim_mono_b_false _ _ _ _ _ (hk' v h ς)) hn
+
+section RecPrepost
+
+open Iris Iris.BI Iris.ORA
+local stepindex Nat
+universe q t w
+
+variable {S : Type t} {M : Type u} [UCMRA M] [Shrink.{u,w} M]
+
+private abbrev RecWrapped (S : Type t) (M : Type u) [UCMRA M] [Shrink.{u,w} M] :=
+  (SeqMapCase.{s,0} rec_event × RecState.{s}) ×
+    (PPCase.{0,0,s} RecEvent RecEvent × S) × uPred_small M
+
+private def recSuspended (R : Bool → S × UPred M → S × UPred M → Prop)
+    (fns₁ fns₂ : GMap Ident FnDef) (d : Nat) (b : Bool)
+    (x y : RecState.{s} × RecWrapped.{s,u,t,w} S M) : Prop :=
+  ∃ Ki Ks rr₁ rr₂,
+    x.2.2.2 = uPred_shrink rr₁ ∧ y.2.2.2 = uPred_shrink rr₂ ∧
+    y.1.st_fns = fns₁ ∧ y.2.1.2.st_fns = fns₂ ∧
+    y.1.st_expr = expr_fill Ki (Waiting (decide (d ≠ 0))) ∧
+    y.2.1.2.st_expr = expr_fill Ks (Waiting (decide (d ≠ 0))) ∧
+    y.2.2.1.1 = PPOutside ∧ y.2.1.1 = SMFilter ∧
+    R b (x.2.2.1.2,rr₁) (y.2.2.1.2,rr₂) ∧
+    (if b then y.1.st_expr = x.1.st_expr ∧ y.2.1.2.st_expr = x.2.1.2.st_expr else True)
+
+private def recResumed (x : RecState.{s}) (x' : RecWrapped.{s,u,t,w} S M)
+    (y : RecState.{s}) (y' : RecWrapped.{s,u,t,w} S M) : Prop :=
+  ∃ Ki b v rr,
+    x'.2.2 = uPred_shrink rr ∧ y'.2.2 = uPred_shrink rr ∧
+    y.st_fns = x.st_fns ∧ y'.1.2.st_fns = x'.1.2.st_fns ∧
+    x.st_expr = expr_fill Ki (Waiting b) ∧ y'.1.2.st_expr = x'.1.2.st_expr ∧
+    y.st_expr = expr_fill Ki (Val v) ∧ y'.1.1 = SMFilter ∧
+    y'.1.2.st_heap = x'.1.2.st_heap ∧
+    y'.2.1.1 = PPRecv1 (ERReturn v y.st_heap y.st_label) ∧ y'.2.1.2 = x'.2.1.2
+
+@[instance_reducible] private def recSuspended_trans (R : Bool → S × UPred M → S × UPred M → Prop)
+    [∀ b, Trans (R b) (R b) (R b)] (fns₁ fns₂ : GMap Ident FnDef) (d : Nat) (b : Bool) :
+    let L := recSuspended.{s} R fns₁ fns₂ d b
+    Trans L L L := by
+  constructor
+  rintro x y z ⟨_,_,r₁,r₂,hx,hy,_,_,_,_,_,_,hr,he⟩ ⟨Ki,Ks,r₂',r₃,hy',hz,hi,hs,ei,es,hp,hm,hr',he'⟩
+  have hr₂ := (uPred_shrink_inj M).inj _ _ (hy.symm.trans hy')
+  subst r₂'
+  refine ⟨Ki,Ks,r₁,r₃,hx,hz,hi,hs,ei,es,hp,hm,Trans.trans hr hr',?_⟩
+  cases b
+  · trivial
+  exact ⟨he'.1.trans he.1,he'.2.trans he.2⟩
+
+@[rocq_alias dimsum.examples.rec.rec_prepost_proof]
+theorem rec_prepost_proof (R : Bool → S × UPred M → S × UPred M → Prop)
+    [∀ b, Trans (R b) (R b) (R b)]
+    (i o : RecEvent → S → Prepost.{q,_,u} (RecEvent × S) M)
+    (fns₁ fns₂ : GMap Ident FnDef) (s₀ : S) (r₀ : UPred M)
+    (hinit : R false (s₀,r₀) (s₀,r₀))
+    (hrefl : ∀ s₂ rr₂, R false (s₀,r₀) (s₂,rr₂) → R true (s₂,rr₂) (s₂,rr₂))
+    (hpriv : ∀ s r s' r', R true (s,r) (s',r') → R false (s,r) (s',r'))
+    (hc : ∀ (n : Ordinal.{max s t w}) (K₁ K₂ : List ExprEctx) (f : Ident) (fn₁ : FnDef)
+        (vs₁ : List RecVal) (h₁ : HeapState) (ς₁ : label_state) (s₁ : S) (r₁ : UPred M),
+      R false (s₀,r₀) (s₁,r₁) →
+      fns₁ !! f = some fn₁ →
+      pp_to_all (i (ERCall f vs₁ h₁ ς₁) s₁) (fun (e',s₂) r₂ => ∀ r₂',
+        satisfiable iprop(r₁ ∗ r₂ ∗ r₂') →
+        ∃ vs₂ h₂ ς₂ ς₂_call, ∃ fn₂ : FnDef, e' = ERCall f vs₂ h₂ ς₂ ∧
+        fns₂ !! f = some fn₂ ∧ label_state_call f ς₂ ς₂_call ∧
+        (vs₂.length = fn₂.fd_args.length →
+          vs₁.length = fn₁.fd_args.length ∧
+          ∀ ς₁_call, label_state_call f ς₁ ς₁_call →
+          (∀ n' f K₁' K₂' es₁ es₂ vs₁' vs₂' h₁' h₂' ς₁' ς₂' b s₃ r₃,
+            n' ⊆ n → fns₁ !! f = none → fns₂ !! f = none →
+            List.Forall₂ (fun e v => e = Val v) es₁ vs₁' →
+            List.Forall₂ (fun e v => e = Val v) es₂ vs₂' →
+            pp_to_ex (o (ERCall f vs₂' h₂' ς₂') s₃) (fun (eo,s₄) r₄ => ∃ r₄',
+              eo = ERCall f vs₁' h₁' ς₁' ∧ R false (s₁,r₁) (s₄,r₄') ∧
+              satisfiable iprop(r₄' ∗ r₄ ∗ r₃) ∧
+              ∀ v₁'' h₁'' ς₁'' s₅ r₅, R true (s₄,r₄') (s₅,r₅) →
+                pp_to_all (i (ERReturn v₁'' h₁'' ς₁'') s₅) (fun (e₅,s₆) r₆ => ∀ r₆',
+                  satisfiable iprop(r₅ ∗ r₆ ∗ r₆') →
+                  ∃ v₂'' h₂'' ς₂'', e₅ = ERReturn v₂'' h₂'' ς₂'' ∧
+                  Rec (expr_fill K₁' (Val v₁'')) h₁'' ς₁'' fns₁
+                    ⪯{rec_trans, prepost_trans i o rec_trans.{max s t w}, n', true}
+                  ((SMProg,Rec (expr_fill K₂' (Val v₂'')) h₂'' ς₂'' fns₂),((PPInside,s₆),uPred_shrink r₆')))) →
+            Rec (expr_fill K₁' (Call (Val (ValFn f)) es₁)) h₁' ς₁' fns₁
+              ⪯{rec_trans, prepost_trans i o rec_trans.{max s t w}, n', b}
+            ((SMProg,Rec (expr_fill K₂' (Call (Val (ValFn f)) es₂)) h₂' ς₂' fns₂),((PPInside,s₃),uPred_shrink r₃))) →
+          (∀ n' v₁ v₂ h₁' h₂' ς₁' ς₂' b s₃ r₃,
+            n' ⊆ n →
+            pp_to_ex (o (ERReturn v₂ h₂' ς₂') s₃) (fun (eo,s₄) r₄ => ∃ r₄',
+              eo = ERReturn v₁ h₁' ς₁' ∧ R true (s₁,r₁) (s₄,r₄') ∧ satisfiable iprop(r₄' ∗ r₄ ∗ r₃)) →
+            Rec (expr_fill K₁ (Val v₁)) h₁' ς₁' fns₁
+              ⪯{rec_trans, prepost_trans i o rec_trans.{max s t w}, n', b}
+            ((SMProg,Rec (expr_fill K₂ (Val v₂)) h₂' ς₂' fns₂),((PPInside,s₃),uPred_shrink r₃))) →
+          Rec (expr_fill K₁ (AllocA fn₁.fd_vars (subst_static f fn₁.fd_static_vars
+            (static_labels f (fn₁.fd_static_vars.map Prod.snd) ς₁_call) (subst_l fn₁.fd_args vs₁ fn₁.fd_body)))) h₁ ς₁_call fns₁
+            ⪯{rec_trans, prepost_trans i o rec_trans.{max s t w}, n, false}
+          ((SMProg,Rec (expr_fill K₂ (AllocA fn₂.fd_vars (subst_static f fn₂.fd_static_vars
+            (static_labels f (fn₂.fd_static_vars.map Prod.snd) ς₂_call) (subst_l fn₂.fd_args vs₂ fn₂.fd_body)))) h₂ ς₂_call fns₂),
+            ((PPInside,s₂),uPred_shrink r₂'))))) :
+    trefines (rec_mod.{max s t w} fns₁) (prepost_mod i o (rec_mod.{max s t w} fns₂) s₀ r₀) := by
+  apply tsim_implies_trefines
+  intro n₀
+  letI := recSuspended_trans.{max s t w} R fns₁ fns₂
+  refine tsim_remember_call _ _ (recSuspended R fns₁ fns₂) _ _ recResumed _ _ ?_ ?_ ?_
+  · rintro d x y x' y' ⟨Ki,Ks,r₁,r₂,h₁,h₂,fi,fs,ei,es,hp,hm,hr,_⟩
+    exact ⟨Ki,Ks,r₁,r₂,h₁,h₂,fi,fs,ei,es,hp,hm,hpriv _ _ _ _ hr,trivial⟩
+  · exact ⟨[],[],r₀,r₀,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,hinit,trivial⟩
+  rintro n ⟨ei,hi,si,fi⟩ ⟨⟨c,⟨es,hs,ss,fs⟩⟩,⟨⟨pp,a⟩,x⟩⟩ d _ hw stay call ret
+  dsimp only [recSuspended,rec_mod,prepost_mod,rec_init] at hw
+  obtain ⟨Ki,Ks,_,r,h₀,rfl,hfi,hfs,rfl,rfl,rfl,rfl,hr,_⟩ := hw
+  cases (uPred_shrink_inj M).inj _ _ h₀
+  subst fi fs
+  tstep_i
+  constructor
+  case right =>
+    intro v h' ς' hb
+    tstep_s
+    refine ⟨ERReturn v h' ς',rfl,?_⟩
+    apply ret _ _ _ (o_le.refl _) (of_decide_eq_true hb)
+    · exact ⟨Ki,Ks,r,r,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,hrefl a r hr,rfl,rfl⟩
+    exact ⟨Ki,_,v,r,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  intro f fn₁ vs₁ h₁ ς₁ hf
+  tstep_s
+  refine ⟨ERCall f vs₁ h₁ ς₁,rfl,?_⟩
+  tstep_s
+  refine pp_to_all_mono _ _ _ (hc n (ReturnExtCtx (decide (d ≠ 0)) :: Ki)
+    (ReturnExtCtx (decide (d ≠ 0)) :: Ks) f fn₁ vs₁ h₁ ς₁ a r hr hf) ?_
+  rintro ⟨e₂,s₂⟩ r₂ hcall r₂' hsat
+  obtain ⟨vs₂,h₂,ς₂,ς₂c,fn₂,rfl,hf₂,hl₂,hbody⟩ := hcall r₂' hsat
+  tstep_s
+  refine .inl ⟨f,fn₂,vs₂,h₂,ς₂,hf₂,rfl,?_⟩
+  tstep_s
+  refine .inl ⟨fn₂,ς₂c,hf₂,hl₂,?_⟩
+  intro hlen
+  obtain ⟨hlen₁,hbody⟩ := hbody hlen
+  tstep_i
+  constructor
+  case right => intro hn; rw [hn] at hf; contradiction
+  intro fn ς₁c he hl₁
+  cases Option.some.inj (hf.symm.trans he)
+  refine ⟨hlen₁,tsim_mono_b _ _ _ _ _ (hbody ς₁c hl₁ ?_ ?_)⟩
+  · intro n' g U V es₁ es₂ ws₁ ws₂ hi' hs' si' ss' b s₃ r₃ hn hfi hfs he₁ he₂ ho
+    rw [vals_eq _ _ he₁,vals_eq _ _ he₂]
+    tstep_i
+    constructor
+    · intro fn ς hx; rw [hfi] at hx; contradiction
+    intro _
+    tstep_s
+    refine .inr ⟨hfs,?_⟩
+    tstep_s
+    refine pp_to_ex_mono _ _ _ ho ?_
+    rintro ⟨e₄,s₄⟩ r₄ ⟨r₄',he₄,hr₄,hsat₄,hresp⟩
+    subst e₄
+    refine ⟨r₄',hsat₄,rfl,rfl,?_⟩
+    apply call _ _ _ hn
+    · exact ⟨U,V,r₀,r₄',rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,Trans.trans hr hr₄,trivial⟩
+    rintro ⟨ei₂,hi₂,si₂,fi₂⟩ ⟨⟨c₂,⟨es₂,hs₂,ss₂,fs₂⟩⟩,⟨⟨pp₂,a₂⟩,x₂⟩⟩
+      ⟨ei₃,hi₃,si₃,fi₃⟩ ⟨⟨c₃,⟨es₃,hs₃,ss₃,fs₃⟩⟩,⟨⟨pp₃,a₃⟩,x₃⟩⟩ hsus hres
+    dsimp only [recSuspended,ite_true,recResumed] at hsus hres
+    obtain ⟨_,_,rr₁,rr₂,hr₁,hr₂,hfi₂,hfs₂,-,-,hp₂,hc₂,hr₅,hei₂,hes₂⟩ := hsus
+    obtain ⟨L,b',v',rr,hx₂,hx₃,hfi₃,hfs₃,hwait,hes₃,hei₃,hc₃,hh₃,hp₃,ha₃⟩ := hres
+    have er₁ := (uPred_shrink_inj M).inj _ _ hr₁
+    have er₂ := (uPred_shrink_inj M).inj _ _ (hr₂.symm.trans hx₂)
+    subst rr₁ rr fi₂ fs₂ ei₂ es₂ fi₃ fs₃ ei₃ es₃ c₂ c₃ pp₂ pp₃ a₃ x₂ x₃ hs₃
+    obtain ⟨hL,rfl⟩ := expr_fill_Waiting_inj _ _ _ _ hwait
+    subst L
+    tstep_s
+    refine pp_to_all_mono _ _ _ (hresp v' hi₃ si₃ a₂ rr₂ hr₅) ?_
+    rintro ⟨e₅,s₆⟩ r₆ hsim r₆' hs₆
+    obtain ⟨v₂',h₂',ς₂',rfl,hnext⟩ := hsim r₆' hs₆
+    tstep_s
+    exact .inr ⟨v₂',h₂',ς₂',rfl,rfl,hnext⟩
+  intro n' v₁ v₂ hi' hs' si' ss' b s₃ r₃ hn ho
+  simp only [expr_fill_cons,expr_fill_item]
+  tstep_s
+  tstep_i
+  tstep_s
+  refine pp_to_ex_mono _ _ _ ho ?_
+  rintro ⟨e₄,s₄⟩ r₄ ⟨r₄',he₄,hr₄,hsat₄⟩
+  subst e₄
+  refine ⟨r₄',hsat₄,rfl,rfl,?_⟩
+  apply tsim_mono _ _ _ _ _ _ _ hn
+  exact stay n _ _ (o_le.refl _) ⟨Ki,Ks,r,r₄',rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,hr₄,rfl,rfl⟩
+
+end RecPrepost
 
 end Rec
 

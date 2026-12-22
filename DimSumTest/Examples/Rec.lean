@@ -151,4 +151,86 @@ example (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) :
 #print axioms DimSum.Examples.rec_step_AllocA_i
 #print axioms DimSum.Examples.rec_step_FreeA_s
 
+#print axioms DimSum.Examples.rec_proof
+#print axioms DimSum.Examples.rec_prepost_proof
+
+section Fold
+
+open Iris Iris.BI Iris.ORA
+local stepindex Nat
+
+private def sumFn : FnDef :=
+  ⟨[],[],[],BinOp (Val (ValNum 10)) AddOp (Val (ValNum 11)),rfl⟩
+
+private def resultFn : FnDef :=
+  ⟨[],[],[],Val (ValNum 21),rfl⟩
+
+theorem fold_constants (f : Ident) :
+    trefines (rec_mod.{1} (<[f := sumFn]>∅)) (rec_mod (<[f := resultFn]>∅)) := by
+  apply rec_proof
+  · intro k; rw [get?_insert_none_iff,get?_insert_none_iff]
+  intro n Ki Ks g fn vs h ς hf
+  rcases get?_insert_some_iff.mp hf with ⟨rfl,rfl⟩ | ⟨_,hm⟩
+  case inr => rw [get?_empty] at hm; contradiction
+  refine ⟨resultFn,get?_insert_eq rfl,rfl,?_⟩
+  intro hl _ ret
+  dsimp only [sumFn,resultFn,subst_static,subst_l,List.map_nil]
+  tstep_i
+  rintro ls ιs h' ς' ha hl
+  refine ⟨by simp,?_⟩
+  tstep_s
+  refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
+  intro _
+  simp only [List.map_nil,List.nil_append,subst_l,List.zip_nil_right]
+  tstep_i
+  simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
+  tstep_s
+  intro h'' ς'' hfree lfree
+  tstep_i
+  refine ⟨h'',ς'',hfree,lfree,?_⟩
+  exact ret _ _ _ _ _ _ _ _ (o_le.refl _) rfl rfl rfl
+
+private def sameResource (_ : Bool) (a b : Unit × UPred Unit) := a.2 = b.2
+
+private instance (b : Bool) : Trans (sameResource b) (sameResource b) (sameResource b) where
+  trans := Eq.trans
+
+theorem fold_constants_wrapped (f : Ident)
+    (unique : ∀ ς ς₁ ς₂, label_state_call f ς ς₁ → label_state_call f ς ς₂ → ς₁ = ς₂) :
+    trefines (rec_mod.{1} (<[f := sumFn]>∅))
+      (prepost_mod prepost_id.{0} prepost_id (rec_mod.{1} (<[f := resultFn]>∅)) () iprop(True)) := by
+  apply rec_prepost_proof.{1} sameResource
+  · exact rfl
+  · exact fun _ _ _ => rfl
+  · exact fun _ _ _ _ h => h
+  intro n Ki Ks g fn vs h ς s r _ hf
+  rcases get?_insert_some_iff.mp hf with ⟨rfl,rfl⟩ | ⟨_,hm⟩
+  case inr => rw [get?_empty] at hm; contradiction
+  intro r' hsat
+  obtain ⟨ς',hc⟩ := label_state_call_inhabited _ ς
+  refine ⟨vs,h,ς,ς',resultFn,rfl,get?_insert_eq rfl,hc,fun hl => ⟨hl,?_⟩⟩
+  intro ςi hi _ ret
+  cases unique _ _ _ hc hi
+  dsimp only [sumFn,resultFn,subst_static,subst_l,List.map_nil]
+  tstep_i
+  rintro ls ιs h' ς' ha hl
+  refine ⟨by simp,?_⟩
+  tstep_s
+  refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
+  intro _
+  simp only [List.map_nil,List.nil_append,subst_l,List.zip_nil_right]
+  tstep_i
+  simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
+  tstep_s
+  intro h'' ς'' hfree lfree
+  tstep_i
+  refine ⟨h'',ς'',hfree,lfree,?_⟩
+  apply ret _ _ _ _ _ _ _ _ _ _ (o_le.refl _)
+  exact ⟨r,rfl,rfl,hsat⟩
+
+#print axioms fold_constants
+#print axioms fold_constants_wrapped
+
+end Fold
+
 end DimSumTest.Rec
