@@ -630,7 +630,7 @@ local notation "RZero" => Ident.ofString "R0"
 variable [DimsumGS GF] {ts : TgtSrc}
 
 @[rocq_alias dimsum.examples.iris.asm.asm_spec]
-def asm_spec [AsmGS GF] {A : Type u} (π : DSHandler GF true ts (mtrans AsmLang))
+def asm_spec [AsmGS GF] {A : Type u} (π : DSHandler (GF := GF) true ts (mtrans AsmLang))
     (pre : (A → IProp GF) → IProp GF) (post : A → IProp GF) : IProp GF :=
   iprop(pre (fun a => iprop(post a -∗ WP [] @ π {{ - }})) -∗ WP [] @ π {{ - }})
 
@@ -640,12 +640,12 @@ scoped macro:max "{" noWs "{[" ret:funBinder ", " P:term "]}" noWs "}" " ⋅ " "
     term => `(asm_spec $π (fun $ret => iprop($P)) (fun $a => iprop($Q)))
 
 @[rocq_alias dimsum.examples.iris.asm.asm_waiting]
-def asm_waiting [AsmGS GF] (π : DSHandler GF true ts (mtrans AsmLang)) : IProp GF :=
+def asm_waiting [AsmGS GF] (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) : IProp GF :=
   iprop(∀ instrs, asm_instrs_auth instrs -∗ π.ds_handler_name ⤳ - -∗
     ∀ rs m, AsmState.mk AWaiting rs m instrs ≈≈> π)
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_Waiting_raw]
-theorem sim_gen_asm_Waiting_raw {π : DSHandler GF true ts asm_trans.{s}}
+theorem sim_gen_asm_Waiting_raw {π : DSHandler (GF := GF) true ts asm_trans.{s}}
     (regs : GMap Ident Int) (mem : GMap Int (Option Int)) (instrs : GMap Int asm_instr) :
     ⊢ (∀/∃{ts} regs' mem' instr, ⌜instrs !! (regs' !!! PC) = some instr⌝ -∗/∗{ts}
         ▷ₒ? ts (|==> π (¿EAJump regs' mem') ⟨ARunning [],regs',mem',instrs⟩)) -∗
@@ -677,7 +677,7 @@ theorem sim_gen_asm_Waiting_raw {π : DSHandler GF true ts asm_trans.{s}}
     imodintro
     iexact hs
 
-private theorem asm_enter_running [AsmGS GF] (π : DSHandler GF true ts (mtrans AsmLang))
+private theorem asm_enter_running [AsmGS GF] (π : DSHandler (GF := GF) true ts (mtrans AsmLang))
     (regs : GMap Ident Int) (mem : GMap Int (Option Int)) (instrs : GMap Int asm_instr) :
     ⊢ π.ds_handler_name ⤳ - -∗ asm_instrs_auth instrs -∗ asm_mem_inv mem -∗ asm_reg_auth regs -∗
       WP [] @ π {{ - }} -∗ AsmState.mk (ARunning []) regs mem instrs ≈≈> π := by
@@ -691,7 +691,7 @@ private theorem asm_enter_running [AsmGS GF] (π : DSHandler GF true ts (mtrans 
   exact hf.elim
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_init]
-theorem sim_gen_asm_init [AsmPreGS GF] {π : DSHandler GF true ts asm_trans.{s}}
+theorem sim_gen_asm_init [AsmPreGS GF] {π : DSHandler (GF := GF) true ts asm_trans.{s}}
     (used_regs : List Ident) (instrs : GMap Int asm_instr) (rs : GMap Ident Int)
     (m : GMap Int (Option Int)) (hn : used_regs.Nodup) :
     ⊢ π.ds_handler_name ⤳ - -∗
@@ -730,7 +730,7 @@ section gen_lifting
 variable [AsmGS GF]
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_init_waiting]
-theorem sim_gen_asm_init_waiting (π : DSHandler GF true ts (mtrans AsmLang))
+theorem sim_gen_asm_init_waiting (π : DSHandler (GF := GF) true ts (mtrans AsmLang))
     (instrs : GMap Int asm_instr) (rs : GMap Ident Int) (m : GMap Int (Option Int)) :
     ⊢ asm_instrs_auth instrs -∗ π.ds_handler_name ⤳ - -∗ asm_waiting π -∗
       AsmState.mk AWaiting rs m instrs ≈≈> π := by
@@ -739,7 +739,7 @@ theorem sim_gen_asm_init_waiting (π : DSHandler GF true ts (mtrans AsmLang))
   iapply h $$ %instrs hi hγ %rs %m
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_waiting_intro_Jump]
-theorem sim_gen_asm_waiting_intro_Jump (π : DSHandler GF true ts (mtrans AsmLang)) :
+theorem sim_gen_asm_waiting_intro_Jump (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) :
     ⊢ (∀/∃{ts} regs mem instr, (regs !!! PC) ↪ₐ some instr -∗/∗{ts}
         |~[(¿EAJump regs mem) @ π]~> |~[- @ π]~>
         asm_mem_inv mem ∗ asm_reg_auth regs ∗ WP [] @ π {{ - }}) -∗ asm_waiting π := by
@@ -772,7 +772,7 @@ theorem sim_gen_asm_waiting_intro_Jump (π : DSHandler GF true ts (mtrans AsmLan
   iapply asm_enter_running π regs mem instrs $$ hγ hi hm ha hwp
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_Jump_internal]
-theorem sim_gen_asm_Jump_internal (π : DSHandler GF true ts (mtrans AsmLang)) (pc : Int) (es : asm_instr) :
+theorem sim_gen_asm_Jump_internal (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) (pc : Int) (es : asm_instr) :
     ⊢ PC ↦ᵣ pc -∗ pc ↪ₐ some es -∗ (▷ₒ? ts (PC ↦ᵣ pc -∗ WP es @ π {{ - }})) -∗
       WP [] @ π {{ - }} := by
   iintro hpc he hs
@@ -812,7 +812,7 @@ theorem sim_gen_asm_Jump_internal (π : DSHandler GF true ts (mtrans AsmLang)) (
   iapply hs $$ hpc
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_Jump_external]
-theorem sim_gen_asm_Jump_external (π : DSHandler GF true ts (mtrans AsmLang)) (pc : Int) :
+theorem sim_gen_asm_Jump_external (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) (pc : Int) :
     ⊢ PC ↦ᵣ pc -∗ pc ↪ₐ none -∗
       (∀ mem regs, asm_mem_inv mem -∗ asm_reg_auth regs -∗ PC ↦ᵣ pc -∗
         ▷ₒ? ts (|~[(¡EAJump regs mem) @ π]~> asm_waiting π)) -∗ WP [] @ π {{ - }} := by
@@ -849,7 +849,7 @@ theorem sim_gen_asm_Jump_external (π : DSHandler GF true ts (mtrans AsmLang)) (
   iapply hs $$ %instrs hi hγ %regs %mem
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_Jump_external_post]
-theorem sim_gen_asm_Jump_external_post (π : DSHandler GF true ts (mtrans AsmLang)) (pc : Int)
+theorem sim_gen_asm_Jump_external_post (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) (pc : Int)
     (Φ : asm_instr → IProp GF) :
     ⊢ PC ↦ᵣ pc -∗ pc ↪ₐ none -∗
       (∀ mem regs, asm_mem_inv mem -∗ asm_reg_auth regs -∗ PC ↦ᵣ pc -∗
@@ -916,7 +916,7 @@ theorem sim_gen_asm_Jump_external_post (π : DSHandler GF true ts (mtrans AsmLan
   iexact hi
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_WriteReg]
-theorem sim_gen_asm_WriteReg (π : DSHandler GF true ts (mtrans AsmLang)) (r : Ident)
+theorem sim_gen_asm_WriteReg (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) (r : Ident)
     (P : GMap Ident Int → Prop) (f : GMap Ident Int → Int) (v : Int) (es : asm_instr) :
     ⊢ learn_regs P ∧ (r ↦ᵣ v ∗ ▷ₒ? ts (∀ regs, ⌜P regs⌝ -∗ r ↦ᵣ f regs -∗ WP es @ π {{ - }})) -∗
       WP (WriteReg r f :: es) @ π {{ - }} := by
@@ -953,7 +953,7 @@ theorem sim_gen_asm_WriteReg (π : DSHandler GF true ts (mtrans AsmLang)) (r : I
   iapply hs $$ %regs %hp hr
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_ReadMem]
-theorem sim_gen_asm_ReadMem (π : DSHandler GF true ts (mtrans AsmLang)) (r₁ r₂ : Ident) (f : Int → Int)
+theorem sim_gen_asm_ReadMem (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) (r₁ r₂ : Ident) (f : Int → Int)
     (v₁ v₂ z : Int) (es : asm_instr) :
     ⊢ r₁ ↦ᵣ v₁ -∗ r₂ ↦ᵣ v₂ -∗ f v₂ ↦ₐ z -∗
       (▷ₒ? ts (r₁ ↦ᵣ z -∗ r₂ ↦ᵣ v₂ -∗ f v₂ ↦ₐ z -∗ WP es @ π {{ - }})) -∗
@@ -995,7 +995,7 @@ theorem sim_gen_asm_ReadMem (π : DSHandler GF true ts (mtrans AsmLang)) (r₁ r
   iapply hs $$ hr₁ hr₂ hv
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_WriteMem]
-theorem sim_gen_asm_WriteMem (π : DSHandler GF true ts (mtrans AsmLang)) (r₁ r₂ : Ident) (f : Int → Int)
+theorem sim_gen_asm_WriteMem (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) (r₁ r₂ : Ident) (f : Int → Int)
     (v₁ v₂ z : Int) (es : asm_instr) :
     ⊢ r₁ ↦ᵣ v₁ -∗ r₂ ↦ᵣ v₂ -∗ f v₂ ↦ₐ z -∗
       (▷ₒ? ts (r₁ ↦ᵣ v₁ -∗ r₂ ↦ᵣ v₂ -∗ f v₂ ↦ₐ v₁ -∗ WP es @ π {{ - }})) -∗
@@ -1041,7 +1041,7 @@ theorem sim_gen_asm_WriteMem (π : DSHandler GF true ts (mtrans AsmLang)) (r₁ 
 end gen_lifting
 
 @[rocq_alias dimsum.examples.iris.asm.sim_tgt_asm_Syscall]
-theorem sim_tgt_asm_Syscall [AsmGS GF] (π : DSHandler GF true Tgt (mtrans AsmLang)) (es : asm_instr) :
+theorem sim_tgt_asm_Syscall [AsmGS GF] (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)) (es : asm_instr) :
     ⊢ ▷ₒ (∀ regs mem, ∃ P, learn_regs P ∧ (⌜P regs⌝ -∗ asm_mem_inv mem -∗
         |~[(¡EASyscallCall (extract_syscall_args regs) mem) @ π]~>
           ∃ ret₀, RZero ↦ᵣ ret₀ ∗ ∀ ret mem', RZero ↦ᵣ ret -∗
@@ -1108,7 +1108,7 @@ variable {ml mr : ModTrans.{s,0} asm_event}
 local notation "ALink" => link_trans (asm_link_filter addrs_l addrs_r) ml mr
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_recv_switch]
-def asm_link_recv_switch (π : DSHandler GF true ts ALink) (γ : LinkingMNames ml mr)
+def asm_link_recv_switch (π : DSHandler (GF := GF) true ts ALink) (γ : LinkingMNames ml mr)
     (p : SeqProductCase) (e : AsmEvent) : IProp GF :=
   match e with
   | EAJump rs m =>
@@ -1122,7 +1122,7 @@ def asm_link_recv_switch (π : DSHandler GF true ts ALink) (γ : LinkingMNames m
   | EASyscallCall _ _ => iprop(False)
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_link_init]
-theorem sim_gen_asm_link_init {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem sim_gen_asm_link_init {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (σl : ml.m_state) (σr : mr.m_state) (a : SeqProductCase) :
     ⊢ (link_left_handler.{s,0,0} π γ).ds_handler_name ⤳ σl -∗ (link_right_handler.{s,0,0} π γ).ds_handler_name ⤳ σr -∗
       π.ds_handler_name ⤳ - -∗
@@ -1130,7 +1130,7 @@ theorem sim_gen_asm_link_init {π : DSHandler GF true ts ALink} {γ : LinkingMNa
   sim_gen_link_init_waiting.{s,0,0} π γ σl σr a
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_recv_intro_Jump_left]
-theorem asm_link_recv_intro_Jump_left {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_recv_intro_Jump_left {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (rs : GMap Ident Int) (m : GMap Int (Option Int)) (P : IProp GF) (hl : rs !!! PC ∈ addrs_l) :
     ⊢ link_left_handler.{s,0,0} π γ ⤆ P -∗
       ((¿[(EAJump rs m) @ link_left_handler.{s,0,0} π γ]~> Γ_link_in π none) -∗ P) -∗
@@ -1141,7 +1141,7 @@ theorem asm_link_recv_intro_Jump_left {π : DSHandler GF true ts ALink} {γ : Li
   iframe
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_recv_intro_Jump_right]
-theorem asm_link_recv_intro_Jump_right {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_recv_intro_Jump_right {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (rs : GMap Ident Int) (m : GMap Int (Option Int)) (P : IProp GF)
     (hl : rs !!! PC ∉ addrs_l) (hr : rs !!! PC ∈ addrs_r) :
     ⊢ link_right_handler.{s,0,0} π γ ⤆ P -∗
@@ -1153,7 +1153,7 @@ theorem asm_link_recv_intro_Jump_right {π : DSHandler GF true ts ALink} {γ : L
   iframe
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_recv_intro_SyscallRet_left]
-theorem asm_link_recv_intro_SyscallRet_left {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_recv_intro_SyscallRet_left {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (ret : Int) (m : GMap Int (Option Int)) (P : IProp GF) :
     ⊢ link_left_handler.{s,0,0} π γ ⤆ P -∗
       ((¿[(EASyscallRet ret m) @ link_left_handler.{s,0,0} π γ]~> Γ_link_in π none) -∗ P) -∗
@@ -1164,7 +1164,7 @@ theorem asm_link_recv_intro_SyscallRet_left {π : DSHandler GF true ts ALink} {�
   iframe
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_recv_intro_SyscallRet_right]
-theorem asm_link_recv_intro_SyscallRet_right {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_recv_intro_SyscallRet_right {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (ret : Int) (m : GMap Int (Option Int)) (P : IProp GF) :
     ⊢ link_right_handler.{s,0,0} π γ ⤆ P -∗
       ((¿[(EASyscallRet ret m) @ link_right_handler.{s,0,0} π γ]~> Γ_link_in π none) -∗ P) -∗
@@ -1175,7 +1175,7 @@ theorem asm_link_recv_intro_SyscallRet_right {π : DSHandler GF true ts ALink} {
   iframe
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_waiting_intro_Jump]
-theorem asm_link_waiting_intro_Jump {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr} :
+theorem asm_link_waiting_intro_Jump {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr} :
     ⊢ (∀/∃{ts} rs m, ⌜rs !!! PC ∈ addrs_l ∨ rs !!! PC ∈ addrs_r⌝ -∗/∗{ts}
         |==> (|~[(¿EAJump rs m) @ π]~> |~[- @ π]~> asm_link_recv_switch π γ none (EAJump rs m))) -∗
       link_waiting.{s,0,0} π γ none := by
@@ -1218,7 +1218,7 @@ theorem asm_link_waiting_intro_Jump {π : DSHandler GF true ts ALink} {γ : Link
     exact ⟨rfl,rfl,rfl,rfl,by rw [ite_eq_right hl,ite_eq_left hr],by simp⟩
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_waiting_intro_SyscallRet]
-theorem asm_link_waiting_intro_SyscallRet {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_waiting_intro_SyscallRet {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (p : SeqProductSide) :
     ⊢ (∀/∃{ts} ret m, |~[(¿EASyscallRet ret m) @ π]~>
         |~[- @ π]~> asm_link_recv_switch π γ (some p) (EASyscallRet ret m)) -∗
@@ -1247,7 +1247,7 @@ theorem asm_link_waiting_intro_SyscallRet {π : DSHandler GF true ts ALink} {γ 
     iexact hs
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_left_handler_Jump_right]
-theorem asm_link_left_handler_Jump_right {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_left_handler_Jump_right {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (P : IProp GF) (rs : GMap Ident Int) (m : GMap Int (Option Int))
     (hr : rs !!! PC ∈ addrs_r) (hl : rs !!! PC ∉ addrs_l) :
     ⊢ Γ_link_in π none -∗
@@ -1259,7 +1259,7 @@ theorem asm_link_left_handler_Jump_right {π : DSHandler GF true ts ALink} {γ :
   rfl
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_right_handler_Jump_left]
-theorem asm_link_right_handler_Jump_left {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_right_handler_Jump_left {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (P : IProp GF) (rs : GMap Ident Int) (m : GMap Int (Option Int)) (hl : rs !!! PC ∈ addrs_l) :
     ⊢ Γ_link_in π none -∗
       ((¿[(EAJump rs m) @ link_left_handler.{s,0,0} π γ]~> Γ_link_in π none) -∗ P) -∗
@@ -1270,7 +1270,7 @@ theorem asm_link_right_handler_Jump_left {π : DSHandler GF true ts ALink} {γ :
   rfl
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_left_handler_Jump_external]
-theorem asm_link_left_handler_Jump_external {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_left_handler_Jump_external {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (rs : GMap Ident Int) (m : GMap Int (Option Int))
     (hl : rs !!! PC ∉ addrs_l) (hr : rs !!! PC ∉ addrs_r) :
     ⊢ Γ_link_in π none -∗
@@ -1282,7 +1282,7 @@ theorem asm_link_left_handler_Jump_external {π : DSHandler GF true ts ALink} {�
   rfl
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_right_handler_Jump_external]
-theorem asm_link_right_handler_Jump_external {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_right_handler_Jump_external {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (rs : GMap Ident Int) (m : GMap Int (Option Int))
     (hl : rs !!! PC ∉ addrs_l) (hr : rs !!! PC ∉ addrs_r) :
     ⊢ Γ_link_in π none -∗
@@ -1294,7 +1294,7 @@ theorem asm_link_right_handler_Jump_external {π : DSHandler GF true ts ALink} {
   rfl
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_left_handler_Syscall]
-theorem asm_link_left_handler_Syscall {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_left_handler_Syscall {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (rs : List Int) (m : GMap Int (Option Int)) :
     ⊢ Γ_link_in π none -∗
       (|~[(¡EASyscallCall rs m) @ π]~> link_waiting.{s,0,0} π γ (some SPLeft)) -∗
@@ -1304,7 +1304,7 @@ theorem asm_link_left_handler_Syscall {π : DSHandler GF true ts ALink} {γ : Li
   rfl
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_right_handler_Syscall]
-theorem asm_link_right_handler_Syscall {π : DSHandler GF true ts ALink} {γ : LinkingMNames ml mr}
+theorem asm_link_right_handler_Syscall {π : DSHandler (GF := GF) true ts ALink} {γ : LinkingMNames ml mr}
     (rs : List Int) (m : GMap Int (Option Int)) :
     ⊢ Γ_link_in π none -∗
       (|~[(¡EASyscallCall rs m) @ π]~> link_waiting.{s,0,0} π γ (some SPRight)) -∗

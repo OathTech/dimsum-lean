@@ -35,7 +35,7 @@ example : DimSum.spec_inhabited Nat Buffers void = Hotpot.spec_inhabited Nat Buf
 example : (default : spec Nat Buffers void) = TUb := rfl
 
 theorem read_write [SpecGS Buffers]
-    (π : DSHandler GF true Src (spec_mod_lang (GF := GF) Nat Buffers).mtrans)
+    (π : DSHandler (GF := GF) true Src (spec_mod_lang (GF := GF) Nat Buffers).mtrans)
     (k : Unit → spec Nat Buffers void) (Φ : spec Nat Buffers void → IProp GF)
     (s s' : Buffers) :
     ⊢ spec_state.{0,1} s -∗ (spec_state.{0,1} s' -∗ SRC (k ()) @ π {{ Φ }}) -∗

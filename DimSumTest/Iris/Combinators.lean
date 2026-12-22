@@ -15,7 +15,7 @@ variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF]
   [VisNoAng m] [VisNoAng f]
 local bi (IProp GF)
 
-theorem filterStopped (σ : m.m_state) (σf : f.m_state) (π : DSHandler GF true Tgt (seq_map_trans m f))
+theorem filterStopped (σ : m.m_state) (σf : f.m_state) (π : DSHandler (GF := GF) true Tgt (seq_map_trans m f))
     (stopped : ∀ k P, ¬f.m_step σf k P) :
     ⊢ ((SMFilter,σ),σf) ≈≈> π := by
   iapply sim_gen_seq_map_filter
@@ -48,7 +48,7 @@ local instance (x : Unit) : CoreCancelable x := by
   cases x
   exact coreid_core_cancelable unit
 
-theorem sourceIdentity (π : DSHandler GF true Src (prepost_trans identity identity m))
+theorem sourceIdentity (π : DSHandler (GF := GF) true Src (prepost_trans identity identity m))
     (γ : PrepostMNames m) (γs : SatName Unit) (n : Nat) :
     ⊢ Γ_prepost_in π () iprop(True) -∗ ⌈{sat (GF := GF) γs}⌉ -∗
       (∀ x', sat_closed γs false x' -∗ |~[(¡n) @ π]~> prepost_waiting π γ () x') -∗
@@ -113,7 +113,7 @@ local instance : LinkingFunctional route where
       · exact route.handoff
       · exact route.reply
 
-variable {ts : TgtSrc} (π : DSHandler GF true ts (link_trans route pulse pulse))
+variable {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans route pulse pulse))
   (γ : LinkingMNames pulse pulse)
 
 -- Use the route of twoPulses with the same internal and external event numbers.
@@ -131,7 +131,7 @@ theorem reply :
       |~[(¡1) @ link_right_handler π γ] :=
   simple_link_right_to_env π γ () 1 () 9 rfl
 
-theorem request (π : DSHandler GF true Src (link_trans route pulse pulse)) :
+theorem request (π : DSHandler (GF := GF) true Src (link_trans route pulse pulse)) :
     ⊢ (|~[(¿0) @ π]~> |~[- @ π]~> link_recv_switch π γ SPLeft () 0) -∗
       link_waiting π γ () := by
   iintro h

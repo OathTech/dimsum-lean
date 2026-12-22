@@ -117,8 +117,9 @@ scoped notation:40 γ:41 " ⤳ " σ:41 => mstate_var γ σ
 scoped notation:40 γ:41 " ⤳ " "-" => mstate_var_full γ
 scoped notation:40 γ:41 " ⤳@{" S "} " "-" => mstate_var_full (S := S) γ
 
+variable (S) in
 @[rocq_alias dimsum.core.iris.sim.mstate_var_alloc]
-theorem mstate_var_alloc (S : Type s) [Inhabited S] : ⊢ |==> ∃ γ, γ ⤳@{S} - := by
+theorem mstate_var_alloc [Inhabited S] : ⊢ |==> ∃ γ, γ ⤳@{S} - := by
   imod ghost_var_alloc (MStateVarType.mk S default) with ⟨%γ,h⟩
   imodintro
   iexists MName.mk (S := S) γ
@@ -969,7 +970,7 @@ end raw
 /-! ## Named handlers and sealing the unary judgment (651–739) -/
 
 @[rocq_alias dimsum.core.iris.sim.ds_handler]
-structure DSHandler (GF : BundledGFunctors.{s+1,s+1,s+1}) [DimsumGS GF]
+structure DSHandler {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF]
     {EV : Type e} (cont : Bool) (ts : TgtSrc) (m : ModTrans.{v,e} EV) where
   ds_handler_name : MName m.m_state
   ds_handle : Option EV → m.m_state → IProp GF
@@ -986,23 +987,30 @@ variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
   {b : Bool} {ts : TgtSrc} {m : ModTrans.{v,e} EV}
 local bi (IProp GF)
 
-instance : CoeFun (DSHandler GF b ts m) (fun _ => Option EV → m.m_state → IProp GF) where
+instance : CoeFun (DSHandler (GF := GF) b ts m) (fun _ => Option EV → m.m_state → IProp GF) where
   coe := ds_handle
 
 @[rocq_alias dimsum.core.iris.sim.ds_handler_handle_rel]
-def ds_handler_handle_rel (n : Nat) (h₁ h₂ : DSHandler GF b ts m) : Prop :=
+def ds_handler_handle_rel (n : Nat) (h₁ h₂ : DSHandler (GF := GF) b ts m) : Prop :=
   h₁.ds_handle ≡{n}≡ h₂.ds_handle ∧ h₁.ds_handler_name = h₂.ds_handler_name
 
+end handler
+
+section simGen
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} {EV : Type e} [DimsumGS GF]
+  {ts : TgtSrc} {m : ModTrans.{v,e} EV} {b : Bool}
+local bi (IProp GF)
+
 @[rocq_alias dimsum.core.iris.sim.sim_gen_def]
-def sim_gen_def (π : DSHandler GF b ts m) (σ : m.m_state) : IProp GF :=
+def sim_gen_def (π : DSHandler (GF := GF) b ts m) (σ : m.m_state) : IProp GF :=
   sim_gen_raw ts m σ π.ds_handle
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_aux]
 opaque sim_gen_aux :
-    {f : DSHandler GF b ts m → m.m_state → IProp GF // f = sim_gen_def} := ⟨_,rfl⟩
+    {f : DSHandler (GF := GF) b ts m → m.m_state → IProp GF // f = sim_gen_def} := ⟨_,rfl⟩
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen]
-def sim_gen : DSHandler GF b ts m → m.m_state → IProp GF := sim_gen_aux.val
+def sim_gen : DSHandler (GF := GF) b ts m → m.m_state → IProp GF := sim_gen_aux.val
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_unseal]
 private theorem sim_gen_unseal :
@@ -1010,41 +1018,48 @@ private theorem sim_gen_unseal :
   sim_gen_aux.property
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_ne]
-theorem sim_gen_ne (n : Nat) {π₁ π₂ : DSHandler GF b ts m} (h : ds_handler_handle_rel n π₁ π₂)
+theorem sim_gen_ne (n : Nat) {π₁ π₂ : DSHandler (GF := GF) b ts m} (h : ds_handler_handle_rel n π₁ π₂)
     {σ₁ σ₂ : m.m_state} (e : σ₁ = σ₂) : sim_gen π₁ σ₁ ≡{n}≡ sim_gen π₂ σ₂ := by
   rw [sim_gen_unseal]
   exact (sim_gen_raw_ne ts m).ne e h.1
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_pre]
 def sim_gen_pre (pre : (Option EV → m.m_state → IProp GF) → m.m_state → IProp GF)
-    (π : DSHandler GF b ts m) (σ : m.m_state) : IProp GF :=
+    (π : DSHandler (GF := GF) b ts m) (σ : m.m_state) : IProp GF :=
   iprop(|={∅}=> (π none σ ∨ ts_step ts m σ (fun κ σ' =>
     ▷ₒ? ts (|={∅}=> (match κ with | some _ => π κ σ' | none => pre π σ')))))
 
+end simGen
+
 scoped notation:40 σ:41 " ≈≈> " π:41 => sim_gen π σ
+
+section handlerRules
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
+  {b : Bool} {ts : TgtSrc} {m : ModTrans.{v,e} EV}
+local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_mapsto]
 def sim_gen_mapsto (m : ModTrans.{v,e} EV) (σ : m.m_state)
-    (H : DSHandler GF b ts m → IProp GF) : IProp GF :=
+    (H : DSHandler (GF := GF) b ts m → IProp GF) : IProp GF :=
   iprop(∀ π, H π -∗ σ ≈≈> π)
 
 scoped notation:40 σ:41 " ⤇ " H:41 => sim_gen_mapsto _ σ H
 
 @[rocq_alias dimsum.core.iris.sim.ds_handler_continue]
-theorem ds_handler_continue (π : DSHandler GF true ts m) (σ : m.m_state) :
+theorem ds_handler_continue {ts : TgtSrc} (π : DSHandler (GF := GF) true ts m) (σ : m.m_state) :
     ⊢ σ ≈≈> π -∗ π none σ := by
   rw [sim_gen_unseal]
   exact (show ∀ x, ⊢ sim_gen_raw ts m x π.ds_handle -∗ π none x from π.ds_handler_None) σ
 
 @[rocq_alias dimsum.core.iris.sim.ds_handler_lift]
 def ds_handler_lift (ts : TgtSrc) (π : Option EV → m.m_state → IProp GF) :
-    DSHandler GF false ts m := ⟨default,π,trivial⟩
+    DSHandler (GF := GF) false ts m := ⟨default,π,trivial⟩
 
 @[rocq_alias dimsum.core.iris.sim.DsHandler]
 def DsHandler (b : Bool) (ts : TgtSrc) (name : MName m.m_state)
     (handle : Option EV → m.m_state → IProp GF)
     (h : if b then ∀ σ, ⊢ sim_gen (ds_handler_lift (m := m) ts handle) σ -∗ handle none σ
-      else True) : DSHandler GF b ts m :=
+      else True) : DSHandler (GF := GF) b ts m :=
   ⟨name,handle,by
     cases b
     · exact trivial
@@ -1059,7 +1074,7 @@ scoped notation:max "⇑{" ts ", " trans "} " π:41 => ds_handler_lift (m := tra
 private theorem ds_lift_apply (f : Option EV → m.m_state → IProp GF) :
     (ds_handler_lift (m := m) ts f).ds_handle = f := rfl
 
-end handler
+end handlerRules
 
 /-! ## Unary proof rules (740–871) -/
 
@@ -1072,8 +1087,8 @@ local instance : OFE m.m_state := OFE.ofDiscrete _
 @[rocq_alias dimsum.core.iris.sim.sim_gen_ind_weak]
 theorem sim_gen_ind_weak (R : (Option EV → m.m_state → IProp GF) → m.m_state → IProp GF)
     (hne : NonExpansive₂ R) :
-    ⊢ (□ ∀ b (π : DSHandler GF b ts m) σ, sim_gen_pre R π σ -∗ R π.ds_handle σ) -∗
-      ∀ (π : DSHandler GF b ts m) σ, σ ≈≈> π -∗ R π.ds_handle σ := by
+    ⊢ (□ ∀ b (π : DSHandler (GF := GF) b ts m) σ, sim_gen_pre R π σ -∗ R π.ds_handle σ) -∗
+      ∀ (π : DSHandler (GF := GF) b ts m) σ, σ ≈≈> π -∗ R π.ds_handle σ := by
   iintro #hpre %π %σ hs
   simp only [sim_gen_unseal,sim_gen_def]
   have hn : NonExpansive₂ (fun x p => R p x) :=
@@ -1085,15 +1100,15 @@ theorem sim_gen_ind_weak (R : (Option EV → m.m_state → IProp GF) → m.m_sta
   iapply hl $$ h
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_wand_strong]
-theorem sim_gen_wand_strong (σ : m.m_state) (π : DSHandler GF b ts m)
-    (b' : Bool) (Ψ : DSHandler GF b' ts m) :
+theorem sim_gen_wand_strong (σ : m.m_state) (π : DSHandler (GF := GF) b ts m)
+    (b' : Bool) (Ψ : DSHandler (GF := GF) b' ts m) :
     ⊢ σ ≈≈> Ψ -∗ (∀ κ x, Ψ κ x ={∅}=∗ π κ x) -∗ σ ≈≈> π := by
   simp only [sim_gen_unseal,sim_gen_def]
   exact sim_gen_raw_wand_strong ts m σ Ψ.ds_handle π.ds_handle
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_wand]
-theorem sim_gen_wand (σ : m.m_state) (π : DSHandler GF b ts m)
-    (b' : Bool) (Ψ : DSHandler GF b' ts m) :
+theorem sim_gen_wand (σ : m.m_state) (π : DSHandler (GF := GF) b ts m)
+    (b' : Bool) (Ψ : DSHandler (GF := GF) b' ts m) :
     ⊢ σ ≈≈> Ψ -∗ (∀ κ x, Ψ κ x -∗ π κ x) -∗ σ ≈≈> π := by
   iintro h hw
   iapply sim_gen_wand_strong $$ h
@@ -1102,14 +1117,14 @@ theorem sim_gen_wand (σ : m.m_state) (π : DSHandler GF b ts m)
   iapply hw $$ %κ %x hx
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_bind]
-theorem sim_gen_bind (σ : m.m_state) (π : DSHandler GF b ts m) :
+theorem sim_gen_bind (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ⊢ (σ ≈≈> ⇑{ts,m} (fun κ x => iprop(π κ x ∨ ⌜κ = none⌝ ∗ x ≈≈> π))) -∗
       σ ≈≈> π := by
   simp only [sim_gen_unseal,sim_gen_def,ds_handler_lift]
   exact sim_gen_raw_bind ts m σ π.ds_handle
 
 @[rocq_alias dimsum.core.iris.sim.fupd_sim_gen]
-theorem fupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
+theorem fupd_sim_gen (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ⊢ (|={∅}=> σ ≈≈> π) -∗ σ ≈≈> π := by
   simp only [sim_gen_unseal,sim_gen_def]
   rw [(sim_gen_raw_unfold ts m σ π.ds_handle).to_eq]
@@ -1119,7 +1134,7 @@ theorem fupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
   iexact hsim
 
 @[rocq_alias dimsum.core.iris.sim.bupd_sim_gen]
-theorem bupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
+theorem bupd_sim_gen (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ⊢ (|==> σ ≈≈> π) -∗ σ ≈≈> π := by
   iintro hsim
   iapply fupd_sim_gen
@@ -1128,7 +1143,7 @@ theorem bupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
   iexact hsim
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_fupd]
-theorem sim_gen_fupd (σ : m.m_state) (π : DSHandler GF b ts m) :
+theorem sim_gen_fupd (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ⊢ (σ ≈≈> ⇑{ts,m} ({{ κ x, iprop(|={∅}=> π κ x) }})) -∗ σ ≈≈> π := by
   iintro h
   iapply sim_gen_wand_strong $$ h
@@ -1137,7 +1152,7 @@ theorem sim_gen_fupd (σ : m.m_state) (π : DSHandler GF b ts m) :
   iexact hx
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_bupd]
-theorem sim_gen_bupd (σ : m.m_state) (π : DSHandler GF b ts m) :
+theorem sim_gen_bupd (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ⊢ (σ ≈≈> ⇑{ts,m} ({{ κ x, iprop(|==> π κ x) }})) -∗ σ ≈≈> π := by
   iintro h
   iapply sim_gen_wand_strong $$ h
@@ -1148,7 +1163,7 @@ theorem sim_gen_bupd (σ : m.m_state) (π : DSHandler GF b ts m) :
   iexact hx
 
 @[rocq_alias dimsum.core.iris.sim.elim_modal_fupd_sim_gen]
-instance elim_modal_fupd_sim_gen p io (P : IProp GF) (σ : m.m_state) (π : DSHandler GF b ts m) :
+instance elim_modal_fupd_sim_gen p io (P : IProp GF) (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ElimModal True p io false iprop(|={∅}=> P) P (σ ≈≈> π) (σ ≈≈> π) where
   elim_modal _ := by
     refine (sep_mono_left intuitionisticallyIf_elim).trans ?_
@@ -1159,7 +1174,7 @@ instance elim_modal_fupd_sim_gen p io (P : IProp GF) (σ : m.m_state) (π : DSHa
     iapply ht $$ hp
 
 @[rocq_alias dimsum.core.iris.sim.elim_modal_bupd_sim_gen]
-instance elim_modal_bupd_sim_gen p io (P : IProp GF) (σ : m.m_state) (π : DSHandler GF b ts m) :
+instance elim_modal_bupd_sim_gen p io (P : IProp GF) (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ElimModal True p io false iprop(|==> P) P (σ ≈≈> π) (σ ≈≈> π) where
   elim_modal _ := by
     refine (sep_mono_left intuitionisticallyIf_elim).trans ?_
@@ -1170,7 +1185,7 @@ instance elim_modal_bupd_sim_gen p io (P : IProp GF) (σ : m.m_state) (π : DSHa
     iapply ht $$ hp
 
 @[rocq_alias dimsum.core.iris.sim.is_except_0_fupd_sim_gen]
-instance is_except_0_fupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
+instance is_except_0_fupd_sim_gen (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     IsExcept0 (σ ≈≈> π) where
   is_except0 := by
     iintro h
@@ -1179,7 +1194,7 @@ instance is_except_0_fupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
     iapply except0_mono fupd_intro $$ h
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_ctx]
-theorem sim_gen_ctx (σ : m.m_state) (π : DSHandler GF b ts m) :
+theorem sim_gen_ctx (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ⊢ (ord_later_ctx -∗ σ ≈≈> π) -∗ σ ≈≈> π := by
   iintro h
   iapply fupd_sim_gen
@@ -1188,7 +1203,7 @@ theorem sim_gen_ctx (σ : m.m_state) (π : DSHandler GF b ts m) :
   iapply h $$ hc
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_stop]
-theorem sim_gen_stop (σ : m.m_state) (π : DSHandler GF b ts m) :
+theorem sim_gen_stop (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ⊢ π none σ -∗ σ ≈≈> π := by
   rw [sim_gen_unseal]
   unfold sim_gen_def
@@ -1200,7 +1215,7 @@ theorem sim_gen_stop (σ : m.m_state) (π : DSHandler GF b ts m) :
   iexact h
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_step]
-theorem sim_gen_step (π : DSHandler GF b ts m) (σ : m.m_state) :
+theorem sim_gen_step (π : DSHandler (GF := GF) b ts m) (σ : m.m_state) :
     ⊢ ts_step ts m σ (fun κ x =>
         ▷ₒ? ts (|={∅}=> (π κ x ∨ ⌜κ = none⌝ ∗ x ≈≈> π))) -∗ σ ≈≈> π := by
   iintro h
@@ -1222,7 +1237,7 @@ theorem sim_gen_step (π : DSHandler GF b ts m) (σ : m.m_state) :
     iexact h
 
 @[rocq_alias dimsum.core.iris.sim.sim_gen_step_end]
-theorem sim_gen_step_end (σ : m.m_state) (π : DSHandler GF b ts m) :
+theorem sim_gen_step_end (σ : m.m_state) (π : DSHandler (GF := GF) b ts m) :
     ⊢ ts_step ts m σ (fun κ x => ▷ₒ? ts (|={∅}=> π κ x)) -∗ σ ≈≈> π := by
   iintro h
   iapply sim_gen_step
@@ -1237,14 +1252,14 @@ theorem sim_gen_step_end (σ : m.m_state) (π : DSHandler GF b ts m) :
 variable {b ts m} in
 @[rocq_alias dimsum.core.iris.sim.sim_gen_include]
 theorem sim_gen_include {EV' : Type _} {b' : Bool} (m' : ModTrans EV')
-    (f : m.m_state → m'.m_state) (σ : m.m_state) (π : DSHandler GF b ts m)
-    (Γ : DSHandler GF b' ts m') :
+    (f : m.m_state → m'.m_state) (σ : m.m_state) (π : DSHandler (GF := GF) b ts m)
+    (Γ : DSHandler (GF := GF) b' ts m') :
     let F := fun x (p : Option EV → m.m_state → IProp GF) =>
       iprop((∀ κ y, p κ y -∗ π κ y) -∗ (f x) ≈≈> Γ);
     ⊢ σ ≈≈> π -∗ (□ ∀ x Φ, sim_gen_raw_pre ts m F x Φ -∗ F x Φ) -∗ (f σ) ≈≈> Γ := by
   intro F
   iintro hsim #hrec
-  ihave hgen : (∀ p : DSHandler GF b ts m, σ ≈≈> p -∗ F σ p.ds_handle) $$ []
+  ihave hgen : (∀ p : DSHandler (GF := GF) b ts m, σ ≈≈> p -∗ F σ p.ds_handle) $$ []
   · iintro %p h
     rw [sim_gen_unseal]
     unfold sim_gen_def
@@ -1273,7 +1288,7 @@ open Iris.Std.LawfulSet
 
 @[rocq_alias dimsum.core.iris.sim.sim_tgt_step_end]
 theorem sim_tgt_step_end {m : ModTrans.{v,e} EV} {b : Bool} (σ : m.m_state)
-    (π : DSHandler GF b Tgt m) :
+    (π : DSHandler (GF := GF) b Tgt m) :
     ⊢ (∀ κ Pσ, ⌜m.m_step σ κ Pσ⌝ ={∅}=∗ ∃ x, ⌜Pσ x⌝ ∗ ▷ₒ (|={∅}=> π κ x)) -∗ σ ≈≈> π :=
   sim_gen_step_end b Tgt m σ π
 
@@ -1412,12 +1427,12 @@ end elimination
 /-! ## Binary simulation by alternating unary simulations (965–1067) -/
 
 section binary
-variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}}
 local bi (IProp GF)
-local instance {m : ModTrans.{v,e} EV} : OFE m.m_state := OFE.ofDiscrete _
+local instance {EV : Type e} {m : ModTrans.{v,e} EV} : OFE m.m_state := OFE.ofDiscrete _
 
 section definition
-variable (mt : ModTrans.{u,e} EV) (ms : ModTrans.{v,e} EV)
+variable {EV : Type e} [DimsumGS GF] (mt : ModTrans.{u,e} EV) (ms : ModTrans.{v,e} EV)
 
 @[rocq_alias dimsum.core.iris.sim.sim_pre]
 def sim_pre (R : mt.m_state → ms.m_state → IProp GF) (x : mt.m_state) (y : ms.m_state) :
@@ -1486,7 +1501,7 @@ attribute [local instance] sim_pre_monotone
 
 scoped notation:40 x:41 " ⪯{" mt ", " ms "} " y:41 => Hotpot.sim mt ms x y
 
-variable {mt : ModTrans.{u,e} EV} {ms : ModTrans.{v,e} EV}
+variable [DimsumGS GF] {EV : Type e} {mt : ModTrans.{u,e} EV} {ms : ModTrans.{v,e} EV}
 
 @[rocq_alias dimsum.core.iris.sim.sim_unfold]
 theorem sim_unfold (x : mt.m_state) (y : ms.m_state) :
@@ -1659,7 +1674,7 @@ def sim_srcP (γ : SimMNames mt ms) (x : mt.m_state) (ioc : IOCase EV) :
       ⌜κ' = none⌝ ∗ y ≈≈> ⇑{Src,ms} (fun κ'' z => iprop(⌜κ = κ''⌝ ∗ (ioc,x) ⪯{io_trans mt,ms} z))))
 
 @[rocq_alias dimsum.core.iris.sim.sim_src_handler]
-def sim_src_handler (γ : SimMNames mt ms) : DSHandler GF true Src ms :=
+def sim_src_handler (γ : SimMNames mt ms) : DSHandler (GF := GF) true Src ms :=
   DsHandler true Src γ.mnSσs
     (fun κ y => iprop(∀ x ioc, γ.mnSσt ⤳ x -∗ γ.mnSio ⤳↑ ioc -∗ sim_srcP γ x ioc κ y)) (by
       simp only [ite_true]
@@ -1729,7 +1744,7 @@ theorem sim_tgtP_elim_weak (γ : SimMNames mt ms) (x : mt.m_state) (y : ms.m_sta
     exact BI.wand_ne.ne (BI.forall_ne fun a =>
       BI.forall_ne fun k => BI.wand_ne.ne (hp k a) .rfl) .rfl
   iintro hy hi hk ht
-  ihave hgen : (∀ p : DSHandler GF false Tgt mt, x ≈≈> p -∗ F p.ds_handle x) $$ []
+  ihave hgen : (∀ p : DSHandler (GF := GF) false Tgt mt, x ≈≈> p -∗ F p.ds_handle x) $$ []
   · iintro %p h
     iapply sim_gen_ind_weak false Tgt mt F hn $$ [] %p %x h
     iintro !> %b %π %z hs
@@ -1788,7 +1803,7 @@ theorem sim_tgtP_elim_weak (γ : SimMNames mt ms) (x : mt.m_state) (y : ms.m_sta
   iexact h
 
 @[rocq_alias dimsum.core.iris.sim.sim_tgt_handler]
-def sim_tgt_handler (γ : SimMNames mt ms) : DSHandler GF true Tgt mt :=
+def sim_tgt_handler (γ : SimMNames mt ms) : DSHandler (GF := GF) true Tgt mt :=
   DsHandler true Tgt γ.mnSσt (sim_tgtP γ) (by
     simp only [ite_true]
     intro x
@@ -1823,7 +1838,7 @@ end handlers
 
 section suspended
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
-  {b : Bool} {ts : TgtSrc} {m : ModTrans.{s,e} EV} (π : DSHandler GF b ts m)
+  {b : Bool} {ts : TgtSrc} {m : ModTrans.{s,e} EV} (π : DSHandler (GF := GF) b ts m)
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.sim.sim_suspended]
@@ -1871,7 +1886,7 @@ theorem sim_suspended_intro (P : IProp GF) :
   iapply h $$ %σ hv hp
 
 @[rocq_alias dimsum.core.iris.sim.sim_suspended_ne]
-theorem sim_suspended_ne (n : Nat) {π₁ π₂ : DSHandler GF true ts m}
+theorem sim_suspended_ne (n : Nat) {π₁ π₂ : DSHandler (GF := GF) true ts m}
     (h : ds_handler_handle_rel n π₁ π₂) {P Q : IProp GF} (hp : P ≡{n}≡ Q) :
     (π₁ ⤆ P) ≡{n}≡ (π₂ ⤆ Q) := by
   unfold sim_suspended
@@ -1889,7 +1904,7 @@ variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {b₁ b₂ b₃ : B
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod]
-def switch_mod (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b₂ t₂ m₂) (κ : Option EV₁)
+def switch_mod (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂) (κ : Option EV₁)
     (P : IProp GF) : IProp GF :=
   iprop(∀ σ, π.ds_handler_name ⤳ σ -∗ ψ ⤆ P -∗ π κ σ)
 
@@ -1911,7 +1926,7 @@ scoped notation:25 Q:26 " ~[" " - " " @ " π:41 "]~> " P:0 =>
   iprop(Q -∗ switch_mod π π none iprop(P))
 
 @[rocq_alias dimsum.core.iris.sim.elim_modal_switch]
-instance elim_modal_switch (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+instance elim_modal_switch (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (κ : Option EV₁) io (P P' : IProp GF) :
     ElimModal True false io false (|~[κ @ π ⤳ ψ]~> P') P' (|~[κ @ π ⤳ ψ]~> P) P where
   elim_modal _ := by
@@ -1921,7 +1936,7 @@ instance elim_modal_switch (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF
     iapply sim_suspended_mono $$ hs ht
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_ne]
-theorem switch_mod_ne (n : Nat) {π π' ψ ψ' : DSHandler GF true t₁ m₁}
+theorem switch_mod_ne (n : Nat) {π π' ψ ψ' : DSHandler (GF := GF) true t₁ m₁}
     (hπ : ds_handler_handle_rel n π π') (hψ : ds_handler_handle_rel n ψ ψ')
     {κ κ' : Option EV₁} (hk : κ = κ') {P Q : IProp GF} (h : P ≡{n}≡ Q) :
     (|~[κ @ π ⤳ ψ]~> P) ≡{n}≡ (|~[κ' @ π' ⤳ ψ']~> Q) := by
@@ -1931,8 +1946,8 @@ theorem switch_mod_ne (n : Nat) {π π' ψ ψ' : DSHandler GF true t₁ m₁}
     (BI.wand_ne.ne (sim_suspended_ne n hψ h) (hπ.1 κ σ))
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_mono]
-theorem switch_mod_mono {m₂ : ModTrans.{s,e} EV₁}
-    (π : DSHandler GF true t₁ m₁) (ψ : DSHandler GF true t₂ m₂) (P Q : IProp GF)
+theorem switch_mod_mono {EV₁ : Type e} {t₁ t₂ : TgtSrc} {m₁ m₂ : ModTrans.{s,e} EV₁}
+    (π : DSHandler (GF := GF) true t₁ m₁) (ψ : DSHandler (GF := GF) true t₂ m₂) (P Q : IProp GF)
     (κ : Option EV₁) :
     ⊢ (|~[κ @ π ⤳ ψ]~> P) -∗ (P -∗ Q) -∗ |~[κ @ π ⤳ ψ]~> Q := by
   unfold switch_mod
@@ -1941,16 +1956,16 @@ theorem switch_mod_mono {m₂ : ModTrans.{s,e} EV₁}
   iapply sim_suspended_mono $$ hs hw
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_redirect]
-theorem switch_mod_redirect (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b₂ t₂ m₂)
-    (χ : DSHandler GF b₃ t₃ m₃) (κ : Option EV₁) (P₂ P₃ : IProp GF) :
+theorem switch_mod_redirect (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
+    (χ : DSHandler (GF := GF) b₃ t₃ m₃) (κ : Option EV₁) (P₂ P₃ : IProp GF) :
     ⊢ χ ⤆ P₃ -∗ (ψ ⤆ P₂ ~[κ @ π ⤳ χ]~> P₃) -∗ |~[κ @ π ⤳ ψ]~> P₂ := by
   unfold switch_mod
   iintro h hw %σ hv hs
   iapply hw $$ hs %σ hv h
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_bupd]
-theorem switch_mod_bupd {m₂ : ModTrans.{s,e} EV₁}
-    (π : DSHandler GF true t₁ m₁) (ψ : DSHandler GF true t₂ m₂) (P : IProp GF) (κ : Option EV₁) :
+theorem switch_mod_bupd {EV₁ : Type e} {t₁ t₂ : TgtSrc} {m₁ m₂ : ModTrans.{s,e} EV₁}
+    (π : DSHandler (GF := GF) true t₁ m₁) (ψ : DSHandler (GF := GF) true t₂ m₂) (P : IProp GF) (κ : Option EV₁) :
     ⊢ (|~[κ @ π ⤳ ψ]~> |==> P) -∗ |~[κ @ π ⤳ ψ]~> P := by
   unfold switch_mod sim_suspended
   iintro h %σ hv hs
@@ -1960,7 +1975,7 @@ theorem switch_mod_bupd {m₂ : ModTrans.{s,e} EV₁}
   iapply hs $$ %z hz hp
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_elim]
-theorem switch_mod_elim (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+theorem switch_mod_elim (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (κ : Option EV₁) (P : IProp GF) (σ : m₁.m_state) :
     ⊢ π.ds_handler_name ⤳ σ -∗ (|~[κ @ π ⤳ ψ]~> P) -∗
       (∀ z, ψ.ds_handler_name ⤳ z -∗ P -∗ z ≈≈> ψ) -∗ π κ σ := by
@@ -1969,7 +1984,7 @@ theorem switch_mod_elim (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b�
   iapply hs $$ %σ hv h
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_elim_suspended]
-theorem switch_mod_elim_suspended (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+theorem switch_mod_elim_suspended (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (κ : Option EV₁) (P : IProp GF) (σ : m₁.m_state) :
     ⊢ π.ds_handler_name ⤳ σ -∗ ψ ⤆ P -∗ (|~[κ @ π ⤳ ψ]~> P) -∗ π κ σ := by
   unfold switch_mod
@@ -1977,7 +1992,7 @@ theorem switch_mod_elim_suspended (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHan
   iapply hs $$ %σ hv h
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_intro]
-theorem switch_mod_intro (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+theorem switch_mod_intro (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (κ : Option EV₁) (P : IProp GF) :
     ⊢ (∀ σ, π.ds_handler_name ⤳ σ -∗ ψ ⤆ P -∗ π κ σ) -∗ |~[κ @ π ⤳ ψ]~> P := by
   unfold switch_mod
@@ -1989,12 +2004,12 @@ end switching
 /-! ## Switching back without an event (1408–1465) -/
 
 section silentSwitch
-variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
-  {ts : TgtSrc} {m : ModTrans.{s,e} EV}
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {ts : TgtSrc}
+  {EV : Type e} {m : ModTrans.{s,e} EV}
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_None_intro]
-theorem switch_mod_None_intro (π : DSHandler GF true ts m) (P : IProp GF) :
+theorem switch_mod_None_intro (π : DSHandler (GF := GF) true ts m) (P : IProp GF) :
     P ⊢ |~[- @ π]~> P := by
   unfold switch_mod sim_suspended
   iintro hp %σ hv hs
@@ -2002,7 +2017,7 @@ theorem switch_mod_None_intro (π : DSHandler GF true ts m) (P : IProp GF) :
   iapply hs $$ %σ hv hp
 
 @[rocq_alias dimsum.core.iris.sim.fupd_switch_mod_None]
-theorem fupd_switch_mod_None (π : DSHandler GF true ts m) (P : IProp GF) :
+theorem fupd_switch_mod_None (π : DSHandler (GF := GF) true ts m) (P : IProp GF) :
     ⊢ (|={∅}=> |~[- @ π]~> P) -∗ |~[- @ π]~> P := by
   unfold switch_mod
   iintro h %σ hv hs
@@ -2012,7 +2027,7 @@ theorem fupd_switch_mod_None (π : DSHandler GF true ts m) (P : IProp GF) :
   iapply h $$ %σ hv hs
 
 @[rocq_alias dimsum.core.iris.sim.bupd_switch_mod_None]
-theorem bupd_switch_mod_None (π : DSHandler GF true ts m) (P : IProp GF) :
+theorem bupd_switch_mod_None (π : DSHandler (GF := GF) true ts m) (P : IProp GF) :
     ⊢ (|==> |~[- @ π]~> P) -∗ |~[- @ π]~> P := by
   iintro h
   iapply fupd_switch_mod_None
@@ -2021,7 +2036,7 @@ theorem bupd_switch_mod_None (π : DSHandler GF true ts m) (P : IProp GF) :
   iexact h
 
 @[rocq_alias dimsum.core.iris.sim.switch_mod_switch_mod_None]
-theorem switch_mod_switch_mod_None (π : DSHandler GF true ts m) (P : IProp GF) (κ : Option EV) :
+theorem switch_mod_switch_mod_None (π : DSHandler (GF := GF) true ts m) (P : IProp GF) (κ : Option EV) :
     ⊢ (|~[κ @ π]~> |~[- @ π]~> P) -∗ |~[κ @ π]~> P := by
   iintro h
   ieval (unfold switch_mod)
@@ -2034,7 +2049,7 @@ theorem switch_mod_switch_mod_None (π : DSHandler GF true ts m) (P : IProp GF) 
   iapply sim_suspended_elim $$ hz hs hp
 
 @[rocq_alias dimsum.core.iris.sim.elim_modal_fupd_switch_mod_None]
-instance elim_modal_fupd_switch_mod_None p io (P : IProp GF) (π : DSHandler GF true ts m) (Q : IProp GF) :
+instance elim_modal_fupd_switch_mod_None p io (P : IProp GF) (π : DSHandler (GF := GF) true ts m) (Q : IProp GF) :
     ElimModal True p io false iprop(|={∅}=> P) P (|~[- @ π]~> Q) (|~[- @ π]~> Q) where
   elim_modal _ := by
     refine (sep_mono_left intuitionisticallyIf_elim).trans ?_
@@ -2045,7 +2060,7 @@ instance elim_modal_fupd_switch_mod_None p io (P : IProp GF) (π : DSHandler GF 
     iapply ht $$ hp
 
 @[rocq_alias dimsum.core.iris.sim.elim_modal_bupd_switch_mod_None]
-instance elim_modal_bupd_switch_mod_None p io (P : IProp GF) (π : DSHandler GF true ts m) (Q : IProp GF) :
+instance elim_modal_bupd_switch_mod_None p io (P : IProp GF) (π : DSHandler (GF := GF) true ts m) (Q : IProp GF) :
     ElimModal True p io false iprop(|==> P) P (|~[- @ π]~> Q) (|~[- @ π]~> Q) where
   elim_modal _ := by
     refine (sep_mono_left intuitionisticallyIf_elim).trans ?_
@@ -2056,7 +2071,7 @@ instance elim_modal_bupd_switch_mod_None p io (P : IProp GF) (π : DSHandler GF 
     iapply ht $$ hp
 
 @[rocq_alias dimsum.core.iris.sim.from_modal_switch_mod_None]
-instance from_modal_switch_mod_None (π : DSHandler GF true ts m) io (P : IProp GF) :
+instance from_modal_switch_mod_None (π : DSHandler (GF := GF) true ts m) io (P : IProp GF) :
     FromModal io modality_id True (|~[- @ π]~> P) (|~[- @ π]~> P) P where
   from_modal _ := switch_mod_None_intro π P
 
@@ -2066,12 +2081,13 @@ end silentSwitch
 
 section receive
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {b₁ b₂ : Bool}
-  {t₁ t₂ : TgtSrc} {EV₁ : Type e} {EV₂ : Type u}
+section definition
+variable {t₁ t₂ : TgtSrc} {EV₁ : Type e} {EV₂ : Type u}
   {m₁ : ModTrans.{s,e} (io_event EV₁)} {m₂ : ModTrans.{s,u} EV₂}
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.sim.switch_recv]
-def switch_recv (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+def switch_recv (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (e : EV₁) (P : IProp GF) : IProp GF :=
   match t₁ with
   | Tgt => iprop(∀ e', |~[(¿e') @ π ⤳ ψ]~> ⌜e' = e⌝ ∗ P)
@@ -2080,8 +2096,14 @@ def switch_recv (π : DSHandler GF b₁ t₁ m₁) (ψ : DSHandler GF b₂ t₂ 
 scoped notation:lead "¿[" e:max " @ " π:41 " ⤳ " ψ:41 "]~> " P:0 => switch_recv π ψ e iprop(P)
 scoped notation:lead "¿[" e:max " @ " π:41 "]~> " P:0 => switch_recv π π e iprop(P)
 
+end definition
+
+variable {EV₁ : Type e} {EV₂ : Type u} {t₂ : TgtSrc}
+  {m₁ : ModTrans.{s,e} (io_event EV₁)} {m₂ : ModTrans.{s,u} EV₂}
+local bi (IProp GF)
+
 @[rocq_alias dimsum.core.iris.sim.switch_recv_intro_tgt]
-theorem switch_recv_intro_tgt (π : DSHandler GF b₁ Tgt m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+theorem switch_recv_intro_tgt (π : DSHandler (GF := GF) b₁ Tgt m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (e : EV₁) (P : IProp GF) :
     ⊢ (∀ e', |~[(¿e') @ π ⤳ ψ]~> ⌜e' = e⌝ ∗ P) -∗ ¿[e @ π ⤳ ψ]~> P := by
   simp only [switch_recv]
@@ -2089,7 +2111,7 @@ theorem switch_recv_intro_tgt (π : DSHandler GF b₁ Tgt m₁) (ψ : DSHandler 
   iexact h
 
 @[rocq_alias dimsum.core.iris.sim.switch_recv_intro_src]
-theorem switch_recv_intro_src (π : DSHandler GF b₁ Src m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+theorem switch_recv_intro_src (π : DSHandler (GF := GF) b₁ Src m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (e : EV₁) (P : IProp GF) :
     ⊢ (|~[(¿e) @ π ⤳ ψ]~> P) -∗ ¿[e @ π ⤳ ψ]~> P := by
   simp only [switch_recv]
@@ -2097,7 +2119,7 @@ theorem switch_recv_intro_src (π : DSHandler GF b₁ Src m₁) (ψ : DSHandler 
   iexact h
 
 @[rocq_alias dimsum.core.iris.sim.switch_recv_elim_tgt]
-theorem switch_recv_elim_tgt (π : DSHandler GF b₁ Tgt m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+theorem switch_recv_elim_tgt (π : DSHandler (GF := GF) b₁ Tgt m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (e e' : EV₁) (P P' : IProp GF) :
     ⊢ (¿[e' @ π ⤳ ψ]~> P') -∗ (P' -∗ ⌜e = e'⌝ -∗ P) -∗ |~[(¿e) @ π ⤳ ψ]~> P := by
   simp only [switch_recv]
@@ -2106,7 +2128,7 @@ theorem switch_recv_elim_tgt (π : DSHandler GF b₁ Tgt m₁) (ψ : DSHandler G
   iapply hp $$ h %he
 
 @[rocq_alias dimsum.core.iris.sim.switch_recv_elim_src]
-theorem switch_recv_elim_src (π : DSHandler GF b₁ Src m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+theorem switch_recv_elim_src (π : DSHandler (GF := GF) b₁ Src m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (e : EV₁) (P P' : IProp GF) :
     ⊢ (¿[e @ π ⤳ ψ]~> P') -∗ (P' -∗ P) -∗ |~[(¿e) @ π ⤳ ψ]~> P := by
   simp only [switch_recv]
@@ -2115,7 +2137,7 @@ theorem switch_recv_elim_src (π : DSHandler GF b₁ Src m₁) (ψ : DSHandler G
   iapply hp $$ h
 
 @[rocq_alias dimsum.core.iris.sim.elim_modal_switch_recv_tgt]
-instance elim_modal_switch_recv_tgt (π : DSHandler GF b₁ Tgt m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+instance elim_modal_switch_recv_tgt (π : DSHandler (GF := GF) b₁ Tgt m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (e e' : EV₁) io (P P' : IProp GF) :
     ElimModal True false io false (¿[e' @ π ⤳ ψ]~> P') P' (|~[(¿e) @ π ⤳ ψ]~> P) iprop(⌜e = e'⌝ -∗ P) where
   elim_modal _ := by
@@ -2124,7 +2146,7 @@ instance elim_modal_switch_recv_tgt (π : DSHandler GF b₁ Tgt m₁) (ψ : DSHa
     iapply switch_recv_elim_tgt $$ hp ht
 
 @[rocq_alias dimsum.core.iris.sim.elim_modal_switch_recv_src]
-instance elim_modal_switch_recv_src (π : DSHandler GF b₁ Src m₁) (ψ : DSHandler GF b₂ t₂ m₂)
+instance elim_modal_switch_recv_src (π : DSHandler (GF := GF) b₁ Src m₁) (ψ : DSHandler (GF := GF) b₂ t₂ m₂)
     (e : EV₁) io (P P' : IProp GF) :
     ElimModal True false io false (¿[e @ π ⤳ ψ]~> P') P' (|~[(¿e) @ π ⤳ ψ]~> P) P where
   elim_modal _ := by
@@ -2137,17 +2159,17 @@ end receive
 /-! ## Stopping a switch and using it as a wand (1525–1563) -/
 
 section ending
-variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
-  {b : Bool} {ts : TgtSrc} {m : ModTrans.{s,e} EV}
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {b : Bool} {ts : TgtSrc}
+  {EV : Type e} {m : ModTrans.{s,e} EV}
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.sim.switch_end]
-def switch_end (π : DSHandler GF b ts m) (κ : Option EV) : IProp GF :=
+def switch_end (π : DSHandler (GF := GF) b ts m) (κ : Option EV) : IProp GF :=
   iprop(∀ σ, π.ds_handler_name ⤳ σ -∗ π κ σ)
 
 scoped notation:40 "|~[" κ:max " @ " π:41 "]" => switch_end π κ
 
-variable {π : DSHandler GF b ts m}
+variable {π : DSHandler (GF := GF) b ts m}
 
 @[rocq_alias dimsum.core.iris.sim.switch_end_intro]
 theorem switch_end_intro (κ : Option EV) :
@@ -2164,7 +2186,7 @@ theorem switch_end_elim (κ : Option EV) (σ : m.m_state) :
   iapply h $$ %σ hv
 
 variable {b₂ : Bool} {t₂ : TgtSrc} {EV₂ : Type u} {m₂ : ModTrans.{s,u} EV₂}
-  {ψ : DSHandler GF b₂ t₂ m₂}
+  {ψ : DSHandler (GF := GF) b₂ t₂ m₂}
 
 @[rocq_alias dimsum.core.iris.sim.from_wand_switch_mod]
 instance from_wand_switch_mod (P : IProp GF) (κ : Option EV) io :

@@ -57,7 +57,7 @@ local notation "SpecPostR" => spec rec_event S void → IProp G
 @[rocq_alias dimsum.examples.iris.rec_src_linking_example.sim_src_TCallRetSel]
 theorem sim_src_TCallRetSel (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) (sel : RecEvent → Prop)
     (k : (RecVal × HeapState) × label_state → spec rec_event S void)
-    (π : DSHandler G true Src (mtrans SpecLang)) (Φ : SpecPostR) :
+    (π : DSHandler (GF := G) true Src (mtrans SpecLang)) (Φ : SpecPostR) :
     ⊢ (|~[(¡ ERCall f vs h ς) @ π]~>
         |~[- @ π]~> (∃ e, ⌜sel e⌝ ∗ |~[(¿ e) @ π]~>
           ∀ v h' ς', ⌜e = ERReturn v h' ς'⌝ -∗ SRC (k ((v,h'),ς')) @ π {{ Φ }})) -∗
@@ -86,7 +86,7 @@ theorem sim_src_TCallRetSel (f : Ident) (vs : List RecVal) (h : HeapState) (ς :
 @[rocq_alias dimsum.examples.iris.rec_src_linking_example.sim_tgt_TCallRetSel]
 theorem sim_tgt_TCallRetSel (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) (sel : RecEvent → Prop)
     (k : (RecVal × HeapState) × label_state → spec rec_event S void)
-    (π : DSHandler G true Tgt (mtrans SpecLang)) (Φ : SpecPostR) :
+    (π : DSHandler (GF := G) true Tgt (mtrans SpecLang)) (Φ : SpecPostR) :
     ⊢ (|~[(¡ ERCall f vs h ς) @ π]~> ∀ e, ⌜sel e⌝ -∗ |~[(¿ e) @ π]~>
           ∃ v h' ς', ⌜e = ERReturn v h' ς'⌝ ∗ TGT (k ((v,h'),ς')) @ π {{ Φ }}) -∗
       TGT (Spec.bind (TCallRetSel f vs h ς sel) k) @ π {{ Φ }} := by
@@ -154,7 +154,7 @@ theorem getc_refines [RecPreGS GF] :
   iintro %γ hs ht %e hγ
   imod alloc_spec () with ⟨%g,hσ,-⟩
   letI : SpecGS Unit := g
-  let πs : DSHandler GF true Src (mtrans Lang) := SPi γ
+  let πs : DSHandler (GF := GF) true Src (mtrans Lang) := SPi γ
   let πt := TPi γ
   iapply sim_gen_ctx
   iintro #hc
@@ -311,7 +311,7 @@ theorem putc_refines [RecPreGS GF] :
   iintro %γ hs ht %e hγ
   imod alloc_spec () with ⟨%g,hσ,-⟩
   letI : SpecGS Unit := g
-  let πs : DSHandler GF true Src (mtrans Lang) := SPi γ
+  let πs : DSHandler (GF := GF) true Src (mtrans Lang) := SPi γ
   let πt := TPi γ
   iapply sim_gen_ctx
   iintro #hc
@@ -492,7 +492,7 @@ local notation "LPi" γ:max δ:max => link_left_handler (SPi γ) δ
 local notation "RPi" γ:max δ:max => link_right_handler (SPi γ) δ
 local notation "SLang" g:max => @spec_mod_lang GF rec_event Unit _ g
 
-private theorem ready_spec [SpecGS Unit] (π : DSHandler GF true Src (mtrans Lang))
+private theorem ready_spec [SpecGS Unit] (π : DSHandler (GF := GF) true Src (mtrans Lang))
     (t : spec rec_event Unit void) :
     ⊢ spec_state.{0,1} () -∗ π.ds_handler_name ⤳ (t,()) -∗
       π ⤆ (SRC t @ π {{ sim_post () π }}) := by

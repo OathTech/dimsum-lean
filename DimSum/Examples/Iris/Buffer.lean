@@ -147,11 +147,11 @@ local macro "spec_assoc " π:ident : tactic =>
 local macro "spec_ret " π:ident : tactic =>
   `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_ret_l _ _) rfl).mpr)
 
-abbrev buffer_result (π : DSHandler GF true Src (spec_trans asm_event Unit))
+abbrev buffer_result (π : DSHandler (GF := GF) true Src (spec_trans asm_event Unit))
     (ret : Int) (bs : List Int) : IProp GF :=
   iprop(∃ rs m, |~[(¡ EAJump rs m) @ π]~> ⌜rs !!! PC = ret⌝ ∗ ⌜rs !!! RZero = sum_listZ bs⌝)
 
-abbrev buffer_read_body (π : DSHandler GF true Src (spec_trans asm_event Unit))
+abbrev buffer_read_body (π : DSHandler (GF := GF) true Src (spec_trans asm_event Unit))
     (ret : Int) (loop : List Int → IProp GF) (bs : List Int) : IProp GF :=
   iprop(∃ args mem a old, ⌜read_args args⌝ ∗ ⌜args[1]? = some a⌝ ∗ ⌜args[2]? = some 1⌝ ∗
     asm_mem_inv mem ∗ a ↦ₐ old ∗
@@ -162,7 +162,7 @@ abbrev buffer_read_body (π : DSHandler GF true Src (spec_trans asm_event Unit))
 
 @[rocq_alias dimsum.examples.iris.buffer.sim_buffer_main_asm_pseudo]
 theorem sim_buffer_main_asm_pseudo (addrs : GSet Int) [SpecGS Unit]
-    (π : DSHandler GF true Src (mtrans Lang)) (Φ : spec asm_event Unit void → IProp GF) :
+    (π : DSHandler (GF := GF) true Src (mtrans Lang)) (Φ : spec asm_event Unit void → IProp GF) :
     ⊢ spec_state.{0,1} () -∗
       (∃ regs mem, |~[(¿ EAJump regs mem) @ π]~>
         ∀ ssz, ⌜regs !!! PC = main_base_addr⌝ -∗ ⌜regs !!! LR ∉ addrs⌝ -∗
@@ -255,7 +255,7 @@ section RecProofs
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [RecGS GF]
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
-local notation "Target" => DSHandler GF true Tgt (mtrans RecLang)
+local notation "Target" => DSHandler (GF := GF) true Tgt (mtrans RecLang)
 
 private theorem bind_if (π : Target) (a b c : RecExpr) (Φ : RecExpr → IProp GF) :
     ⊢ TGT a @ π {{ x, TGT (If x b c) @ π {{ Φ }} }} -∗ TGT (If a b c) @ π {{ Φ }} :=
@@ -466,7 +466,7 @@ section AsmProofs
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [AsmGS GF]
 local bi (IProp GF)
 local notation "AsmLang" => asm_mod_lang (GF := GF)
-local notation "Target" => DSHandler GF true Tgt (mtrans AsmLang)
+local notation "Target" => DSHandler (GF := GF) true Tgt (mtrans AsmLang)
 local notation "Res" => (Int × Int) × Int
 
 abbrev buffer_call (π : Target) (sp z30 zfn : Int) (k : Res → IProp GF)
@@ -856,14 +856,14 @@ private theorem buf_unique (m n : GMap Int Int) :
 section Simulation
 variable [RecGS GF] [AsmGS GF] {D : GSet Int}
 local notation "WPAsm" π:max => sim_gen_expr (Λ := asm_mod_lang (GF := GF)) π [] (fun _ => iprop(False))
-private abbrev buffer_k (π : DSHandler GF true Tgt asm_trans.{1}) (v : Res) : IProp GF :=
+private abbrev buffer_k (π : DSHandler (GF := GF) true Tgt asm_trans.{1}) (v : Res) : IProp GF :=
   iprop(buffer_post v -∗ WPAsm π)
 local notation "Calls" rs:max regs:max => (R2AI true (rs !!! LR) rs :: stack regs)
 local notation "RegTmp" =>
   iprop(∀ rs, asm_reg_auth rs -∗ ([∗list] r ∈ Tmp, r ↦ᵣ?) -∗
     reg_col r2a_tmp_registers rs ∗ asm_reg_auth rs)
 
-private abbrev read_post (π : DSHandler GF true Tgt (mtrans (rec_mod_lang (GF := GF))))
+private abbrev read_post (π : DSHandler (GF := GF) true Tgt (mtrans (rec_mod_lang (GF := GF))))
     (Φ : RecExpr → IProp GF) : IProp GF :=
   iprop(∀ v, (∀ h s, rec_inv h -∗ |~[(¡ ERReturn v h s) @ π]) -∗ Φ (Val v))
 
@@ -993,7 +993,7 @@ private theorem callback (γ : Names D) (δ : linkNames D) (ρ : PP rec_trans.{1
     (regs rs : Regs) (x : UPred rec_to_asmUR) (Φ : RecExpr → IProp GF) (bs : List Int)
     (hout : regs !!! LR ∉ D ∪ dom_buffer_asm) (hlr : rs !!! LR ∈ D)
     (hdom : Entries ⊆ D) (hd : D ## dom_buffer_asm) :
-    let πr : DSHandler GF true Tgt asm_trans.{1} := RPi γ δ;
+    let πr : DSHandler (GF := GF) true Tgt asm_trans.{1} := RPi γ δ;
     ⊢ rec_fn_auth main_hash_prog -∗ asm_instrs_auth buffer_asm -∗
       ⌈r2a_f2i_incl (<[ι"hash_buffer" := hash_base_addr]>∅) ∅ @ᵂ sat ω⌉ -∗
       (SPi γ ⤆ buffer_result (SPi γ) (regs !!! LR) bs) -∗
@@ -1152,7 +1152,7 @@ private theorem drive_reader (γ : Names D) (δ : linkNames D) (ρ : PP rec_tran
     (regs rs : Regs) (x : UPred rec_to_asmUR) (Φ : RecExpr → IProp GF)
     (hout : regs !!! LR ∉ D ∪ dom_buffer_asm) (hlr : rs !!! LR ∈ D)
     (hdom : Entries ⊆ D) (hd : D ## dom_buffer_asm) :
-    let πr : DSHandler GF true Tgt asm_trans.{1} := RPi γ δ;
+    let πr : DSHandler (GF := GF) true Tgt asm_trans.{1} := RPi γ δ;
     ⊢ rec_fn_auth main_hash_prog -∗ asm_instrs_auth buffer_asm -∗
       ⌈r2a_f2i_incl (<[ι"hash_buffer" := hash_base_addr]>∅) ∅ @ᵂ sat ω⌉ -∗
       ord_later_ctx -∗

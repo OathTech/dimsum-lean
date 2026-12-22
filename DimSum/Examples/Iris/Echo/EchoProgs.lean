@@ -302,7 +302,7 @@ local bi (IProp GF)
 section Triples
 variable [RecGS GF] {ts : TgtSrc}
 local notation "RecLang" => rec_mod_lang (GF := GF)
-local notation "Handler" => DSHandler GF true ts (mtrans RecLang)
+local notation "Handler" => DSHandler (GF := GF) true ts (mtrans RecLang)
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.echo_hoare]
 def echo_hoare (π : Handler) : IProp GF :=
@@ -343,7 +343,7 @@ end Triples
 section RecProofs
 variable [RecGS GF]
 local notation "RecLang" => rec_mod_lang (GF := GF)
-local notation "Target" => DSHandler GF true Tgt (mtrans RecLang)
+local notation "Target" => DSHandler (GF := GF) true Tgt (mtrans RecLang)
 
 open EchoProofs
 
@@ -485,7 +485,7 @@ end RecProofs
 section AsmProofs
 variable [AsmGS GF]
 local notation "AsmLang" => asm_mod_lang (GF := GF)
-local notation "Target" => DSHandler GF true Tgt (mtrans AsmLang)
+local notation "Target" => DSHandler (GF := GF) true Tgt (mtrans AsmLang)
 local notation "PC" => Ident.ofString "PC"
 local notation "SP" => Ident.ofString "SP"
 local notation "RZero" => Ident.ofString "R0"
@@ -823,8 +823,8 @@ variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
 local bi (IProp GF)
 local notation "HeapOwn" => BiOwn (IProp GF) heapUR
 local notation "Lang" S:max => spec_mod_lang (GF := GF) rec_event S
-local notation "Target" S:max => DSHandler GF true Tgt (mtrans (Lang S))
-local notation "Source" S:max => DSHandler GF true Src (mtrans (Lang S))
+local notation "Target" S:max => DSHandler (GF := GF) true Tgt (mtrans (Lang S))
+local notation "Source" S:max => DSHandler (GF := GF) true Src (mtrans (Lang S))
 local notation "Post" S:max => spec rec_event S void → IProp GF
 
 local macro "spec_assoc " π:ident : tactic =>
@@ -833,7 +833,7 @@ local macro "spec_ret " π:ident : tactic =>
   `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_ret_l _ _) rfl).mpr)
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.putc_loop]
-def putc_loop (γ : HeapOwn) (π : DSHandler GF true Tgt (spec_trans rec_event Unit)) : Unit → IProp GF :=
+def putc_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Tgt (spec_trans rec_event Unit)) : Unit → IProp GF :=
   bi_loop (fun loop _ =>
     iprop(∀ f es h, |~[(¿ ERCall f es h ()) @ π]~>
       ∃ v, ⌜f = ι"putc"⌝ ∗ ⌜es = [ValNum v]⌝ ∗ heapUR_inv γ h ∗
@@ -897,7 +897,7 @@ theorem sim_putc_spec_prog (γ : HeapOwn) (sGS : SpecGS Unit) (π : Target Unit)
   iapply ih $$ %() hs
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.putc_buf_loop]
-def putc_buf_loop (γ : HeapOwn) (π : DSHandler GF true Tgt (spec_trans rec_event (List Int))) :
+def putc_buf_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Tgt (spec_trans rec_event (List Int))) :
     List Int → IProp GF :=
   bi_loop (fun loop buf =>
     iprop(∀ f es h, |~[(¿ ERCall f es h ()) @ π]~>
@@ -1100,7 +1100,7 @@ theorem sim_echo_rw_spec_prog (γ : HeapOwn) [SpecGS Unit] (π : Source Unit) (�
 local notation "Bufs" => List Int × List Int
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.echo_rw_buf_loop]
-def echo_rw_buf_loop (γ : HeapOwn) (π : DSHandler GF true Src (spec_trans rec_event Bufs)) :
+def echo_rw_buf_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Src (spec_trans rec_event Bufs)) :
     Bufs → IProp GF :=
   bi_loop (fun loop bufs =>
     let (rb,wb) := bufs
@@ -1255,7 +1255,7 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
 
 /-- The two control points used in the linked assembly proofs. -/
 abbrev echo_syscall_write (γ : BiOwn (IProp GF) memUR)
-    (π : DSHandler GF true Src (spec_trans asm_event Unit))
+    (π : DSHandler (GF := GF) true Src (spec_trans asm_event Unit))
     (n : Int) (zs : List Int) (K : IProp GF) : IProp GF :=
   iprop(∃ aw mw l₂, ⌜write_args aw⌝ ∗ ⌜aw[1]? = some l₂ ∧ aw[2]? = some n⌝ ∗
     memUR_inv γ mw ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₂ (zs.map some) : Mem), a ↦[γ]ₘ v) ∗
@@ -1265,7 +1265,7 @@ abbrev echo_syscall_write (γ : BiOwn (IProp GF) memUR)
     |~[- @ π]~> K)
 
 abbrev echo_syscall_body (γ : BiOwn (IProp GF) memUR)
-    (π : DSHandler GF true Src (spec_trans asm_event Unit))
+    (π : DSHandler (GF := GF) true Src (spec_trans asm_event Unit))
     (loop : Unit → IProp GF) (_ : Unit) : IProp GF :=
   iprop(∃ ar mr l₁, ∃ n : Int, ∃ vs : List Int,
     ⌜read_args ar⌝ ∗ ⌜ar[1]? = some l₁ ∧ ar[2]? = some n⌝ ∗ ⌜n = vs.length⌝ ∗
@@ -1278,7 +1278,7 @@ abbrev echo_syscall_body (γ : BiOwn (IProp GF) memUR)
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_syscall_spec_prog]
 theorem sim_echo_syscall_spec_prog (γ : BiOwn (IProp GF) memUR) (addrs : GSet Int) [SpecGS Unit]
-    (π : DSHandler GF true Src (mtrans (spec_mod_lang (GF := GF) asm_event Unit)))
+    (π : DSHandler (GF := GF) true Src (mtrans (spec_mod_lang (GF := GF) asm_event Unit)))
     (Φ : spec asm_event Unit void → IProp GF) :
     ⊢ spec_state.{0,1} () -∗
       (∃ regs mem, |~[(¿ EAJump regs mem) @ π]~>
@@ -1391,7 +1391,7 @@ local notation "Post" R:max => itree E R → IProp GF
 local notation "Tok" => pseudorec_token (GF := GF) heapI
 local notation "Inv" => pseudorec_inv (GF := GF) heapI
 local notation "Own" => pseudorec_own (GF := GF) heapI
-local notation "Handler" ts:max => DSHandler GF true ts (mtrans (Lang RecVal))
+local notation "Handler" ts:max => DSHandler (GF := GF) true ts (mtrans (Lang RecVal))
 local notation "HeapAt" => ins_inv_t (ig := GS) (n := pseudorec_heapN) (INV := Inv) heapI
 local notation "HeapInv" => pseudorec_ins (GF := GF) heapI
 

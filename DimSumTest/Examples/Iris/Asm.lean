@@ -30,7 +30,7 @@ theorem learn_pair (a b : Int) :
   iintro ha hb
   learn_reg_list! [PC, SP]
 
-theorem increment_pc (π : DSHandler combined true ts (mtrans Lang)) (es : asm_instr) (pc : Int) :
+theorem increment_pc (π : DSHandler (GF := combined) true ts (mtrans Lang)) (es : asm_instr) (pc : Int) :
     ⊢ PC ↦ᵣ pc -∗ (▷ₒ? ts (PC ↦ᵣ (pc+1) -∗ WP es @ π {{ - }})) -∗
       WP (WriteReg PC (fun regs => regs !!! PC + 1) :: es) @ π {{ - }} := by
   iintro hpc hs
@@ -43,10 +43,10 @@ theorem increment_pc (π : DSHandler combined true ts (mtrans Lang)) (es : asm_i
   rw [hp.1]
   iexact hs
 
-example (π : DSHandler combined true ts (mtrans Lang)) : IProp combined :=
+example (π : DSHandler (GF := combined) true ts (mtrans Lang)) : IProp combined :=
   {{[ ret, ret (1 : Int) ]}} ⋅ @ π {{[ v, PC ↦ᵣ v ]}}
 
-example [RecGS combined] (π : DSHandler combined true ts (mtrans (rec_mod_lang (GF := combined)))) :
+example [RecGS combined] (π : DSHandler (GF := combined) true ts (mtrans (rec_mod_lang (GF := combined)))) :
     IProp combined :=
   {{[ es ret, ⌜es = []⌝ ∗ ret (1 : Int) ]}} PC @ π {{[ a v, ⌜v = ValNum a⌝ ]}}
 

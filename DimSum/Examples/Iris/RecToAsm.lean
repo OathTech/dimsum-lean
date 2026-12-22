@@ -495,7 +495,7 @@ private theorem probe_stack (γ : SatName rec_to_asmUR) (n sp : Int) (ssz : Nat)
   exact ⟨hsub,hnodup⟩
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.tgt_asm_fn_prologue]
-theorem tgt_asm_fn_prologue (π : DSHandler GF true Tgt (mtrans AsmLang)) (γ : SatName rec_to_asmUR)
+theorem tgt_asm_fn_prologue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)) (γ : SatName rec_to_asmUR)
     (v₁ addr : Int) (n : Nat) (sp : Int) (ssz : Nat) (ls : List Loc)
     (hn : 0 < (n : Int) ∧ (n : Int) ≤ GUARD_PAGE_SIZE) :
     ⊢ (↪ₐ∗ (asm_fn_prologue addr n)) -∗ r2a_exchange γ ls -∗
@@ -629,7 +629,7 @@ private theorem release_stack (γ : SatName rec_to_asmUR) (n sp : Int) (ssz : Na
   exact ⟨hsub,hnodup⟩
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.tgt_asm_fn_epilogue]
-theorem tgt_asm_fn_epilogue (π : DSHandler GF true Tgt (mtrans AsmLang)) (γ : SatName rec_to_asmUR)
+theorem tgt_asm_fn_epilogue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)) (γ : SatName rec_to_asmUR)
     (n : Nat) (sp : Int) (ssz : Nat) (ret addr : Int) (ls : List Loc) (hn : 0 ≤ (n : Int)) :
     ⊢ (↪ₐ∗ (asm_fn_epilogue addr n)) -∗ r2a_exchange γ ls -∗
       ⌈r2a_mem_stack sp ssz @ᵂ sat γ⌉ -∗ ([∗list] a ∈ seqZ sp n, ∃ z, a ↦ₐ z) -∗
@@ -798,7 +798,7 @@ variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [SatG GF rec_to_asm
 local bi (IProp GF)
 local notation "Wrap" =>
   prepost_trans (rec_to_asm_pre addrs) (rec_to_asm_post addrs) m
-local notation "Target" => DSHandler GF true Tgt Wrap
+local notation "Target" => DSHandler (GF := GF) true Tgt Wrap
 
 omit [DimsumGS GF] [SatG GF rec_to_asmUR] [RecGS GF] in
 private theorem split_touched (rs : GMap Ident Int) :
@@ -1193,7 +1193,7 @@ local bi (IProp GF)
 local notation "AsmLang" => asm_mod_lang (GF := GF)
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.asm_mem_stack_store_below_sp]
-theorem asm_mem_stack_store_below_sp (R : Ident) (π : DSHandler GF true Tgt (mtrans AsmLang))
+theorem asm_mem_stack_store_below_sp (R : Ident) (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang))
     (v sp : Int) (ssz : Nat) (es : asm_instr) :
     ⊢ asm_mem_stack sp ssz -∗ R ↦ᵣ v -∗ SP ↦ᵣ sp -∗
       (⌜1 ≤ ssz⌝ -∗ asm_mem_stack (sp - 1) (ssz - 1) -∗ R ↦ᵣ v -∗ SP ↦ᵣ sp -∗

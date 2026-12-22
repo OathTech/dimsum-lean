@@ -1505,10 +1505,15 @@ the correspondence claims for `refines_meta.v`.
   from Rocq `Proper` are explicit in `sim_gen_raw_pre_ne` and
   `sim_gen_ne`. The ordinary `NonExpansive` instances remain available.
   `Hotpot.sim` avoids a collision with the trace-level `sim`.
-* (2) Lines 651–871 and 874–1102. `DSHandler` takes the signature
-  explicitly. Since distinct transition systems can have the same
-  state type, `⇑{ts,m}` supplies the module when `⇑{ts}` cannot infer
+* (2) Lines 651–871 and 874–1102. `DSHandler` has an implicit
+  signature. A bare handler binder needs `(GF := GF)` because
+  `DimsumGS ?GF` cannot start instance search. Marking `GF` as
+  an `outParam` loses the first of two local signatures on lookup.
+  `DimSumTest.Iris.Sim` checks both lookups and both judgments in
+  the same context. Distinct transitions can have the same state
+  type, so `⇑{ts,m}` supplies the module when `⇑{ts}` cannot infer
   it. The final update uses the pinned Iris-Lean syntax `|={E|}=>`.
+
 ### I/O handlers and switching
 
 * Lines 1104–1160. `sim_gen_sim_alloc_state` allocates four full
@@ -1596,7 +1601,9 @@ the correspondence claims for `refines_meta.v`.
   Nonexpansiveness uses `sim_gen_ne` and `switch_mod_ne`. Monotonicity
   uses the unary wand and switch elimination. `sim_gen_expr` takes
   the least fixed point over the expression and postcondition.
-* Lines 119–234. Strong induction keeps both the hypothesis and
+* Lines 119–234. The rule section puts `ts` before the language,
+  whereas the definition at 79–81 takes it after the language and
+  `DimsumGS`. Strong induction keeps both the hypothesis and
   the original judgment. Ordinary induction drops the latter by
   monotonicity. Strong wand induction generalizes over the desired
   postcondition and uses `sim_gen_wand_strong`. Bind composes contexts

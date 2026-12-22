@@ -31,14 +31,14 @@ theorem alloc_spec {S : Type} [Inhabited S] (s : S) :
   simp only [spec_state,MName.up]
   iframe
 
-theorem unfold_suspended {m : ModTrans.{1,0} rec_event} (π : DSHandler GF true Src m)
+theorem unfold_suspended {m : ModTrans.{1,0} rec_event} (π : DSHandler (GF := GF) true Src m)
     {A : Type} (body : (A → IProp GF) → A → IProp GF) (a : A) :
     (π ⤆ bi_loop body a) ⊢ π ⤆ body (bi_loop body) a := by
   iintro hs
   iapply sim_suspended_mono $$ hs
   iapply bi_loop_unfold
 
-theorem echo_coind {m : ModTrans.{1,0} rec_event} (π : DSHandler GF true Src m)
+theorem echo_coind {m : ModTrans.{1,0} rec_event} (π : DSHandler (GF := GF) true Src m)
     {A : Type} (a : A) (P : IProp GF) (body : (A → IProp GF) → A → IProp GF)
     (target : (Unit → IProp GF) → Unit → IProp GF) :
     ⊢ ord_later_ctx -∗
@@ -56,7 +56,7 @@ variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [RecGS GF]
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
 
-theorem invoke {A : Type} (π : DSHandler GF true Tgt (mtrans RecLang))
+theorem invoke {A : Type} (π : DSHandler (GF := GF) true Tgt (mtrans RecLang))
     (f : Ident) (P : List RecExpr → (A → IProp GF) → IProp GF) (Q : A → RecVal → IProp GF)
     (es : List RecExpr) (Φ : RecExpr → IProp GF) :
     ⊢ rec_hoare π f P Q -∗
@@ -72,7 +72,7 @@ theorem single_cell (l : Loc) (v : RecVal) :
   rw [array_singleton]
   exact bigSepM_singleton
 
-theorem bind_let (π : DSHandler GF true Tgt (mtrans RecLang)) (s : Ident) (a e : RecExpr) (Φ : RecExpr → IProp GF) :
+theorem bind_let (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) (s : Ident) (a e : RecExpr) (Φ : RecExpr → IProp GF) :
     ⊢ TGT a @ π {{ x, TGT (LetE s x e) @ π {{ Φ }} }} -∗ TGT (LetE s a e) @ π {{ Φ }} :=
   sim_gen_expr_bind (Λ := RecLang) [LetECtx s e] a π Φ
 
@@ -95,7 +95,7 @@ theorem close_cell (l : Loc) (v : RecVal) (hl : l.2 = 0) :
   iexists v
   iexact hv
 
-theorem ready_rec {fns : GMap Ident FnDef} (π : DSHandler GF true Tgt (mtrans RecLang)) :
+theorem ready_rec {fns : GMap Ident FnDef} (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) :
     ⊢ rec_fn_auth fns -∗ π.ds_handler_name ⤳ rec_init fns -∗
       π ⤆ (∀ f vs h fn ς, f ↪ some fn ~[(¿ERCall f vs h ς) @ π]~> rec_inv h ∗
         WP (Call (Val (ValFn f)) (vs.map Val)) @ π {{ e', ∃ v, ⌜e' = Val v⌝ ∗

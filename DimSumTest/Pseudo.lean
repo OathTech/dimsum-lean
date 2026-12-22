@@ -60,7 +60,7 @@ def getBig : InState Big Unit :=
 theorem upper_get {E : Type → Type 1} [gs : ITreeGS GF Nat Unit E]
     [ig : InStateGlobalG.{0,1,_} GF Unit] (n : Namespace) (INV : Big → IProp GF)
     [hi : InStateG GF getBig n INV] [hs : HasInsStateInterp.{0,0,1,1,1} (ig := ig) (gs := gs)]
-    (π : DSHandler GF true Src (mtrans (itree_mod_lang Big (gs := gs))))
+    (π : DSHandler (GF := GF) true Src (mtrans (itree_mod_lang Big (gs := gs))))
     (Φ : itree E Big → IProp GF) (x : Big) :
     ⊢ ins_token.{0,1,1} (ig := ig) (n := n) (INV := INV) getBig x -∗ (ins_token.{0,1,1} (ig := ig) (n := n) (INV := INV) getBig x -∗ Φ (Ret x)) -∗
       SRC (@getInS Big Unit E gs.itreegs_stateE getBig) @ π {{ Φ }} :=

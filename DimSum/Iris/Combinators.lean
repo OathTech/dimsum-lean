@@ -27,13 +27,12 @@ universe q u b s t v e e₁ e₂
 
 section mapping
 variable {GF : BundledGFunctors.{u+1,u+1,u+1}} {EV₁ : Type e₁} {EV₂ : Type e₂}
-  [DimsumGS GF]
+  {S : Type s} [DimsumGS GF]
 local bi (IProp GF)
-variable {S : Type s}
 
 @[rocq_alias dimsum.core.iris.combinators.sim_mapP]
 def sim_mapP {b : Bool} {m : ModTrans EV₁} {ts : TgtSrc}
-    (f : map_mod_fn EV₁ EV₂ S) (_σ : m.m_state) (σf : S) (π : DSHandler GF b ts (map_trans m f)) :
+    (f : map_mod_fn EV₁ EV₂ S) (_σ : m.m_state) (σf : S) (π : DSHandler (GF := GF) b ts (map_trans m f)) :
     Option EV₁ → m.m_state → IProp GF :=
   fun κ x => iprop(∀/∃{ts} k y ok,
     ⌜match κ with
@@ -42,7 +41,7 @@ def sim_mapP {b : Bool} {m : ModTrans EV₁} {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.sim_tgt_map]
 theorem sim_tgt_map (b : Bool) (m : ModTrans EV₁) (f : map_mod_fn EV₁ EV₂ S) (σ : m.m_state)
-    (σf : S) (π : DSHandler GF b Tgt (map_trans m f)) :
+    (σf : S) (π : DSHandler (GF := GF) b Tgt (map_trans m f)) :
     ⊢ σ ≈≈> ⇑{Tgt,m} sim_mapP f σ σf π -∗ (σ,(σf,true)) ≈≈> π := by
   iintro h
   iapply sim_gen_include (map_trans m f) (fun x => (x,(σf,true))) $$ h
@@ -103,7 +102,7 @@ theorem sim_tgt_map (b : Bool) (m : ModTrans EV₁) (f : map_mod_fn EV₁ EV₂ 
 
 @[rocq_alias dimsum.core.iris.combinators.sim_src_map]
 theorem sim_src_map (b : Bool) (m : ModTrans EV₁) (f : map_mod_fn EV₁ EV₂ S) (σ : m.m_state)
-    (σf : S) (π : DSHandler GF b Src (map_trans m f)) [VisNoAng m] :
+    (σf : S) (π : DSHandler (GF := GF) b Src (map_trans m f)) [VisNoAng m] :
     ⊢ σ ≈≈> ⇑{Src,m} sim_mapP f σ σf π -∗ (σ,(σf,true)) ≈≈> π := by
   iintro h
   iapply sim_gen_include (map_trans m f) (fun x => (x,(σf,true))) $$ h
@@ -153,7 +152,7 @@ theorem sim_src_map (b : Bool) (m : ModTrans EV₁) (f : map_mod_fn EV₁ EV₂ 
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_map]
 theorem sim_gen_map {ts : TgtSrc} (b : Bool) (m : ModTrans EV₁) (f : map_mod_fn EV₁ EV₂ S) (σ : m.m_state)
-    (σf : S) (π : DSHandler GF b ts (map_trans m f)) [VisNoAng m] :
+    (σf : S) (π : DSHandler (GF := GF) b ts (map_trans m f)) [VisNoAng m] :
     ⊢ σ ≈≈> ⇑{ts,m} sim_mapP f σ σf π -∗ (σ,(σf,true)) ≈≈> π := by
   cases ts
   · exact sim_tgt_map b m f σ σf π
@@ -161,7 +160,7 @@ theorem sim_gen_map {ts : TgtSrc} (b : Bool) (m : ModTrans EV₁) (f : map_mod_f
 
 @[rocq_alias dimsum.core.iris.combinators.sim_src_map_ub]
 theorem sim_src_map_ub (b : Bool) (m : ModTrans EV₁) (f : map_mod_fn EV₁ EV₂ S) (σ : m.m_state)
-    (σf : S) (π : DSHandler GF b Src (map_trans m f)) [VisNoAng m] :
+    (σf : S) (π : DSHandler (GF := GF) b Src (map_trans m f)) [VisNoAng m] :
     ⊢ (σ,(σf,false)) ≈≈> π := by
   iapply sim_gen_step
   simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
@@ -183,14 +182,14 @@ local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.combinators.sim_seq_product_left]
 def sim_seq_product_left {b : Bool} {m₁ : ModTrans EV₁} {m₂ : ModTrans EV₂} {ts : TgtSrc}
-    (σ₂ : m₂.m_state) (π : DSHandler GF b ts (seq_product_trans m₁ m₂)) :
+    (σ₂ : m₂.m_state) (π : DSHandler (GF := GF) b ts (seq_product_trans m₁ m₂)) :
     Option EV₁ → m₁.m_state → IProp GF :=
   fun κ z => iprop(∀/∃{ts} p, ⌜match κ with | none => p = some SPLeft | some _ => True⌝ -∗/∗{ts}
     π (κ.map fun e => SPELeft e p) ((p,z),σ₂))
 
 @[rocq_alias dimsum.core.iris.combinators.sim_seq_product_right]
 def sim_seq_product_right {b : Bool} {m₁ : ModTrans EV₁} {m₂ : ModTrans EV₂} {ts : TgtSrc}
-    (σ₁ : m₁.m_state) (π : DSHandler GF b ts (seq_product_trans m₁ m₂)) :
+    (σ₁ : m₁.m_state) (π : DSHandler (GF := GF) b ts (seq_product_trans m₁ m₂)) :
     Option EV₂ → m₂.m_state → IProp GF :=
   fun κ z => iprop(∀/∃{ts} p, ⌜match κ with | none => p = some SPRight | some _ => True⌝ -∗/∗{ts}
     π (κ.map fun e => SPERight e p) ((p,σ₁),z))
@@ -198,7 +197,7 @@ def sim_seq_product_right {b : Bool} {m₁ : ModTrans EV₁} {m₂ : ModTrans EV
 @[rocq_alias dimsum.core.iris.combinators.sim_tgt_seq_product_left]
 theorem sim_tgt_seq_product_left {b : Bool}
     (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
-    (π : DSHandler GF b Tgt (seq_product_trans m₁ m₂)) :
+    (π : DSHandler (GF := GF) b Tgt (seq_product_trans m₁ m₂)) :
     ⊢ σ₁ ≈≈> ⇑{Tgt,m₁} sim_seq_product_left σ₂ π -∗ ((some SPLeft,σ₁),σ₂) ≈≈> π := by
   iintro h
   iapply sim_gen_include (seq_product_trans m₁ m₂) (fun x => ((some SPLeft,x),σ₂)) $$ h
@@ -239,7 +238,7 @@ theorem sim_tgt_seq_product_left {b : Bool}
 @[rocq_alias dimsum.core.iris.combinators.sim_tgt_seq_product_right]
 theorem sim_tgt_seq_product_right {b : Bool}
     (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
-    (π : DSHandler GF b Tgt (seq_product_trans m₁ m₂)) :
+    (π : DSHandler (GF := GF) b Tgt (seq_product_trans m₁ m₂)) :
     ⊢ σ₂ ≈≈> ⇑{Tgt,m₂} sim_seq_product_right σ₁ π -∗ ((some SPRight,σ₁),σ₂) ≈≈> π := by
   iintro h
   iapply sim_gen_include (seq_product_trans m₁ m₂) (fun x => ((some SPRight,σ₁),x)) $$ h
@@ -280,7 +279,7 @@ theorem sim_tgt_seq_product_right {b : Bool}
 @[rocq_alias dimsum.core.iris.combinators.sim_src_seq_product_left]
 theorem sim_src_seq_product_left {b : Bool}
     (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
-    (π : DSHandler GF b Src (seq_product_trans m₁ m₂)) [VisNoAng m₁] :
+    (π : DSHandler (GF := GF) b Src (seq_product_trans m₁ m₂)) [VisNoAng m₁] :
     ⊢ σ₁ ≈≈> ⇑{Src,m₁} sim_seq_product_left σ₂ π -∗ ((some SPLeft,σ₁),σ₂) ≈≈> π := by
   iintro h
   iapply sim_gen_include (seq_product_trans m₁ m₂) (fun x => ((some SPLeft,x),σ₂)) $$ h
@@ -333,7 +332,7 @@ theorem sim_src_seq_product_left {b : Bool}
 @[rocq_alias dimsum.core.iris.combinators.sim_src_seq_product_right]
 theorem sim_src_seq_product_right {b : Bool}
     (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
-    (π : DSHandler GF b Src (seq_product_trans m₁ m₂)) [VisNoAng m₂] :
+    (π : DSHandler (GF := GF) b Src (seq_product_trans m₁ m₂)) [VisNoAng m₂] :
     ⊢ σ₂ ≈≈> ⇑{Src,m₂} sim_seq_product_right σ₁ π -∗ ((some SPRight,σ₁),σ₂) ≈≈> π := by
   iintro h
   iapply sim_gen_include (seq_product_trans m₁ m₂) (fun x => ((some SPRight,σ₁),x)) $$ h
@@ -386,7 +385,7 @@ theorem sim_src_seq_product_right {b : Bool}
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_seq_product_left]
 theorem sim_gen_seq_product_left {b : Bool} {ts : TgtSrc}
     (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
-    (π : DSHandler GF b ts (seq_product_trans m₁ m₂)) [VisNoAng m₁] :
+    (π : DSHandler (GF := GF) b ts (seq_product_trans m₁ m₂)) [VisNoAng m₁] :
     ⊢ σ₁ ≈≈> ⇑{ts,m₁} sim_seq_product_left σ₂ π -∗ ((some SPLeft,σ₁),σ₂) ≈≈> π := by
   cases ts
   · exact sim_tgt_seq_product_left m₁ m₂ σ₁ σ₂ π
@@ -395,7 +394,7 @@ theorem sim_gen_seq_product_left {b : Bool} {ts : TgtSrc}
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_seq_product_right]
 theorem sim_gen_seq_product_right {b : Bool} {ts : TgtSrc}
     (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
-    (π : DSHandler GF b ts (seq_product_trans m₁ m₂)) [VisNoAng m₂] :
+    (π : DSHandler (GF := GF) b ts (seq_product_trans m₁ m₂)) [VisNoAng m₂] :
     ⊢ σ₂ ≈≈> ⇑{ts,m₂} sim_seq_product_right σ₁ π -∗ ((some SPRight,σ₁),σ₂) ≈≈> π := by
   cases ts
   · exact sim_tgt_seq_product_right m₁ m₂ σ₁ σ₂ π
@@ -404,7 +403,7 @@ theorem sim_gen_seq_product_right {b : Bool} {ts : TgtSrc}
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_seq_product_None]
 theorem sim_gen_seq_product_None {b : Bool} {ts : TgtSrc}
     (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
-    (π : DSHandler GF b ts (seq_product_trans m₁ m₂)) [VisNoAng m₁] :
+    (π : DSHandler (GF := GF) b ts (seq_product_trans m₁ m₂)) [VisNoAng m₁] :
     ⊢ (∀/∃{ts} p, ▷ₒ? ts (π (some (SPENone p)) ((p,σ₁),σ₂))) -∗
       ((none,σ₁),σ₂) ≈≈> π := by
   iintro h
@@ -442,7 +441,7 @@ local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.combinators.sim_tgt_state_transform]
 theorem sim_tgt_state_transform {b : Bool} (m : ModTrans EV) (σ' : m.m_state)
-    (R : S → m.m_state → Prop) (σ : S) (π : DSHandler GF b Tgt (state_transform_trans m R))
+    (R : S → m.m_state → Prop) (σ : S) (π : DSHandler (GF := GF) b Tgt (state_transform_trans m R))
     [wf : StateTransformWf m R] (hr : R σ σ') :
     ⊢ σ' ≈≈> ⇑{Tgt,m} (fun κ x => iprop(∀ y, ⌜R y x⌝ ==∗ π κ y)) -∗ σ ≈≈> π := by
   letI : OFE m.m_state := OFE.ofDiscrete _
@@ -455,7 +454,7 @@ theorem sim_tgt_state_transform {b : Bool} (m : ModTrans EV) (σ' : m.m_state)
     exact BI.forall_ne fun _ => BI.wand_ne.ne .rfl (BI.wand_ne.ne
       (BI.forall_ne fun k => BI.forall_ne fun z => BI.wand_ne.ne (hp k z) .rfl) .rfl)
   iintro h
-  ihave hgen : (∀ p : DSHandler GF false Tgt m, σ' ≈≈> p -∗ F p.ds_handle σ') $$ []
+  ihave hgen : (∀ p : DSHandler (GF := GF) false Tgt m, σ' ≈≈> p -∗ F p.ds_handle σ') $$ []
   · iintro %p h
     iapply sim_gen_ind_weak false Tgt m F hn $$ [] %p %σ' h
     iintro !> %b %ψ %x h
@@ -501,7 +500,7 @@ theorem sim_tgt_state_transform {b : Bool} (m : ModTrans EV) (σ' : m.m_state)
 
 @[rocq_alias dimsum.core.iris.combinators.sim_src_state_transform]
 theorem sim_src_state_transform {b : Bool} (m : ModTrans EV) (σ' : m.m_state)
-    (R : S → m.m_state → Prop) (σ : S) (π : DSHandler GF b Src (state_transform_trans m R))
+    (R : S → m.m_state → Prop) (σ : S) (π : DSHandler (GF := GF) b Src (state_transform_trans m R))
     (hr : R σ σ') :
     ⊢ σ' ≈≈> ⇑{Src,m} (fun κ x => iprop(∀ y, ⌜R y x⌝ ==∗ π κ y)) -∗ σ ≈≈> π := by
   letI : OFE m.m_state := OFE.ofDiscrete _
@@ -514,7 +513,7 @@ theorem sim_src_state_transform {b : Bool} (m : ModTrans EV) (σ' : m.m_state)
     exact BI.forall_ne fun _ => BI.wand_ne.ne .rfl (BI.wand_ne.ne
       (BI.forall_ne fun k => BI.forall_ne fun z => BI.wand_ne.ne (hp k z) .rfl) .rfl)
   iintro h
-  ihave hgen : (∀ p : DSHandler GF false Src m, σ' ≈≈> p -∗ F p.ds_handle σ') $$ []
+  ihave hgen : (∀ p : DSHandler (GF := GF) false Src m, σ' ≈≈> p -∗ F p.ds_handle σ') $$ []
   · iintro %p h
     iapply sim_gen_ind_weak false Src m F hn $$ [] %p %σ' h
     iintro !> %b %ψ %x h
@@ -555,7 +554,7 @@ theorem sim_src_state_transform {b : Bool} (m : ModTrans EV) (σ' : m.m_state)
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_state_transform]
 theorem sim_gen_state_transform {ts : TgtSrc} {b : Bool} (m : ModTrans EV) (σ' : m.m_state)
-    (R : S → m.m_state → Prop) (σ : S) (π : DSHandler GF b ts (state_transform_trans m R))
+    (R : S → m.m_state → Prop) (σ : S) (π : DSHandler (GF := GF) b ts (state_transform_trans m R))
     [wf : StateTransformWf m R] (hr : R σ σ') :
     ⊢ σ' ≈≈> ⇑{ts,m} (fun κ x => iprop(∀ y, ⌜R y x⌝ ==∗ π κ y)) -∗ σ ≈≈> π := by
   cases ts
@@ -574,20 +573,20 @@ variable {b : Bool} {ts : TgtSrc} {m : ModTrans.{s,e₁} EV₁}
   {f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂)}
 
 @[rocq_alias dimsum.core.iris.combinators.seq_map_prog_runP]
-def seq_map_prog_runP (π : DSHandler GF b ts (seq_map_trans m f)) (σf : f.m_state) :
-    DSHandler GF false ts m :=
+def seq_map_prog_runP (π : DSHandler (GF := GF) b ts (seq_map_trans m f)) (σf : f.m_state) :
+    DSHandler (GF := GF) false ts m :=
   ⇑{ts,m} (fun κ σ => match κ with
     | some e => π none ((SMFilterRecv e,σ),σf)
     | none => π none ((SMProg,σ),σf))
 
 @[rocq_alias dimsum.core.iris.combinators.seq_map_prog_recvP]
-def seq_map_prog_recvP (π : DSHandler GF b ts (seq_map_trans m f)) (e : EV₁) (σf : f.m_state) :
-    DSHandler GF false ts m :=
+def seq_map_prog_recvP (π : DSHandler (GF := GF) b ts (seq_map_trans m f)) (e : EV₁) (σf : f.m_state) :
+    DSHandler (GF := GF) false ts m :=
   ⇑{ts,m} (fun κ σ => match κ with
     | some e' => iprop(⌜e = e'⌝ -∗/∗{ts} π none ((SMProg,σ),σf))
     | none => π none ((SMProgRecv e,σ),σf))
 
-private theorem seq_map_resume (π : DSHandler GF b ts (seq_map_trans m f)) (k : Option EV₂)
+private theorem seq_map_resume (π : DSHandler (GF := GF) b ts (seq_map_trans m f)) (k : Option EV₂)
     (z : (seq_map_trans m f).m_state) :
     ⊢ π k z -∗ ∀ z', ⌜seq_map_state_trans m f z = seq_map_state_trans m f z'⌝ ==∗ π k z' := by
   iintro h %z' %hz
@@ -596,7 +595,7 @@ private theorem seq_map_resume (π : DSHandler GF b ts (seq_map_trans m f)) (k :
   imodintro
   iexact h
 
-variable {π : DSHandler GF b ts (seq_map_trans m f)} [VisNoAng m] [VisNoAng f]
+variable {π : DSHandler (GF := GF) b ts (seq_map_trans m f)} [VisNoAng m] [VisNoAng f]
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_seq_map_filter]
 theorem sim_gen_seq_map_filter (σ : m.m_state) (σf : f.m_state) :
@@ -839,7 +838,7 @@ variable {GF : BundledGFunctors.{max s t b e₁ e₂+1,max s t b e₁ e₂+1,max
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.combinators.Γ_prepost_in]
-def Γ_prepost_in {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+def Γ_prepost_in {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
     (a : S) (x : UPred M) : IProp GF :=
   π.ds_handler_name ⤳ ((SMProg,default),((PPInside,a),uPred_shrink x))
 
@@ -865,7 +864,7 @@ theorem sim_gen_prepost_Outside [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCan
     {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
     {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
     {ts : TgtSrc} {hb : Bool}
-    {π : DSHandler GF hb ts (prepost_trans i o m)} (a : S) (σ : m.m_state) (x : uPred_small M) :
+    {π : DSHandler (GF := GF) hb ts (prepost_trans i o m)} (a : S) (σ : m.m_state) (x : uPred_small M) :
     ⊢ (∀/∃{ts} e, ▷ₒ? ts (|==> π (¿e) ((SMFilter,σ),((PPRecv1 e,a),x)))) -∗
       ((SMFilter,σ),((PPOutside,a),x)) ≈≈> π := by
   iintro h
@@ -903,7 +902,7 @@ theorem sim_tgt_prepost_Recv1 [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCance
     {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
     {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
     {hb : Bool} (a : S) (σ : m.m_state) (x : UPred M)
-    (π : DSHandler GF hb Tgt (prepost_trans i o m)) (e : EV₂)
+    (π : DSHandler (GF := GF) hb Tgt (prepost_trans i o m)) (e : EV₂)
     (γ : SatName M) :
     ⊢ (∃ r y, ⌜pp_to_ex (i e a) (fun r' y' => r = r' ∧ y = y')⌝ ∗
         |==> (⌈{sat (GF := GF) γ}⌉ ∗ ⌈x ∗ y @ᵂ sat (GF := GF) γ⌉ ∗
@@ -980,7 +979,7 @@ theorem sim_tgt_prepost_Inside [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCanc
     {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
     {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
     {hb : Bool} (a : S) (σ : m.m_state) (x : UPred M)
-    (π : DSHandler GF hb Tgt (prepost_trans i o m)) (e : io_event EV₁)
+    (π : DSHandler (GF := GF) hb Tgt (prepost_trans i o m)) (e : io_event EV₁)
     (γ : SatName M) (c : Bool) :
     ⊢ (sat_closed γ c x ∗ ∀ r y x', ⌜pp_to_ex (o e.2 a) (fun r' y' => r' = r ∧ y' = y)⌝ -∗
         ⌈{sat (GF := GF) γ}⌉ -∗ ⌈bif c then iprop(x ∗ y) else y @ᵂ sat (GF := GF) γ⌉ -∗
@@ -1052,7 +1051,7 @@ theorem sim_src_prepost_Recv1 [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCance
     {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
     {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
     {hb : Bool} (a : S) (σ : m.m_state) (x : UPred M)
-    (π : DSHandler GF hb Src (prepost_trans i o m)) (e : EV₂)
+    (π : DSHandler (GF := GF) hb Src (prepost_trans i o m)) (e : EV₂)
     (γ : SatName M) (c : Bool) :
     ⊢ (sat_closed γ c x ∗ ∀ r y x', ⌜pp_to_ex (i e a) (fun r' y' => r' = r ∧ y' = y)⌝ -∗
         ⌈{sat (GF := GF) γ}⌉ -∗ ⌈bif c then iprop(x ∗ y) else y @ᵂ sat (GF := GF) γ⌉ -∗
@@ -1099,7 +1098,7 @@ theorem sim_src_prepost_Inside [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCanc
     {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
     {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
     {hb : Bool} (a : S) (σ : m.m_state) (x : UPred M)
-    (π : DSHandler GF hb Src (prepost_trans i o m)) (e : EV₁)
+    (π : DSHandler (GF := GF) hb Src (prepost_trans i o m)) (e : EV₁)
     (γ : SatName M) :
     ⊢ (∃ r y, ⌜pp_to_ex (o e a) (fun r' y' => r' = r ∧ y' = y)⌝ ∗
         |==> (⌈{sat (GF := GF) γ}⌉ ∗ ⌈x ∗ y @ᵂ sat (GF := GF) γ⌉ ∗
@@ -1172,7 +1171,7 @@ local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.combinators.prepost_runP]
 def prepost_runP {hb : Bool} {ts : TgtSrc} (γ : SatName M)
-    (π : DSHandler GF hb ts (prepost_trans i o m)) (a : S) (x : UPred M) : DSHandler GF false ts m :=
+    (π : DSHandler (GF := GF) hb ts (prepost_trans i o m)) (a : S) (x : UPred M) : DSHandler (GF := GF) false ts m :=
   ⇑{ts,m} (fun κ σ => match κ with
     | some e => match ts with
       | Tgt => iprop(∃ c, sat_closed γ c x ∗ ∀ r y x',
@@ -1189,15 +1188,15 @@ def prepost_runP {hb : Bool} {ts : TgtSrc} (γ : SatName M)
 
 @[rocq_alias dimsum.core.iris.combinators.prepost_recvP]
 def prepost_recvP {hb : Bool} {ts : TgtSrc}
-    (π : DSHandler GF hb ts (prepost_trans i o m)) (a : S) (x : UPred M) (e : io_event EV₁) :
-    DSHandler GF false ts m :=
+    (π : DSHandler (GF := GF) hb ts (prepost_trans i o m)) (a : S) (x : UPred M) (e : io_event EV₁) :
+    DSHandler (GF := GF) false ts m :=
   ⇑{ts,m} (fun κ σ => match κ with
     | some e' => iprop(⌜e = e'⌝ -∗/∗{ts} π none ((SMProg,σ),((PPInside,a),uPred_shrink x)))
     | none => π none ((SMProgRecv e,σ),((PPInside,a),uPred_shrink x)))
 
 -- The shared last case of the handler obligation and the running rule (604–609, 630–636).
 private theorem prepost_runP_elim {ts : TgtSrc} (γ : SatName M)
-    (π : DSHandler GF true ts (prepost_trans i o m)) (a : S) (x : UPred M)
+    (π : DSHandler (GF := GF) true ts (prepost_trans i o m)) (a : S) (x : UPred M)
     (κ : Option (io_event EV₁)) (σ : m.m_state) :
     ⊢ prepost_runP.{q,u,b,s,t,e₁,e₂} γ π a x κ σ -∗
       seq_map_prog_runP π ((PPInside,a),uPred_shrink x) κ σ := by
@@ -1217,8 +1216,8 @@ private theorem prepost_runP_elim {ts : TgtSrc} (γ : SatName M)
       iapply sim_src_prepost_Inside.{q,u,b,s,t,e₁,e₂} a σ x π e γ $$ h
 
 @[rocq_alias dimsum.core.iris.combinators.prepost_handler]
-def prepost_handler {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
-    (γ : PrepostMNames m) (γsat : SatName M) : DSHandler GF true ts m :=
+def prepost_handler {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
+    (γ : PrepostMNames m) (γsat : SatName M) : DSHandler (GF := GF) true ts m :=
   DsHandler true ts γ.mnPPσ (fun κ σ =>
     iprop(∀ oe a x, π.ds_handler_name ⤳
       (((match oe with | some e => SMProgRecv e | none => SMProg),default),
@@ -1251,11 +1250,11 @@ def prepost_handler {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o 
       simp only
       iexact h)
 
-private theorem prepost_name {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+private theorem prepost_name {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
     (γ : PrepostMNames m) (γsat : SatName M) :
     (prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γsat).ds_handler_name = γ.mnPPσ := rfl
 
-private theorem prepost_handle {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+private theorem prepost_handle {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
     (γ : PrepostMNames m) (γsat : SatName M) (κ : Option (io_event EV₁)) (σ : m.m_state) :
     prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γsat κ σ =
     iprop(∀ oe a x, π.ds_handler_name ⤳
@@ -1268,7 +1267,7 @@ private theorem prepost_handle {ts : TgtSrc} (π : DSHandler GF true ts (prepost
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_prepost_handler_recv]
 theorem sim_gen_prepost_handler_recv {ts : TgtSrc}
-    (π : DSHandler GF true ts (prepost_trans i o m))
+    (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
     (γ : PrepostMNames m) (e : io_event EV₁) (a : S) (x : UPred M) (σ : m.m_state) (γs : SatName M) :
     ⊢ π.ds_handler_name ⤳ - -∗
       (π.ds_handler_name ⤳ ((SMProgRecv e,default),((PPInside,a),uPred_shrink x)) -∗
@@ -1287,7 +1286,7 @@ theorem sim_gen_prepost_handler_recv {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_prepost_handler_run]
 theorem sim_gen_prepost_handler_run {ts : TgtSrc}
-    (π : DSHandler GF true ts (prepost_trans i o m))
+    (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
     (γ : PrepostMNames m) (a : S) (x : UPred M) (σ : m.m_state) (γs : SatName M) :
     ⊢ π.ds_handler_name ⤳ - -∗
       (Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗
@@ -1307,13 +1306,13 @@ theorem sim_gen_prepost_handler_run {ts : TgtSrc}
   iapply prepost_runP_elim.{q,u,b,s,t,e₁,e₂} γs π a x $$ h
 
 @[rocq_alias dimsum.core.iris.combinators.prepost_recv_switch]
-def prepost_recv_switch {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+def prepost_recv_switch {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
     (γ : PrepostMNames m) (γs : SatName M) (a : S) (x : UPred M) (e : EV₁) : IProp GF :=
   iprop(∃ P, prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs ⤆ P ∗
     ((¿[e @ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs]~> Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x) -∗ P))
 
 @[rocq_alias dimsum.core.iris.combinators.prepost_waiting]
-def prepost_waiting {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+def prepost_waiting {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
     (γ : PrepostMNames m) (a : S) (x : UPred M) : IProp GF :=
   iprop(∀ σ, γ.mnPPσ ⤳ σ -∗ π.ds_handler_name ⤳ - -∗
     ((SMFilter,σ),((PPOutside,a),uPred_shrink x)) ≈≈> π)
@@ -1331,7 +1330,7 @@ theorem sim_prepost_init [SatG GF M] [ORA.Discrete M] [∀ x : M, CoreCancelable
     {i : EV₂ → S → Prepost.{q,_,u} (EV₁ × S) M} {o : EV₁ → S → Prepost.{q,_,u} (EV₂ × S) M}
     {m : ModTrans.{max s t b e₁ e₂,e₁} (io_event EV₁)} [VisNoAng m] [Inhabited m.m_state]
     {ts : TgtSrc} {γ : PrepostMNames m}
-    {π : DSHandler GF true ts (prepost_trans i o m)} (a : S) (x : UPred M) (σ : m.m_state) :
+    {π : DSHandler (GF := GF) true ts (prepost_trans i o m)} (a : S) (x : UPred M) (σ : m.m_state) :
     ⊢ γ.mnPPσ ⤳ σ -∗ π.ds_handler_name ⤳ - -∗ prepost_waiting.{q,u,b,s,t,e₁,e₂} π γ a x -∗
       ((SMFilter,σ),((PPOutside,a),uPred_shrink x)) ≈≈> π := by
   unfold prepost_waiting
@@ -1350,7 +1349,7 @@ local bi (IProp GF)
 variable {γ : PrepostMNames m} {γs : SatName M}
 
 @[rocq_alias dimsum.core.iris.combinators.prepost_waiting_tgt_intro]
-theorem prepost_waiting_tgt_intro {π : DSHandler GF true Tgt (prepost_trans i o m)} (a : S) (x : UPred M) :
+theorem prepost_waiting_tgt_intro {π : DSHandler (GF := GF) true Tgt (prepost_trans i o m)} (a : S) (x : UPred M) :
     ⊢ (▷ₒ (∀ e, |~[(¿e) @ π]~>
         ∃ r y, ⌜pp_to_ex (i e a) (fun r' y' => r = r' ∧ y = y')⌝ ∗
           |==> (⌈{sat (GF := GF) γs}⌉ ∗ ⌈x ∗ y @ᵂ sat (GF := GF) γs⌉ ∗
@@ -1428,7 +1427,7 @@ theorem prepost_waiting_tgt_intro {π : DSHandler GF true Tgt (prepost_trans i o
     iexact hp
 
 @[rocq_alias dimsum.core.iris.combinators.sim_tgt_prepost_out]
-theorem sim_tgt_prepost_out (π : DSHandler GF true Tgt (prepost_trans i o m))
+theorem sim_tgt_prepost_out (π : DSHandler (GF := GF) true Tgt (prepost_trans i o m))
     (e : EV₁) (x : UPred M) (a : S) :
     ⊢ Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗ sat_closed γs false x -∗
       (∀ r y x', ⌜pp_to_ex (o e a) (fun r' y' => r' = r ∧ y' = y)⌝ -∗
@@ -1472,7 +1471,7 @@ theorem sim_tgt_prepost_out (π : DSHandler GF true Tgt (prepost_trans i o m))
     iapply switch_end_elim $$ hp' he
 
 @[rocq_alias dimsum.core.iris.combinators.sim_prepost_None]
-theorem sim_prepost_None {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans i o m))
+theorem sim_prepost_None {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (prepost_trans i o m))
     (a : S) (x : UPred M) (P : IProp GF) :
     ⊢ Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗ (|~[- @ π]~> (Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗ P)) -∗
       |~[- @ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs]~> P := by
@@ -1511,7 +1510,7 @@ theorem sim_prepost_None {ts : TgtSrc} (π : DSHandler GF true ts (prepost_trans
     iapply h $$ hp
 
 @[rocq_alias dimsum.core.iris.combinators.prepost_recv_switch_intro]
-theorem prepost_recv_switch_intro {ts : TgtSrc} {π : DSHandler GF true ts (prepost_trans i o m)}
+theorem prepost_recv_switch_intro {ts : TgtSrc} {π : DSHandler (GF := GF) true ts (prepost_trans i o m)}
     (a : S) (x : UPred M) (P : IProp GF) (e : EV₁) :
     ⊢ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs ⤆ P -∗
       ((¿[e @ prepost_handler.{q,u,b,s,t,e₁,e₂} π γ γs]~> Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x) -∗ P) -∗
@@ -1522,7 +1521,7 @@ theorem prepost_recv_switch_intro {ts : TgtSrc} {π : DSHandler GF true ts (prep
   iframe
 
 @[rocq_alias dimsum.core.iris.combinators.prepost_waiting_src_intro]
-theorem prepost_waiting_src_intro (π : DSHandler GF true Src (prepost_trans i o m))
+theorem prepost_waiting_src_intro (π : DSHandler (GF := GF) true Src (prepost_trans i o m))
     (a : S) (x : UPred M) :
     ⊢ (∃ e, |~[(¿e) @ π]~>
         ∃ c, sat_closed γs c x ∗
@@ -1591,7 +1590,7 @@ theorem prepost_waiting_src_intro (π : DSHandler GF true Src (prepost_trans i o
     iexact hv
 
 @[rocq_alias dimsum.core.iris.combinators.sim_src_prepost_out]
-theorem sim_src_prepost_out (e : EV₁) (π : DSHandler GF true Src (prepost_trans i o m))
+theorem sim_src_prepost_out (e : EV₁) (π : DSHandler (GF := GF) true Src (prepost_trans i o m))
     (x : UPred M) (a : S) :
     ⊢ Γ_prepost_in.{q,u,b,s,t,e₁,e₂} π a x -∗
       (∃ r y, ⌜pp_to_ex (o e a) (fun r' y' => r' = r ∧ y' = y)⌝ ∗
@@ -1655,7 +1654,7 @@ section linkNames
 variable {GF : BundledGFunctors.{max s v t e+1,max s v t e+1,max s v t e+1}} [DimsumGS GF]
   {EV : Type e} {S : Type t}
   {ml : ModTrans.{s,e} (io_event EV)} {mr : ModTrans.{v,e} (io_event EV)} {R : LinkRel EV S}
-  {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+  {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
   [Inhabited ml.m_state] [Inhabited mr.m_state]
 local bi (IProp GF)
 
@@ -1687,7 +1686,7 @@ variable {GF : BundledGFunctors.{u+1,u+1,u+1}} [DimsumGS GF]
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.combinators.link_run_leftP]
-def link_run_leftP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+def link_run_leftP {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
     (a : S) (σr : mr.m_state) : Option (io_event EV) → ml.m_state → IProp GF :=
   fun κ σl' => match κ with
     | none => π none (((MLFRun (some SPLeft),a),σl'),σr)
@@ -1698,7 +1697,7 @@ def link_run_leftP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr)
         | _,_ => (((link_to_case ok p' e',a'),σl'),σr) ≈≈> π)
 
 @[rocq_alias dimsum.core.iris.combinators.link_recv_leftP]
-def link_recv_leftP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+def link_recv_leftP {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
     (a : S) (σr : mr.m_state) (e : EV) : Option (io_event EV) → ml.m_state → IProp GF :=
   fun κ σl' => match κ with
     | none => π none (((MLFRecv SPLeft e,a),σl'),σr)
@@ -1706,7 +1705,7 @@ def link_recv_leftP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr
         (((MLFRun (some SPLeft),a),σl'),σr) ≈≈> π)
 
 @[rocq_alias dimsum.core.iris.combinators.link_run_rightP]
-def link_run_rightP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+def link_run_rightP {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
     (a : S) (σl : ml.m_state) : Option (io_event EV) → mr.m_state → IProp GF :=
   fun κ σr' => match κ with
     | none => π none (((MLFRun (some SPRight),a),σl),σr')
@@ -1717,14 +1716,14 @@ def link_run_rightP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr
         | _,_ => (((link_to_case ok p' e',a'),σl),σr') ≈≈> π)
 
 @[rocq_alias dimsum.core.iris.combinators.link_recv_rightP]
-def link_recv_rightP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+def link_recv_rightP {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
     (a : S) (σl : ml.m_state) (e : EV) : Option (io_event EV) → mr.m_state → IProp GF :=
   fun κ σr' => match κ with
     | none => π none (((MLFRecv SPRight e,a),σl),σr')
     | some e' => iprop(⌜e' = (Incoming,e)⌝ -∗/∗{ts}
         (((MLFRun (some SPRight),a),σl),σr') ≈≈> π)
 
-private theorem link_resume {ts : TgtSrc} {hb : Bool} (π : DSHandler GF hb ts (link_trans R ml mr))
+private theorem link_resume {ts : TgtSrc} {hb : Bool} (π : DSHandler (GF := GF) hb ts (link_trans R ml mr))
     (κ : Option (io_event EV)) (p : SeqProductCase) (c : LinkCase.{max s v,e} EV) (a : S)
     (x : ml.m_state) (y : mr.m_state) (ok : Bool) :
     ⊢ (|==> π κ (((c,a),x),y)) -∗
@@ -1739,7 +1738,7 @@ private theorem link_resume {ts : TgtSrc} {hb : Bool} (π : DSHandler GF hb ts (
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_link_None]
 theorem sim_gen_link_None [Inhabited ml.m_state] [Inhabited mr.m_state]
-    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler (GF := GF) true ts (link_trans R ml mr)}
     (a : S) (σl : ml.m_state) (σr : mr.m_state) :
     ⊢ (▷ₒ? ts (∀/∃{ts} e p' a' e' ok,
         ⌜R none a e (some p') a' e' ok⌝ -∗/∗{ts}
@@ -1768,7 +1767,7 @@ theorem sim_gen_link_None [Inhabited ml.m_state] [Inhabited mr.m_state]
       exact MLFNoneS hr
     iapply link_resume π (¿e') (some p) (link_to_case ok (some p) e') a' σl σr ok $$ h
 
-private theorem link_bind_resume {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+private theorem link_bind_resume {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
     (κ : Option (io_event EV)) (p : SeqProductCase) (c : LinkCase.{max s v,e} EV) (a : S)
     (x : ml.m_state) (y : mr.m_state) (ok : Bool) :
     ⊢ (|==> (π κ (((c,a),x),y) ∨ ⌜κ = none⌝ ∗ (((c,a),x),y) ≈≈> π)) -∗
@@ -1778,7 +1777,7 @@ private theorem link_bind_resume {ts : TgtSrc} (π : DSHandler GF true ts (link_
     κ p c a x y ok
 
 -- The choice of destination determines whether the mapped event is external.
-private theorem link_run_resume {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+private theorem link_run_resume {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
     (p : SeqProductCase) (a : S) (e : EV) (ok : Bool) (x : ml.m_state) (y : mr.m_state) :
     ⊢ (match p,ok with
        | none,true => iprop(|==> π (¡e) (((link_to_case ok p e,a),x),y))
@@ -1814,7 +1813,7 @@ private theorem link_run_resume {ts : TgtSrc} (π : DSHandler GF true ts (link_t
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_link_run_left]
 theorem sim_gen_link_run_left [Inhabited ml.m_state] [Inhabited mr.m_state]
-    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler (GF := GF) true ts (link_trans R ml mr)}
     (a : S) (σl : ml.m_state) (σr : mr.m_state) :
     ⊢ σl ≈≈> ⇑{ts,ml} link_run_leftP π a σr -∗
       (((MLFRun (some SPLeft),a),σl),σr) ≈≈> π := by
@@ -1880,7 +1879,7 @@ theorem sim_gen_link_run_left [Inhabited ml.m_state] [Inhabited mr.m_state]
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_link_recv_left]
 theorem sim_gen_link_recv_left [Inhabited ml.m_state] [Inhabited mr.m_state]
-    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler (GF := GF) true ts (link_trans R ml mr)}
     (a : S) (σl : ml.m_state) (σr : mr.m_state) (e : EV) :
     ⊢ σl ≈≈> ⇑{ts,ml} link_recv_leftP π a σr e -∗
       (((MLFRecv SPLeft e,a),σl),σr) ≈≈> π := by
@@ -1950,7 +1949,7 @@ theorem sim_gen_link_recv_left [Inhabited ml.m_state] [Inhabited mr.m_state]
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_link_run_right]
 theorem sim_gen_link_run_right [Inhabited ml.m_state] [Inhabited mr.m_state]
-    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler (GF := GF) true ts (link_trans R ml mr)}
     (a : S) (σl : ml.m_state) (σr : mr.m_state) :
     ⊢ σr ≈≈> ⇑{ts,mr} link_run_rightP π a σl -∗
       (((MLFRun (some SPRight),a),σl),σr) ≈≈> π := by
@@ -2016,7 +2015,7 @@ theorem sim_gen_link_run_right [Inhabited ml.m_state] [Inhabited mr.m_state]
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_link_recv_right]
 theorem sim_gen_link_recv_right [Inhabited ml.m_state] [Inhabited mr.m_state]
-    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler (GF := GF) true ts (link_trans R ml mr)}
     (a : S) (σl : ml.m_state) (σr : mr.m_state) (e : EV) :
     ⊢ σr ≈≈> ⇑{ts,mr} link_recv_rightP π a σl e -∗
       (((MLFRecv SPRight e,a),σl),σr) ≈≈> π := by
@@ -2094,10 +2093,10 @@ variable {GF : BundledGFunctors.{max s t e+1,max s t e+1,max s t e+1}} [DimsumGS
   {ml mr : ModTrans.{max s t e,e} (io_event EV)} {R : LinkRel EV S}
   [Inhabited ml.m_state] [Inhabited mr.m_state] [VisNoAng ml] [VisNoAng mr]
 local bi (IProp GF)
-variable {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+variable {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
 
 @[rocq_alias dimsum.core.iris.combinators.link_left_handler]
-def link_left_handler (γ : LinkingMNames ml mr) : DSHandler GF true ts ml :=
+def link_left_handler (γ : LinkingMNames ml mr) : DSHandler (GF := GF) true ts ml :=
   DsHandler true ts γ.mnLσl (fun κ σl =>
     iprop(∀ oe a σr,
       π.ds_handler_name ⤳ ((((match oe with
@@ -2132,7 +2131,7 @@ def link_left_handler (γ : LinkingMNames ml mr) : DSHandler GF true ts ml :=
       iexact h)
 
 @[rocq_alias dimsum.core.iris.combinators.link_right_handler]
-def link_right_handler (γ : LinkingMNames ml mr) : DSHandler GF true ts mr :=
+def link_right_handler (γ : LinkingMNames ml mr) : DSHandler (GF := GF) true ts mr :=
   DsHandler true ts γ.mnLσr (fun κ σr =>
     iprop(∀ oe a σl,
       π.ds_handler_name ⤳ ((((match oe with
@@ -2319,7 +2318,7 @@ local bi (IProp GF)
 @[rocq_alias dimsum.core.iris.combinators.simpleLinking_filter_ts]
 theorem simpleLinking_filter_ts [Inhabited ml.m_state] [Inhabited mr.m_state]
     [VisNoAng ml] [VisNoAng mr] [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (_γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (_γ : LinkingMNames ml mr)
     (p : SeqProductCase) (a : S) (e : EV) (p' : SeqProductCase) (a' : S) (e' : EV)
     (Q : SeqProductCase → S → EV → Bool → IProp GF)
     (hl : linkFunctionalF R p a e = some ((p',a'),e')) :
@@ -2343,7 +2342,7 @@ variable [Inhabited ml.m_state] [Inhabited mr.m_state] [VisNoAng ml] [VisNoAng m
 
 @[rocq_alias dimsum.core.iris.combinators.link_left_switch_recv_intro]
 theorem link_left_switch_recv_intro [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (e : EV) (a : S) :
     ⊢ Γ_link_recv π SPLeft e a -∗ ¿[e @ link_left_handler.{s,t,e} π γ]~> Γ_link_in π a := by
   iintro h
@@ -2378,7 +2377,7 @@ theorem link_left_switch_recv_intro [LinkingFunctional R] {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.link_right_switch_recv_intro]
 theorem link_right_switch_recv_intro [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (e : EV) (a : S) :
     ⊢ Γ_link_recv π SPRight e a -∗ ¿[e @ link_right_handler.{s,t,e} π γ]~> Γ_link_in π a := by
   iintro h
@@ -2412,7 +2411,7 @@ theorem link_right_switch_recv_intro [LinkingFunctional R] {ts : TgtSrc}
     iapply sim_suspended_elim $$ hv hs h
 
 @[rocq_alias dimsum.core.iris.combinators.link_waiting]
-def link_waiting {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+def link_waiting {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
     (γ : LinkingMNames ml mr) (a : S) : IProp GF :=
   iprop(∀ σl σr, (link_left_handler.{s,t,e} π γ).ds_handler_name ⤳ σl -∗
     (link_right_handler.{s,t,e} π γ).ds_handler_name ⤳ σr -∗ π.ds_handler_name ⤳ - -∗
@@ -2420,7 +2419,7 @@ def link_waiting {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
 
 @[rocq_alias dimsum.core.iris.combinators.sim_gen_link_init_waiting]
 theorem sim_gen_link_init_waiting [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (σl : ml.m_state) (σr : mr.m_state) (a : S) :
     ⊢ (link_left_handler.{s,t,e} π γ).ds_handler_name ⤳ σl -∗
       (link_right_handler.{s,t,e} π γ).ds_handler_name ⤳ σr -∗ π.ds_handler_name ⤳ - -∗
@@ -2430,7 +2429,7 @@ theorem sim_gen_link_init_waiting [LinkingFunctional R] {ts : TgtSrc}
   iapply h $$ %σl %σr hl hr hp
 
 @[rocq_alias dimsum.core.iris.combinators.link_recv_switch]
-def link_recv_switch {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+def link_recv_switch {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (link_trans R ml mr))
     (γ : LinkingMNames ml mr) (p : SeqProductSide) (a : S) (e : EV) : IProp GF :=
   match p with
   | SPLeft => iprop(∃ P, link_left_handler.{s,t,e} π γ ⤆ P ∗
@@ -2440,7 +2439,7 @@ def link_recv_switch {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml m
 
 @[rocq_alias dimsum.core.iris.combinators.link_waiting_intro]
 theorem link_waiting_intro [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr) (a : S) :
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr) (a : S) :
     ⊢ (∀/∃{ts} e p a' e' ok, ⌜R none a e (some p) a' e' ok⌝ -∗/∗{ts}
         |==> (|~[(¿e') @ π]~> |~[- @ π]~> link_recv_switch.{s,t,e} π γ p a' e')) -∗
       link_waiting.{s,t,e} π γ a := by
@@ -2487,7 +2486,7 @@ theorem link_waiting_intro [LinkingFunctional R] {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.link_left_handler_None]
 theorem link_left_handler_None [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (P : IProp GF) (a : S) :
     ⊢ Γ_link_in π a -∗ (|~[- @ π]~> (Γ_link_in π a -∗ P)) -∗
       |~[- @ link_left_handler.{s,t,e} π γ]~> P := by
@@ -2512,7 +2511,7 @@ theorem link_left_handler_None [LinkingFunctional R] {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.link_right_handler_None]
 theorem link_right_handler_None [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (P : IProp GF) (a : S) :
     ⊢ Γ_link_in π a -∗ (|~[- @ π]~> (Γ_link_in π a -∗ P)) -∗
       |~[- @ link_right_handler.{s,t,e} π γ]~> P := by
@@ -2537,7 +2536,7 @@ theorem link_right_handler_None [LinkingFunctional R] {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.simple_link_left_to_right]
 theorem simple_link_left_to_right [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (P : IProp GF) (a : S) (e : EV) (a' : S) (e' : EV)
     (hl : linkFunctionalF R (some SPLeft) a e = some (((some SPRight),a'),e')) :
     ⊢ Γ_link_in π a -∗
@@ -2567,7 +2566,7 @@ theorem simple_link_left_to_right [LinkingFunctional R] {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.simple_link_left_to_env]
 theorem simple_link_left_to_env [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (a : S) (e : EV) (a' : S) (e' : EV)
     (hl : linkFunctionalF R (some SPLeft) a e = some ((none,a'),e')) :
     ⊢ Γ_link_in π a -∗
@@ -2600,7 +2599,7 @@ theorem simple_link_left_to_env [LinkingFunctional R] {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.simple_link_right_to_left]
 theorem simple_link_right_to_left [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (P : IProp GF) (a : S) (e : EV) (a' : S) (e' : EV)
     (hl : linkFunctionalF R (some SPRight) a e = some (((some SPLeft),a'),e')) :
     ⊢ Γ_link_in π a -∗
@@ -2630,7 +2629,7 @@ theorem simple_link_right_to_left [LinkingFunctional R] {ts : TgtSrc}
 
 @[rocq_alias dimsum.core.iris.combinators.simple_link_right_to_env]
 theorem simple_link_right_to_env [LinkingFunctional R] {ts : TgtSrc}
-    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (π : DSHandler (GF := GF) true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
     (a : S) (e : EV) (a' : S) (e' : EV)
     (hl : linkFunctionalF R (some SPRight) a e = some ((none,a'),e')) :
     ⊢ Γ_link_in π a -∗

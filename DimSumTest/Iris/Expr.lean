@@ -15,13 +15,13 @@ variable {EV : Type e} {GF : BundledGFunctors.{s+1,s+1,s+1}} {Λ : ModLang.{s,e,
   [DimsumGS GF] {ts : TgtSrc}
 local bi (IProp GF)
 
-example (a : Λ.mexpr) (π : DSHandler GF true Src Λ.mtrans) :
+example (a : Λ.mexpr) (π : DSHandler (GF := GF) true Src Λ.mtrans) :
     SRC a @ π {{ - }} = WP a @ π {{ _x, False }} := rfl
 
-example (a : Λ.mexpr) (π : DSHandler GF true Tgt Λ.mtrans) (P : Λ.mexpr → IProp GF) :
+example (a : Λ.mexpr) (π : DSHandler (GF := GF) true Tgt Λ.mtrans) (P : Λ.mexpr → IProp GF) :
     TGT a @ π {{ b, P b }} = WP a @ π {{ P }} := rfl
 
-theorem resume (a : Λ.mexpr) (π : DSHandler GF true ts Λ.mtrans) (P : Λ.mexpr → IProp GF) :
+theorem resume (a : Λ.mexpr) (π : DSHandler (GF := GF) true ts Λ.mtrans) (P : Λ.mexpr → IProp GF) :
     ⊢ (|~[- @ π]~> P a) -∗ WP a @ π {{ P }} := by
   iintro h
   imod h with h
@@ -45,7 +45,7 @@ abbrev prefixes (GF : BundledGFunctors.{1,1,1}) : ModLang.{0,0,0,0} Unit GF wher
     intro σ K L a
     simp only [List.append_assoc]
 
-theorem nested (π : DSHandler GF true Tgt (prefixes GF).mtrans) (K L a : List Bool) :
+theorem nested (π : DSHandler (GF := GF) true Tgt (prefixes GF).mtrans) (K L a : List Bool) :
     ⊢ π.ds_handler_name ⤳ - -∗ (K ++ (L ++ a)) ≈≈> π := by
   iintro hv
   iapply sim_gen_expr_elim (Λ := prefixes GF) K (L ++ a) π _ rfl $$ hv []

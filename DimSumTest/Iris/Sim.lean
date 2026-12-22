@@ -13,6 +13,19 @@ example : ({{ (x : Nat) y z _ _, x + y + z }}) 1 2 3 true false = 6 := rfl
 
 example : DimsumPreG (toBundled «dimsumΣ».{1}) := inferInstance
 
+-- Each judgment uses the signature fixed by its handler even when both are in scope.
+section twoSignatures
+variable {GF₁ GF₂ : BundledGFunctors.{s+1,s+1,s+1}} [g₁ : DimsumGS GF₁] [g₂ : DimsumGS GF₂]
+  {EV : Type} (m : ModTrans.{s,0} EV)
+
+example : (inferInstance : DimsumGS GF₁) = g₁ := rfl
+example : (inferInstance : DimsumGS GF₂) = g₂ := rfl
+
+example (π : DSHandler (GF := GF₁) true Tgt m) (σ : m.m_state) : IProp GF₁ := sim_gen π σ
+example (π : DSHandler (GF := GF₂) true Tgt m) (σ : m.m_state) : IProp GF₂ := sim_gen π σ
+
+end twoSignatures
+
 section combined
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}} {S : Type s} [DimsumPreG GF]
 local bi (IProp GF)

@@ -75,7 +75,7 @@ variable [DimsumGS GF] {EV : Type e} {S : Type b} {E : Type b → Type v}
   [gs : ITreeGS GF EV S E] {ts : TgtSrc} {R : Type r} {U : Type w}
 local bi (IProp GF)
 local notation "Lang" => itree_mod_lang (GF := GF) (EV := EV) (S := S) (E := E)
-local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
+local notation "Handle" R:max => DSHandler (GF := GF) true ts (mtrans (Lang R))
 local notation "Post" R:max => itree E R → IProp GF
 local notation "Tree" => itree (moduleE EV S) void
 local notation "Interp" => interp gs.itreegs_interp
@@ -112,7 +112,7 @@ local instance : OFE (itree E R) := OFE.ofDiscrete _
 
 variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_itree_bind]
-theorem sim_gen_itree_bind (π : DSHandler GF true ts (itree_trans EV S))
+theorem sim_gen_itree_bind (π : DSHandler (GF := GF) true ts (itree_trans EV S))
     (R : Type r) (U : Type w) (Φ : Post U) (t : itree E R) (K : R → itree E U) :
     ⊢ sim_gen_expr (Λ := Lang R) π t (fun t' =>
         sim_gen_expr (Λ := Lang U) π (ITree.bind t' K) Φ) -∗
@@ -463,8 +463,8 @@ theorem sim_gen_modify_state (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (
   iapply sim_gen_expr_stop
   iexact h
 
-local notation "Target" R:max => DSHandler GF true Tgt (mtrans (Lang R))
-local notation "Source" R:max => DSHandler GF true Src (mtrans (Lang R))
+local notation "Target" R:max => DSHandler (GF := GF) true Tgt (mtrans (Lang R))
+local notation "Source" R:max => DSHandler (GF := GF) true Src (mtrans (Lang R))
 
 variable (ts) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_angelic]

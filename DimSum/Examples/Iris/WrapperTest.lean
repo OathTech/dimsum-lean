@@ -108,7 +108,7 @@ local macro "spec_ret " π:ident : tactic =>
 
 @[rocq_alias dimsum.examples.iris.wrapper_test.sim_test_spec]
 theorem sim_test_spec [SpecGS Unit]
-    (π : DSHandler GF true Src (mtrans (spec_mod_lang (GF := GF) asm_event Unit)))
+    (π : DSHandler (GF := GF) true Src (mtrans (spec_mod_lang (GF := GF) asm_event Unit)))
     (Φ : spec asm_event Unit void → IProp GF) :
     ⊢ spec_state.{0,1} () -∗
       (∃ regs mem, |~[(¿ EAJump regs mem) @ π]~>
@@ -190,7 +190,7 @@ local bi (IProp GF)
 section Assembly
 variable [AsmGS GF]
 local notation "AsmLang" => asm_mod_lang (GF := GF)
-local notation "Target" => DSHandler GF true Tgt (mtrans AsmLang)
+local notation "Target" => DSHandler (GF := GF) true Tgt (mtrans AsmLang)
 
 @[rocq_alias dimsum.examples.iris.wrapper_test.sim_print_asm]
 theorem sim_print_asm (π : Target) :
@@ -342,7 +342,7 @@ variable [RecGS GF]
 local notation "RecLang" => rec_mod_lang (GF := GF)
 
 @[rocq_alias dimsum.examples.iris.wrapper_test.test_hoare]
-def test_hoare {ts : TgtSrc} (π : DSHandler GF true ts (mtrans RecLang)) : IProp GF :=
+def test_hoare {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (mtrans RecLang)) : IProp GF :=
   {{[es k, ⌜es = []⌝ ∗
     {{[es ret, ∃ l, ⌜es = [Val (ValLoc l ())]⌝ ∗ l ↦ ValNum 0 ∗ ret l]}}
       ι"incr" @ π
@@ -356,7 +356,7 @@ def test_hoare {ts : TgtSrc} (π : DSHandler GF true ts (mtrans RecLang)) : IPro
     ι"test" @ π {{[(_ : Unit) _, emp]}}
 
 @[rocq_alias dimsum.examples.iris.wrapper_test.sim_test]
-theorem sim_test (π : DSHandler GF true Tgt (mtrans RecLang)) :
+theorem sim_test (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) :
     ⊢ ι"test" ↪ some test_rec -∗ test_hoare π := by
   unfold test_hoare rec_hoare
   iintro #hf %es %Φ ⟨%he,hs⟩

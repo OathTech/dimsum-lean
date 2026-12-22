@@ -14,7 +14,7 @@ local notation "Lang" => pseudorec_mod_lang (GF := GF) heapI RecVal
 local notation "Own" => pseudorec_own (GF := GF) heapI
 local notation "Inv" => pseudorec_ins (GF := GF) heapI
 
-theorem write_read {ts : TgtSrc} (π : DSHandler GF true ts (mtrans Lang)) (l : Loc) (v w : RecVal) :
+theorem write_read {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (mtrans Lang)) (l : Loc) (v w : RecVal) :
     ⊢ Inv -∗ l ↦[Own] v -∗
       WP (rec_store heapI l w) @ π {{ x,
         WP (rec_load heapI l) @ π {{ y, ⌜y = x⌝ ∗ Inv ∗ l ↦[Own] w }} }} := by

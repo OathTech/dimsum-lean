@@ -128,7 +128,7 @@ abbrev pseudorec_token := ins_token (ig := rc.pseudorec_pseudoGS.pseudogs_ins_gl
 
 @[rocq_alias dimsum.examples.iris.pseudo.rec_pseudo_waiting]
 def rec_pseudo_waiting (accept : Bool)
-    (π : DSHandler GF true ts (mtrans (pseudorec_mod_lang (GF := GF) heapI RecEvent)))
+    (π : DSHandler (GF := GF) true ts (mtrans (pseudorec_mod_lang (GF := GF) heapI RecEvent)))
     (Φ : RecVal → HeapState → IProp GF) : IProp GF :=
   iprop(∀ h, pseudorec_token (GF := GF) heapI h -∗
     pseudo_waiting (pg := rc.pseudorec_pseudoGS) accept erreturn_sel π (fun x =>
@@ -141,7 +141,7 @@ variable {heapI}
 local notation "F" => pseudo_rec_fn heapI rc.pseudorec_fns
 local notation "GS" => rc.pseudorec_pseudoGS.pseudogs_ins_globalg
 local notation "Lang" => pseudorec_mod_lang (GF := GF) heapI
-local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
+local notation "Handle" R:max => DSHandler (GF := GF) true ts (mtrans (Lang R))
 local notation "Post" R:max => itree E R → IProp GF
 local notation "Tok" => pseudorec_token (GF := GF) heapI
 local notation "Inv" => pseudorec_inv (GF := GF) heapI
@@ -285,7 +285,7 @@ theorem rec_pseudo_waiting_intro_return (accept : Bool) (π : Handle RecEvent)
 
 @[rocq_alias dimsum.examples.iris.pseudo.rec_pseudo_waiting_src_intro_return]
 theorem rec_pseudo_waiting_src_intro_return
-    (π : DSHandler GF true Src (mtrans (Lang RecEvent))) (P : RecVal → HeapState → IProp GF) :
+    (π : DSHandler (GF := GF) true Src (mtrans (Lang RecEvent))) (P : RecVal → HeapState → IProp GF) :
     ⊢ (∃ e : RecEvent, |~[(¿ e) @ π]~> ∀ v h, ⌜e = ERReturn v h ()⌝ -∗ P v h) -∗
       rec_pseudo_waiting heapI false π P := by
   iintro ⟨%e,hw⟩
@@ -504,7 +504,7 @@ theorem sim_gen_rec_alloc (π : Handle Loc) (n : Int) (Φ : Post Loc) :
   iexists heap_alloc h (heap_fresh ∅ h) n
   iframe
 
-local notation "Source" R:max => DSHandler GF true Src (mtrans (Lang R))
+local notation "Source" R:max => DSHandler (GF := GF) true Src (mtrans (Lang R))
 
 @[rocq_alias dimsum.examples.iris.pseudo.sim_src_rec_scramble_heap]
 theorem sim_src_rec_scramble_heap (π : Source Unit) (h h' : HeapState) (Φ : Post Unit) :
@@ -1008,7 +1008,7 @@ local notation "Post" R:max => itree E R → IProp GF
 local notation "Tok" => pseudorec_token (GF := GF) heapI
 local notation "Inv" => pseudorec_inv (GF := GF) heapI
 local notation "HeapInv" => pseudorec_ins (GF := GF) heapI
-local notation "EchoHandler" ts:max => DSHandler GF true ts (mtrans (Lang RecVal))
+local notation "EchoHandler" ts:max => DSHandler (GF := GF) true ts (mtrans (Lang RecVal))
 
 @[rocq_alias dimsum.examples.iris.pseudo.sim_tgt_echo_spec]
 theorem sim_tgt_echo_spec (π : EchoHandler Tgt) (Φ : Post RecVal) (vs : List RecVal)
@@ -1150,7 +1150,7 @@ local notation "Lang" => itree_mod_lang (gs := echo_itreeGS GF)
 local notation "IT" => echo_itreeGS GF
 
 @[rocq_alias dimsum.examples.iris.pseudo.sim_echo_itree_spec]
-theorem sim_echo_itree_spec (π : DSHandler GF true Src (mtrans (Lang void))) (Φ : itree ME void → IProp GF) :
+theorem sim_echo_itree_spec (π : DSHandler (GF := GF) true Src (mtrans (Lang void))) (Φ : itree ME void → IProp GF) :
     ⊢ (∃ e, |~[(¿ e) @ π]~> ∀ h, ⌜e = ERCall ι"echo" [] h ()⌝ -∗
        |~[- @ π]~> |~[(¡ ERCall ι"getc" [] h ()) @ π]~>
        ∃ e, |~[(¿ e) @ π]~> ∀ v, ⌜e = ERReturn v h ()⌝ -∗

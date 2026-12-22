@@ -71,7 +71,7 @@ private def control [AsmGS GF] (γ : simNames A B) (δ : linkNames A) (ω : SN) 
 private def invariant [AsmGS GF] (γ : simNames A B) (δ : linkNames A) (ω : SN) (_ : Unit) : IProp GF :=
   iprop(control γ δ ω ∗ (SPi γ ⤆ Sys γ))
 
-private def echo_step [RecGS GF] (π : DSHandler GF true Tgt (mtrans (rec_mod_lang (GF := GF))))
+private def echo_step [RecGS GF] (π : DSHandler (GF := GF) true Tgt (mtrans (rec_mod_lang (GF := GF))))
     (loop : Unit → IProp GF) : IProp GF :=
   {{[es ret, ⌜es = []⌝ ∗ ret ()]}} ι"getc" @ π
   {{[_ v, {{[es ret, ⌜es = [Val v]⌝ ∗ ret ()]}} ι"putc" @ π {{[_ _, loop ()]}}]}}

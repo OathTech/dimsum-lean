@@ -48,7 +48,7 @@ section fn_spec
 variable [DimsumGS GF] [RecGS GF] {ts : TgtSrc}
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
-local notation "Handler" => DSHandler GF true ts (mtrans RecLang)
+local notation "Handler" => DSHandler (GF := GF) true ts (mtrans RecLang)
 local notation "Post" => RecExpr → IProp GF
 
 @[rocq_alias dimsum.examples.iris.rec.rec_fn_spec]
@@ -138,7 +138,7 @@ local notation "SpecPostR" => spec rec_event S void → IProp G
 @[rocq_alias dimsum.examples.iris.rec.sim_src_TCallRet]
 theorem sim_src_TCallRet (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state)
     (k : (RecVal × HeapState) × label_state → spec rec_event S void)
-    (π : DSHandler G true Src (mtrans SpecLang)) (Φ : SpecPostR) :
+    (π : DSHandler (GF := G) true Src (mtrans SpecLang)) (Φ : SpecPostR) :
     ⊢ (|~[(¡ ERCall f vs h ς) @ π]~>
         |~[- @ π]~> (∃ e, |~[(¿ e) @ π]~>
           ∀ v h' ς', ⌜e = ERReturn v h' ς'⌝ -∗ SRC (k ((v,h'),ς')) @ π {{ Φ }})) -∗
@@ -165,7 +165,7 @@ theorem sim_src_TCallRet (f : Ident) (vs : List RecVal) (h : HeapState) (ς : la
 @[rocq_alias dimsum.examples.iris.rec.sim_tgt_TCallRet]
 theorem sim_tgt_TCallRet (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state)
     (k : (RecVal × HeapState) × label_state → spec rec_event S void)
-    (π : DSHandler G true Tgt (mtrans SpecLang)) (Φ : SpecPostR) :
+    (π : DSHandler (GF := G) true Tgt (mtrans SpecLang)) (Φ : SpecPostR) :
     ⊢ (|~[(¡ ERCall f vs h ς) @ π]~> ∀ e, |~[(¿ e) @ π]~>
           ∃ v h' ς', ⌜e = ERReturn v h' ς'⌝ ∗ TGT (k ((v,h'),ς')) @ π {{ Φ }}) -∗
       TGT (Spec.bind (TCallRet f vs h ς) k) @ π {{ Φ }} := by
@@ -191,7 +191,7 @@ end TCallRet
 variable [DimsumGS GF] [RecGS GF] {ts : TgtSrc}
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
-local notation "Handler" => DSHandler GF true ts (mtrans RecLang)
+local notation "Handler" => DSHandler (GF := GF) true ts (mtrans RecLang)
 local notation "Post" => RecExpr → IProp GF
 
 @[rocq_alias dimsum.examples.iris.rec.rec_ev_sel]
@@ -213,7 +213,7 @@ abbrev rec_wait_event (br : Bool) (K : List ExprEctx) (fns : GMap Ident FnDef)
 
 @[rocq_alias dimsum.examples.iris.rec.sim_tgt_rec_Waiting_raw]
 theorem sim_tgt_rec_Waiting_raw {b : Bool} (fns : GMap Ident FnDef) (K : List ExprEctx)
-    (π : DSHandler GF b Tgt (mtrans RecLang)) (br : Bool) (h : HeapState) (ς : label_state) :
+    (π : DSHandler (GF := GF) b Tgt (mtrans RecLang)) (br : Bool) (h : HeapState) (ς : label_state) :
     ⊢ rec_fn_auth fns -∗
       (∀ e, rec_ev_sel br e -∗ ▷ₒ π (¿ e) (rec_wait_event br K fns e)) -∗
       Rec (expr_fill K (Waiting br)) h ς fns ≈≈> π := by
@@ -248,7 +248,7 @@ theorem sim_tgt_rec_Waiting_raw {b : Bool} (fns : GMap Ident FnDef) (K : List Ex
     iexact hp
 
 private theorem sim_src_rec_step_end {b : Bool}
-    (π : DSHandler GF b Src (mtrans RecLang)) {K : List ExprEctx} {e e' : RecExpr}
+    (π : DSHandler (GF := GF) b Src (mtrans RecLang)) {K : List ExprEctx} {e e' : RecExpr}
     {h h' : HeapState} {ς ς' : label_state} {fns : GMap Ident FnDef} {κ : Option rec_event}
     (hs : head_step.{s} (Rec e h ς fns) κ (· = Rec e' h' ς' fns)) :
     ⊢ π κ (Rec (expr_fill K e') h' ς' fns) -∗ Rec (expr_fill K e) h ς fns ≈≈> π := by
@@ -266,7 +266,7 @@ private theorem sim_src_rec_step_end {b : Bool}
 
 @[rocq_alias dimsum.examples.iris.rec.sim_src_rec_Waiting_raw]
 theorem sim_src_rec_Waiting_raw {b : Bool} (fns : GMap Ident FnDef) (K : List ExprEctx)
-    (π : DSHandler GF b Src (mtrans RecLang)) (br : Bool) (h : HeapState) (ς : label_state) :
+    (π : DSHandler (GF := GF) b Src (mtrans RecLang)) (br : Bool) (h : HeapState) (ς : label_state) :
     ⊢ rec_fn_auth fns -∗
       (∃ e, rec_ev_sel br e ∗ π (¿ e) (rec_wait_event br K fns e)) -∗
       Rec (expr_fill K (Waiting br)) h ς fns ≈≈> π := by
@@ -287,7 +287,7 @@ theorem sim_src_rec_Waiting_raw {b : Bool} (fns : GMap Ident FnDef) (K : List Ex
 
 @[rocq_alias dimsum.examples.iris.rec.sim_gen_rec_Waiting_raw]
 theorem sim_gen_rec_Waiting_raw {b : Bool} (fns : GMap Ident FnDef) (K : List ExprEctx)
-    (π : DSHandler GF b ts (mtrans RecLang)) (br : Bool) (h : HeapState) (ς : label_state) :
+    (π : DSHandler (GF := GF) b ts (mtrans RecLang)) (br : Bool) (h : HeapState) (ς : label_state) :
     ⊢ rec_fn_auth fns -∗
       (∀/∃{ts} e, rec_ev_sel br e -∗/∗{ts} ▷ₒ? ts π (¿ e) (rec_wait_event br K fns e)) -∗
       Rec (expr_fill K (Waiting br)) h ς fns ≈≈> π := by
@@ -296,7 +296,7 @@ theorem sim_gen_rec_Waiting_raw {b : Bool} (fns : GMap Ident FnDef) (K : List Ex
   · exact sim_src_rec_Waiting_raw fns K π br h ς
 
 @[rocq_alias dimsum.examples.iris.rec.rec_waiting]
-def rec_waiting (π : DSHandler GF true ts rec_trans.{s}) (P : IProp GF) : IProp GF :=
+def rec_waiting (π : DSHandler (GF := GF) true ts rec_trans.{s}) (P : IProp GF) : IProp GF :=
   iprop(∀ fns K h ς, rec_fn_auth fns -∗ π.ds_handler_name ⤳ - -∗
     (P -∗ (∀/∃{ts} e, rec_ev_sel true e -∗/∗{ts} |~[(¿ e) @ π]~> |~[- @ π]~>
       π.ds_handler_name ⤳ - -∗ ∃ v h' ς', ⌜e = ERReturn v h' ς'⌝ ∗
@@ -616,7 +616,7 @@ end gen_lifting
 section tgt_lifting
 
 @[rocq_alias dimsum.examples.iris.rec.sim_tgt_rec_Call_internal]
-theorem sim_tgt_rec_Call_internal (π : DSHandler GF true Tgt (mtrans RecLang)) (f : Ident) (fn : FnDef)
+theorem sim_tgt_rec_Call_internal (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) (f : Ident) (fn : FnDef)
     (es : List RecExpr) (Φ : Post) (vs : List RecVal) [av : AsVals es vs none]
     (hlen : vs.length = fn.fd_args.length) :
     ⊢ f ↪ some fn -∗
@@ -664,7 +664,7 @@ theorem sim_tgt_rec_Call_internal (π : DSHandler GF true Tgt (mtrans RecLang)) 
     iexact hf
 
 @[rocq_alias dimsum.examples.iris.rec.sim_tgt_rec_Load_block]
-theorem sim_tgt_rec_Load_block (π : DSHandler GF true Tgt (mtrans RecLang)) (Φ : Post) (l : Loc)
+theorem sim_tgt_rec_Load_block (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) (Φ : Post) (l : Loc)
     (ι : label) (b : GMap Int RecVal) (v : RecVal) (hlk : b !! l.2 = some v) :
     ⊢ l.1 ↦∗ b -∗ (l.1 ↦∗ b -∗ Φ (Val v)) -∗ TGT (Load (Val (ValLoc l ι))) @ π {{ Φ }} := by
   iintro hb hΦ
@@ -699,7 +699,7 @@ theorem sim_tgt_rec_Load_block (π : DSHandler GF true Tgt (mtrans RecLang)) (Φ
   iexact hΦ
 
 @[rocq_alias dimsum.examples.iris.rec.sim_tgt_rec_Store_block]
-theorem sim_tgt_rec_Store_block (π : DSHandler GF true Tgt (mtrans RecLang)) (Φ : Post) (l : Loc)
+theorem sim_tgt_rec_Store_block (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) (Φ : Post) (l : Loc)
     (ι : label) (b : GMap Int RecVal) (v v' : RecVal) (hlk : b !! l.2 = some v) :
     ⊢ l.1 ↦∗ b -∗ (l.1 ↦∗ (<[l.2 := v']>b) -∗ Φ (Val v')) -∗
       TGT (Store (Val (ValLoc l ι)) (Val v')) @ π {{ Φ }} := by
@@ -737,7 +737,7 @@ theorem sim_tgt_rec_Store_block (π : DSHandler GF true Tgt (mtrans RecLang)) (�
 
 end tgt_lifting
 
-private theorem sim_src_rec_head_wp (π : DSHandler GF true Src (mtrans RecLang))
+private theorem sim_src_rec_head_wp (π : DSHandler (GF := GF) true Src (mtrans RecLang))
     (K : List ExprEctx) (e : RecExpr) (h : HeapState) (ς : label_state) (fns : GMap Ident FnDef)
     (Φ : Post) (P : RecState.{s} → Prop) (hs : head_step (Rec e h ς fns) none P) :
     ⊢ (∀ x h' ς' fns', ⌜P (Rec x h' ς' fns')⌝ ={∅}=∗
@@ -769,13 +769,13 @@ local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Post" => RecExpr → IProp GF
 
-private theorem rec_bind_free {ts : TgtSrc} (π : DSHandler GF true ts (mtrans RecLang))
+private theorem rec_bind_free {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (mtrans RecLang))
     (Φ : Post) (ls : List (Loc × Int)) (e : RecExpr) :
     ⊢ WP e @ π {{ x, WP (FreeA ls x) @ π {{ Φ }} }} -∗ WP (FreeA ls e) @ π {{ Φ }} :=
   sim_gen_expr_bind (Λ := RecLang) [FreeACtx ls] e π Φ
 
 @[rocq_alias dimsum.examples.iris.rec.sim_tgt_rec_AllocA]
-theorem sim_tgt_rec_AllocA (π : DSHandler GF true Tgt (mtrans RecLang)) (e : RecExpr) (Φ : Post)
+theorem sim_tgt_rec_AllocA (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) (e : RecExpr) (Φ : Post)
     (vs : List (Ident × Int)) (hall : ∀ z ∈ vs.map Prod.snd, 0 < z) :
     ⊢ (∀ (ls : List Loc), ⌜∀ l ∈ ls, l.2 = 0⌝ →
         ([∗list] _i ↦ l;n ∈ ls;vs.map Prod.snd, l.1 ↦∗ zero_block n) -∗
@@ -855,7 +855,7 @@ theorem sim_tgt_rec_AllocA (π : DSHandler GF true Tgt (mtrans RecLang)) (e : Re
   iapply hΦ $$ hb
 
 @[rocq_alias dimsum.examples.iris.rec.sim_tgt_rec_init]
-theorem sim_tgt_rec_init (π : DSHandler GF true Tgt (mtrans RecLang)) (K : List ExprEctx) (h₀ : HeapState)
+theorem sim_tgt_rec_init (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) (K : List ExprEctx) (h₀ : HeapState)
     (ς₀ : label_state) (fns : GMap Ident FnDef) :
     ⊢ π.ds_handler_name ⤳ - -∗ rec_fn_auth fns -∗
       (∀ f vs h fn ς, f ↪ some fn ~[(¿ERCall f vs h ς) @ π]~> rec_inv h ∗
@@ -898,7 +898,7 @@ local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Post" => RecExpr → IProp GF
 
 @[rocq_alias dimsum.examples.iris.rec.sim_src_rec_Call_internal]
-theorem sim_src_rec_Call_internal (π : DSHandler GF true Src (mtrans RecLang)) (f : Ident) (fn : FnDef)
+theorem sim_src_rec_Call_internal (π : DSHandler (GF := GF) true Src (mtrans RecLang)) (f : Ident) (fn : FnDef)
     (es : List RecExpr) (Φ : Post) (vs : List RecVal) [av : AsVals es vs none] :
     ⊢ f ↪ some fn -∗
       (∀ ς, ∃ ς', ⌜label_state_call f ς ς'⌝ ∧
@@ -931,7 +931,7 @@ theorem sim_src_rec_Call_internal (π : DSHandler GF true Src (mtrans RecLang)) 
   iapply hΦ $$ %hlen
 
 @[rocq_alias dimsum.examples.iris.rec.sim_src_rec_Load_block]
-theorem sim_src_rec_Load_block (π : DSHandler GF true Src (mtrans RecLang)) (Φ : Post) (l : Loc)
+theorem sim_src_rec_Load_block (π : DSHandler (GF := GF) true Src (mtrans RecLang)) (Φ : Post) (l : Loc)
     (ι : label) (b : GMap Int RecVal) :
     ⊢ l.1 ↦∗ b -∗ (∀ v, ⌜b !! l.2 = some v⌝ → l.1 ↦∗ b -∗ Φ (Val v)) -∗
       SRC (Load (Val (ValLoc l ι))) @ π {{ Φ }} := by
@@ -965,7 +965,7 @@ theorem sim_src_rec_Load_block (π : DSHandler GF true Src (mtrans RecLang)) (Φ
   iframe
 
 @[rocq_alias dimsum.examples.iris.rec.sim_src_rec_Store_block]
-theorem sim_src_rec_Store_block (π : DSHandler GF true Src (mtrans RecLang)) (Φ : Post) (l : Loc)
+theorem sim_src_rec_Store_block (π : DSHandler (GF := GF) true Src (mtrans RecLang)) (Φ : Post) (l : Loc)
     (ι : label) (b : GMap Int RecVal) (v' : RecVal) :
     ⊢ l.1 ↦∗ b -∗ (∀ v, ⌜b !! l.2 = some v⌝ → l.1 ↦∗ (<[l.2 := v']>b) -∗ Φ (Val v')) -∗
       SRC (Store (Val (ValLoc l ι)) (Val v')) @ π {{ Φ }} := by
@@ -1002,7 +1002,7 @@ local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Post" => RecExpr → IProp GF
 
 @[rocq_alias dimsum.examples.iris.rec.sim_src_rec_AllocA]
-theorem sim_src_rec_AllocA (π : DSHandler GF true Src (mtrans RecLang)) (e : RecExpr) (Φ : Post)
+theorem sim_src_rec_AllocA (π : DSHandler (GF := GF) true Src (mtrans RecLang)) (e : RecExpr) (Φ : Post)
     (vs : List (Ident × Int)) :
     ⊢ (∀ (ls : List Loc), ⌜∀ l ∈ ls, l.2 = 0⌝ →
         ([∗list] _i ↦ l;n ∈ ls;vs.map Prod.snd, l.1 ↦∗ zero_block n) -∗
@@ -1070,7 +1070,7 @@ theorem sim_src_rec_AllocA (π : DSHandler GF true Src (mtrans RecLang)) (e : Re
   iapply hΦ $$ %hd hb
 
 @[rocq_alias dimsum.examples.iris.rec.sim_src_rec_init]
-theorem sim_src_rec_init (π : DSHandler GF true Src (mtrans RecLang)) (K : List ExprEctx)
+theorem sim_src_rec_init (π : DSHandler (GF := GF) true Src (mtrans RecLang)) (K : List ExprEctx)
     (fns : GMap Ident FnDef) (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state)
     (fn : FnDef) (ς₀ : label_state) (h₀ : HeapState) :
     ⊢ π.ds_handler_name ⤳ - -∗ rec_fn_auth fns -∗ f ↪ some fn -∗
@@ -1107,7 +1107,7 @@ local notation "RLink" => link_trans (rec_link_filter fs_l fs_r) ml mr
 variable [Inhabited ml.m_state] [Inhabited mr.m_state] [VisNoAng ml] [VisNoAng mr]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_recv_switch]
-def rec_link_recv_switch (π : DSHandler GF true ts RLink) (γ : LinkingMNames ml mr)
+def rec_link_recv_switch (π : DSHandler (GF := GF) true ts RLink) (γ : LinkingMNames ml mr)
     (cs : List SeqProductCase) (e : RecEvent) : IProp GF :=
   match e with
   | ERCall f vs h ς =>
@@ -1123,7 +1123,7 @@ def rec_link_recv_switch (π : DSHandler GF true ts RLink) (γ : LinkingMNames m
 section gen_rules
 
 @[rocq_alias dimsum.examples.iris.rec.sim_gen_rec_link_init_waiting]
-theorem sim_gen_rec_link_init_waiting {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem sim_gen_rec_link_init_waiting {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (σl : ml.m_state) (σr : mr.m_state) (cs : List SeqProductCase) :
     ⊢ (link_left_handler.{s,0,0} π γ).ds_handler_name ⤳ σl -∗ (link_right_handler.{s,0,0} π γ).ds_handler_name ⤳ σr -∗
       π.ds_handler_name ⤳ - -∗
@@ -1138,7 +1138,7 @@ private theorem rec_link_call_choice {f : Ident} (cs : List SeqProductCase)
   · exact ⟨SPLeft,rfl,rfl,by simp [hl],rfl,by simp⟩
   exact ⟨SPRight,rfl,rfl,by simp [hl,hf.resolve_left hl],rfl,by simp⟩
 
-private theorem rec_link_recv_eq {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+private theorem rec_link_recv_eq {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     {cs cs' : List SeqProductCase} {e e' : RecEvent} {c : SeqProductSide} {ok : Bool}
     (hr : rec_link_filter fs_l fs_r none cs e (some c) cs' e' ok) :
     rec_link_recv_switch π γ cs e' = link_recv_switch.{s,0,0} π γ c cs' e' := by
@@ -1160,7 +1160,7 @@ private theorem rec_link_recv_eq {π : DSHandler GF true ts RLink} {γ : Linking
     cases c <;> rfl
 
 @[rocq_alias dimsum.examples.iris.rec.sim_gen_rec_link_init]
-theorem sim_gen_rec_link_init {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem sim_gen_rec_link_init {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (σl : ml.m_state) (σr : mr.m_state) :
     ⊢ (link_left_handler.{s,0,0} π γ).ds_handler_name ⤳ σl -∗ (link_right_handler.{s,0,0} π γ).ds_handler_name ⤳ σr -∗
       π.ds_handler_name ⤳ - -∗
@@ -1197,7 +1197,7 @@ theorem sim_gen_rec_link_init {π : DSHandler GF true ts RLink} {γ : LinkingMNa
     iexact hs
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_recv_intro_Call_left]
-theorem rec_link_recv_intro_Call_left {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_recv_intro_Call_left {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) (P : IProp GF)
     (cs : List SeqProductCase) (hl : f ∈ fs_l) :
     ⊢ link_left_handler.{s,0,0} π γ ⤆ P -∗
@@ -1209,7 +1209,7 @@ theorem rec_link_recv_intro_Call_left {π : DSHandler GF true ts RLink} {γ : Li
   iframe
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_recv_intro_Call_right]
-theorem rec_link_recv_intro_Call_right {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_recv_intro_Call_right {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) (P : IProp GF)
     (cs : List SeqProductCase) (hl : f ∉ fs_l) (hr : f ∈ fs_r) :
     ⊢ link_right_handler.{s,0,0} π γ ⤆ P -∗
@@ -1221,7 +1221,7 @@ theorem rec_link_recv_intro_Call_right {π : DSHandler GF true ts RLink} {γ : L
   iframe
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_recv_intro_Return_left]
-theorem rec_link_recv_intro_Return_left {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_recv_intro_Return_left {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (ret : RecVal) (h : HeapState) (ς : label_state) (P : IProp GF)
     (cs : List SeqProductCase) :
     ⊢ link_left_handler.{s,0,0} π γ ⤆ P -∗
@@ -1233,7 +1233,7 @@ theorem rec_link_recv_intro_Return_left {π : DSHandler GF true ts RLink} {γ : 
   iframe
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_recv_intro_Return_right]
-theorem rec_link_recv_intro_Return_right {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_recv_intro_Return_right {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (ret : RecVal) (h : HeapState) (ς : label_state) (P : IProp GF)
     (cs : List SeqProductCase) :
     ⊢ link_right_handler.{s,0,0} π γ ⤆ P -∗
@@ -1248,7 +1248,7 @@ end gen_rules
 section tgt_rules
 
 @[rocq_alias dimsum.examples.iris.rec.tgt_rec_link_waiting_intro_Call]
-theorem tgt_rec_link_waiting_intro_Call {π : DSHandler GF true Tgt RLink} {γ : LinkingMNames ml mr}
+theorem tgt_rec_link_waiting_intro_Call {π : DSHandler (GF := GF) true Tgt RLink} {γ : LinkingMNames ml mr}
     (cs : List SeqProductCase) :
     ⊢ (∀ e, |~[(¿ e) @ π]~> |~[- @ π]~>
         ∃ f vs h ς, ⌜e = ERCall f vs h ς⌝ ∗ rec_link_recv_switch π γ cs (ERCall f vs h ς)) -∗
@@ -1265,7 +1265,7 @@ theorem tgt_rec_link_waiting_intro_Call {π : DSHandler GF true Tgt RLink} {γ :
   iexact hs
 
 @[rocq_alias dimsum.examples.iris.rec.tgt_rec_link_waiting_intro_Return]
-theorem tgt_rec_link_waiting_intro_Return {π : DSHandler GF true Tgt RLink} {γ : LinkingMNames ml mr}
+theorem tgt_rec_link_waiting_intro_Return {π : DSHandler (GF := GF) true Tgt RLink} {γ : LinkingMNames ml mr}
     (cs : List SeqProductCase) :
     ⊢ (∀ e, |~[(¿ e) @ π]~> |~[- @ π]~>
         ∃ ret h ς, ⌜e = ERReturn ret h ς⌝ ∗ rec_link_recv_switch π γ cs (ERReturn ret h ς)) -∗
@@ -1286,7 +1286,7 @@ end tgt_rules
 section src_rules
 
 @[rocq_alias dimsum.examples.iris.rec.src_rec_link_waiting_intro_Call]
-theorem src_rec_link_waiting_intro_Call {π : DSHandler GF true Src RLink} {γ : LinkingMNames ml mr}
+theorem src_rec_link_waiting_intro_Call {π : DSHandler (GF := GF) true Src RLink} {γ : LinkingMNames ml mr}
     (cs : List SeqProductCase) :
     ⊢ (∃ f vs h ς, ⌜f ∈ fs_l ∨ f ∈ fs_r⌝ ∗
         |~[(¿ERCall f vs h ς) @ π]~> |~[- @ π]~> rec_link_recv_switch π γ cs (ERCall f vs h ς)) -∗
@@ -1303,7 +1303,7 @@ theorem src_rec_link_waiting_intro_Call {π : DSHandler GF true Src RLink} {γ :
   iexact hs
 
 @[rocq_alias dimsum.examples.iris.rec.src_rec_link_waiting_intro_Return]
-theorem src_rec_link_waiting_intro_Return {π : DSHandler GF true Src RLink} {γ : LinkingMNames ml mr}
+theorem src_rec_link_waiting_intro_Return {π : DSHandler (GF := GF) true Src RLink} {γ : LinkingMNames ml mr}
     (c : SeqProductSide) (cs : List SeqProductCase) :
     ⊢ (∃ ret h ς, |~[(¿ERReturn ret h ς) @ π]~> |~[- @ π]~>
         rec_link_recv_switch π γ (some c :: cs) (ERReturn ret h ς)) -∗
@@ -1323,7 +1323,7 @@ theorem src_rec_link_waiting_intro_Return {π : DSHandler GF true Src RLink} {γ
 end src_rules
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_left_handler_Call_right]
-theorem rec_link_left_handler_Call_right {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_left_handler_Call_right {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (P : IProp GF) (cs : List SeqProductCase) (f : Ident) (es : List RecVal) (h : HeapState) (ς : label_state) (hr : f ∈ fs_r) (hl : f ∉ fs_l) :
     ⊢ Γ_link_in π cs -∗
       ((¿[(ERCall f es h ς) @ link_right_handler.{s,0,0} π γ]~> Γ_link_in π (some SPLeft :: cs)) -∗ P) -∗
@@ -1333,7 +1333,7 @@ theorem rec_link_left_handler_Call_right {π : DSHandler GF true ts RLink} {γ :
   simp [rec_link_filterF,guard,hl,hr]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_left_handler_Return_right]
-theorem rec_link_left_handler_Return_right {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_left_handler_Return_right {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (P : IProp GF) (cs : List SeqProductCase) (v : RecVal) (h : HeapState) (ς : label_state) :
     ⊢ Γ_link_in π (some SPRight :: cs) -∗
       ((¿[(ERReturn v h ς) @ link_right_handler.{s,0,0} π γ]~> Γ_link_in π cs) -∗ P) -∗
@@ -1343,7 +1343,7 @@ theorem rec_link_left_handler_Return_right {π : DSHandler GF true ts RLink} {γ
   simp [rec_link_filterF,guard]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_left_handler_Call_external]
-theorem rec_link_left_handler_Call_external {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_left_handler_Call_external {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (cs : List SeqProductCase) (f : Ident) (es : List RecVal) (h : HeapState) (ς : label_state) (hr : f ∉ fs_r) (hl : f ∉ fs_l) :
     ⊢ Γ_link_in π cs -∗
       (|~[(¡ERCall f es h ς) @ π]~> link_waiting.{s,0,0} π γ (some SPLeft :: cs)) -∗
@@ -1353,7 +1353,7 @@ theorem rec_link_left_handler_Call_external {π : DSHandler GF true ts RLink} {�
   simp [rec_link_filterF,guard,hl,hr]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_left_handler_Return_external]
-theorem rec_link_left_handler_Return_external {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_left_handler_Return_external {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (cs : List SeqProductCase) (v : RecVal) (h : HeapState) (ς : label_state) :
     ⊢ Γ_link_in π (none :: cs) -∗
       (|~[(¡ERReturn v h ς) @ π]~> link_waiting.{s,0,0} π γ cs) -∗
@@ -1363,7 +1363,7 @@ theorem rec_link_left_handler_Return_external {π : DSHandler GF true ts RLink} 
   simp [rec_link_filterF,guard]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_right_handler_Call_left]
-theorem rec_link_right_handler_Call_left {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_right_handler_Call_left {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (P : IProp GF) (cs : List SeqProductCase) (f : Ident) (es : List RecVal) (h : HeapState) (ς : label_state) (hl : f ∈ fs_l) :
     ⊢ Γ_link_in π cs -∗
       ((¿[(ERCall f es h ς) @ link_left_handler.{s,0,0} π γ]~> Γ_link_in π (some SPRight :: cs)) -∗ P) -∗
@@ -1373,7 +1373,7 @@ theorem rec_link_right_handler_Call_left {π : DSHandler GF true ts RLink} {γ :
   simp [rec_link_filterF,guard,hl]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_right_handler_Return_left]
-theorem rec_link_right_handler_Return_left {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_right_handler_Return_left {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (P : IProp GF) (cs : List SeqProductCase) (v : RecVal) (h : HeapState) (ς : label_state) :
     ⊢ Γ_link_in π (some SPLeft :: cs) -∗
       ((¿[(ERReturn v h ς) @ link_left_handler.{s,0,0} π γ]~> Γ_link_in π cs) -∗ P) -∗
@@ -1383,7 +1383,7 @@ theorem rec_link_right_handler_Return_left {π : DSHandler GF true ts RLink} {γ
   simp [rec_link_filterF,guard]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_right_handler_Call_external]
-theorem rec_link_right_handler_Call_external {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_right_handler_Call_external {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (cs : List SeqProductCase) (f : Ident) (es : List RecVal) (h : HeapState) (ς : label_state) (hr : f ∉ fs_r) (hl : f ∉ fs_l) :
     ⊢ Γ_link_in π cs -∗
       (|~[(¡ERCall f es h ς) @ π]~> link_waiting.{s,0,0} π γ (some SPRight :: cs)) -∗
@@ -1393,7 +1393,7 @@ theorem rec_link_right_handler_Call_external {π : DSHandler GF true ts RLink} {
   simp [rec_link_filterF,guard,hl,hr]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_right_handler_Return_external]
-theorem rec_link_right_handler_Return_external {π : DSHandler GF true ts RLink} {γ : LinkingMNames ml mr}
+theorem rec_link_right_handler_Return_external {π : DSHandler (GF := GF) true ts RLink} {γ : LinkingMNames ml mr}
     (cs : List SeqProductCase) (v : RecVal) (h : HeapState) (ς : label_state) :
     ⊢ Γ_link_in π (none :: cs) -∗
       (|~[(¡ERReturn v h ς) @ π]~> link_waiting.{s,0,0} π γ cs) -∗

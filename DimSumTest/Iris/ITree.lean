@@ -40,7 +40,7 @@ local instance interpret (GF : BundledGFunctors.{2,2,2}) : ITreeGS GF Nat Unit E
 
 local notation "Lang" => itree_mod_lang (GF := GF) (EV := Nat) (S := Unit) (E := E)
 
-theorem choose_visible (π : DSHandler GF true Src (mtrans (Lang Unit)))
+theorem choose_visible (π : DSHandler (GF := GF) true Src (mtrans (Lang Unit)))
     (Φ : itree E Unit → IProp GF) :
     ⊢ (∀ n, |~[(some n) @ π]~> Φ (Ret ())) -∗
       SRC (ITree.bind (angelic Nat) (fun n => visible n)) @ π {{ Φ }} := by
@@ -53,7 +53,7 @@ theorem choose_visible (π : DSHandler GF true Src (mtrans (Lang Unit)))
   simp only [ts_ord_later]
   iapply h $$ %n
 
-theorem write_unit (π : DSHandler GF true Tgt (mtrans (Lang Unit)))
+theorem write_unit (π : DSHandler (GF := GF) true Tgt (mtrans (Lang Unit)))
     (Φ : itree E Unit → IProp GF) :
     ⊢ (▷ₒ Φ (Ret ())) -∗ TGT (modify_state (fun _ : Unit => ())) @ π {{ Φ }} := by
   iintro h

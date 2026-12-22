@@ -60,7 +60,7 @@ def spec_mod_lang (EV : Type e) (S : Type b) [MStateG GF] [SpecGS S] : ModLang E
 variable [DimsumGS GF] {EV : Type e} {S : Type b} [SpecGS S] {ts : TgtSrc} {R : Type r}
 local bi (IProp GF)
 local notation "SpecLang" => spec_mod_lang (GF := GF) EV S
-local notation "Handler" => DSHandler GF true ts (mtrans SpecLang)
+local notation "Handler" => DSHandler (GF := GF) true ts (mtrans SpecLang)
 local notation "Post" => spec EV S void → IProp GF
 
 @[rocq_alias dimsum.core.iris.spec.sim_gen_expr_spec_proper]
@@ -210,8 +210,8 @@ theorem sim_gen_TPut (k : Unit → spec EV S void) (π : Handler) (Φ : Post) (s
   · ipureintro; exact spec_equiv_equiv.refl _
   iapply (sim_gen_expr_spec_proper π hu rfl).mpr $$ h
 
-local notation "Target" => DSHandler GF true Tgt (mtrans SpecLang)
-local notation "Source" => DSHandler GF true Src (mtrans SpecLang)
+local notation "Target" => DSHandler (GF := GF) true Tgt (mtrans SpecLang)
+local notation "Source" => DSHandler (GF := GF) true Src (mtrans SpecLang)
 
 @[rocq_alias dimsum.core.iris.spec.sim_tgt_SAll]
 theorem sim_tgt_SAll {X : Type} (x : X) (k : X → spec EV S void) (π : Target) (Φ : Post) :

@@ -56,7 +56,7 @@ abbrev linked (A B : GSet Int) (fns : GMap Ident Int) (prog : GMap Ident FnDef)
     (code : GMap Int asm_instr) :=
   asm_link A B (leftMod A fns prog) (asm_mod.{1} code)
 
-theorem ready_wrap (π : DSHandler GF true Tgt (wrapped A)) (ρ : PP rec_trans.{1})
+theorem ready_wrap (π : DSHandler (GF := GF) true Tgt (wrapped A)) (ρ : PP rec_trans.{1})
     (fns : GMap Ident Int) (prog : GMap Ident FnDef) :
     ⊢ π.ds_handler_name ⤳ (leftMod A fns prog).m_init -∗ ρ.mnPPσ ⤳ rec_init prog -∗
       π ⤆ (|==> prepost_waiting π ρ (R2A [] ∅) (wrapClaim A fns)) := by
@@ -70,7 +70,7 @@ theorem ready_wrap (π : DSHandler GF true Tgt (wrapped A)) (ρ : PP rec_trans.{
   iapply sim_prepost_init (γ := ρ) (π := π) (R2A [] ∅) _ (rec_init prog) $$ hp hl h
 
 omit [SatG GF rec_to_asmUR] in
-theorem ready_asm [AsmGS GF] (π : DSHandler GF true Tgt asm_trans.{1})
+theorem ready_asm [AsmGS GF] (π : DSHandler (GF := GF) true Tgt asm_trans.{1})
     (code : GMap Int asm_instr) :
     ⊢ asm_instrs_auth code -∗ π.ds_handler_name ⤳ asm_init code -∗ π ⤆ asm_waiting π := by
   iintro #hcode hr
@@ -87,7 +87,7 @@ theorem initial_registers :
 variable [RecGS GF]
 local notation "Regs" => GMap Ident Int
 
-abbrev caller (π : DSHandler GF true Tgt (mtrans (rec_mod_lang (GF := GF))))
+abbrev caller (π : DSHandler (GF := GF) true Tgt (mtrans (rec_mod_lang (GF := GF))))
     (Φ : RecExpr → IProp GF) :=
   rec_waiting π (iprop(∀ e, rec_ev_sel true e -∗
     |~[(¿ e) @ π]~> |~[- @ π]~> ∃ v h' ς', ⌜e = ERReturn v h' ς'⌝ ∗ rec_inv h' ∗ Φ (Val v)))

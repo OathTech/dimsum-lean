@@ -12,7 +12,7 @@ local bi (IProp GF)
 local notation "Lang" => rec_mod_lang (GF := GF)
 
 -- Preserve the updated cell across two expression proofs for either polarity.
-theorem write_read {ts : TgtSrc} (π : DSHandler GF true ts (mtrans Lang)) (l : Loc) (v w : RecVal) :
+theorem write_read {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (mtrans Lang)) (l : Loc) (v w : RecVal) :
     ⊢ l ↦ v -∗
       WP (Store (Val (ValLoc l ())) (Val w)) @ π {{ x,
         ⌜x = Val w⌝ ∗ WP (Load (Val (ValLoc l ()))) @ π {{ y, ⌜y = x⌝ ∗ l ↦ w }} }} := by
@@ -29,7 +29,7 @@ theorem write_read {ts : TgtSrc} (π : DSHandler GF true ts (mtrans Lang)) (l : 
   · ipureintro; rfl
   iexact hl
 
-theorem let_add {ts : TgtSrc} (π : DSHandler GF true ts (mtrans Lang)) (x : Ident) (n : Int) :
+theorem let_add {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (mtrans Lang)) (x : Ident) (n : Int) :
     ⊢ WP (LetE x (Val (ValNum n)) (BinOp (Var x) AddOp (Val (ValNum 1)))) @ π
       {{ y, ⌜y = Val (ValNum (n+1))⌝ }} := by
   iapply sim_gen_rec_LetE π

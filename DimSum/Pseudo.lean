@@ -97,7 +97,7 @@ variable {GF : BundledGFunctors.{(max (b+1) e)+1,(max (b+1) e)+1,(max (b+1) e)+1
   [gs : ITreeGS GF EV S E] {ts : TgtSrc}
 local bi (IProp GF)
 local notation "Lang" => itree_mod_lang (GF := GF) (EV := EV) (S := S) (E := E)
-local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
+local notation "Handle" R:max => DSHandler (GF := GF) true ts (mtrans (Lang R))
 local notation "Post" R:max => itree E R → IProp GF
 
 @[rocq_alias dimsum.core.pseudo.sim_gen_sel_check]
@@ -557,7 +557,7 @@ variable {GF : BundledGFunctors.{(max (b+1) e)+1,(max (b+1) e)+1,(max (b+1) e)+1
   [hi : InStateG GF I n INV] (ts : TgtSrc)
 local bi (IProp GF)
 local notation "Lang" => itree_mod_lang (GF := GF) (EV := EV) (S := S) (E := E)
-local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
+local notation "Handle" R:max => DSHandler (GF := GF) true ts (mtrans (Lang R))
 local notation "Post" R:max => itree E R → IProp GF
 local notation "Tok" => ins_token (GF := GF) (n := n) (INV := INV) I
 local notation "Interp" => HasInsStateInterp (ig := ig) (gs := gs) (lift := lift)
@@ -715,7 +715,7 @@ local bi (IProp GF)
 @[rocq_alias dimsum.core.pseudo.pseudo_waiting]
 def pseudo_waiting [pg : PseudoGS.{b,u,_} GF F]
     (accept : Bool) (sel : EV → B → Prop)
-    (π : DSHandler GF true ts (mtrans (pseudo_mod_lang (lift := lift) (pg := pg) F EV)))
+    (π : DSHandler (GF := GF) true ts (mtrans (pseudo_mod_lang (lift := lift) (pg := pg) F EV)))
     (Φ : B → IProp GF) : IProp GF :=
   WP (pseudo_wait F accept) @ π {{ v, ∃ e, ⌜v = Ret e⌝ ∗ sel_checkI ts sel e Φ }}
 
@@ -725,7 +725,7 @@ variable {GF : BundledGFunctors.{b+2,b+2,b+2}} [lift : InStateLift.{u,b+1}] [Dim
   {EV S : Type b} (F : PseudoFn EV S) [pg : PseudoGS.{b,u,_} GF F] {A : Type b} {ts : TgtSrc}
 local bi (IProp GF)
 local notation "Lang" => pseudo_mod_lang (lift := lift) (pg := pg) F
-local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
+local notation "Handle" R:max => DSHandler (GF := GF) true ts (mtrans (Lang R))
 local notation "Post" R:max => itree (pseudoE EV S) R → IProp GF
 local notation "Tree" => itree (moduleE (io_event EV) S) void
 

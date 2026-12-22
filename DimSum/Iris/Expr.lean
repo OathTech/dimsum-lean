@@ -48,12 +48,14 @@ instance {EV : Type e} {GF : BundledGFunctors.{s+1,s+1,s+1}} :
     CoeOut (ModLang EV GF) (ModTrans.{s,e} EV) := ⟨mtrans⟩
 
 section expr
-variable {EV : Type e} {GF : BundledGFunctors.{s+1,s+1,s+1}} {Λ : ModLang.{s,e,u,v} EV GF}
-  [DimsumGS GF] {ts : TgtSrc}
+variable {EV : Type e} {GF : BundledGFunctors.{s+1,s+1,s+1}}
 local bi (IProp GF)
+
+section definition
+variable {Λ : ModLang.{s,e,u,v} EV GF} [DimsumGS GF] {ts : TgtSrc}
 local instance : OFE Λ.mexpr := OFE.ofDiscrete _
 local notation "Post" => Λ.mexpr → IProp GF
-local notation "Handler" => DSHandler GF true ts Λ.mtrans
+local notation "Handler" => DSHandler (GF := GF) true ts Λ.mtrans
 
 @[rocq_alias dimsum.core.iris.expr.sim_gen_expr_pre]
 def sim_gen_expr_pre (π : Handler) (inner : Λ.mexpr → (Post) → IProp GF)
@@ -131,6 +133,8 @@ def sim_gen_expr (π : Handler) : Λ.mexpr → (Post) → IProp GF :=
 instance sim_gen_expr_ne (π : Handler) : NonExpansive₂ (sim_gen_expr π) :=
   NonExpansive.curry inferInstance
 
+end definition
+
 scoped syntax:max "TGT " term:max " @ " term:max ppSpace "{" noWs "{ " term " }" noWs "}" : term
 scoped syntax:max "TGT " term:max " @ " term:max ppSpace "{" noWs "{ " ident ", " term " }" noWs "}" : term
 scoped syntax:max "TGT " term:max " @ " term:max ppSpace "{" noWs "{ " "-" " }" noWs "}" : term
@@ -157,6 +161,12 @@ scoped macro:max "WP " e:term:max " @ " π:term:max ppSpace "{" noWs "{ " "-" " 
 end Hotpot
 
 open scoped Hotpot
+
+variable {ts : TgtSrc} {Λ : ModLang.{s,e,u,v} EV GF} [DimsumGS GF]
+local instance : OFE Λ.mexpr := OFE.ofDiscrete _
+local notation "Post" => Λ.mexpr → IProp GF
+local notation "Handler" => DSHandler (GF := GF) true ts Λ.mtrans
+attribute [local instance] sim_gen_expr_pre_monotone
 
 @[rocq_alias dimsum.core.iris.expr.sim_gen_expr_unfold]
 theorem sim_gen_expr_unfold (a : Λ.mexpr) (π : Handler) (Φ : Post) :
