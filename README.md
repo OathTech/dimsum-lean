@@ -38,7 +38,8 @@ languages, the two call and return proof principles, closing, both
 directions of linking and contextual refinement. A Lean client proves
 contextual correctness of a constant fold and checks the wrapper rule.
 The heap module supplies ownership, lookup, allocation, updates
-and deallocation at both cell and block granularity.
+and deallocation at both cell and block granularity. Its trader and
+broker handle ownership transfer and updates across two embeddings.
 The package has no dependency on the parent project.
 
 ```lean

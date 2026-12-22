@@ -8,6 +8,7 @@ public import Iris.Algebra.HeapView
 public import DimSum.Iris.BiOwn
 public import DimSum.Iris.WeakEmbed
 public import DimSum.Examples.Rec
+public import DimSum.Stdpp.KMap
 
 /-! Rec heap ownership, trading and brokering. -/
 
@@ -860,5 +861,711 @@ theorem heapUR_init_own :
 end Blocks
 
 attribute [irreducible] heapUR_ptsto heapUR_dom heapUR_inv
+
+section Trader
+open Iris.ProofMode
+variable {PROP₁ : Type _} {PROP₂ : Type _} {PROP : Type _}
+  [BI PROP₁] [BI PROP₂] [BI PROP] [BIUpdate PROP₁] [BIUpdate PROP₂]
+  (W₁ : BiWeakEmbed PROP₁ PROP) (W₂ : BiWeakEmbed PROP₂ PROP)
+  (O₁ : BiOwn PROP₁ heapUR) (O₂ : BiOwn PROP₂ heapUR)
+local bi PROP
+
+/-! ## Trading ownership between weak embeddings (663–745) -/
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_ptsto_trader]
+def heapUR_ptsto_trader (l : Loc) (v : RecVal) : PROP :=
+  iprop(⌈l ↦[O₁] v @ᵂ W₁⌉ ∨ ⌈l ↦[O₂] v @ᵂ W₂⌉)
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_dom_trader]
+def heapUR_dom_trader (p : Prov) (d : GSet Int) : PROP :=
+  iprop(⌈p ⤚[O₁] d @ᵂ W₁⌉ ∨ ⌈p ⤚[O₂] d @ᵂ W₂⌉)
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_block_trader]
+def heapUR_block_trader (p : Prov) (b : GMap Int RecVal) : PROP :=
+  iprop(heapUR_dom_trader W₁ W₂ O₁ O₂ p (FiniteMap.dom_set b) ∗
+    [∗map] l ↦ v ∈ (FiniteMap.kmap (Prod.mk p) b : GMap Loc RecVal),
+      heapUR_ptsto_trader W₁ W₂ O₁ O₂ l v)
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_heap_trader]
+def heapUR_heap_trader (h : HeapState) : PROP :=
+  iprop(⌈heapUR_inv O₁ h @ᵂ W₁⌉ ∗
+    [∗map] p ↦ b ∈ h_blocks h, heapUR_block_trader W₁ W₂ O₁ O₂ p b)
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_trader]
+def heapUR_trader : PROP := iprop(∃ h, heapUR_heap_trader W₁ W₂ O₁ O₂ h)
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_block_trader_or]
+theorem heapUR_block_trader_or [BIAffine PROP] (p : Prov) (b : GMap Int RecVal) :
+    ⌈p ↦∗[O₁] b @ᵂ W₁⌉ ∨ ⌈p ↦∗[O₂] b @ᵂ W₂⌉ ⊢ heapUR_block_trader W₁ W₂ O₁ O₂ p b := by
+  unfold heapUR_block_trader heapUR_block
+  iintro (⟨hd,hb⟩|⟨hd,hb⟩)
+  · isplitl [hd]
+    · unfold heapUR_dom_trader
+      ileft
+      iframe
+    ihave hb := (weak_embed_big_sepM W₁ _ _).mp $$ hb
+    iapply (bigSepM_mono (fun _ => ?_)) $$ hb
+    unfold heapUR_ptsto_trader
+    exact or_intro_l
+  · isplitl [hd]
+    · unfold heapUR_dom_trader
+      iright
+      iframe
+    ihave hb := (weak_embed_big_sepM W₂ _ _).mp $$ hb
+    iapply (bigSepM_mono (fun _ => ?_)) $$ hb
+    unfold heapUR_ptsto_trader
+    exact or_intro_r
+
+@[rocq_alias dimsum.examples.heapUR.from_or_heapUR_block_trader]
+instance from_or_heapUR_block_trader [BIAffine PROP] (p : Prov) (b : GMap Int RecVal) :
+    FromOr (heapUR_block_trader W₁ W₂ O₁ O₂ p b) ⌈p ↦∗[O₁] b @ᵂ W₁⌉ ⌈p ↦∗[O₂] b @ᵂ W₂⌉ where
+  from_or := heapUR_block_trader_or W₁ W₂ O₁ O₂ p b
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_ptsto_trader_in_1]
+theorem heapUR_ptsto_trader_in_1 [BIAffine PROP] (h₂ : HeapState) (l : Loc) (v : RecVal)
+    (hl : h₂.h_heap !! l = none) :
+    ⊢ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ -∗ heapUR_ptsto_trader W₁ W₂ O₁ O₂ l v -∗
+      ⌈l ↦[O₁] v @ᵂ W₁⌉ ∗ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ := by
+  unfold heapUR_ptsto_trader
+  iintro hh (hv|hv)
+  · iframe
+  ihave %he := heapUR_lookup O₂ h₂ l _ v $$ hh hv
+  rw [hl] at he
+  contradiction
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_dom_trader_in_1]
+theorem heapUR_dom_trader_in_1 [BIAffine PROP] (h₂ : HeapState) (p : Prov) (d : GSet Int)
+    (hp : p ∉ h₂.h_provs ∨ d ≠ FiniteMap.dom_set (h_block h₂ p)) :
+    ⊢ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ -∗ heapUR_dom_trader W₁ W₂ O₁ O₂ p d -∗
+      ⌈p ⤚[O₁] d @ᵂ W₁⌉ ∗ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ := by
+  unfold heapUR_dom_trader
+  iintro hh (hd|hd)
+  · iframe
+  ihave %he := heapUR_lookup_dom O₂ _ _ _ _ $$ hh hd
+  ihave %hm := heapUR_lookup_dom_prov O₂ _ _ _ _ $$ hh hd
+  exact (hp.elim (· hm) (· he.symm)).elim
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_block_trader_in_1]
+theorem heapUR_block_trader_in_1 [BIAffine PROP] (h₂ : HeapState) (p : Prov)
+    (bs : GMap Int RecVal) (hp : p ∉ h₂.h_provs) :
+    ⊢ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ -∗ heapUR_block_trader W₁ W₂ O₁ O₂ p bs -∗
+      ⌈p ↦∗[O₁] bs @ᵂ W₁⌉ ∗ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ := by
+  unfold heapUR_block_trader heapUR_block
+  iintro hh ⟨hd,hb⟩
+  ihave ⟨hd,hh⟩ := heapUR_dom_trader_in_1 W₁ W₂ O₁ O₂ h₂ p _ (.inl hp) $$ hh hd
+  rw [(weak_embed_sep W₁ _ _).to_eq,(weak_embed_big_sepM W₁ _ _).to_eq]
+  iframe hd
+  iapply big_sepM_impl_frame (heapUR_ptsto_trader W₁ W₂ O₁ O₂)
+    (fun l v => iprop(⌈l ↦[O₁] v @ᵂ W₁⌉)) _ _ $$ hb [] hh
+  iintro !> %l %v %hl hh hv
+  have he : p = l.1 := by
+    rw [lookup_kmap_block] at hl
+    split at hl
+    · assumption
+    contradiction
+  have hn := not_elem_of_h_provs_lookup_heap l h₂ (he ▸ hp)
+  ihave ⟨hv,hh⟩ := heapUR_ptsto_trader_in_1 W₁ W₂ O₁ O₂ h₂ l v hn $$ hh hv
+  iframe
+
+/-! ## The two nested map inductions of heapUR_heap_trader_equalize (746–829) -/
+
+section Equalize
+variable [BIUpdate PROP] [BIAffine PROP] [BiWeakEmbedBUpd W₁]
+attribute [local instance] pairProvInj
+
+private abbrev equalizeGoal (h₁ h₂ : HeapState) : Prop :=
+  ⊢ heapUR_heap_trader W₁ W₂ O₁ O₂ h₁ -∗ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ ==∗⌈W₁⌉
+    heapUR_heap_trader W₁ W₂ O₁ O₂ h₂ ∗ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉
+
+private abbrev equalizeBlock (h₂ : HeapState) (p : Prov) (b₂ b : GMap Int RecVal) : Prop :=
+  ∀ h₁ : HeapState, h_blocks h₁ !! p = some b →
+    (∀ h, h_blocks h = <[p := b₂]>(h_blocks h₁) → equalizeGoal W₁ W₂ O₁ O₂ h h₂) →
+    equalizeGoal W₁ W₂ O₁ O₂ h₁ h₂
+
+private theorem equalizeAddCell (h₂ : HeapState) (p : Prov) (b₂ : GMap Int RecVal)
+    (hp₂ : h_blocks h₂ !! p = some b₂) (i : Int) (v : RecVal) (b : GMap Int RecVal)
+    (hi : b !! i = none) (hi₂ : b₂ !! i = some v)
+    (ih : equalizeBlock W₁ W₂ O₁ O₂ h₂ p b₂ (<[i := v]>b)) :
+    equalizeBlock W₁ W₂ O₁ O₂ h₂ p b₂ b := by
+  intro h₁ hp₁ next
+  have hd : (FiniteMap.dom_set b : GSet Int) ≠ FiniteMap.dom_set (h_block h₂ p) := by
+    rw [← ((h_blocks_lookup_Some _ _ _).mp hp₂).2]
+    intro e
+    have hm : i ∈ (FiniteMap.dom_set b : GSet Int) := by rw [e,mem_dom_set,hi₂]; rfl
+    rw [mem_dom_set,hi] at hm
+    contradiction
+  have hl : h₁.h_heap !! (p,i) = none := by
+    rw [← h_block_lookup,← ((h_blocks_lookup_Some _ _ _).mp hp₁).2,hi]
+  unfold equalizeGoal heapUR_heap_trader
+  iintro ⟨hh,hbs⟩ hh₂
+  icases bigSepM_insert_acc hp₁ $$ hbs with ⟨hb,hc⟩
+  unfold heapUR_block_trader
+  icases hb with ⟨hd,hls⟩
+  ihave ⟨hd,hh₂⟩ := heapUR_dom_trader_in_1 W₁ W₂ O₁ O₂ h₂ p _ (.inr hd) $$ hh₂ hd
+  ihave %hp := heapUR_lookup_dom_prov O₁ _ _ _ _ $$ hh hd
+  imod heapUR_alloc_loc O₁ h₁ (p,i) v _ hp hl $$ hh hd with ⟨hh,hd,hv⟩
+  have he := h_blocks_heap_alloc_loc h₁ (p,i) v b hp hp₁
+  have hlook : h_blocks (heap_alloc_loc h₁ (p,i) v hp) !! p = some (<[i := v]>b) := by
+    rw [he,get?_insert_eq rfl]
+  have step := ih _ hlook (fun h eh => next h (by rw [eh,he,insert_insert_same]))
+  unfold equalizeGoal heapUR_heap_trader heapUR_block_trader at step
+  iapply step $$ [$hh hc hd hv hls] hh₂
+  rw [he]
+  iapply hc $$ %(<[i := v]>b)
+  rw [dom_insert_L,kmap_insert]
+  isplitl [hd]
+  · unfold heapUR_dom_trader
+    ileft
+    iexact hd
+  iapply (bigSepM_insert ((lookup_kmap_at (N := GMap Loc) (Prod.mk p) b i).trans hi)).mpr
+  iframe hls
+  unfold heapUR_ptsto_trader
+  ileft
+  iexact hv
+
+private theorem equalizeDeleteCell (h₂ : HeapState) (p : Prov) (b₂ : GMap Int RecVal)
+    (hp₂ : h_blocks h₂ !! p = some b₂) (i : Int) (v : RecVal) (b : GMap Int RecVal)
+    (hi : b !! i = some v) (hi₂ : b₂ !! i = none)
+    (ih : equalizeBlock W₁ W₂ O₁ O₂ h₂ p b₂ (delete b i)) :
+    equalizeBlock W₁ W₂ O₁ O₂ h₂ p b₂ b := by
+  intro h₁ hp₁ next
+  have hd : (FiniteMap.dom_set b : GSet Int) ≠ FiniteMap.dom_set (h_block h₂ p) := by
+    rw [← ((h_blocks_lookup_Some _ _ _).mp hp₂).2]
+    intro e
+    have hm : i ∈ (FiniteMap.dom_set b : GSet Int) := mem_dom_set.mpr (Option.isSome_of_eq_some hi)
+    rw [e,mem_dom_set,hi₂] at hm
+    contradiction
+  have hl : h₂.h_heap !! (p,i) = none := by
+    rw [← h_block_lookup,← ((h_blocks_lookup_Some _ _ _).mp hp₂).2,hi₂]
+  unfold equalizeGoal heapUR_heap_trader
+  iintro ⟨hh,hbs⟩ hh₂
+  icases bigSepM_insert_acc hp₁ $$ hbs with ⟨hb,hc⟩
+  unfold heapUR_block_trader
+  icases hb with ⟨hd,hls⟩
+  ihave ⟨hd,hh₂⟩ := heapUR_dom_trader_in_1 W₁ W₂ O₁ O₂ h₂ p _ (.inr hd) $$ hh₂ hd
+  icases (bigSepM_delete ((lookup_kmap_at (N := GMap Loc) (Prod.mk p) b i).trans hi)).mp
+    $$ hls with ⟨hv,hls⟩
+  ihave ⟨hv,hh₂⟩ := heapUR_ptsto_trader_in_1 W₁ W₂ O₁ O₂ h₂ (p,i) v hl $$ hh₂ hv
+  imod heapUR_remove_loc O₁ h₁ (p,i) v _ $$ hh hv hd with ⟨hh,hd⟩
+  have he := h_blocks_heap_remove_loc h₁ (p,i) b hp₁
+  have hlook : h_blocks (heap_remove_loc h₁ (p,i)) !! p = some (delete b i) := by
+    rw [he,get?_insert_eq rfl]
+  have step := ih _ hlook (fun h eh => next h (by rw [eh,he,insert_insert_same]))
+  unfold equalizeGoal heapUR_heap_trader heapUR_block_trader at step
+  iapply step $$ [$hh hc hd hls] hh₂
+  rw [he]
+  iapply hc $$ %(delete b i)
+  rw [dom_delete_L,kmap_delete]
+  iframe hls
+  unfold heapUR_dom_trader
+  ileft
+  iexact hd
+
+private theorem equalizeReplaceCell (h₂ : HeapState) (p : Prov) (b₂ : GMap Int RecVal)
+    (hp₂ : h_blocks h₂ !! p = some b₂) (i : Int) (v v' : RecVal) (b : GMap Int RecVal)
+    (hi : b !! i = some v) (hi₂ : b₂ !! i = some v')
+    (ih : equalizeBlock W₁ W₂ O₁ O₂ h₂ p b₂ (<[i := v']>b)) :
+    equalizeBlock W₁ W₂ O₁ O₂ h₂ p b₂ b := by
+  intro h₁ hp₁ next
+  unfold equalizeGoal heapUR_heap_trader
+  iintro ⟨hh,hbs⟩ hh₂
+  icases bigSepM_insert_acc hp₁ $$ hbs with ⟨hb,hc⟩
+  unfold heapUR_block_trader
+  icases hb with ⟨hd,hls⟩
+  icases bigSepM_insert_acc ((lookup_kmap_at (N := GMap Loc) (Prod.mk p) b i).trans hi)
+    $$ hls with ⟨hv,hc'⟩
+  icases (show heapUR_ptsto_trader W₁ W₂ O₁ O₂ (p,i) v ⊢
+      ⌈(p,i) ↦[O₁] v @ᵂ W₁⌉ ∨ ⌈(p,i) ↦[O₂] v @ᵂ W₂⌉ from Entails.rfl) $$ hv with (hv|hv)
+  · imod heapUR_update O₁ v' h₁ (p,i) v $$ hh hv with ⟨hh,hv⟩
+    have he : h_blocks (heap_update h₁ (p,i) v') = <[p := <[i := v']>b]>(h_blocks h₁) := by
+      rw [h_blocks_heap_update,alter_eq_insert _ _ _ _ hp₁,
+        alter_eq_insert_const _ _ _ (Option.isSome_of_eq_some hi)]
+    have hlook : h_blocks (heap_update h₁ (p,i) v') !! p = some (<[i := v']>b) := by
+      rw [he,get?_insert_eq rfl]
+    have step := ih _ hlook (fun h eh => next h (by rw [eh,h_blocks_heap_update,insert_alter]))
+    unfold equalizeGoal heapUR_heap_trader heapUR_block_trader at step
+    iapply step $$ [$hh hc hd hv hc'] hh₂
+    rw [he]
+    iapply hc $$ %(<[i := v']>b)
+    rw [dom_insert_lookup_L _ _ _ (Option.isSome_of_eq_some hi),kmap_insert]
+    iframe hd
+    iapply hc' $$ %v'
+    unfold heapUR_ptsto_trader
+    ileft
+    iexact hv
+  · ihave %hl := heapUR_lookup O₂ h₂ (p,i) _ v $$ hh₂ hv
+    rw [← h_block_lookup,← ((h_blocks_lookup_Some _ _ _).mp hp₂).2,hi₂] at hl
+    have he := Option.some.inj hl
+    subst v'
+    rw [insert_id _ _ _ hi] at ih
+    have step := ih h₁ hp₁ next
+    unfold equalizeGoal heapUR_heap_trader heapUR_block_trader at step
+    iapply step $$ [$hh hc hd hv hc'] hh₂
+    ihave hls := hc' $$ %v [hv]
+    · unfold heapUR_ptsto_trader
+      iright
+      iexact hv
+    rw [← kmap_insert,insert_id _ _ _ hi]
+    ihave hbs := hc $$ %b [$hd $hls]
+    rw [insert_id _ _ _ hp₁]
+    iexact hbs
+
+private theorem equalizeCells (h₂ : HeapState) (p : Prov) (b₂ : GMap Int RecVal)
+    (hp₂ : h_blocks h₂ !! p = some b₂) (b₁ : GMap Int RecVal) :
+    equalizeBlock W₁ W₂ O₁ O₂ h₂ p b₂ b₁ := by
+  refine map_equalize_ind (D := GSet Int) b₂ (equalizeBlock W₁ W₂ O₁ O₂ h₂ p b₂)
+    (equalizeAddCell W₁ W₂ O₁ O₂ h₂ p b₂ hp₂)
+    (equalizeDeleteCell W₁ W₂ O₁ O₂ h₂ p b₂ hp₂)
+    (equalizeReplaceCell W₁ W₂ O₁ O₂ h₂ p b₂ hp₂) ?_ b₁
+  intro h₁ hp₁ next
+  exact next h₁ (insert_id _ _ _ hp₁).symm
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_heap_trader_equalize]
+theorem heapUR_heap_trader_equalize [BiWeakEmbedBUpd W₂] (h₁ h₂ : HeapState) :
+    ⊢ heapUR_heap_trader W₁ W₂ O₁ O₂ h₁ -∗
+      ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ ==∗⌈W₁⌉
+      heapUR_heap_trader W₁ W₂ O₁ O₂ h₂ ∗ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ := by
+  refine map_equalize_ind (D := GSet Prov) (h_blocks h₂)
+    (fun bs => ∀ h, h_blocks h = bs → equalizeGoal W₁ W₂ O₁ O₂ h h₂)
+    ?_ ?_ ?_ ?_ (h_blocks h₁) h₁ rfl
+  · rintro p b bs hp₁ _ ih h rfl
+    have hp := (h_blocks_lookup_None _ _).mp hp₁
+    have he := h_blocks_heap_merge_block p b h hp
+    have step := ih _ he
+    unfold equalizeGoal heapUR_heap_trader at step ⊢
+    iintro ⟨hh,hbs⟩ hh₂
+    imod heapUR_alloc_block O₁ h p b hp $$ hh with ⟨hh,hb⟩
+    iapply step $$ [$hh hb hbs] hh₂
+    rw [he]
+    iapply (bigSepM_insert hp₁).mpr
+    iframe hbs
+    ileft
+    iexact hb
+  · rintro p b bs hp₁ hp₂ ih h rfl
+    have hp := (h_blocks_lookup_None _ _).mp hp₂
+    have he := h_blocks_heap_remove_prov h p
+    have step := ih _ he
+    unfold equalizeGoal heapUR_heap_trader at step ⊢
+    iintro ⟨hh,hbs⟩ hh₂
+    icases (bigSepM_delete hp₁).mp $$ hbs with ⟨hb,hbs⟩
+    ihave ⟨hb,hh₂⟩ := heapUR_block_trader_in_1 W₁ W₂ O₁ O₂ h₂ p b hp $$ hh₂ hb
+    imod heapUR_remove_prov O₁ p h b $$ hh hb with hh
+    rw [he] at step
+    iapply step $$ [$hh $hbs] hh₂
+  · rintro p b₁ b₂ bs hp₁ hp₂ ih h rfl
+    exact equalizeCells W₁ W₂ O₁ O₂ h₂ p b₂ hp₂ b₁ h hp₁ ih
+  · intro h he
+    obtain rfl := (heap_state_blocks_eq _ _).mpr he
+    unfold equalizeGoal
+    iintro ht hh
+    imodintro
+    iframe
+
+end Equalize
+
+/-! ## Trading points, domains and blocks (831–949) -/
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_ptsto_trader_trade]
+theorem heapUR_ptsto_trader_trade [BIAffine PROP] (l : Loc) (v : RecVal) :
+    ⊢ ⌈l ↦[O₂] v @ᵂ W₂⌉ -∗ heapUR_ptsto_trader W₁ W₂ O₁ O₂ l v -∗
+      heapUR_ptsto_trader W₁ W₂ O₁ O₂ l v ∗ ⌈l ↦[O₁] v @ᵂ W₁⌉ := by
+  unfold heapUR_ptsto_trader
+  iintro hl (hv|hv)
+  · isplitr [hv]
+    · iright; iexact hl
+    iexact hv
+  ihave %h := heapUR_ptsto_excl O₂ l v v $$ hl hv
+  exact h.elim
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_dom_trader_trade]
+theorem heapUR_dom_trader_trade [BIAffine PROP] (p : Prov) (d : GSet Int) :
+    ⊢ ⌈p ⤚[O₂] d @ᵂ W₂⌉ -∗ heapUR_dom_trader W₁ W₂ O₁ O₂ p d -∗
+      heapUR_dom_trader W₁ W₂ O₁ O₂ p d ∗ ⌈p ⤚[O₁] d @ᵂ W₁⌉ := by
+  unfold heapUR_dom_trader
+  iintro hp (hd|hd)
+  · isplitr [hd]
+    · iright; iexact hp
+    iexact hd
+  ihave %h := heapUR_dom_excl O₂ p d d $$ hp hd
+  exact h.elim
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_trader_init_blocks]
+theorem heapUR_trader_init_blocks [BIAffine PROP] (hinit : GMap Prov (GMap Int RecVal)) :
+    ⊢ ⌈heapUR_inv O₁ (heap_from_blocks hinit) @ᵂ W₁⌉ -∗
+      ⌈[∗map] p ↦ b ∈ hinit, p ↦∗[O₂] b @ᵂ W₂⌉ -∗ heapUR_trader W₁ W₂ O₁ O₂ := by
+  unfold heapUR_trader heapUR_heap_trader
+  iintro hh hb
+  iexists (heap_from_blocks hinit)
+  iframe hh
+  rw [h_blocks_heap_from_blocks,(weak_embed_big_sepM W₂ _ _).to_eq]
+  iapply (bigSepM_mono (fun _ => ?_)) $$ hb
+  iintro hb
+  iright
+  iexact hb
+
+section Trade
+variable [BIUpdate PROP] [BIAffine PROP] [BiWeakEmbedBUpd W₁] [BiWeakEmbedBUpd W₂]
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_trade_ptsto]
+theorem heapUR_trade_ptsto (h : HeapState) (l : Loc) (v : RecVal) :
+    ⊢ heapUR_trader W₁ W₂ O₁ O₂ -∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ -∗
+      ⌈l ↦[O₂] v @ᵂ W₂⌉ ==∗⌈W₁⌉
+      heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗ ⌈l ↦[O₁] v @ᵂ W₁⌉ := by
+  unfold heapUR_trader
+  iintro ⟨%h₁,ht⟩ hh hl
+  imod heapUR_heap_trader_equalize W₁ W₂ O₁ O₂ h₁ h $$ ht hh with ⟨ht,hh⟩
+  unfold heapUR_heap_trader
+  icases ht with ⟨hh₁,hbs⟩
+  ihave %he := heapUR_lookup O₂ _ _ _ _ $$ hh hl
+  have hp := (h_blocks_lookup_Some _ _ _).mpr ⟨lookup_heap_Some_elem_of_h_provs _ _ _ he,rfl⟩
+  icases (bigSepM_lookup_acc hp).mp $$ hbs with ⟨hb,hc⟩
+  unfold heapUR_block_trader
+  icases hb with ⟨hd,hls⟩
+  have hlook : (FiniteMap.kmap (Prod.mk l.1) (h_block h l.1) : GMap Loc RecVal) !! l = some v := by
+    rw [lookup_kmap_block,ite_eq_left rfl,← h_block_lookup2,he]
+  icases (bigSepM_lookup_acc hlook).mp $$ hls with ⟨hv,hc'⟩
+  ihave ⟨hv,hl⟩ := heapUR_ptsto_trader_trade W₁ W₂ O₁ O₂ l v $$ hl hv
+  ihave hls := hc' $$ hv
+  ihave hbs := hc $$ [$hd $hls]
+  imodintro
+  iframe hh hl
+  iexists h
+  iframe
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_trade_dom]
+theorem heapUR_trade_dom (h : HeapState) (p : Prov) (d : GSet Int) :
+    ⊢ heapUR_trader W₁ W₂ O₁ O₂ -∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ -∗
+      ⌈p ⤚[O₂] d @ᵂ W₂⌉ ==∗⌈W₁⌉
+      heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗ ⌈p ⤚[O₁] d @ᵂ W₁⌉ := by
+  unfold heapUR_trader
+  iintro ⟨%h₁,ht⟩ hh hd
+  imod heapUR_heap_trader_equalize W₁ W₂ O₁ O₂ h₁ h $$ ht hh with ⟨ht,hh⟩
+  unfold heapUR_heap_trader
+  icases ht with ⟨hh₁,hbs⟩
+  ihave %he := heapUR_lookup_dom O₂ _ _ _ _ $$ hh hd
+  ihave %hp := heapUR_lookup_dom_prov O₂ _ _ _ _ $$ hh hd
+  subst d
+  have hb := (h_blocks_lookup_Some h p _).mpr ⟨hp,rfl⟩
+  icases (bigSepM_lookup_acc hb).mp $$ hbs with ⟨hb,hc⟩
+  unfold heapUR_block_trader
+  icases hb with ⟨hp,hls⟩
+  ihave ⟨hp,hd⟩ := heapUR_dom_trader_trade W₁ W₂ O₁ O₂ p _ $$ hd hp
+  ihave hbs := hc $$ [$hp $hls]
+  imodintro
+  iframe hh hd
+  iexists h
+  iframe
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_trade_ptsto_big]
+theorem heapUR_trade_ptsto_big (h : HeapState) (m : GMap Loc RecVal) :
+    ⊢ heapUR_trader W₁ W₂ O₁ O₂ -∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ -∗
+      ⌈[∗map] l ↦ v ∈ m, l ↦[O₂] v @ᵂ W₂⌉ ==∗⌈W₁⌉
+      heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗
+      ⌈[∗map] l ↦ v ∈ m, l ↦[O₁] v @ᵂ W₁⌉ := by
+  induction m using LawfulFiniteMap.induction_on with
+  | hemp =>
+    iintro ht hh _
+    imodintro
+    iframe
+    rw [bigSepM_empty.to_eq,bigSepM_empty.to_eq,(weak_embed_emp W₁).to_eq]
+    itrivial
+  | hins l v m hl ih =>
+    rw [(bigSepM_insert hl).to_eq,(bigSepM_insert hl).to_eq]
+    iintro ht hh ⟨hv,hm⟩
+    imod heapUR_trade_ptsto W₁ W₂ O₁ O₂ h l v $$ ht hh hv with ⟨ht,hh,hv⟩
+    imod ih $$ ht hh hm with ⟨ht,hh,hm⟩
+    imodintro
+    iframe
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_trade_block]
+theorem heapUR_trade_block (h : HeapState) (p : Prov) (b : GMap Int RecVal) :
+    ⊢ heapUR_trader W₁ W₂ O₁ O₂ -∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ -∗
+      ⌈p ↦∗[O₂] b @ᵂ W₂⌉ ==∗⌈W₁⌉
+      heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗ ⌈p ↦∗[O₁] b @ᵂ W₁⌉ := by
+  unfold heapUR_block
+  iintro ht hh ⟨hd,hl⟩
+  imod heapUR_trade_dom W₁ W₂ O₁ O₂ h p _ $$ ht hh hd with ⟨ht,hh,hd⟩
+  imod heapUR_trade_ptsto_big W₁ W₂ O₁ O₂ h _ $$ ht hh hl with ⟨ht,hh,hl⟩
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_trade_block_big]
+theorem heapUR_trade_block_big (h : HeapState) (bs : GMap Prov (GMap Int RecVal)) :
+    ⊢ heapUR_trader W₁ W₂ O₁ O₂ -∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ -∗
+      ⌈[∗map] p ↦ b ∈ bs, p ↦∗[O₂] b @ᵂ W₂⌉ ==∗⌈W₁⌉
+      heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗
+      ⌈[∗map] p ↦ b ∈ bs, p ↦∗[O₁] b @ᵂ W₁⌉ := by
+  rw [(weak_embed_big_sepM W₂ _ _).to_eq,(weak_embed_big_sepM W₁ _ _).to_eq]
+  iintro ht hh hbs
+  imod big_sepM_impl_weak_bupd_frame W₁ _ (fun p b => iprop(⌈p ↦∗[O₁] b @ᵂ W₁⌉)) bs
+    iprop(heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉)
+    $$ hbs [] [$ht $hh] with ⟨hbs,ht,hh⟩
+  · iintro !> %p %b %_ ⟨ht,hh⟩ hb
+    imod heapUR_trade_block W₁ W₂ O₁ O₂ h p b $$ ht hh hb with ⟨ht,hh,hb⟩
+    imodintro
+    iframe
+  imodintro
+  iframe
+
+end Trade
+
+/-! ## Switching direction (951–991) -/
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_ptsto_trader_switch]
+theorem heapUR_ptsto_trader_switch [BIAffine PROP] (l : Loc) (v : RecVal) :
+    ⊢ heapUR_ptsto_trader W₁ W₂ O₁ O₂ l v -∗ heapUR_ptsto_trader W₂ W₁ O₂ O₁ l v := by
+  unfold heapUR_ptsto_trader
+  iintro (hv|hv)
+  · iright; iexact hv
+  · ileft; iexact hv
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_dom_trader_switch]
+theorem heapUR_dom_trader_switch [BIAffine PROP] (p : Prov) (d : GSet Int) :
+    ⊢ heapUR_dom_trader W₁ W₂ O₁ O₂ p d -∗ heapUR_dom_trader W₂ W₁ O₂ O₁ p d := by
+  unfold heapUR_dom_trader
+  iintro (hd|hd)
+  · iright; iexact hd
+  · ileft; iexact hd
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_block_trader_switch]
+theorem heapUR_block_trader_switch [BIAffine PROP] (p : Prov) (b : GMap Int RecVal) :
+    ⊢ heapUR_block_trader W₁ W₂ O₁ O₂ p b -∗ heapUR_block_trader W₂ W₁ O₂ O₁ p b := by
+  unfold heapUR_block_trader
+  iintro ⟨hd,hls⟩
+  isplitl [hd]
+  · iapply heapUR_dom_trader_switch W₁ W₂ O₁ O₂ _ _ $$ hd
+  iapply (bigSepM_mono (fun _ => ?_)) $$ hls
+  iintro hv
+  iapply heapUR_ptsto_trader_switch W₁ W₂ O₁ O₂ _ _ $$ hv
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_trader_switch]
+theorem heapUR_trader_switch [BIUpdate PROP] [BIAffine PROP] [BiWeakEmbedBUpd W₁] [BiWeakEmbedBUpd W₂]
+    (h : HeapState) :
+    ⊢ heapUR_trader W₁ W₂ O₁ O₂ -∗
+      ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ==∗⌈W₁⌉
+      heapUR_trader W₂ W₁ O₂ O₁ ∗ ⌈heapUR_inv O₁ h @ᵂ W₁⌉ := by
+  unfold heapUR_trader
+  iintro ⟨%h₁,ht⟩ hh₂
+  imod heapUR_heap_trader_equalize W₁ W₂ O₁ O₂ h₁ h $$ ht hh₂ with ⟨ht,hh₂⟩
+  unfold heapUR_heap_trader
+  icases ht with ⟨hh₁,hbs⟩
+  imodintro
+  iframe hh₁
+  iexists h
+  iframe hh₂
+  iapply (bigSepM_mono (fun _ => ?_)) $$ hbs
+  iintro hb
+  iapply heapUR_block_trader_switch W₁ W₂ O₁ O₂ _ _ $$ hb
+
+end Trader
+
+section Broker
+open Iris.ProofMode
+variable {PROP₁ : Type _} {PROP₂ : Type _} {PROP : Type _}
+  [BI PROP₁] [BI PROP₂] [BI PROP] [BIUpdate PROP₁] [BIUpdate PROP₂]
+  (W₁ : BiWeakEmbed PROP₁ PROP) (W₂ : BiWeakEmbed PROP₂ PROP)
+  (O₁ : BiOwn PROP₁ heapUR) (O₂ : BiOwn PROP₂ heapUR)
+local bi PROP
+
+/-! ## Matching heaps and outstanding locations (1159–1308) -/
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker]
+def heapUR_broker (ls : List Loc) : PROP :=
+  iprop(∃ h, ⌈heapUR_inv O₁ h @ᵂ W₁⌉ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗
+    ⌈[∗list] l ∈ ls, ∃ v, l ↦[O₁] v @ᵂ W₁⌉)
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_open]
+theorem heapUR_broker_open [BIAffine PROP] (h : HeapState) :
+    ⊢ ⌈heapUR_inv O₁ h @ᵂ W₁⌉ -∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ -∗ heapUR_broker W₁ W₂ O₁ O₂ [] := by
+  unfold heapUR_broker
+  iintro hh₁ hh₂
+  iexists h
+  iframe
+  rw [bigSepL_nil.to_eq,(weak_embed_emp W₁).to_eq]
+  itrivial
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_pawn]
+theorem heapUR_broker_pawn [BIUpdate PROP] [BIAffine PROP] [BIAffine PROP₁]
+    (l : Loc) (v v' : RecVal) (ls : List Loc) :
+    ⊢ heapUR_broker W₁ W₂ O₁ O₂ ls -∗ ⌈l ↦[O₁] v @ᵂ W₁⌉ -∗
+      ⌈l ↦[O₂] v' @ᵂ W₂⌉ ==∗⌈W₂⌉
+      ⌜v' = v⌝ ∗ heapUR_broker W₁ W₂ O₁ O₂ (l::ls) ∗ ⌈l ↦[O₂] v @ᵂ W₂⌉ := by
+  unfold heapUR_broker
+  iintro ⟨%h,hh₁,hh₂,hs⟩ hp₁ hp₂
+  ihave %he := heapUR_lookup O₁ h l _ v $$ hh₁ hp₁
+  ihave %he' := heapUR_lookup O₂ h l _ v' $$ hh₂ hp₂
+  obtain rfl := Option.some.inj (he'.symm.trans he)
+  imodintro
+  isplit
+  · ipureintro; rfl
+  iframe hp₂
+  iexists h
+  iframe hh₁ hh₂
+  rw [bigSepL_cons.to_eq]
+  isplitl [hp₁]
+  · iexists v'
+    iexact hp₁
+  iexact hs
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_pawn_against_block]
+theorem heapUR_broker_pawn_against_block [BIUpdate PROP] [BIAffine PROP] [BIAffine PROP₁]
+    (l : Loc) (v : RecVal) (b : GMap Int RecVal) (ls : List Loc) :
+    ⊢ heapUR_broker W₁ W₂ O₁ O₂ ls -∗ ⌈l ↦[O₁] v @ᵂ W₁⌉ -∗
+      ⌈l.1 ↦∗[O₂] b @ᵂ W₂⌉ ==∗⌈W₂⌉
+      ⌜b !! l.2 = some v⌝ ∗ heapUR_broker W₁ W₂ O₁ O₂ (l::ls) ∗ ⌈l.1 ↦∗[O₂] b @ᵂ W₂⌉ := by
+  unfold heapUR_broker
+  iintro ⟨%h,hh₁,hh₂,hs⟩ hp₁ hp₂
+  ihave %hb := heapUR_lookup_block O₂ h l.1 _ b $$ hh₂ hp₂
+  ihave %he := heapUR_lookup O₁ h l _ v $$ hh₁ hp₁
+  imodintro
+  isplit
+  · ipureintro; rw [← hb,← h_block_lookup2,he]
+  iframe hp₂
+  iexists h
+  iframe hh₁ hh₂
+  rw [bigSepL_cons.to_eq]
+  isplitl [hp₁]
+  · iexists v
+    iexact hp₁
+  iexact hs
+
+section Update
+variable [BIUpdate PROP] [BIAffine PROP] [BiWeakEmbedBUpd W₁] [BiWeakEmbedBUpd W₂]
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_update]
+theorem heapUR_broker_update [BIAffine PROP₁] (p : Loc) (b b' : RecVal) (ps : List Loc) (hp : p ∈ ps) :
+    ⊢ ⌈{W₁}⌉ -∗ ⌈{W₂}⌉ -∗ heapUR_broker W₁ W₂ O₁ O₂ ps -∗ ⌈p ↦[O₂] b @ᵂ W₂⌉ ==∗
+      heapUR_broker W₁ W₂ O₁ O₂ ps ∗ ⌈p ↦[O₂] b' @ᵂ W₂⌉ ∗ ⌈{W₁}⌉ ∗ ⌈{W₂}⌉ := by
+  obtain ⟨i,hi⟩ := List.mem_iff_getElem?.mp hp
+  unfold heapUR_broker
+  iintro ht₁ ht₂ ⟨%h,hh₁,hh₂,hs⟩ hp
+  iapply weak_embed_bupd_elim W₂ $$ ht₂
+  imod heapUR_update O₂ b' h p b $$ hh₂ hp with ⟨hh₂,hp₂⟩
+  imodintro
+  iintro ht₂
+  rw [(weak_embed_big_sepL W₁ _ _).to_eq]
+  icases (bigSepL_lookup_acc hi).mp $$ hs with ⟨⟨%v,hv⟩,hs⟩
+  iapply weak_embed_bupd_elim W₁ $$ ht₁
+  imod heapUR_update O₁ b' h p v $$ hh₁ hv with ⟨hh₁,hp₁⟩
+  imodintro
+  iintro ht₁
+  imodintro
+  iframe hp₂ ht₁ ht₂
+  iexists (heap_update h p b')
+  iframe hh₁ hh₂
+  ihave hs := hs $$ %p [hp₁]
+  · iexists b'; iexact hp₁
+  obtain ⟨hlt,he⟩ := List.getElem_of_getElem? hi
+  rw [← he,List.set_getElem_self hlt]
+  iexact hs
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_update_in_block]
+theorem heapUR_broker_update_in_block [BIAffine PROP₁] (v' : RecVal) (b : GMap Int RecVal)
+    (l : Loc) (ls : List Loc) (hl : l ∈ ls) :
+    ⊢ ⌈{W₁}⌉ -∗ ⌈{W₂}⌉ -∗ heapUR_broker W₁ W₂ O₁ O₂ ls -∗ ⌈l.1 ↦∗[O₂] b @ᵂ W₂⌉ ==∗
+      heapUR_broker W₁ W₂ O₁ O₂ ls ∗ ⌈l.1 ↦∗[O₂] (<[l.2 := v']>b) @ᵂ W₂⌉ ∗ ⌈{W₁}⌉ ∗ ⌈{W₂}⌉ := by
+  obtain ⟨i,hi⟩ := List.mem_iff_getElem?.mp hl
+  unfold heapUR_broker
+  rw [(weak_embed_big_sepL W₁ _ _).to_eq]
+  iintro ht₁ ht₂ ⟨%h,hh₁,hh₂,hs⟩ hp
+  icases bigSepL_lookup_acc_impl hi $$ hs with ⟨⟨%v,hv⟩,hs⟩
+  ihave %he := heapUR_lookup O₁ h l _ v $$ hh₁ hv
+  iapply weak_embed_bupd_elim W₂ $$ ht₂
+  imod heapUR_update_in_block O₂ v' h l b (Option.isSome_of_eq_some he) $$ hh₂ hp with ⟨hh₂,hp₂⟩
+  imodintro
+  iintro ht₂
+  iapply weak_embed_bupd_elim W₁ $$ ht₁
+  imod heapUR_update O₁ v' h l v $$ hh₁ hv with ⟨hh₁,hp₁⟩
+  imodintro
+  iintro ht₁
+  imodintro
+  iframe hp₂ ht₁ ht₂
+  iexists (heap_update h l v')
+  iframe hh₁ hh₂
+  iapply hs $$ %(fun (_ : Nat) (k : Loc) => iprop(⌈∃ w, k ↦[O₁] w @ᵂ W₁⌉)) [] [hp₁]
+  · iintro !> %k %y %_ %_ hy
+    iexact hy
+  iexists v'
+  iexact hp₁
+
+end Update
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_redeem]
+theorem heapUR_broker_redeem [BIAffine PROP] (p : Loc) (b : RecVal) (ps : List Loc) :
+    ⊢ heapUR_broker W₁ W₂ O₁ O₂ (p::ps) -∗ ⌈p ↦[O₂] b @ᵂ W₂⌉ -∗
+      heapUR_broker W₁ W₂ O₁ O₂ ps ∗ ⌈p ↦[O₁] b @ᵂ W₁⌉ ∗ ⌈p ↦[O₂] b @ᵂ W₂⌉ := by
+  unfold heapUR_broker
+  rw [bigSepL_cons.to_eq]
+  iintro ⟨%h,hh₁,hh₂,⟨%v,hp₁⟩,hs⟩ hp₂
+  ihave %hv := heapUR_lookup O₁ h p _ v $$ hh₁ hp₁
+  ihave %hb := heapUR_lookup O₂ h p _ b $$ hh₂ hp₂
+  obtain rfl := Option.some.inj (hv.symm.trans hb)
+  iframe hp₁ hp₂
+  iexists h
+  iframe
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_redeem_against_block]
+theorem heapUR_broker_redeem_against_block [BIAffine PROP] (l : Loc) (b : GMap Int RecVal)
+    (ls : List Loc) (v : RecVal) (hb : b !! l.2 = some v) :
+    ⊢ heapUR_broker W₁ W₂ O₁ O₂ (l::ls) -∗ ⌈l.1 ↦∗[O₂] b @ᵂ W₂⌉ -∗
+      heapUR_broker W₁ W₂ O₁ O₂ ls ∗ ⌈l ↦[O₁] v @ᵂ W₁⌉ ∗ ⌈l.1 ↦∗[O₂] b @ᵂ W₂⌉ := by
+  unfold heapUR_broker
+  rw [bigSepL_cons.to_eq]
+  iintro ⟨%h,hh₁,hh₂,⟨%v',hp₁⟩,hs⟩ hp₂
+  ihave %hl := heapUR_lookup O₁ h l _ v' $$ hh₁ hp₁
+  ihave %he := heapUR_lookup_block O₂ h l.1 _ b $$ hh₂ hp₂
+  rw [h_block_lookup2,he,hb] at hl
+  obtain rfl := Option.some.inj hl
+  iframe hp₁ hp₂
+  iexists h
+  iframe
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_close]
+theorem heapUR_broker_close [BIAffine PROP] :
+    ⊢ heapUR_broker W₁ W₂ O₁ O₂ [] -∗
+      ∃ h, ⌈heapUR_inv O₁ h @ᵂ W₁⌉ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ := by
+  unfold heapUR_broker
+  iintro ⟨%h,hh₁,hh₂,-⟩
+  iexists h
+  iframe
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_NoDup]
+theorem heapUR_broker_NoDup [BIAffine PROP] [BIAffine PROP₁] (ls : List Loc) :
+    ⊢ heapUR_broker W₁ W₂ O₁ O₂ ls -∗ ⌜ls.Nodup⌝ := by
+  unfold heapUR_broker
+  iintro ⟨%h,-,-,hs⟩
+  rw [List.nodup_iff_eq_of_getElem_eq]
+  iintro %i %j %hi %hj %he
+  by_cases e : j = i
+  · ipureintro; exact e.symm
+  have hi' := List.getElem?_eq_getElem hi
+  have hj' := (List.getElem?_eq_getElem hj).trans (congrArg some he.symm)
+  icases (bigSepL_delete (PROP := PROP₁) hi').mp $$ hs with ⟨⟨%v,hp⟩,hs⟩
+  icases (bigSepL_delete (PROP := PROP₁) hj').mp $$ hs with ⟨hq,-⟩
+  ihave ⟨%w,hq⟩ := weak_embed_mono W₁ (pure_imp_elim e) $$ hq
+  ihave %hf := heapUR_ptsto_excl O₁ _ v w $$ hp hq
+  exact hf.elim
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_intro]
+theorem heapUR_broker_intro [BIAffine PROP] (h : HeapState) (ls : List Loc) :
+    ⊢ ⌈heapUR_inv O₁ h @ᵂ W₁⌉ -∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ -∗
+      ⌈[∗list] l ∈ ls, ∃ v, l ↦[O₁] v @ᵂ W₁⌉ -∗ heapUR_broker W₁ W₂ O₁ O₂ ls := by
+  unfold heapUR_broker
+  iintro hh₁ hh₂ hs
+  iexists h
+  iframe
+
+@[rocq_alias dimsum.examples.heapUR.heapUR_broker_elim]
+theorem heapUR_broker_elim [BIAffine PROP] (ls : List Loc) :
+    ⊢ heapUR_broker W₁ W₂ O₁ O₂ ls -∗
+      ∃ h, ⌈heapUR_inv O₁ h @ᵂ W₁⌉ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗
+        ⌈[∗list] l ∈ ls, ∃ v, l ↦[O₁] v @ᵂ W₁⌉ := by
+  unfold heapUR_broker
+  iintro hb
+  iexact hb
+
+end Broker
+
+attribute [irreducible] heapUR_broker
 
 end DimSum.Examples

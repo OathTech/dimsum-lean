@@ -47,9 +47,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/iris.v | Iris.Iris | Hotpot imports |
 | dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
 | dimsum_examples/rec.v | Examples.Rec | label_state_alloc_zip_with_fmap |
+| dimsum_examples/heapUR.v | Examples.HeapUR | heapUR_broker_elim and opacity of heapUR_broker |
 
-34 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `heapUR_ptsto_trader` in `dimsum_examples/heapUR.v` line 677.
+35 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `memUR` in `dimsum_examples/memUR.v` line 11.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2114,3 +2115,55 @@ the correspondence claims for `refines_meta.v`.
   removal. `Stdpp.Dom` supplies the finite-domain, insertion and
   difference laws from std++. The key-map insertion and lookup
   lemmas in `Base` are now public for the heap clients.
+
+### Trader and broker
+
+* Lines 663–745. Each domain and point can be held independently on
+  either side. `heapUR_block_trader_or` and its `FromOr` instance
+  distribute a whole block to these disjunctions. The three
+  `_in_1` lemmas eliminate the second alternative by lookup against
+  its authority. The block proof threads that authority through
+  `big_sepM_impl_frame`.
+* Lines 746–829. `heapUR_heap_trader_equalize` uses `map_equalize_ind`
+  on provenances. A new block comes from `heapUR_alloc_block`, a
+  missing one returns to the first owner before `heapUR_remove_prov`.
+  On a shared provenance `equalizeCells` repeats the induction on
+  offsets. A domain mismatch forces ownership on the first side.
+  `equalizeAddCell` and `equalizeDeleteCell` update the domain and the
+  set of points together. `equalizeReplaceCell` either updates the
+  first heap or derives equality from the second heap and leaves the
+  entry in place. `heap_state_blocks_eq` closes the outer induction.
+* Lines 831–991. The trade rules equalize, open the appropriate map
+  entry, exclude a second full fragment, swap sides and restore the
+  entry. `heapUR_trade_block_big` uses `big_sepM_impl_weak_bupd_frame`.
+  `heapUR_trader_switch` reverses both the embedding order and the
+  protected heap. See the block exchanges and reversals at
+  `r2a_bij_vertical2.v` lines 565, 629, 713, 762 and 809. Lines
+  993–1154 are a commented alternative.
+* Lines 1159–1308. `heapUR_broker` stores two invariants of the same
+  heap and one point per outstanding location on side one. The two
+  update proofs take and return both tokens, update side two then side
+  one and restore the list. Redemption uses lookup agreement.
+  `heapUR_broker_NoDup` deletes two distinct occurrences and derives
+  a contradiction by exclusivity. The `update_redeem` client takes
+  `weak_embed_id` on `IProp` and `sat` on an arbitrary discrete
+  resource with heap ownership. It combines the same two rules as
+  `iris/rec_to_asm.v` lines 118–119. The test leaves the wrapper
+  resource abstract pending the Rec-to-Asm definition.
+
+### Encoding differences for the trader and broker
+
+* (2) Lines 746–829. `equalizeGoal` and `equalizeBlock` name the
+  generalized induction motives. The inner proof has one Lean helper
+  per nonterminal case. They pass the outer induction hypothesis
+  explicitly at the updated heap. The block allocation branch uses
+  Rec's `h_blocks_heap_merge_block`, which already proves the singleton
+  merge equation. `Stdpp.KMap` supplies deletion under an injective
+  key map and the unchanged-insertion law.
+* (2) Lines 1209–1247 and 1280–1292. Iris-Lean's `bigSepL_lookup_acc`
+  allows the element to be replaced. `List.set_getElem_self` restores
+  the original list when changing just the owned value. The two access
+  rules follow `weak_embed_big_sepL` so their restoration functions
+  operate in the destination BI. `List.nodup_iff_eq_of_getElem_eq`
+  supplies the index characterization, with `pure_forall` as above.
+  No equality between the universes of the two BIs is assumed.

@@ -6,6 +6,7 @@ open DimSum DimSum.Examples Iris Iris.Std Iris.Std.PartialMap Iris.BI Iris.ORA
 local stepindex Nat
 
 variable [RecLabelParams]
+section Cells
 local bi (UPred heapUR)
 
 abbrev own := DimSumTest.BiOwn.baseOwn heapUR
@@ -50,5 +51,49 @@ example (h : HeapState) (p : Prov) : p ∉ (heap_remove_prov h p).h_provs := by
 #print axioms DimSum.Examples.heapUR_init_own
 #print axioms allocate_free_remove
 #print axioms free_keeps_provenance
+
+end Cells
+
+section Exchange
+open DimSum.IrisAdapter
+universe u
+variable {GF : BundledGFunctors.{u,u,u}} [ConstantG GF heapUR]
+  {M : Type} [UCMRA M] [SatG GF M] [ORA.Discrete M]
+  (γ : SatName M) (g : GName) (O : BiOwn (UPred M) heapUR)
+local bi (IProp GF)
+local notation "Wsat" => sat (GF := GF) γ
+local notation "Orec" => bi_own_own (GF := GF) (A := heapUR) g
+
+-- The update and redemption in iris/rec_to_asm.v, lines 118–119.
+theorem update_redeem (l : Loc) (ls : List Loc) (v : RecVal) (b : GMap Int RecVal) :
+    ⊢ ⌈{Wsat}⌉ -∗ heapUR_broker weak_embed_id Wsat Orec O (l::ls) -∗
+      ⌈l.1 ↦∗[O] b @ᵂ Wsat⌉ ==∗
+      heapUR_broker weak_embed_id Wsat Orec O ls ∗ l ↦[Orec] v ∗
+      ⌈l.1 ↦∗[O] (<[l.2 := v]>b) @ᵂ Wsat⌉ ∗ ⌈{Wsat}⌉ := by
+  iintro ht hb hp
+  imod heapUR_broker_update_in_block weak_embed_id Wsat Orec O v b l (l::ls) (.head _)
+    $$ [] ht hb hp with ⟨hb,hp,-,ht⟩
+  · simp only [weak_embed_id,weak_embed_id_embed]
+    itrivial
+  ihave ⟨hb,hl,hp⟩ := heapUR_broker_redeem_against_block weak_embed_id Wsat Orec O l _ ls v
+    (get?_insert_eq rfl) $$ hb hp
+  imodintro
+  iframe hb hp ht
+  simp only [weak_embed_id,weak_embed_id_embed,id_eq]
+  iframe
+
+example (h : HeapState) :
+    ⊢ heapUR_trader weak_embed_id Wsat Orec O -∗ ⌈heapUR_inv O h @ᵂ Wsat⌉ ==∗⌈weak_embed_id⌉
+      heapUR_trader Wsat weak_embed_id O Orec ∗ heapUR_inv Orec h :=
+  heapUR_trader_switch weak_embed_id Wsat Orec O h
+
+end Exchange
+
+#print axioms DimSum.Examples.heapUR_heap_trader_equalize
+#print axioms DimSum.Examples.heapUR_trade_block_big
+#print axioms DimSum.Examples.heapUR_trader_switch
+#print axioms DimSum.Examples.heapUR_broker_update
+#print axioms DimSum.Examples.heapUR_broker_NoDup
+#print axioms update_redeem
 
 end DimSumTest.HeapUR
