@@ -87,9 +87,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/coroutine_example.v | Examples.CoroutineExample | complete_refinement (337–383) |
 | dimsum_examples/int_ptr_cast.v | Examples.IntPtrCast | complete_refinement (447–480) |
 | dimsum_examples/memmove.v | Examples.Memmove | complete_refinement (755–842) |
+| dimsum_examples/rec_heap_bij.v | Examples.RecHeapBij | bij_alloc_ctx_refines (2083–2089) |
 
-74 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `heap_bij_elem` in `dimsum_examples/rec_heap_bij.v` line 19.
+75 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is the imports in `dimsum/irefines.v` lines 1–3.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -4177,3 +4178,82 @@ and do not count toward the 79 sources.
   and `asm_mod`. The original `spec_vis_no_all` and
   `itree_vis_no_all` instances now resolve directly. Only
   elaboration transparency changes.
+
+## Original Rec heap bijection (`dimsum_examples/rec_heap_bij.v`)
+
+Upstream calls this development obsolete at line 12. It is still in
+`_CoqProject`. The translation in `DimSum.Examples.RecHeapBij` is
+independent of `RecHeapBij2`. Each proves its own contextual result
+for the same example.
+
+* 19–117. `heap_bijUR` combines optional agreement on static
+  provenances with two `HeapView` cameras. `HeapBij` stores the
+  specification map and private implementation map. The fields
+  `hb_disj`, `hb_iff` and `hb_shared_prov` enforce disjointness,
+  injectivity and kind agreement. Static pairs must be identical.
+* 119–221. `hb_shared` and `hb_priv_s` use `bindAlter` for `omap`.
+  `hb_shared_rev_lookup_Some` proves unique keys of the reversed
+  binding list via `hb_iff`. Both shared domains and the full set
+  of implementation provenances have membership laws.
+* 223–592. The single and bulk operations insert, share or delete
+  blocks. `restrict_shared` factors the record obligations that use
+  a subset of the old shared entries. `hb_update_const_i_big_alt`
+  gives the proof-independent form for map induction.
+* 594–855. `heap_bij_auth` owns the two maps. Shared fragments
+  use discarded fractions, constants use full fractions.
+  `heap_bij_statics_eq` uses agreement. Allocation, freeing,
+  lookup and replacement use the corresponding view laws with
+  product updates. Bulk operations induct on the finite map.
+* 857–941. `heap_bij_update_all` frees both sets of constants,
+  allocates the additional shared pairs, then restores the new
+  private specification entries. `retained_lookup` characterizes
+  the intermediate map, `restore_disjoint` proves allocation
+  possible and `restore_blocks` recovers the requested bijection.
+* 945–1123. `loc_in_bij` requires equal offsets and kind agreement.
+  `eval_binop_bij` handles the scalar cases and location addition.
+  `heap_in_bij` relates definedness and contents at every shared
+  offset. Paired updates and deallocation use `same_shared`.
+  The one-sided rules exclude a shared specification block.
+* 1125–1395. `heap_bij_inv` packages both provenance bounds,
+  preservation of the private blocks, the shared fragments, both
+  authorities, `heap_in_bij` and static agreement on each heap.
+  `change_const_s` factors private mutation and freeing.
+  `heap_bij_inv_free_list` transfers the range and block-kind
+  conditions without the allocation history required by the
+  corresponding proof in `rec_heap_bij2.v`. Sharing frees both
+  private fragments before allocating the pair.
+* 1398–1480. `rec_heap_bij_init` gives both sets of constant
+  fragments. `heap_bij_inv_share_inits` inducts over functions
+  after matching the zipped list of zero blocks to static
+  locations. `heap_bij_init` starts with empty authorities.
+  `heap_bij_inv_init` allocates both sets in a basic update
+  and discharges the empty shared relation.
+* 1482–1701. The event wrapper, iteration, call and return
+  obligations, `rec_heap_bij_proof` and `rec_heap_bij_combine`
+  follow the same source derivation as the second wrapper,
+  instantiated with this invariant. `bijBody` records the
+  allocation expression and the induction invariant across
+  calls. The combination proof uses `prepost_link`.
+* 1703–1923. Argument binding and structural simulation use the
+  original load and store rules. The store and list-free cases use
+  ordinary satisfiability elimination. `rec_heap_bij_refl` uses
+  `label_state_alloc_list_inhabited`, allocates matching lists
+  and discharges the continuation after the two frees.
+* 1925–2022. `rec_heap_bij_rec_closed` remembers the closed
+  states, uses `heap_bij_inv_init` on entry and transfers scalar
+  results. The final contextual theorem combines reflexivity,
+  linking and closing in the presence of an arbitrary context.
+* 2024–2090. `rec_heap_bij_example.bij_alloc_opt_refines`
+  retains the updated private block across the external call,
+  reads 1 using `heap_bij_inv_lookup_s` and releases the block.
+  `bij_alloc_ctx_refines` applies the contextual theorem.
+  The test queries axioms for every named theorem in this file.
+
+### Encoding differences
+
+* (2) Lines 72–104 and 223–535. Lean record fields hold the
+  `Program` obligations. Equality of the map fields gives record
+  equality by Lean proof irrelevance. Uses of `simplify_bij`
+  become explicit `hb_iff` applications or `same_shared`.
+  The namespace keeps both files' identically named declarations
+  available together. The compiler still uses the second one.

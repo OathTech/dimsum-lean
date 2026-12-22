@@ -42,7 +42,9 @@ and deallocation at both cell and block granularity. Its trader and
 broker handle ownership transfer and updates across two embeddings. Assembly memory
 has a separate authority and trader for integer addresses.
 The Rec-to-Asm wrapper includes horizontal composition and the full
-stack example. The second heap bijection wrapper has vertical composition
+stack example. The earlier heap bijection in `Examples.RecHeapBij`
+tracks private blocks, shared origins and agreement on statics.
+The second heap bijection wrapper has vertical composition
 with itself and with Rec-to-Asm, including iteration. The verified
 compiler passes cover SSA renaming, linearization, promotion of stack
 variables to let bindings in Linear Rec and assembly code generation.
