@@ -42,7 +42,8 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/expr.v | Iris.Expr | elim_modal_switch_mod_all_None_sim_gen_expr and opacity of sim_gen_expr |
 
 27 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `sim_mapP` at `dimsum/iris/combinators.v` line 48.
+are complete. The partial `Iris.Combinators` reaches `sim_gen_seq_map_prog_recv`.
+Next is `prepost_mnames` at `dimsum/iris/combinators.v` line 425.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1536,3 +1537,40 @@ the correspondence claims for `refines_meta.v`.
   Iris-Lean's weakest precondition syntax. The two readings are
   distinguished by a handler versus a mask. Parenthesize compound
   expressions and handlers as in the pinned Iris-Lean notation.
+## dimsum/iris/combinators.v
+
+* Lines 48–110. `sim_mapP` relates a visible event through the
+  mapper and preserves mapper state on silence. `sim_tgt_map` and
+  `sim_src_map` use `sim_gen_include`. The former inverts filter and
+  product steps. The latter chooses a joint visible step using
+  `vis_no_all` and handles all successors of a silent step.
+  `sim_src_map_ub` uses `ProductStepR` and `MapUbS`. Lines 6–19 and
+  26–46 are comments.
+* Lines 115–244. The left and right rules retain the inactive state
+  through `sim_gen_include`. Visible steps choose the next side.
+  Silent steps stay on the current side. The source requires
+  `VisNoAng` of the active module. `sim_gen_seq_product_None` handles
+  `SPNoneS` directly and retains the first visibility hypothesis.
+* Lines 246–319. Both state transformation proofs generalize over
+  the original handler, induct using `sim_gen_ind_weak` and quantify
+  over related states. The target needs functionality to identify
+  the initial state and existence to select a transformed successor.
+  The source obtains a related state by inverting the successor
+  predicate. Its separate lemma has no well-formedness premise.
+* Lines 321–423. The filter, filter-receive, run and program-receive
+  rules each use `sim_gen_state_transform`, `sim_gen_map`, the
+  corresponding sequential product rule and `sim_gen_wand`.
+  Inversion of `seq_map_filter` checks the routing on target steps.
+  Source steps construct witnesses for the same relation. See the
+  prepost filter at lines 462–562 and the link rules at 884–997.
+  The [Lean test](DimSumTest/Iris/Combinators.lean) stops a filter
+  through this chain.
+
+### Encoding differences
+
+* (2) Lines 48–55, 118–126 and 341–423. The unused starting state
+  stays as an argument of `sim_mapP`. As in `SeqProduct` the tuples
+  are explicitly left-associated. `seq_map_resume` uses the
+  injectivity of `seq_map_state_trans` to collect the repeated
+  tuple-equality simplifications in the four rules. Imports whose
+  declarations occur in public types or exposed bodies are public.
