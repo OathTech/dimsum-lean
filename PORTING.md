@@ -3847,7 +3847,11 @@ and do not count toward the 79 sources.
   both internal dispatches, and the source cannot reenter while
   awaiting a result. Only the last return goes back to the induction
   hypothesis. These proofs compare the variant with equal heaps and
-  `ub = false` to `echo_itree`.
+  `ub = false` to `echo_itree`. Both proofs step the waiting loop
+  with `itree_tstep_interp_iter`. For `getc` and `putc`, search
+  under the bind uses `itree_tstep_interp_rec_call`, the silent
+  step and `itree_tstep_rec` before `sel_select`. The last step on
+  either side reinstates its directed hypothesis.
 * 563–682. `sim_tgt_echo_spec` and `sim_src_echo_spec` apply the
   external-call rule twice. The source can replace its heap before
   each call. Its final `UB` explains the unrestricted postcondition.
@@ -3864,15 +3868,16 @@ and do not count toward the 79 sources.
 
 ### Encoding differences
 
-* (2) 403–472, 487–555. Rocq step search unfolds definitions under an
-  interpreter. In Lean the first `tstep_i` on the named program chose
-  the generic fallback. The local `echo_wait_step`, `echo_dispatch_step`,
-  `echo_call_step` and companion instances expose the same heads by
-  proving `≳` from `interp_bind`, `ITreeToTranslate` and the recursive
-  call equation. They group silent reductions and leave the event,
-  choice, state and assumption steps to `tstep_i` and `tstep_s`.
-  `echo_clear` specializes `clear_itree` to reduce the chosen Boolean.
-  No new semantic rule is assumed.
+* (2) 403–472, 486–555. Rocq step search unfolds definitions under an
+  interpreter. With the named program still folded, the first
+  `tstep_i` on the Pseudo side in Lean selects the generic fallback.
+  Both proofs unfold `pseudo_wait` in the tree while keeping
+  `pseudo_sem` in the recursive handler. Most steps use `clear_itree`.
+  The local `echo_clear` also unfolds a specified list of definitions
+  and computes Boolean branches by `dsimp`. Rewriting propositions
+  with `simp` here would change the next iteration's `assume (true =
+  true)` to `assume True`, breaking the definitional match at the
+  loop head. Both directions use the ordinary `ITreeTStep` instances.
 
 ## Echo programs (`dimsum_examples/iris/echo/echo_progs.v`)
 

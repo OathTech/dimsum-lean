@@ -600,219 +600,6 @@ local notation "EchoF" => echo_fn inState_id Eq false
 local notation "EchoP" => pseudo_itree EchoF
 local notation "Pm" => itree_trans rec_event HeapState
 local notation "Im" => itree_trans rec_event Unit
-local notation "PE" => pseudoE RecEvent HeapState
-local notation "ME" => moduleE rec_event HeapState
-local notation "PT" => itree ME void
-local notation "RecH" => recursive' (pseudo_sem EchoF)
-
--- Keep the continuation abstract when reducing the interpreted loop.
--- Each of the following local step instances derives a directed tree
--- comparison, before either trace proof selects or inverts a branch.
-private def echo_run {A : Type _} (t : itree PE A) (k : A → PT) : PT :=
-  ITree.bind (interp RecH t) k
-
-private theorem echo_bind {A : Type _} {B : Type _} (t : itree PE A) (f : A → itree PE B) (k : B → PT) :
-    echo_run (ITree.bind t f) k = echo_run t (fun x => echo_run (f x) k) := by
-  unfold echo_run
-  rw [interp_bind,ITree.bind_bind]
-
-private theorem echo_ret {A : Type _} (x : A) (k : A → PT) :
-    echo_run (Ret x) k = k x := by
-  rw [echo_run,interp_ret,ITree.bind_ret_l]
-
-private theorem echo_effect {A : Type _} {t : itree PE A} {u : itree ME A}
-    {k l : A → PT} [ht : ITreeToTranslate t (⟨fun _ e => inr1 e⟩ : ME -< PE) u]
-    (h : ∀ x, k x ≳ l x) : echo_run t k ≳ ITree.bind u l :=
-  eqit_bind (itree_tstep_interp_rec_inr (pseudo_sem EchoF) t u true).itree_tstep_proof h
-
-private def echo_finish (b : Bool) (k : RecEvent → PT) (e : RecEvent) : PT :=
-  ITree.bind (visible (Outgoing,e)) fun _ => Tau (echo_run (pseudo_wait EchoF b) k)
-
-private def echo_dispatch (e : RecEvent) (k : RecEvent → PT) : PT :=
-  echo_run (sel_check (EchoF).pfn_sel e) fun x => echo_run ((EchoF).pfn x) k
-
-@[local instance] private theorem echo_wait_step (b : Bool) (k : RecEvent → PT) :
-    ITreeTStep true (echo_run (pseudo_wait EchoF b) k)
-      (ITree.bind (demonic RecEvent) fun e =>
-       ITree.bind (visible (Incoming,e)) fun _ =>
-       ITree.bind (angelic (ULift.{0} Bool)) fun i =>
-       if i.down then k e else
-       ITree.bind (assume b) fun _ => echo_dispatch e (echo_finish b k)) where
-  itree_tstep_proof := by
-    conv => lhs; arg 1; rw [pseudo_wait,ITree.unfold_iter]
-    rw [echo_bind,pseudo_wait_body,echo_bind]
-    apply echo_effect
-    intro e
-    rw [echo_bind]
-    apply echo_effect
-    intro
-    rw [echo_bind]
-    apply echo_effect
-    rintro ⟨(_|_)⟩
-    · simp only [Bool.false_eq_true,ite_false,echo_bind]
-      apply echo_effect
-      intro
-      unfold echo_dispatch
-      apply eqit_bind (eqit_refl _)
-      intro x
-      apply eqit_bind (eqit_refl _)
-      intro v
-      rw [echo_finish]
-      apply echo_effect
-      intro
-      rw [echo_ret,ITree.onLeft,echo_run,interp_tau,ITree.bind_tau]
-      exact eqit_refl _
-    · simp only [ite_true, ITree.onLeft,echo_ret]
-      exact eqit_refl _
-
-local notation "EchoMap" => (<[ι"echo" := echo_pseudo inState_id Eq false]>∅
-  : GMap Ident (PseudoRecFn HeapState))
-
-private def echo_exit (k : RecEvent → PT) (v : RecVal) : PT :=
-  ITree.bind get_state fun h => k (ERReturn v h ())
-
-@[local instance] private theorem echo_dispatch_step (e : RecEvent) (k : RecEvent → PT) :
-    ITreeTStep true (echo_dispatch e k)
-      (ITree.bind (angelic ((Ident × List RecVal) × HeapState)) fun x =>
-       ITree.bind (assume ((EchoF).pfn_sel e x)) fun _ =>
-       ITree.bind (assume_option (EchoMap !! x.1.1)) fun fn =>
-       ITree.bind (get_state (S := HeapState)) fun _ => ITree.bind (set_state x.2) fun _ =>
-         echo_run (fn x.1.2) (echo_exit k)) where
-  itree_tstep_proof := by
-    unfold echo_dispatch echo_fn pseudo_rec_fn
-    dsimp only
-    rw [sel_check,echo_bind]
-    apply echo_effect
-    intro x
-    rw [echo_bind]
-    apply echo_effect
-    intro
-    rw [echo_ret]
-    rw [echo_bind]
-    apply echo_effect
-    intro fn
-    rw [echo_bind,setInS,modify_state,echo_bind]
-    apply echo_effect
-    intro
-    apply echo_effect
-    intro
-    rw [echo_bind]
-    apply eqit_bind (eqit_refl _)
-    intro v
-    rw [echo_bind,getInS,echo_bind,echo_exit]
-    apply echo_effect
-    intro
-    rw [echo_ret,echo_ret]
-    exact eqit_refl _
-
-@[local instance] private theorem echo_exit_step (k : RecEvent → PT) (v : RecVal) :
-    ITreeTStep true (echo_exit k v) (ITree.bind get_state fun h => k (ERReturn v h ())) :=
-  ⟨eqit_refl _⟩
-
-@[local instance] private theorem echo_finish_step (b : Bool) (k : RecEvent → PT) (e : RecEvent) :
-    ITreeTStep true (echo_finish b k e)
-      (ITree.bind (visible (Outgoing,e)) fun _ => Tau (echo_run (pseudo_wait EchoF b) k)) :=
-  ⟨eqit_refl _⟩
-
-private def echo_reply (h : HeapState) (k : RecVal → PT) (e : RecEvent) : PT :=
-  echo_run (sel_check erreturn_sel e) fun x =>
-    echo_run (ITree.bind (assume (h = x.2)) fun _ =>
-      ITree.bind (setInS inState_id x.2) fun _ => Ret x.1) k
-
-@[local instance] private theorem echo_reply_step (h : HeapState) (k : RecVal → PT) (e : RecEvent) :
-    ITreeTStep true (echo_reply h k e)
-      (ITree.bind (angelic (RecVal × HeapState)) fun x =>
-       ITree.bind (assume (erreturn_sel e x)) fun _ =>
-       ITree.bind (assume (h = x.2)) fun _ =>
-       ITree.bind (get_state (S := HeapState)) fun _ =>
-       ITree.bind (set_state x.2) fun _ => k x.1) where
-  itree_tstep_proof := by
-    rw [echo_reply,sel_check,echo_bind]
-    apply echo_effect
-    intro x
-    rw [echo_bind]
-    apply echo_effect
-    intro
-    rw [echo_ret,echo_bind]
-    apply echo_effect
-    intro
-    rw [echo_bind,setInS,modify_state,echo_bind]
-    apply echo_effect
-    intro
-    apply echo_effect
-    intro
-    rw [echo_ret]
-    exact eqit_refl _
-
-private theorem echo_recursive (e : RecEvent) (k : RecEvent → PT) :
-    echo_run (ITree.call (e,false)) k ≳ echo_run (pseudo_sem EchoF (e,false)) k := by
-  unfold echo_run
-  rw [eq_itree_eq (interp_recursive'_call_eq _ _),ITree.bind_tau,
-      ITree.bind_bind,eq_itree_eq (rec'_as_interp_eq _ _)]
-  apply eqit_tau_l
-  apply eqit_bind (eqit_refl _)
-  intro x
-  rw [ITree.bind_tau,ITree.bind_ret_l]
-  exact tau_euttge _
-
-private theorem echo_select (e : RecEvent) (k : RecEvent → PT) :
-    echo_run (ITree.call (e,false)) k ≳
-      (ITree.bind (angelic (ULift.{0} Bool)) fun i =>
-       if i.down then echo_dispatch e k else
-       ITree.bind (assume (∀ x, ¬ (EchoF).pfn_sel e x)) fun _ =>
-       ITree.bind (visible (Outgoing,e)) fun _ =>
-       echo_run (pseudo_wait EchoF false) k) := by
-  apply (echo_recursive e k).trans
-  rw [pseudo_sem,sel_select,echo_bind,echo_bind]
-  apply echo_effect
-  rintro ⟨(_|_)⟩
-  · simp only [Bool.false_eq_true,ite_false,echo_bind]
-    apply echo_effect
-    intro
-    rw [echo_ret]
-    dsimp only
-    rw [echo_bind]
-    apply echo_effect
-    intro
-    exact eqit_refl _
-  · simp only [ite_true,echo_bind,echo_dispatch]
-    apply eqit_bind (eqit_refl _)
-    intro x
-    rw [echo_ret]
-    dsimp only
-    rw [echo_bind]
-    apply eqit_bind (eqit_refl _)
-    intro y
-    rw [echo_ret]
-    exact eqit_refl _
-
-@[local instance] private theorem echo_call_step (f : Ident) (vs : List RecVal) (k : RecVal → PT) :
-    ITreeTStep true (echo_run (rec_call inState_id false Eq f vs) k)
-      (ITree.bind get_state fun h =>
-       ITree.bind (angelic (ULift.{0} Bool)) fun i =>
-       let e := ERCall f vs h ()
-       if i.down then echo_dispatch e (echo_reply h k) else
-       ITree.bind (assume (∀ x, ¬ (EchoF).pfn_sel e x)) fun _ =>
-       ITree.bind (visible (Outgoing,e)) fun _ =>
-       echo_run (pseudo_wait EchoF false) (echo_reply h k)) where
-  itree_tstep_proof := by
-    rw [rec_call,echo_bind,getInS,echo_bind]
-    apply echo_effect
-    intro h
-    rw [echo_ret,echo_bind,pcall,echo_bind]
-    exact echo_select (ERCall f vs h ()) (echo_reply h k)
-
-@[local instance] private theorem echo_body_step (vs : List RecVal) (k : RecVal → PT) :
-    ITreeTStep true (echo_run (echo_pseudo inState_id Eq false vs) k)
-      (ITree.bind (assume (vs = [])) fun _ =>
-       echo_run (rec_call inState_id false Eq ι"getc" []) fun v =>
-       echo_run (rec_call inState_id false Eq ι"putc" [v]) k) where
-  itree_tstep_proof := by
-    rw [echo_pseudo,echo_bind]
-    apply echo_effect
-    intro
-    simp only [Bool.false_eq_true,ite_false,echo_bind,echo_ret]
-    exact eqit_refl _
 
 private theorem echo_external {f : Ident} (hne : ι"echo" ≠ f) (vs : List RecVal) (h : HeapState) :
     ∀ x, ¬ (EchoF).pfn_sel (ERCall f vs h ()) x := by
@@ -821,13 +608,20 @@ private theorem echo_external {f : Ident} (hne : ι"echo" ≠ f) (vs : List RecV
   simp only [get?_insert_ne hne,get?_empty] at hg
   contradiction
 
-local macro "echo_clear" : tactic =>
+-- Reduce closed Boolean branches by computation. Rewriting all propositions
+-- here would also change the assumption stored in the next loop iteration.
+private theorem echo_if_false {α : Sort _} (x y : α) : (if false then x else y) = y := rfl
+
+private theorem echo_if_true {α : Sort _} (x y : α) : (if true then x else y) = x := rfl
+
+local macro "echo_clear" "[" us:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| (
     unfold itree_mod_rel
-    try dsimp only
     intro t ht
-    try simp only [Bool.false_eq_true, ite_false, ite_true] at ht
+    dsimp only [echo_if_false, echo_if_true, $us,*] at ht
     haveI : ITreeModEq t _ := ⟨ht⟩))
+
+local macro "echo_clear" : tactic => `(tactic| echo_clear [])
 
 @[rocq_alias dimsum.examples.iris.pseudo.echo_pseudo_refines_echo_itree]
 theorem echo_pseudo_refines_echo_itree :
@@ -841,85 +635,100 @@ theorem echo_pseudo_refines_echo_itree :
   change p ⊒ ↓ᵢEchoP at hp
   change i ⊒ ↓ᵢecho_itree at hi
   unfold echo_itree at hi
-  haveI : ITreeModEq p (echo_run (pseudo_wait EchoF true) (fun _ => UB)) := ⟨hp⟩
+  unfold pseudo_itree at hp
+  conv at hp =>
+    pattern (pseudo_wait EchoF true)
+    unfold pseudo_wait pseudo_wait_body sel_check
+    dsimp only [echo_fn,pseudo_rec_fn,setInS,modify_state,getInS]
+  haveI : ITreeModEq p _ := ⟨hp⟩
   haveI : ITreeModEq i _ := ⟨hi⟩
-  tstep_i; intro e; echo_clear
-  tstep_i; echo_clear
-  tstep_s; echo_clear
-  tstep_s; refine ⟨e,?_⟩; echo_clear
-  tstep_s; refine ⟨rfl,?_⟩; echo_clear
+  tstep_i; clear_itree
+  tstep_i; intro e; clear_itree
+  tstep_i; clear_itree
+  tstep_s; clear_itree
+  tstep_s; refine ⟨e,?_⟩; clear_itree
+  tstep_s; refine ⟨rfl,?_⟩; clear_itree
 
   cases e with
   | ERReturn => tstep_s
   | ERCall f vs h ς =>
-    tstep_s; intro hf; echo_clear
-    tstep_s; intro hvs; echo_clear
+    tstep_s; intro hf; clear_itree
+    tstep_s; intro hvs; clear_itree
     subst f vs
     cases ς
     tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
-    tstep_i; refine ⟨trivial,?_⟩; echo_clear
-    tstep_i; refine ⟨((ι"echo",[]),h),?_⟩; echo_clear
+    tstep_i; refine ⟨rfl,?_⟩; clear_itree
+    tstep_i; refine ⟨((ι"echo",[]),h),?_⟩; clear_itree
     tstep_i
     refine ⟨⟨rfl,?_⟩,?_⟩
     · rw [get?_insert_eq rfl]
       rfl
-    echo_clear
+    clear_itree
     tstep_i
-    refine ⟨_,get?_insert_eq rfl,?_⟩; echo_clear
-    tstep_i; echo_clear
-    tstep_i; echo_clear
-    tstep_i; refine ⟨rfl,?_⟩; echo_clear
-    tstep_i; echo_clear
+    refine ⟨_,get?_insert_eq rfl,?_⟩; clear_itree
+    tstep_i; clear_itree
+    tstep_i; clear_itree
+    tstep_i; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS,modify_state]
+    tstep_i; refine ⟨rfl,?_⟩; clear_itree
+    tstep_i; clear_itree
+    tstep_i; clear_itree
+    tstep_i; clear_itree
+    tstep_i; echo_clear [pseudo_sem,sel_select,sel_check]
     tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
-    tstep_i; refine ⟨echo_external (by decide) [] h,?_⟩; echo_clear
-    tstep_i; echo_clear
-    tstep_s; refine ⟨rfl,?_⟩; echo_clear
-    tstep_i; intro e; echo_clear
-    tstep_i; echo_clear
-    tstep_s; refine ⟨e,?_⟩; echo_clear
-    tstep_s; refine ⟨rfl,?_⟩; echo_clear
+    tstep_i; refine ⟨echo_external (by decide) [] h,?_⟩; clear_itree
+    tstep_i; echo_clear [pseudo_wait,pseudo_wait_body]
+    tstep_s; refine ⟨rfl,?_⟩; clear_itree
+    tstep_i; clear_itree
+    tstep_i; intro e; clear_itree
+    tstep_i; clear_itree
+    tstep_s; refine ⟨e,?_⟩; clear_itree
+    tstep_s; refine ⟨rfl,?_⟩; clear_itree
     cases e with
     | ERCall => tstep_s
     | ERReturn v h₁ ς =>
-      tstep_s; intro he; echo_clear
-      tstep_s; intro _; echo_clear
+      tstep_s; intro he; clear_itree
+      tstep_s; intro _; clear_itree
       subst h₁
       cases ς
       tstep_i; refine ⟨⟨true⟩,?_⟩; echo_clear
-      tstep_i; refine ⟨(v,h),?_⟩; echo_clear
-      tstep_i; refine ⟨rfl,?_⟩; echo_clear
-      tstep_i; refine ⟨trivial,?_⟩; echo_clear
-      tstep_i; echo_clear
-      tstep_i; echo_clear
-      tstep_i; echo_clear
+      tstep_i; refine ⟨(v,h),?_⟩; clear_itree
+      tstep_i; refine ⟨rfl,?_⟩; clear_itree
+      tstep_i; refine ⟨rfl,?_⟩; clear_itree
+      tstep_i; clear_itree
+      tstep_i; clear_itree
+      tstep_i; clear_itree
+      tstep_i; clear_itree
+      tstep_i; clear_itree
+      tstep_i; echo_clear [pseudo_sem,sel_select,sel_check]
       tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
-      tstep_i; refine ⟨echo_external (by decide) [v] h,?_⟩; echo_clear
-      tstep_i; echo_clear
-      tstep_s; refine ⟨rfl,?_⟩; echo_clear
-      tstep_i; intro e; echo_clear
-      tstep_i; echo_clear
-      tstep_s; refine ⟨e,?_⟩; echo_clear
-      tstep_s; refine ⟨rfl,?_⟩; echo_clear
+      tstep_i; refine ⟨echo_external (by decide) [v] h,?_⟩; clear_itree
+      tstep_i; echo_clear [pseudo_wait,pseudo_wait_body]
+      tstep_s; refine ⟨rfl,?_⟩; clear_itree
+      tstep_i; clear_itree
+      tstep_i; intro e; clear_itree
+      tstep_i; clear_itree
+      tstep_s; refine ⟨e,?_⟩; clear_itree
+      tstep_s; refine ⟨rfl,?_⟩; clear_itree
 
       cases e with
       | ERCall => tstep_s
       | ERReturn w h₂ ς =>
-        tstep_s; intro he; echo_clear
-        tstep_s; intro _; echo_clear
+        tstep_s; intro he; clear_itree
+        tstep_s; intro _; clear_itree
         subst h₂
         cases ς
         tstep_i; refine ⟨⟨true⟩,?_⟩; echo_clear
-        tstep_i; refine ⟨(w,h),?_⟩; echo_clear
-        tstep_i; refine ⟨rfl,?_⟩; echo_clear
-        tstep_i; refine ⟨trivial,?_⟩; echo_clear
-        tstep_i; echo_clear
-        tstep_i; echo_clear
-        tstep_i; echo_clear
-        tstep_i; echo_clear
-        tstep_s; refine ⟨rfl,?_⟩; echo_clear
-        tstep_s; echo_clear
-        tstep_i; echo_clear
-        refine ih m _ _ (o_le.refl _) ⟨?_,?_⟩ <;> assumption
+        tstep_i; refine ⟨(w,h),?_⟩; clear_itree
+        tstep_i; refine ⟨rfl,?_⟩; clear_itree
+        tstep_i; refine ⟨rfl,?_⟩; clear_itree
+        tstep_i; clear_itree
+        tstep_i; clear_itree
+        tstep_i; clear_itree
+        tstep_i; clear_itree
+        tstep_s; refine ⟨rfl,?_⟩; clear_itree
+        tstep_s; unfold itree_mod_rel; intro _ hi'
+        tstep_i; unfold itree_mod_rel; intro _ hp'
+        exact ih m _ _ (o_le.refl _) ⟨hp',hi'⟩
 
 @[rocq_alias dimsum.examples.iris.pseudo.echo_itree_refines_echo_pseudo]
 theorem echo_itree_refines_echo_pseudo :
@@ -933,82 +742,97 @@ theorem echo_itree_refines_echo_pseudo :
   change p ⊒ ↓ᵢEchoP at hp
   change i ⊒ ↓ᵢecho_itree at hi
   unfold echo_itree at hi
-  haveI : ITreeModEq p (echo_run (pseudo_wait EchoF true) (fun _ => UB)) := ⟨hp⟩
+  unfold pseudo_itree at hp
+  conv at hp =>
+    pattern (pseudo_wait EchoF true)
+    unfold pseudo_wait pseudo_wait_body sel_check
+    dsimp only [echo_fn,pseudo_rec_fn,setInS,modify_state,getInS]
+  haveI : ITreeModEq p _ := ⟨hp⟩
   haveI : ITreeModEq i _ := ⟨hi⟩
-  tstep_i; echo_clear
-  tstep_i; intro e; echo_clear
-  tstep_i; echo_clear
-  tstep_s; refine ⟨e,?_⟩; echo_clear
-  tstep_s; refine ⟨rfl,?_⟩; echo_clear
+  tstep_i; clear_itree
+  tstep_i; intro e; clear_itree
+  tstep_i; clear_itree
+  tstep_s; clear_itree
+  tstep_s; refine ⟨e,?_⟩; clear_itree
+  tstep_s; refine ⟨rfl,?_⟩; clear_itree
   tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
-  · tstep_s; intro _; echo_clear
-    tstep_s; rintro ⟨⟨f,vs⟩,h⟩; echo_clear
-    tstep_s; rintro ⟨rfl,hf⟩; echo_clear
+  · tstep_s; intro _; clear_itree
+    tstep_s; rintro ⟨⟨f,vs⟩,h⟩; clear_itree
+    tstep_s; rintro ⟨rfl,hf⟩; clear_itree
     obtain rfl : ι"echo" = f := by
       apply Classical.byContradiction
       intro hne
       simp only [get?_insert_ne hne,get?_empty] at hf
       contradiction
-    tstep_s; intro fn hfn; echo_clear
+    tstep_s; intro fn hfn; clear_itree
     rw [get?_insert_eq rfl] at hfn
     obtain rfl := Option.some.inj hfn
-    tstep_s; echo_clear
-    tstep_s; echo_clear
-    tstep_s; intro he; echo_clear
+    tstep_s; clear_itree
+    tstep_s; clear_itree
+    tstep_s; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS,modify_state]
+    tstep_s; intro he; clear_itree
     subst vs
-    tstep_i; refine ⟨rfl,?_⟩; echo_clear
-    tstep_i; refine ⟨trivial,?_⟩; echo_clear
-    tstep_i; echo_clear
-    tstep_s; echo_clear
+    tstep_i; refine ⟨rfl,?_⟩; clear_itree
+    tstep_i; refine ⟨rfl,?_⟩; clear_itree
+    tstep_i; clear_itree
+    tstep_s; clear_itree
+    tstep_s; clear_itree
+    tstep_s; clear_itree
+    tstep_s; echo_clear [pseudo_sem,sel_select,sel_check]
     tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
-    · tstep_s; intro _; echo_clear
-      tstep_s; refine ⟨rfl,?_⟩; echo_clear
-      tstep_i; intro e; echo_clear
-      tstep_i; echo_clear
-      tstep_s; refine ⟨e,?_⟩; echo_clear
-      tstep_s; refine ⟨rfl,?_⟩; echo_clear
+    · tstep_s; intro _; clear_itree
+      tstep_s; refine ⟨rfl,?_⟩; echo_clear [pseudo_wait,pseudo_wait_body]
+      tstep_i; intro e; clear_itree
+      tstep_i; clear_itree
+      tstep_s; clear_itree
+      tstep_s; refine ⟨e,?_⟩; clear_itree
+      tstep_s; refine ⟨rfl,?_⟩; clear_itree
       tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
       · tstep_s; intro hf; contradiction
-      tstep_s; rintro ⟨v,g⟩; echo_clear
-      tstep_s; intro he; echo_clear
+      tstep_s; rintro ⟨v,g⟩; clear_itree
+      tstep_s; intro he; clear_itree
       change e = ERReturn v g () at he
       subst e
-      tstep_s; intro he; echo_clear
+      tstep_s; intro he; clear_itree
       subst g
-      tstep_i; refine ⟨rfl,?_⟩; echo_clear
-      tstep_i; refine ⟨trivial,?_⟩; echo_clear
-      tstep_i; echo_clear
-      tstep_s; echo_clear
-      tstep_s; echo_clear
-      tstep_s; echo_clear
+      tstep_i; refine ⟨rfl,?_⟩; clear_itree
+      tstep_i; refine ⟨rfl,?_⟩; clear_itree
+      tstep_i; clear_itree
+      tstep_s; clear_itree
+      tstep_s; clear_itree
+      tstep_s; clear_itree
+      tstep_s; clear_itree
+      tstep_s; clear_itree
+      tstep_s; echo_clear [pseudo_sem,sel_select,sel_check]
       tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
-      · tstep_s; intro _; echo_clear
-        tstep_s; refine ⟨rfl,?_⟩; echo_clear
-        tstep_i; intro e; echo_clear
-        tstep_i; echo_clear
-        tstep_s; refine ⟨e,?_⟩; echo_clear
-        tstep_s; refine ⟨rfl,?_⟩; echo_clear
+      · tstep_s; intro _; clear_itree
+        tstep_s; refine ⟨rfl,?_⟩; echo_clear [pseudo_wait,pseudo_wait_body]
+        tstep_i; intro e; clear_itree
+        tstep_i; clear_itree
+        tstep_s; clear_itree
+        tstep_s; refine ⟨e,?_⟩; clear_itree
+        tstep_s; refine ⟨rfl,?_⟩; clear_itree
         tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
         · tstep_s; intro hf; contradiction
-        tstep_s; rintro ⟨w,g⟩; echo_clear
-        tstep_s; intro he; echo_clear
+        tstep_s; rintro ⟨w,g⟩; clear_itree
+        tstep_s; intro he; clear_itree
         change e = ERReturn w g () at he
         subst e
-        tstep_s; intro he; echo_clear
+        tstep_s; intro he; clear_itree
         subst g
-        tstep_i; refine ⟨rfl,?_⟩; echo_clear
-        tstep_i; refine ⟨trivial,?_⟩; echo_clear
-        tstep_i; echo_clear
-        tstep_s; echo_clear
-        tstep_s; echo_clear
-        tstep_s; echo_clear
-        tstep_s; refine ⟨rfl,?_⟩; echo_clear
-        tstep_s; echo_clear
-        tstep_i; echo_clear
-        refine ih m _ _ (o_le.refl _) ⟨?_,?_⟩ <;> assumption
-      · tstep_s; intro x; echo_clear
+        tstep_i; refine ⟨rfl,?_⟩; clear_itree
+        tstep_i; refine ⟨rfl,?_⟩; clear_itree
+        tstep_i; clear_itree
+        tstep_s; clear_itree
+        tstep_s; clear_itree
+        tstep_s; clear_itree
+        tstep_s; refine ⟨rfl,?_⟩; clear_itree
+        tstep_s; unfold itree_mod_rel; intro _ hp'
+        tstep_i; unfold itree_mod_rel; intro _ hi'
+        exact ih m _ _ (o_le.refl _) ⟨hp',hi'⟩
+      · tstep_s; intro x; clear_itree
         tstep_s; intro hx; exact (echo_external (by decide) [v] h x hx).elim
-    · tstep_s; intro x; echo_clear
+    · tstep_s; intro x; clear_itree
       tstep_s; intro hx; exact (echo_external (by decide) [] h x hx).elim
   · tstep_s
 
