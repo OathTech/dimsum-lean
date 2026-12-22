@@ -277,9 +277,9 @@ theorem locle_spec_strong_refines_spec :
   refine tsim_remember hide_bases _ _ _ _ ⟨spec_equiv_equiv.refl _,spec_equiv_equiv.refl _⟩
     (fun _ _ _ _ _ h => h) ?_
   rintro k _ loop ⟨t,ps⟩ ⟨u,_⟩ ⟨ht,hu⟩
-  apply (tsim_spec_l_proper (spec_trans rec_event Unit) k false
+  apply (tsim_spec_l_proper rec_event Bases (spec_trans rec_event Unit) k false
     (σ := (t,ps)) (τ := (locle_spec_strong,ps)) ⟨ht,rfl⟩ rfl rfl).mpr
-  apply (tsim_spec_r_proper (spec_trans rec_event Bases) k false rfl rfl
+  apply (tsim_spec_r_proper rec_event Unit (spec_trans rec_event Bases) k false rfl rfl
     (σ := (u,())) (τ := (locle_spec,())) ⟨hu,rfl⟩).mpr
   unfold locle_spec_strong locle_spec TReceive
   tstep_i
@@ -819,7 +819,7 @@ theorem memmove_refines_spec :
   refine tsim_remember move_inv _ _ _ _
     ⟨spec_equiv_equiv.refl _,spec_equiv_equiv.refl _,rfl,rfl,rfl,rfl⟩ (fun _ _ _ _ _ h => h) ?_
   rintro j _ ih ⟨⟨⟨_,_⟩,⟨_,_,⟨⟩,_⟩⟩,t,_⟩ ⟨u,_⟩ ⟨ht,hu,rfl,rfl,rfl,rfl⟩
-  apply (tsim_spec_r_proper CopyMod j false rfl rfl
+  apply (tsim_spec_r_proper rec_event Unit CopyMod j false rfl rfl
     (σ := (u,())) (τ := (memmove_spec,())) ⟨hu,rfl⟩).mpr
   unfold memmove_spec TReceive
   unfold locle_spec TReceive at ht

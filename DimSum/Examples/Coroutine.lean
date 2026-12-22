@@ -641,7 +641,7 @@ theorem yield_asm_refines_spec (regs : Regs) (hp : regs !!! PC ∉ yield_asm_dom
   refine tsim_remember yield_inv _ _ _ _
     ⟨spec_equiv_equiv.refl _,rfl,rfl,hp⟩ (fun _ _ _ _ _ h => h) ?_
   rintro k _ ih ⟨_,_,_,_⟩ ⟨t,old⟩ ⟨ht,rfl,rfl,ho⟩
-  apply (tsim_spec_r_proper asm_trans k false rfl rfl
+  apply (tsim_spec_r_proper asm_event Regs asm_trans k false rfl rfl
     (σ := (t,old)) (τ := (yield_spec,old)) ⟨ht,rfl⟩).mpr
   unfold yield_spec TReceive
   tstep_i

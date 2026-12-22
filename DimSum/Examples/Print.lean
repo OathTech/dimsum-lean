@@ -71,7 +71,7 @@ theorem print_asm_refines_spec :
   refine tsim_remember print_inv _ _ _ _
     ⟨spec_equiv_equiv.refl _,rfl,rfl⟩ (fun _ _ _ _ _ h => h) ?_
   rintro k _ ih ⟨_,_,_,_⟩ ⟨t,_⟩ ⟨ht,rfl,rfl⟩
-  apply (tsim_spec_r_proper asm_trans k false rfl rfl
+  apply (tsim_spec_r_proper asm_event Unit asm_trans k false rfl rfl
     (σ := (t,())) (τ := (print_spec,())) ⟨ht,rfl⟩).mpr
   unfold print_spec TReceive
   tstep_i
