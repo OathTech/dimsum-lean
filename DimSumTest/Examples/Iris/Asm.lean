@@ -1,6 +1,10 @@
-import DimSum.Examples.Iris.Asm
-import DimSum.Examples.Iris.Rec
-import Iris.Instances.Lib.GhostMap
+module
+
+public import DimSum.Examples.Iris.Asm
+public import DimSum.Examples.Iris.Rec
+public import Iris.Instances.Lib.GhostMap
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.Hotpot.Asm

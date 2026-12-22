@@ -1,84 +1,86 @@
-import DimSum
-import DimSumTest.Base
-import DimSumTest.Axioms
-import DimSumTest.Ordinal
-import DimSumTest.Module
-import DimSumTest.TRefines
-import DimSumTest.ProofTechniques
-import DimSumTest.SRefines
-import DimSumTest.Filter
-import DimSumTest.Product
-import DimSumTest.StateTransform
-import DimSumTest.SeqProduct
-import DimSumTest.IOMod
-import DimSumTest.Link
-import DimSumTest.LRefines
-import DimSumTest.DemModule
-import DimSumTest.RefinementExamples
-import DimSumTest.RefinesMeta
-import DimSumTest.Silent
-import DimSumTest.Satisfiable
-import DimSumTest.Iris.WeakEmbed
-import DimSumTest.Iris.Sat
-import DimSumTest.Prepost
-import DimSumTest.NBMod
-import DimSumTest.Iris.MonoOrd
-import DimSumTest.Iris.OrdLater
-import DimSumTest.Iris.Sim
-import DimSumTest.Iris.Stock
-import DimSumTest.Iris.Expr
-import DimSumTest.Iris.Combinators
-import DimSumTest.FilterSRefines
-import DimSumTest.ProductSRefines
-import DimSumTest.Iris.BiOwn
-import DimSumTest.Iris.Iris
-import DimSumTest.Examples.Asm
-import DimSumTest.Examples.Rec
-import DimSumTest.Examples.HeapUR
-import DimSumTest.Examples.MemUR
-import DimSumTest.Examples.RecToAsm2
-import DimSumTest.Examples.RecToAsmExamples
-import DimSumTest.Examples.RecHeapBij2
-import DimSumTest.Examples.RecHeapBijVertical2
-import DimSumTest.Examples.R2ABijVertical2
-import DimSumTest.Examples.Compiler.Monad
-import DimSumTest.Examples.Compiler.LinearRec
-import DimSumTest.Examples.Compiler.SSA
-import DimSumTest.Examples.Compiler.Linearize
-import DimSumTest.Examples.Compiler.Mem2Reg
-import DimSumTest.Examples.Compiler.Codegen
-import DimSumTest.Examples.Compiler.Compiler
-import DimSumTest.Examples.Iris.RecBasic
-import DimSumTest.ITree.Coalgebra
-import DimSumTest.ITree.Eqit
-import DimSumTest.ITree.Upstream
-import DimSumTest.Spec
-import DimSumTest.SpecMod
-import DimSumTest.Iris.Spec
-import DimSumTest.Examples.Iris.Rec
-import DimSumTest.Examples.Iris.Asm
-import DimSumTest.Examples.Iris.RecToAsm
-import DimSumTest.ITree.Events
-import DimSumTest.ITree.SmallITree
-import DimSumTest.ITreeMod
-import DimSumTest.Iris.ITree
-import DimSumTest.Pseudo
-import DimSumTest.Examples.Iris.Pseudo
-import DimSumTest.Examples.Iris.Echo.EchoProgs
-import DimSumTest.Examples.Iris.Echo.EchoRecSpeclang
-import DimSumTest.Examples.Iris.Echo.EchoRecPseudo
-import DimSumTest.Examples.Iris.Echo.EchoAsmSpeclang
-import DimSumTest.Examples.Iris.RecSrcLinkingExample
-import DimSumTest.Examples.Iris.WrapperTest
-import DimSumTest.Examples.Iris.Buffer
-import DimSumTest.Examples.Coroutine
-import DimSumTest.Examples.Print
-import DimSumTest.Examples.CoroutineExample
-import DimSumTest.Examples.IntPtrCast
-import DimSumTest.Examples.Memmove
-import DimSumTest.Examples.RecHeapBij
-import DimSumTest.ITree.ProgramLogic.Language
-import DimSumTest.ITree.Asm
-import DimSumTest.ITree.Rec
+module
+
+public import DimSum
+public import DimSumTest.Base
+public import DimSumTest.Axioms
+public import DimSumTest.Ordinal
+public import DimSumTest.Module
+public import DimSumTest.TRefines
+public import DimSumTest.ProofTechniques
+public import DimSumTest.SRefines
+public import DimSumTest.Filter
+public import DimSumTest.Product
+public import DimSumTest.StateTransform
+public import DimSumTest.SeqProduct
+public import DimSumTest.IOMod
+public import DimSumTest.Link
+public import DimSumTest.LRefines
+public import DimSumTest.DemModule
+public import DimSumTest.RefinementExamples
+public import DimSumTest.RefinesMeta
+public import DimSumTest.Silent
+public import DimSumTest.Satisfiable
+public import DimSumTest.Iris.WeakEmbed
+public import DimSumTest.Iris.Sat
+public import DimSumTest.Prepost
+public import DimSumTest.NBMod
+public import DimSumTest.Iris.MonoOrd
+public import DimSumTest.Iris.OrdLater
+public import DimSumTest.Iris.Sim
+public import DimSumTest.Iris.Stock
+public import DimSumTest.Iris.Expr
+public import DimSumTest.Iris.Combinators
+public import DimSumTest.FilterSRefines
+public import DimSumTest.ProductSRefines
+public import DimSumTest.Iris.BiOwn
+public import DimSumTest.Iris.Iris
+public import DimSumTest.Examples.Asm
+public import DimSumTest.Examples.Rec
+public import DimSumTest.Examples.HeapUR
+public import DimSumTest.Examples.MemUR
+public import DimSumTest.Examples.RecToAsm2
+public import DimSumTest.Examples.RecToAsmExamples
+public import DimSumTest.Examples.RecHeapBij2
+public import DimSumTest.Examples.RecHeapBijVertical2
+public import DimSumTest.Examples.R2ABijVertical2
+public import DimSumTest.Examples.Compiler.Monad
+public import DimSumTest.Examples.Compiler.LinearRec
+public import DimSumTest.Examples.Compiler.SSA
+public import DimSumTest.Examples.Compiler.Linearize
+public import DimSumTest.Examples.Compiler.Mem2Reg
+public import DimSumTest.Examples.Compiler.Codegen
+public import DimSumTest.Examples.Compiler.Compiler
+public import DimSumTest.Examples.Iris.RecBasic
+public import DimSumTest.ITree.Coalgebra
+public import DimSumTest.ITree.Eqit
+public import DimSumTest.ITree.Upstream
+public import DimSumTest.Spec
+public import DimSumTest.SpecMod
+public import DimSumTest.Iris.Spec
+public import DimSumTest.Examples.Iris.Rec
+public import DimSumTest.Examples.Iris.Asm
+public import DimSumTest.Examples.Iris.RecToAsm
+public import DimSumTest.ITree.Events
+public import DimSumTest.ITree.SmallITree
+public import DimSumTest.ITreeMod
+public import DimSumTest.Iris.ITree
+public import DimSumTest.Pseudo
+public import DimSumTest.Examples.Iris.Pseudo
+public import DimSumTest.Examples.Iris.Echo.EchoProgs
+public import DimSumTest.Examples.Iris.Echo.EchoRecSpeclang
+public import DimSumTest.Examples.Iris.Echo.EchoRecPseudo
+public import DimSumTest.Examples.Iris.Echo.EchoAsmSpeclang
+public import DimSumTest.Examples.Iris.RecSrcLinkingExample
+public import DimSumTest.Examples.Iris.WrapperTest
+public import DimSumTest.Examples.Iris.Buffer
+public import DimSumTest.Examples.Coroutine
+public import DimSumTest.Examples.Print
+public import DimSumTest.Examples.CoroutineExample
+public import DimSumTest.Examples.IntPtrCast
+public import DimSumTest.Examples.Memmove
+public import DimSumTest.Examples.RecHeapBij
+public import DimSumTest.ITree.ProgramLogic.Language
+public import DimSumTest.ITree.Asm
+public import DimSumTest.ITree.Rec
 
 /-! Additional Lean clients of the translated modules. -/

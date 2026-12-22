@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.RecHeapBij
 
 namespace DimSumTest.RecHeapBij

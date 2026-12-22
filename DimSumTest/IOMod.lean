@@ -1,4 +1,8 @@
-import DimSum.IOMod
+module
+
+public import DimSum.IOMod
+
+@[expose] public section
 
 namespace DimSumTest.IOMod
 

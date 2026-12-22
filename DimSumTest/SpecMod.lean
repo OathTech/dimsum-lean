@@ -1,4 +1,8 @@
-import DimSum.SpecMod
+module
+
+public import DimSum.SpecMod
+
+@[expose] public section
 
 namespace DimSumTest.SpecMod
 open DimSum

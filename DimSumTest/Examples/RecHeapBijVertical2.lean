@@ -1,5 +1,9 @@
-import DimSum.Examples.RecHeapBijVertical2
-import DimSumTest.Examples.RecHeapBij2
+module
+
+public import DimSum.Examples.RecHeapBijVertical2
+public import DimSumTest.Examples.RecHeapBij2
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.RecHeapBijVertical2

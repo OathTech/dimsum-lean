@@ -1,5 +1,9 @@
-import DimSum.Examples.RecHeapBij2
-import DimSumTest.Iris.Stock
+module
+
+public import DimSum.Examples.RecHeapBij2
+public import DimSumTest.Iris.Stock
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.RecHeapBij2

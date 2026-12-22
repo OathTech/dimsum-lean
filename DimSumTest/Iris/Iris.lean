@@ -1,3 +1,5 @@
+module
+
 import DimSum.Iris.Iris
 
 /-! Smoke test for clients importing only the Hotpot entry point. -/

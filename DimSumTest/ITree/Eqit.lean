@@ -1,4 +1,8 @@
-import DimSum.ITree.Adapter.Eqit
+module
+
+public import DimSum.ITree.Adapter.Eqit
+
+@[expose] public section
 
 namespace DimSumTest.ITree
 

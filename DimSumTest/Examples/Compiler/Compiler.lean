@@ -1,4 +1,8 @@
-import DimSum.Examples.Compiler.Compiler
+module
+
+public import DimSum.Examples.Compiler.Compiler
+
+@[expose] public section
 
 namespace DimSumTest.Compiler.Pipeline
 open DimSum DimSum.Examples Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap
@@ -6,6 +10,12 @@ open DimSum DimSum.Examples Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialM
 open cr2a_test
 attribute [local instance] default_rec_label_params
 local prefix:max "ι" => Ident.ofString
+
+-- Vertical composition is a proof dependency of the pipeline.
+example : True := by
+  fail_if_success let _ := @DimSum.Examples.r2a_bij_vertical_N.{0}
+  let _ := @DimSum.Examples.compile_correct.{0}
+  trivial
 
 -- The seven computations in compiler/compiler.v all end in Abort.
 example : compile_ssa test_fn_1 =
@@ -117,9 +127,9 @@ example : compile ∅ 9999 test_fn_1 = CError (CodegenError (cr2a_codegen.Unknow
 #print axioms compile_correct
 
 -- A separate Lean application of the end-to-end theorem to the recursive example.
-private def sumTable : GMap Ident Int := <[ι"sum" := 100]>∅
-private def sumCode := r2a_compile sumTable 9999 test_sum
-private def sumIns := deep_to_asm_instrs 100 sumCode
+def sumTable : GMap Ident Int := <[ι"sum" := 100]>∅
+def sumCode := r2a_compile sumTable 9999 test_sum
+def sumIns := deep_to_asm_instrs 100 sumCode
 
 private theorem sumCode_eq : compile sumTable 9999 test_sum = CSuccess sumCode :=
   r2a_compile_success _ _ _

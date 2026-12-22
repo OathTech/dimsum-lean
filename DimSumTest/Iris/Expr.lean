@@ -1,4 +1,8 @@
-import DimSum.Iris.Expr
+module
+
+public import DimSum.Iris.Expr
+
+@[expose] public section
 
 /-! Additional Lean clients of the expression rules. -/
 

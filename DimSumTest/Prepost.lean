@@ -1,5 +1,9 @@
-import DimSum.Prepost
-import DimSumTest.Link
+module
+
+public import DimSum.Prepost
+public import DimSumTest.Link
+
+@[expose] public section
 
 namespace DimSumTest.Prepost
 

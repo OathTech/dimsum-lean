@@ -1,6 +1,10 @@
-import DimSum.ITree.Rec
-import DimSum.ITree.Asm
-import DimSum.Examples.Compiler.Compiler
+module
+
+public import DimSum.ITree.Rec
+public import DimSum.ITree.Asm
+public import DimSum.Examples.Compiler.Compiler
+
+@[expose] public section
 
 namespace DimSumTest.ITree.Rec
 

@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Compiler.SSA
 
 namespace DimSumTest.Compiler.SSA

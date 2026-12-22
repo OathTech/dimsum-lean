@@ -1,4 +1,8 @@
-import DimSum.Iris.MonoOrd
+module
+
+public import DimSum.Iris.MonoOrd
+
+@[expose] public section
 
 namespace DimSumTest.MonoOrd
 

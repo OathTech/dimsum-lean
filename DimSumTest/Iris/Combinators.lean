@@ -1,5 +1,9 @@
-import DimSum.Iris.Combinators
-import DimSumTest.Link
+module
+
+public import DimSum.Iris.Combinators
+public import DimSumTest.Link
+
+@[expose] public section
 
 /-! Additional clients of the mapping, wrapper and link simulation rules. -/
 

@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.IntPtrCast
 
 namespace DimSumTest.IntPtrCast

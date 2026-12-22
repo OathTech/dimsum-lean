@@ -1,4 +1,8 @@
-import DimSum.ITree.Adapter.Definition
+module
+
+public import DimSum.ITree.Adapter.Definition
+
+@[expose] public section
 
 namespace DimSumTest.ITree
 open DimSum.ITree

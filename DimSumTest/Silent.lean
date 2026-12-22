@@ -2,10 +2,14 @@
 Additional client for the behavior of a module with a silent self-loop.
 This file is outside the pinned DimSum inventory.
 -/
-import DimSum.ProofTechniques
-import DimSum.LRefines
-import DimSum.RefinementExamples
-import DimSum.RefinesMeta
+module
+
+public import DimSum.ProofTechniques
+public import DimSum.LRefines
+public import DimSum.RefinementExamples
+public import DimSum.RefinesMeta
+
+@[expose] public section
 
 namespace DimSumTest.Silent
 

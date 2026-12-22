@@ -1,4 +1,8 @@
-import DimSum.ITree.ProgramLogic.Language
+module
+
+public import DimSum.ITree.ProgramLogic.Language
+
+@[expose] public section
 
 namespace DimSumTest.ITree.ProgramLogic
 

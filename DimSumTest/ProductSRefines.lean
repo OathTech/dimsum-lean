@@ -1,4 +1,8 @@
-import DimSum.ProductSRefines
+module
+
+public import DimSum.ProductSRefines
+
+@[expose] public section
 
 namespace DimSumTest.ProductSRefines
 

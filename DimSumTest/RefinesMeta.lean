@@ -1,3 +1,5 @@
+module
+
 import DimSum.RefinesMeta
 import DimSum.RefinementExamples
 

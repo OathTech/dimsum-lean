@@ -1,4 +1,8 @@
-import DimSum.ITree.SmallITree
+module
+
+public import DimSum.ITree.SmallITree
+
+@[expose] public section
 
 namespace DimSumTest.SmallTree
 open DimSum DimSum.ITree

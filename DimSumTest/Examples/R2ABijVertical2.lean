@@ -1,5 +1,9 @@
-import DimSum.Examples.R2ABijVertical2
-import DimSumTest.Iris.Stock
+module
+
+public import DimSum.Examples.R2ABijVertical2
+public import DimSumTest.Iris.Stock
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.R2ABijVertical2

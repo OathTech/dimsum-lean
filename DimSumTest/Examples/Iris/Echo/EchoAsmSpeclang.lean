@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Iris.Echo.EchoAsmSpeclang
 
 namespace DimSumTest.Iris.Echo.EchoAsmSpeclang

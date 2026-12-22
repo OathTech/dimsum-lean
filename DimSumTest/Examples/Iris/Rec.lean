@@ -1,4 +1,8 @@
-import DimSum.Examples.Iris.Rec
+module
+
+public import DimSum.Examples.Iris.Rec
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.Hotpot.Rec

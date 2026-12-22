@@ -1,4 +1,8 @@
-import DimSum.Iris.Sim
+module
+
+public import DimSum.Iris.Sim
+
+@[expose] public section
 
 /-! Additional Lean clients for state ownership, updates and adequacy. -/
 

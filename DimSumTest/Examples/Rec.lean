@@ -1,4 +1,8 @@
-import DimSum.Examples.Rec
+module
+
+public import DimSum.Examples.Rec
+
+@[expose] public section
 
 namespace DimSumTest.Rec
 
@@ -164,10 +168,10 @@ section Fold
 open Iris Iris.BI Iris.ORA
 local stepindex Nat
 
-private def sumFn : FnDef :=
+def sumFn : FnDef :=
   ⟨[],[],[],BinOp (Val (ValNum 10)) AddOp (Val (ValNum 11)),rfl⟩
 
-private def resultFn : FnDef :=
+def resultFn : FnDef :=
   ⟨[],[],[],Val (ValNum 21),rfl⟩
 
 theorem fold_constants (f : Ident) :

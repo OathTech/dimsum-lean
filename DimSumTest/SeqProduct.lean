@@ -1,3 +1,5 @@
+module
+
 import DimSum.SeqProduct
 import DimSumTest.TRefines
 

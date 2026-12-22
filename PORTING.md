@@ -125,7 +125,10 @@ importing only `DimSum.Examples.Compiler.Compiler`. The Lean proof
 of `compile_correct` uses `DimSum.Examples.r2a_bij_vertical_N`
 internally. To use the latter directly, also import
 `DimSum.Examples.R2ABijVertical2`. The root `DimSum` reexports all
-79 counterparts.
+79 counterparts. Each [test client](DimSumTest.lean) starts with
+`module`, so it can only access the public declarations of its
+imports. The [pipeline client](DimSumTest/Examples/Compiler/Compiler.lean)
+checks this distinction for those two names.
 
 Qualified names matter for `Local Definition`, `Local Fixpoint` and
 `Local Lemma`. For example, after `From dimsum.core.iris Require

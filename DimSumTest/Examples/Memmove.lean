@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Memmove
 
 namespace DimSumTest.Memmove

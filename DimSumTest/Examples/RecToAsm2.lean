@@ -1,6 +1,10 @@
-import DimSum.Examples.RecToAsm2
-import DimSumTest.Iris.Stock
-import DimSum.Iris.Adapter.BigOp
+module
+
+public import DimSum.Examples.RecToAsm2
+public import DimSumTest.Iris.Stock
+public import DimSum.Iris.Adapter.BigOp
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.RecToAsm2

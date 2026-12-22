@@ -1,4 +1,8 @@
-import DimSum.Iris.OrdLater
+module
+
+public import DimSum.Iris.OrdLater
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.OrdLater

@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.RecToAsmExamples
 
 namespace DimSumTest.RecToAsmExamples

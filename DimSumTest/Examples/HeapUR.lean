@@ -1,5 +1,9 @@
-import DimSum.Examples.HeapUR
-import DimSumTest.Iris.BiOwn
+module
+
+public import DimSum.Examples.HeapUR
+public import DimSumTest.Iris.BiOwn
+
+@[expose] public section
 
 namespace DimSumTest.HeapUR
 open DimSum DimSum.Examples Iris Iris.Std Iris.Std.PartialMap Iris.BI Iris.ORA

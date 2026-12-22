@@ -1,4 +1,8 @@
-import DimSum.FilterSRefines
+module
+
+public import DimSum.FilterSRefines
+
+@[expose] public section
 
 namespace DimSumTest.FilterSRefines
 open DimSum DimSum.filter_example

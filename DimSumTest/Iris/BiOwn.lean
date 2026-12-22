@@ -1,4 +1,8 @@
-import DimSum.Iris.BiOwn
+module
+
+public import DimSum.Iris.BiOwn
+
+@[expose] public section
 
 namespace DimSumTest.BiOwn
 open DimSum DimSum.IrisAdapter Iris Iris.BI Iris.ORA

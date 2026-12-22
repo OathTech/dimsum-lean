@@ -1,4 +1,8 @@
-import DimSum.Examples.Iris.Pseudo
+module
+
+public import DimSum.Examples.Iris.Pseudo
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.Hotpot.Pseudo

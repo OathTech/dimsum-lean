@@ -1,3 +1,5 @@
+module
+
 import DimSum.RefinementExamples
 
 namespace DimSumTest.RefinementExamples

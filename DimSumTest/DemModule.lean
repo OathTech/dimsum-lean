@@ -1,4 +1,8 @@
-import DimSum.DemModule
+module
+
+public import DimSum.DemModule
+
+@[expose] public section
 
 namespace DimSumTest.DemModule
 

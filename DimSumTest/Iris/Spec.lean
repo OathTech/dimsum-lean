@@ -1,4 +1,8 @@
-import DimSum.Iris.Spec
+module
+
+public import DimSum.Iris.Spec
+
+@[expose] public section
 
 /-! Extra clients for the state allocation pattern in Echo. -/
 

@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Compiler.Linearize
 
 namespace DimSumTest.Compiler.Linearize

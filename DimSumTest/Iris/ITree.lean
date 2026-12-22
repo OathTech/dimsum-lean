@@ -1,4 +1,8 @@
-import DimSum.Iris.ITree
+module
+
+public import DimSum.Iris.ITree
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.HotpotITree

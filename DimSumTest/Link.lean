@@ -1,5 +1,9 @@
-import DimSum.Link
-import DimSumTest.IOMod
+module
+
+public import DimSum.Link
+public import DimSumTest.IOMod
+
+@[expose] public section
 
 namespace DimSumTest.Link
 

@@ -1,4 +1,8 @@
-import DimSum.Examples.Compiler.Monad
+module
+
+public import DimSum.Examples.Compiler.Monad
+
+@[expose] public section
 
 namespace DimSumTest.Compiler.Monad
 open DimSum DimSum.Examples

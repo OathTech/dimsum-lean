@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Compiler.Codegen
 
 namespace DimSumTest.Compiler.Codegen

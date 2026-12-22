@@ -1,3 +1,5 @@
+module
+
 import DimSum.Satisfiable
 
 namespace DimSumTest.Satisfiable

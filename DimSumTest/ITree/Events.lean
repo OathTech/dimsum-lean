@@ -1,4 +1,8 @@
-import DimSum.ITree.Events
+module
+
+public import DimSum.ITree.Events
+
+@[expose] public section
 
 namespace DimSumTest.Events
 open DimSum DimSum.ITree Iris.Std

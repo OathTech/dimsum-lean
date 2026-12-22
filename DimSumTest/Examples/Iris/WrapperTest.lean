@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Iris.WrapperTest
 
 namespace DimSumTest.Iris.WrapperTest

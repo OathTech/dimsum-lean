@@ -1,5 +1,9 @@
-import DimSum.ProofTechniques
-import DimSumTest.TRefines
+module
+
+public import DimSum.ProofTechniques
+public import DimSumTest.TRefines
+
+@[expose] public section
 
 namespace DimSumTest.ProofTechniques
 

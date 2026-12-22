@@ -1,3 +1,5 @@
+module
+
 import DimSum.Iris.WeakEmbed
 
 namespace DimSumTest.WeakEmbed

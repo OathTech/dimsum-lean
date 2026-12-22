@@ -1,4 +1,8 @@
-import DimSum.TRefines
+module
+
+public import DimSum.TRefines
+
+@[expose] public section
 
 namespace DimSumTest.TRefines
 

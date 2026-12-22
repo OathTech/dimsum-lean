@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Compiler.Mem2Reg
 
 namespace DimSumTest.Compiler.Mem2Reg

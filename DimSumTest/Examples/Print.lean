@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Print
 
 namespace DimSumTest.Print

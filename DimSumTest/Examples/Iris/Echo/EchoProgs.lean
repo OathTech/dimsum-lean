@@ -1,4 +1,8 @@
-import DimSum.Examples.Iris.Echo.EchoProgs
+module
+
+public import DimSum.Examples.Iris.Echo.EchoProgs
+
+@[expose] public section
 
 namespace DimSumTest.Iris.Echo.EchoProgs
 open DimSum DimSum.Examples Iris.Std Iris.Std.PartialMap

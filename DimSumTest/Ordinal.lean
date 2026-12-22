@@ -1,3 +1,5 @@
+module
+
 import DimSum.Ordinal
 
 namespace DimSumTest.Ordinal

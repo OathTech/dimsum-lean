@@ -1,3 +1,5 @@
+module
+
 import DimSum.NBMod
 
 namespace DimSumTest.NBMod

@@ -1,7 +1,11 @@
-import DimSum.Iris.Sim
-import DimSumTest.Iris.Sat
-import Iris.Instances.Lib.GhostVar
-import Iris.Instances.Lib.FUpd
+module
+
+public import DimSum.Iris.Sim
+public import DimSumTest.Iris.Sat
+public import Iris.Instances.Lib.GhostVar
+public import Iris.Instances.Lib.FUpd
+
+@[expose] public section
 
 /-! The stock and adapted APIs coexist. Test the exact large inputs at the dependency boundary. -/
 

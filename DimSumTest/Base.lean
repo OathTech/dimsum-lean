@@ -1,4 +1,8 @@
-import DimSum.Base
+module
+
+public import DimSum.Base
+
+@[expose] public section
 
 /-! Additional checks on the std++ and finite-map boundary. -/
 

@@ -1,4 +1,8 @@
-import DimSum.Examples.Iris.RecToAsm
+module
+
+public import DimSum.Examples.Iris.RecToAsm
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.Hotpot.RecToAsm

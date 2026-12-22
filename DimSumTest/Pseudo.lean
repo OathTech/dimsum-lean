@@ -1,4 +1,8 @@
-import DimSum.Pseudo
+module
+
+public import DimSum.Pseudo
+
+@[expose] public section
 
 noncomputable section
 namespace DimSumTest.Pseudo

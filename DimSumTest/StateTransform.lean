@@ -1,5 +1,9 @@
-import DimSum.StateTransform
-import DimSumTest.TRefines
+module
+
+public import DimSum.StateTransform
+public import DimSumTest.TRefines
+
+@[expose] public section
 
 namespace DimSumTest.StateTransform
 

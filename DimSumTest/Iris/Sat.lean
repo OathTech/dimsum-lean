@@ -1,5 +1,9 @@
-import DimSum.Iris.Sat
-import DimSum.Stdpp
+module
+
+public import DimSum.Iris.Sat
+public import DimSum.Stdpp
+
+@[expose] public section
 
 namespace DimSumTest.Sat
 

@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Iris.RecSrcLinkingExample
 
 namespace DimSumTest.Iris.RecSrcLinkingExample

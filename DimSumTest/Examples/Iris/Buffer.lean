@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Iris.Buffer
 
 namespace DimSumTest.Iris.Buffer

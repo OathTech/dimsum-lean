@@ -1,5 +1,9 @@
-import DimSum.ITree.Asm
-import DimSum.Examples.Print
+module
+
+public import DimSum.ITree.Asm
+public import DimSum.Examples.Print
+
+@[expose] public section
 
 namespace DimSumTest.ITree.Asm
 

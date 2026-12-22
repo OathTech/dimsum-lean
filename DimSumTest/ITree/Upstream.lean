@@ -1,4 +1,8 @@
-import DimSum.ITree.Upstream
+module
+
+public import DimSum.ITree.Upstream
+
+@[expose] public section
 
 namespace DimSumTest.ITree
 open DimSum DimSum.ITree

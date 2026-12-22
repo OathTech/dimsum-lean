@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Coroutine
 
 namespace DimSumTest.Coroutine

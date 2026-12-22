@@ -1,3 +1,5 @@
+module
+
 import DimSum.Axioms
 
 #print axioms DimSum.Ax.eq_rect_eq

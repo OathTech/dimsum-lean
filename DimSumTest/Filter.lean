@@ -1,5 +1,9 @@
-import DimSum.Filter
-import DimSumTest.TRefines
+module
+
+public import DimSum.Filter
+public import DimSumTest.TRefines
+
+@[expose] public section
 
 namespace DimSumTest.Filter
 

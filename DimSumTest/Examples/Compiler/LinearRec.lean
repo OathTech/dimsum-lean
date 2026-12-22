@@ -1,3 +1,5 @@
+module
+
 import DimSum.Examples.Compiler.LinearRec
 
 namespace DimSumTest.Compiler.LinearRec
