@@ -40,5 +40,6 @@ import DimSumTest.Examples.RecToAsm2
 import DimSumTest.Examples.RecToAsmExamples
 import DimSumTest.Examples.RecHeapBij2
 import DimSumTest.Examples.RecHeapBijVertical2
+import DimSumTest.Examples.R2ABijVertical2
 
 /-! Additional Lean clients of the translated modules. -/

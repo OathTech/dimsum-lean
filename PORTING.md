@@ -53,9 +53,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/rec_to_asm_examples.v | Examples.RecToAsmExamples | `full_add_stack`, through both components and their linked trace refinement |
 | dimsum_examples/rec_heap_bij2.v | Examples.RecHeapBij2 | `rec_heap_bij_example.bij_alloc_ctx_refines` after closure and contextual adequacy |
 | dimsum_examples/rec_heap_bij_vertical2.v | Examples.RecHeapBijVertical2 | `rec_heap_bij_vertical` for arbitrary modules with `VisNoAng` |
+| dimsum_examples/r2a_bij_vertical2.v | Examples.R2ABijVertical2 | `r2a_bij_vertical_N` with memory, heap and function-table resources |
 
-40 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `r2av_combine` in `dimsum_examples/r2a_bij_vertical2.v` line 13.
+41 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `compiler_monoid` in `dimsum_examples/compiler/monad.v` line 9.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2612,3 +2613,54 @@ the correspondence claims for `refines_meta.v`.
   quantifies the two states separately and requires each token.
   The product cancellation witness in `rec_heap_bij_vertical`
   applies `prod_total_core_cancelable` to both product layers.
+
+## Vertical composition of Rec-to-Asm with a heap wrapper
+
+* `dimsum_examples/r2a_bij_vertical2.v` lines 13–281 in
+  `Examples.R2ABijVertical2`. The `r2av_` definitions and proofs
+  follow the parallel `rhbv_` sequence. The combined injection
+  returns integer addresses. The domain of the second injection
+  contributes a zero-valued map in `r2av_proj_a`. The disjointness
+  premise of `r2av_combine_proj` concerns domains.
+* Lines 287–430. `r2av_combine_val` reverses the function-table
+  trader before moving function inclusions. `r2av_split_val` uses
+  the original orientation. For both operations the list interface
+  puts Rec values first and the map interface puts integers first.
+* Lines 431–636. `r2av_alloc_residual` allocates in the Rec-to-Asm
+  heap and the implementation heap of the second wrapper.
+  `big_sepM_r2av_core_a_b` again derives uniqueness from exclusivity.
+  `r2av_shared_from_ab` trades the source block and the target
+  memory cells. `r2av_shared_to_ab` splits the value relation,
+  updates both views of the middle heap and trades both ways.
+* Lines 638–817. `r2a_bij_vertical` supplies `mod_prepost_combine_bi`
+  with both satisfiability signatures. `verticalInv` requires equal
+  assembly-wrapper states and carries the function-table trader on
+  both sides. `verticalInit` uses `r2a_res_init'` and `heap_bij_init`.
+  `verticalPre` moves the stack before switching the memory trader.
+  The return case derives the singleton list from its length.
+  `verticalPost` combines argument lists, trades the stack and
+  reverses both traders, including the function inclusion on calls.
+* Lines 819–822. `r2a_bij_vertical_N` inducts over the actual
+  nesting depth. The test `after_passes` composes it with wrapper
+  monotonicity. `split_args` uses both small cameras together with
+  the larger module-state signature.
+
+### Encoding differences
+
+* (2) Lines 13–48 and 85–108. `PartialMap.filterMap` requires the
+  input and output values to have the same type. `r2av_combine`
+  uses the underlying `bindAlter` from locations to integers.
+  `get?_bindAlter` proves the required lookup law. The zero map is
+  `FiniteMap.ofSet`. Its absence test in `r2av_proj_a_lookup_Some`
+  is equivalent to absence in the second injection.
+* (2) Lines 333–429 and 468–635. The finite-map and pure-forall
+  conventions are as in `Examples.RecHeapBijVertical2`.
+  `memPairs` and `blockPairs` expose the two different block
+  predicates at an empty borrow list. The private reindexing step
+  in `r2av_alloc_residual` works with either camera.
+* (2) Lines 642–817. The local cancellation witnesses project
+  through the nested products. The player invariant and the three
+  premises are named separately. `verticalDisjoint` uses the
+  borrowed source permissions and `growResidual` uses
+  `r2av_core_b_proj_fresh`, as at lines 706–715 and 737–746.
+  Neither initial memory nor the table is specialized.
