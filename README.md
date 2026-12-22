@@ -88,6 +88,9 @@ returns 2 when the caller satisfies the entry and syscall assumptions.
 The integer–pointer cast example links the compiler result with the
 two identity routines and an exit syscall. An angelic choice recovers
 the original location from its recorded provenance and offset.
+The `memmove` example proves directional copying of an arbitrary
+list. Its compiled client moves two cells one cell to the right and
+prints 1 and 2 under the stated entry and syscall assumptions.
 The package has no dependency on the parent project.
 
 ```lean

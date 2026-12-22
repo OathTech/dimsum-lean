@@ -50,7 +50,7 @@ instance spec_vis_no_all (EV : Type e) (S : Type b) : VisNoAng (spec_trans EV S)
     | SVisS => exact ⟨_,fun _ => Iff.rfl⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_mod]
-def spec_mod (t : spec EV S void) (s : S) : Module EV := ⟨spec_trans EV S,(t,s)⟩
+abbrev spec_mod (t : spec EV S void) (s : S) : Module EV := ⟨spec_trans EV S,(t,s)⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_mono]
 theorem spec_step_mono (σ₁ σ₂ : SpecState EV S) (κ : Option EV) (P : SpecState EV S → Prop)

@@ -69,7 +69,7 @@ instance itree_vis_no_all (EV : Type e) (S : Type b) : VisNoAng (itree_trans EV 
     | IVisS => exact ⟨_,fun _ => Iff.rfl⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_mod]
-def itree_mod (t : itree (moduleE EV S) void) (s : S) : Module EV :=
+abbrev itree_mod (t : itree (moduleE EV S) void) (s : S) : Module EV :=
   ⟨itree_trans EV S,(↓ᵢt,s)⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_mono]

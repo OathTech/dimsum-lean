@@ -86,9 +86,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/print.v | Examples.Print | print_asm_refines_spec (45–79) |
 | dimsum_examples/coroutine_example.v | Examples.CoroutineExample | complete_refinement (337–383) |
 | dimsum_examples/int_ptr_cast.v | Examples.IntPtrCast | complete_refinement (447–480) |
+| dimsum_examples/memmove.v | Examples.Memmove | complete_refinement (755–842) |
 
-73 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `locle_addr` in `dimsum_examples/memmove.v` line 12.
+74 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `heap_bij_elem` in `dimsum_examples/rec_heap_bij.v` line 19.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -4103,3 +4104,76 @@ and do not count toward the 79 sources.
   congruence, `rec_to_asm_combine` with the smaller cast table,
   `rec_to_asm_trefines` with the Rec result, `table_union`,
   the exit result and the final wrapper simulation.
+
+## Overlapping copies (`dimsum_examples/memmove.v`)
+
+* 12–120. `locle_asm_refines_spec_strong` remembers the wrapper
+  state, table and shared provenance bases in `compare_inv`. It
+  executes `Asle` and `Aret`. The two checks via
+  `r2a_shared_agree_big` are separated by `TPut` and
+  `bigSepM_insert_elim`. In particular, the second base is checked
+  against the **updated** map.
+* 122–179. `locle_spec_strong_refines_spec` remembers equivalences
+  to both repeating specifications, exposing just the comparison
+  result. For a common provenance the second lookup recovers the
+  first base and it cancels. `locle_asm_refines_spec` lifts this
+  through `rec_to_asm_trefines`.
+* 183–280. `memmove_rec` chooses the starting addresses and
+  direction. `memcpy_rec` performs the recursive copy. `main_rec`
+  uses three local cells. The three `_asm_refines_rec` proofs
+  invoke `compile_correct` with static bases 1000, 2000 and 3000
+  at entries 50, 200 and 300. The test checks every instruction
+  from `Eval vm_compute in compile main_f2i 1000 main_rec` and
+  similarly for `2000 memmove_rec` and `3000 memcpy_rec`.
+  `alloc_saved` is a local evaluation rule proved by unfolding
+  `allocate_places` at a nonempty register list, followed by
+  reflexivity. Direct `cbv` on the larger allocations hit the
+  default recursion limit. The same pass now reduces one saved
+  register at a time. The lengths are 117, 86 and 86 respectively.
+* 282–379. `memcpy_spec` retains the Rec-valued direction
+  (`About memcpy_spec`), arbitrary context, source module,
+  states and continuation. It inducts with `o_lt_ind` and uses
+  `tsim_mono_to_tiS` for the smaller ordinal. The forward branch
+  takes the head, uses `offset_loc_S` and excludes aliasing with
+  unread cells. `copy_forward` uses `heap_update_big_update` and
+  `insert_union_r` with `lookup_kmap_None`. `map_shift` changes
+  indices in both directions via `lookup_map_seqZ_Some`. The
+  backward branch takes `snoc_inv`, uses the last index and
+  bounds the remaining reads. `copy_backward` uses `map_seqZ_app`,
+  `kmap_union` (in `Stdpp.Array`) and `offset_loc_add_sub`.
+  Both branches restore the continuation by `tsim_mono`.
+* 381–458. `memmove_refines_spec` remembers the linked waiting
+  states and routes the hidden call to `locle_spec`. The Boolean
+  result supplies the corresponding conditional ordering needed
+  by each application of `memcpy_spec`, including when the
+  provenances differ. `bind_ret_l` restores the source loop.
+* 460–595. `main_refines_spec` allocates three cells. The two
+  stores give `before_values` and `before_alive`. The call moves
+  two cells from offset 0 to offset 1. `after_values` reads the
+  results through `map_union_weak_insert`. The two print calls
+  require replies to preserve the heap. The source ends in `TUb`.
+* 599–751. `top_level_refines_spec` uses `PrintProofs.start` on
+  the empty reserved map. It selects the two existential heaps
+  on the implementation side and applies `PrintProofs.print_step`
+  for 1 and 2. Each syscall reply must preserve that call's memory.
+* 755–842. `syntactic_asm` and `linked_asm` expose the nested
+  assembly links, lift the compiler and comparison results, and
+  use `sub_combined`, `lib_combined` and `both_combined`. Each
+  invokes `rec_to_asm_combine` with its own table and domain
+  proofs. `syntactic_copy` uses `rec_link_refines_syn_link`.
+  `complete_refinement` links print and lifts the Rec refinements
+  through `rec_link_trefines` and `rec_to_asm_trefines` before
+  `top_level_refines_spec`.
+
+### Encoding differences
+
+* (2) `spec_mod.v` 36 and `itree_mod.v` 44. Lean's typeclass
+  index did not expose the projected transition system of a
+  module packaged with an ordinary `def`. In particular
+  `VisNoAng (spec_mod locle_spec ()).m_trans` at the second
+  wrapper combination (799) and the analogous instance for
+  `itree_mod int_to_ptr_spec ∅` at `int_ptr_cast.v` 465 failed.
+  The two constructors are transparent `abbrev`s like `rec_mod`
+  and `asm_mod`. The original `spec_vis_no_all` and
+  `itree_vis_no_all` instances now resolve directly. Only
+  elaboration transparency changes.

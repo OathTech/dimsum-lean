@@ -115,7 +115,6 @@ theorem int_to_ptr_asm_refines_spec :
   tstep_i
   intro pc i rs m he hi
   subst pc
-  unfold itree_mod
   tstep_s
   refine ⟨_,rfl,?_⟩
   tstep_i
@@ -884,7 +883,6 @@ private theorem empty_regions {I A M} [LawfulPartialMap M I] :
 theorem complete_refinement :
     trefines (asm_mod.{1} (main_asm ∪ₘ int_to_ptr_asm ∪ₘ exit_asm))
       (itree_mod top_level_spec ()) := by
-  haveI : VisNoAng (itree_mod int_to_ptr_spec ∅).m_trans := itree_vis_no_all _ _
   refine trefines.trans (asm_syn_link_refines_link _ _ exit_disjoint) ?_
   refine trefines.trans (asm_link_trefines _
     (rec_to_asm (Dom main_asm ∪ Dom int_to_ptr_asm) main_f2i ∅ ∅ (itree_mod main_spec ()))

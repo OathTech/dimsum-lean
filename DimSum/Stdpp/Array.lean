@@ -5,6 +5,7 @@ Copyright: std++ developers and contributors. See LICENSE.stdpp.
 module
 
 public import DimSum.Stdpp.KMap
+public import DimSum.Stdpp.Union
 
 /-! Array index updates and changing the key space of an address map. -/
 
@@ -55,5 +56,18 @@ theorem dom_kmap_L {S T} [LawfulFiniteSet S I] [LawfulFiniteSet T J]
   intro j
   simp only [mem_dom_set,lookup_kmap_is_Some,FiniteSet.mem_map]
   exact exists_congr (fun _ => and_congr_left (fun _ => eq_comm))
+
+@[rocq_alias stdpp.fin_maps.kmap_union]
+theorem kmap_union (f : I → J) [Inj Eq Eq f] (m₁ m₂ : M V) :
+    (FiniteMap.kmap f (m₁ ∪ₘ m₂) : N V) = FiniteMap.kmap f m₁ ∪ₘ FiniteMap.kmap f m₂ := by
+  apply equiv_iff_eq.mp
+  intro j
+  by_cases h : ∃ i, j = f i
+  · obtain ⟨i,rfl⟩ := h
+    rw [lookup_union,lookup_kmap_at,lookup_kmap_at,lookup_kmap_at,lookup_union]
+  have hn (m : M V) : (FiniteMap.kmap f m : N V) !! j = none :=
+    (lookup_kmap_None _ _ _).mpr (fun i e => (h ⟨i,e⟩).elim)
+  rw [lookup_union,hn,hn,hn]
+  rfl
 
 end DimSum
