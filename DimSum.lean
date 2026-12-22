@@ -9,5 +9,7 @@ public import DimSum.TRefines
 public import DimSum.ProofTechniques
 public import DimSum.SRefines
 public import DimSum.Filter
+public import DimSum.Product
+public import DimSum.StateTransform
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

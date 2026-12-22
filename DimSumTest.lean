@@ -7,5 +7,7 @@ import DimSumTest.TRefines
 import DimSumTest.ProofTechniques
 import DimSumTest.SRefines
 import DimSumTest.Filter
+import DimSumTest.Product
+import DimSumTest.StateTransform
 
 /-! Additional Lean clients of the translated modules. -/

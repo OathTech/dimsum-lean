@@ -4,7 +4,7 @@ namespace DimSumTest.TRefines
 
 open DimSum
 
-def two : ModTrans Nat := ⟨fun (x : Bool) e Q =>
+@[instance_reducible] def two : ModTrans Nat := ⟨fun (x : Bool) e Q =>
   e = (if x then some 7 else none) ∧ Q = (true = ·)⟩
 
 theorem delay : two.m_step false none (true = ·) := ⟨rfl,rfl⟩
@@ -51,7 +51,7 @@ example : false ~{two, tnb}~>ₜ (fun _ => False) := by
   cases i
 
 def stop : Module Nat := ⟨⟨fun (_ : Unit) _ _ => False⟩,()⟩
-def run : Module Nat := ⟨two,false⟩
+abbrev run : Module Nat := ⟨two,false⟩
 
 theorem stop_below (xs : Trace Nat) (h : () ~{stop.m_trans, xs}~>ₜ -) : tnil ⊆ xs := by
   thas_trace_inv h

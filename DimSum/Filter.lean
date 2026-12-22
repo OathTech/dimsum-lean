@@ -28,7 +28,7 @@ inductive filter_step (m : ModTrans EV₁) (R : EV₁ → Option EV₂ → Prop)
 attribute [rocq_alias dimsum.core.filter.FilterStep] filter_step.FilterStep
 export filter_step (FilterStep)
 
-@[rocq_alias dimsum.core.filter.filter_trans]
+@[rocq_alias dimsum.core.filter.filter_trans, instance_reducible]
 def filter_trans (m : ModTrans EV₁) (R : EV₁ → Option EV₂ → Prop) : ModTrans EV₂ :=
   ⟨filter_step m R⟩
 
@@ -44,7 +44,7 @@ instance filter_vis_no_all (m : ModTrans EV₁) (R : EV₁ → Option EV₂ → 
       | some x => exact vis_no_all (m := m) σ x P hs
 
 @[rocq_alias dimsum.core.filter.filter_mod]
-def filter_mod (m : Module EV₁) (R : EV₁ → Option EV₂ → Prop) : Module EV₂ :=
+abbrev filter_mod (m : Module EV₁) (R : EV₁ → Option EV₂ → Prop) : Module EV₂ :=
   ⟨filter_trans m.m_trans R,m.m_init⟩
 
 @[rocq_alias dimsum.core.filter.trace_bind]

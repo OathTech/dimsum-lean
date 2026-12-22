@@ -4,7 +4,8 @@ A standalone, partial Lean translation of
 [the Rocq development at `be5a4cc`](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd).
 See [source correspondence](PORTING.md) for coverage, proof dependencies
 and differences. The package includes both directions of `sim_trefines`,
-the indexed proof rules, set-based refinement and filtering.
+the indexed proof rules, set-based refinement, filtering, parallel products
+and state transformations.
 It has no dependency on the parent project.
 
 ```lean

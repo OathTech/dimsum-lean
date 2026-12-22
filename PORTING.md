@@ -22,9 +22,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/proof_techniques.v | ProofTechniques | trefines1_implies_trefines2 |
 | dimsum/srefines.v | SRefines | srefines_preorder |
 | dimsum/filter.v | Filter | mod_filter_trefines' |
+| dimsum/product.v | Product | map_trans_ub_s |
+| dimsum/state_transform.v | StateTransform | state_transform_tstep_s |
 
-9 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `product_step` at `dimsum/product.v` line 6.
+11 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `seq_product_side` at `dimsum/seq_product.v` line 6.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -464,3 +466,88 @@ remains open. Comments and aborted proofs supply no results.
   expression is also well typed. As in `mod_to_trace` the state level
   is `max s e₂` here. The alternative proof at lines 115–131 needs
   no such bound and is tested with type-valued output events.
+* **Lean idiom (2), lines 16–24.** `filter_trans` is reducible in
+  instance search and `filter_mod` is an abbreviation. See the
+  projection and fallback tests for `product.v` below.
+## dimsum/product.v
+
+* Lines 5–45. The product allows either component to step alone
+  and both to emit together. The simultaneous step conjoins the
+  two successor predicates. `product_vis_no_all` needs visible
+  singleton witnesses from each component.
+* Lines 48–174. The nine cases of `mod_product_rel` control which
+  side chooses branches. `tmod_product_to_mods` uses `AxChoice1` for
+  either unilateral step. On simultaneous emission it uses `AxChoice2`
+  and places a universal choice over the other side's successors
+  inside each existential. The universal derivation case uses
+  `AxChoice` and projects the family to both sides.
+* Lines 176–254. `mod_product_nil_l` and `mod_product_nil_r` induct
+  on the silent derivation and select a branch by `subtrace_all_nil_inv`.
+  `tmods_to_mod_product` inducts on the relation and composes silent
+  prefixes with the corresponding step. `product_mod_trefines` uses
+  both translations around the component inclusions.
+* Lines 256–306. `product_mod_trefines'` instead applies `wp_complete`
+  twice and `wp_implies_refines` once. Ordinal induction inverts each
+  active component's `wp` premise. `wp_mono` weakens the inactive one.
+  For a joint event both the preceding and following silent prefixes
+  are lifted one component at a time.
+* Lines 308–389. `map_trans` filters the product with a stateful
+  mapper. `map_mod_trefines` uses `filter_mod_trefines` and the
+  first product theorem. The implementation rule uses
+  `steps_impl_submodule`. The specification rule uses
+  `steps_spec_has_trace_1`, `map_trans_nil` and an actual joint step.
+  A false flag enables a silent step with no successors. See
+  `seq_product.v` lines 358–391 and `link.v` lines 116–151.
+  [Tests](DimSumTest/Product.lean) cover joint emission, both
+  refinement proofs, erasure, failure and step-rule resolution.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 1–3 and 325–329.** Lean requires a public
+  import of `DimSum.Filter` to expose the reducing body of `map_trans`.
+  This also makes the filter names available to clients.
+  `Option.map` is universe-polymorphic in its input and output. The
+  functor notation forces the two levels to coincide here.
+* **Lean idiom (2), lines 29–45, 318–329 and 350–389.** Concrete
+  state arguments must unify with `m.m_state` during class search.
+  Without instance reducibility even `TStepI (product_trans m m) (x,x) _`
+  and `TStepS (filter_trans m R) x _` fail for generic modules.
+  Transition constructors expose the state for instance search.
+  Module packages and `map_trans` are abbreviations so projections
+  and inherited `VisNoAng` instances are visible. The client tests
+  exercise fallback and specialized rules separately. Kernel equations
+  are unchanged.
+* **Lean idiom (2), lines 257–264 and 331–379.** The second product
+  proof requires both event types to fit the state universe, as in
+  `wp_complete`. The first has no such bound. The mapped refinement
+  and its silent-trace helper use a common state level for the mapper
+  and the module that accommodates the output events, as required by
+  `filtered_trace`. The mapper's operational definition allows separate
+  levels. A smaller state carrier may need an explicit universe lift
+  at a composition site.
+
+## dimsum/state_transform.v
+
+* Lines 4–32. `StateTransformWf` requires functionality into the old
+  state and existence of a representative for every reachable
+  successor. `mod_state_transform_vis_no_all` separately requires
+  uniqueness in the reverse direction for visible successors.
+* Lines 34–77. `mod_state_transform_nil` uses `thas_trace_nil_inv`
+  and induction on the simple derivation. `state_transform_mod_trefines`
+  uses `wp_complete` and `o_lt_ind` under `wp_implies_refines`.
+  Functionality identifies the implementation state and existence
+  supplies its successor. Only the implementation relation has a
+  well-formedness premise. [Tests](DimSumTest/StateTransform.lean)
+  instantiate the specification with a relation violating that premise.
+* Lines 79–89. `state_transform_tstep_s` lifts a functional state
+  projection through `steps_spec_has_trace_1` and
+  `steps_spec_has_trace_elim`. See the state transform used in
+  `seq_product.v` lines 358–391 and `link.v` lines 116–150.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 9–19, 31–32 and 79–89.** The class inputs
+  are ordinary Lean input parameters. The step rule uses priority
+  800 below ordinary specialized rules and above the generic fallback.
+  As in `product.v`, the transition structure reduces during instance
+  search and packaging the initial state is an abbreviation.
