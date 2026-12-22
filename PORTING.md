@@ -58,9 +58,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/linear_rec.v | Examples.Compiler.LinearRec | `linear_rec_mod` (113) |
 | dimsum_examples/compiler/ssa.v | Examples.Compiler.SSA | `cr2a_ssa.pass_fn_correct` (338) |
 | dimsum_examples/compiler/linearize.v | Examples.Compiler.Linearize | `cr2a_linearize.pass_fn_correct` (455) |
+| dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
 
-45 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `cr2a_mem2reg.error` in `dimsum_examples/compiler/mem2reg.v` line 13.
+46 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `cr2a_codegen.error` in `dimsum_examples/compiler/codegen.v` line 15.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2768,3 +2769,41 @@ the correspondence claims for `refines_meta.v`.
   and `learn_state`. `pass_correct` exposes the individual premises
   and the filled context witness. The extra private case proofs
   generalize the recursive statements over that same context.
+
+## Memory to register promotion
+
+* `compiler/mem2reg.v` lines 13–236. The scoped output in `pass`
+  records the value to bind after a store. The pass rejects an escaping
+  address or capture of the stored variable. `pass_single_var` leaves
+  the function unchanged in both cases. Tests check the four computations
+  ending in `Abort` plus both errors, fallback and a function that
+  promotes just one of two locals.
+* Lines 239–521. `lexpr_tsim_var_val_call` threads the argument
+  contexts and `opCall` invokes the heap bijection call hypothesis.
+  `pass_lexpr_op_correct` distinguishes accesses to the removed block
+  from those to shared blocks. In `pass_correct` a shadowing let uses
+  `rec_heap_bij_sim_refl_static` for its body. The other lets and
+  conditionals use `LLetM_sim` and the induction hypotheses.
+* Lines 523–768. `heap_bij_alloc_elim` splits the allocation at the
+  selected index, sharing the prefix and suffix. `heap_bij_free_elim`
+  consumes that private block on return. `pass_correct_refines` applies
+  `rec_heap_bij_proof` with the static location invariant, binds zero
+  and invokes `pass_correct` under both frees. `bindingDom` uses
+  `delete_Permutation`. `envRel` distributes deletion over union and
+  `localsRel` follows the induction over stack variables.
+* Lines 772–906. A successful run uses `pass_correct_refines` and
+  both other cases use `rec_heap_bij_refl`. `pass_body_correct`
+  composes one `rec_heap_bij_trefines` per input local, including
+  unchanged steps. The two `foldr_pass_single` lemmas preserve the
+  subset and duplicate-free premises. `pass_fn_correct` retains the
+  original wrapper count and static heap.
+
+### Encoding differences
+
+* (2) Lines 314–521 and 645–767. `OpSim` and `BodySim` express the
+  local generalizations over contexts. The existing allocation length
+  theorem applied to the fresh allocation supplies the length at 648.
+  A private `import all` of `RecHeapBij2` shares its `staticVal`
+  and `localsVal` big-separation proofs for the two matching subgoals.
+  The exported types do not depend on these helpers. `Stdpp.Deletion`
+  gives the list and map identities for Lean's `eraseIdx` and `delete`.
