@@ -96,7 +96,7 @@ theorem AxClassic (P : Prop) : P ∨ ¬P := Classical.em P
 theorem AxProofIrrelevance (A : Prop) (p₁ p₂ : A) : p₁ = p₂ := rfl
 
 @[rocq_alias dimsum.core.axioms.AxFunctionalExtensionality]
-theorem AxFunctionalExtensionality {A B : Type _} (f g : A → B) :
+theorem AxFunctionalExtensionality {A B : Sort _} (f g : A → B) :
     (∀ x, f x = g x) → f = g := funext
 
 @[rocq_alias dimsum.core.axioms.AxChoice1]

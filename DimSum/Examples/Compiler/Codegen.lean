@@ -218,6 +218,19 @@ def allocate_places : List Ident → List Ident → M Unit
                          s_saved_registers := (r,slot) :: s.s_saved_registers}
     allocate_places ns regs
 
+-- Keep reduction of long allocation runs within Lean's default recursion depth.
+@[cbv_eval] theorem alloc_saved (ns regs : List Ident) (n r : Ident)
+    (ft : GMap Ident Int) (a : Int) (k : Nat) (ps : GMap Ident Place) (saved : List (Ident × Nat)) :
+    allocate_places (n::ns) (r::regs) (State ft a k ps saved true) =
+      let res := allocate_places ns regs
+        (State ft a (k+1) (<[n := PReg r]>ps) ((r,k)::saved) true)
+      CResult (A := list_compiler_monoid DeepAsmInstr) res.c_state
+        (Aload ι"R17" ι"SP" (-((k : Int) + 1)) ::
+          Astore r ι"SP" (0 - (k : Int) - 1) :: res.c_prog)
+        res.c_result := by
+  rw [allocate_places]
+  rfl
+
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.initialize_args]
 def initialize_args (args : List Ident) : M Unit := do
   let _ ← cmap args 0 fun n a => do
@@ -315,6 +328,26 @@ def translate_lexpr : LExpr → M Unit
     cappend [Abranch false (ImmediateOp (1 + (p₃.2.length : Int)))]
     cappend p₃.2
   | LEnd e => translate_lexpr_op e
+
+-- Compute the operation and assignment before descending into the remaining lets.
+@[cbv_eval] theorem translate_let (v : Ident) (op : LExprOp) (e : LExpr) (s : CGState) :
+    translate_lexpr (LLetE v op e) s =
+      let step : M Unit := do
+        translate_lexpr_op op
+        write_var ι"R0" v
+      let p := step s
+      match p.c_result with
+      | CError err => CResult p.c_state p.c_prog (CError err)
+      | CSuccess _ =>
+        let res := translate_lexpr e p.c_state
+        CResult res.c_state ((list_compiler_monoid DeepAsmInstr).cm_comp p.c_prog res.c_prog)
+          res.c_result := by
+  rw [translate_lexpr]
+  simp only [Bind.bind, Stdpp.MBind.mbind]
+  cases (translate_lexpr_op op s).c_result
+  · cases (write_var ι"R0" v (translate_lexpr_op op s).c_state).c_result <;>
+      simp [list_compiler_monoid,List.append_assoc]
+  · rfl
 
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.pass]
 def pass (args : List Ident) (vars statics : List (Ident × Int)) (e : LExpr) : M Unit := do

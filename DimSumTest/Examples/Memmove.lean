@@ -8,7 +8,6 @@ open DimSum DimSum.Examples DimSum.Examples.Memmove
 attribute [local instance] default_rec_label_params
 
 local prefix:max "ι" => Ident.ofString
-attribute [local cbv_eval] alloc_saved
 
 -- Compare each instruction list with the compiler at be5a4cc.
 example : compile main_f2i 1000 main_rec = CSuccess

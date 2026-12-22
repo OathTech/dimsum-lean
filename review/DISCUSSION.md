@@ -61,6 +61,18 @@ ordered search tree. The order affects `fresh_map`, `fds_init_heap`
 and the compiler's `s_stack_places` even if an application needs only
 a permutation to prove its result.
 
+## The linearizer's error sort
+
+Rocq infers `Prop` for the empty inductive at
+`dimsum_examples/compiler/linearize.v` line 26. The unannotated
+Lean inductive lived in `Type`. Both versions let the compiler
+eliminate the impossible error. Only the proposition admits the
+statement `¬ cr2a_linearize.Error`. The [paired](Compiler.v)
+[clients](Compiler.lean) now check this distinction. They also
+place the results of the linearizer, code generator and whole
+compiler in the smallest data universe. The [compiler monad](../DimSum/Examples/Compiler/Monad.lean)
+supports both error sorts.
+
 ## Program data and the compiler helper
 
 The program comparison caught a difference in seven assembly tables

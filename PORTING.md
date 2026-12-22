@@ -429,7 +429,9 @@ unavailable, while its full statement can be used for rewriting.
   applies it on a subtype. `AxChoice2` applies the first variant to a
   product, as required by `product.v` line 148. `AxClassic` uses
   `Classical.em`, `AxProofIrrelevance` is reflexivity, and
-  `AxFunctionalExtensionality` is `funext`. The last two are used in
+  `AxFunctionalExtensionality` is `funext` over two independent
+  sorts. This also supports the result of `cmap` with an arbitrary
+  error sort (`compiler/monad.v` lines 156–166). The last two are used in
   `prepost.v` line 180 and `trefines.v` lines 139–140 respectively.
   [Axiom reports](DimSumTest/Axioms.lean) check each declaration.
 
@@ -3077,8 +3079,16 @@ the correspondence claims for `refines_meta.v`.
 ### Encoding differences
 
 * (2) `monad.v` lines 9–41, 63–108, 139–143. Lean supplies the
-  identity and associativity classes, `Functor`, `Bind` and `Pure`.
-  The unbundled operations are instances at a common return universe.
+  identity and associativity classes. The error type `E : Sort e`
+  covers both the empty proposition and data. For `R : Type r` the
+  result `CompilerSuccess E R` lives in `Sort (max e (r + 1))`.
+  Lean cannot solve `v + 1 = max e (r + 1)` for an arbitrary `e` in
+  `Functor.{r,v} (CompilerSuccess E)`. The [three std++ classes](DimSum/Stdpp/Monad.lean)
+  accept the actual sort of the result. The operations remain
+  instances at a common return universe. Lean's `Functor`, `Bind` and
+  `Pure` delegate to them at `E : Prop` and `E : Type e` separately.
+  A result with a small data error still lives in `Type`. See the
+  [generic and concrete tests](DimSumTest/Examples/Compiler/Monad.lean).
   `S`, the output monoid and `E` have independent levels.
   A `CoeSort` projects the carrier. The monoid is supplied by context
   in place of inference by canonical structure. `M` at 143 is local
@@ -3157,6 +3167,13 @@ the correspondence claims for `refines_meta.v`.
 
 ### Encoding differences
 
+* (2) Lines 26–28, 383–455. `Print cr2a_linearize.error` gives an
+  empty inductive in `Prop`. `cr2a_linearize.Error` has the same
+  sort. The [Rocq](review/Compiler.v) and [Lean](review/Compiler.lean)
+  clients check its negation and the small result types of both
+  error-producing passes and the full compiler. `erw` exposes the
+  `FMap` operation under `Functor.map` in the four uses of
+  `compiler_success_fmap_success`.
 * (2) Lines 35–76 and 157–380. `pass_mapArgs` handles nested
   recursion as for SSA. Lean projects the two components of a scoped
   result. Private `Ready` and `Growth` group the four map and name
@@ -3237,6 +3254,18 @@ the correspondence claims for `refines_meta.v`.
   `eta_state` registration for `Settable`. Binary naturals use Lean's `Nat` with explicit
   casts at integer instructions. `cput` results are bound to a
   wildcard as they return the old state.
+* (2) Lines 152–169 and 255–280. Computing long programs by
+  `cbv` through both `Bind.bind` and `MBind.mbind` reached Lean's
+  default recursion limit on the main functions in CoroutineExample,
+  IntPtrCast and Memmove. `alloc_saved` proves the first saved
+  register step by unfolding `allocate_places` and reflexivity.
+  `translate_let` first evaluates the operation and assignment.
+  The proof splits on each result and uses associativity of list
+  concatenation in the successful case. Both are `cbv_eval`
+  equations on the original definitions. See the exact code checks
+  in [CoroutineExample](DimSumTest/Examples/CoroutineExample.lean),
+  [IntPtrCast](DimSumTest/Examples/IntPtrCast.lean) and
+  [Memmove](DimSumTest/Examples/Memmove.lean).
 
 ## Code generator simulation and primitive operations
 
@@ -4633,11 +4662,9 @@ and do not count toward the 79 sources.
   at entries 50, 200 and 300. The test checks every instruction
   from `Eval vm_compute in compile main_f2i 1000 main_rec` and
   similarly for `2000 memmove_rec` and `3000 memcpy_rec`.
-  `alloc_saved` is a local evaluation rule proved by unfolding
-  `allocate_places` at a nonempty register list, followed by
-  reflexivity. Direct `cbv` on the larger allocations hit the
-  default recursion limit. The same pass now reduces one saved
-  register at a time. The lengths are 117, 86 and 86 respectively.
+  The [code generator equations](#generating-instructions) let `cbv`
+  check the programs at the default recursion limit. The lengths
+  are 117, 86 and 86 respectively.
 * 282–379. `memcpy_spec` retains the Rec-valued direction
   (`About memcpy_spec`), arbitrary context, source module,
   states and continuation. It inducts with `o_lt_ind` and uses

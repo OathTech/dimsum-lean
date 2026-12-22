@@ -1,6 +1,7 @@
 module
 
 import DimSum.Examples.Compiler.Compiler
+import DimSum.Examples.Compiler.Linearize
 import DimSum.Examples.Rec
 import DimSum.Examples.Asm
 
@@ -8,6 +9,12 @@ open DimSum DimSum.Examples DimSum.Examples.cr2a_test Iris.Std
 attribute [local instance] default_rec_label_params
 
 local prefix:max "ι" => Ident.ofString
+
+-- The linearizer uses an empty proposition, code generation uses data.
+theorem no_linear_error : ¬ cr2a_linearize.Error := fun e => nomatch e
+def linear_result : Type := CompilerSuccess cr2a_linearize.Error LFnDef
+def codegen_result : Type := CompilerSuccess cr2a_codegen.Error (List DeepAsmInstr)
+def final_result : Type := CompilerSuccess CompileError (List DeepAsmInstr)
 
 theorem unresolved :
     compile ∅ 9999 test_fn_1 = CError (CodegenError (cr2a_codegen.UnknownFunction ι"f")) := by

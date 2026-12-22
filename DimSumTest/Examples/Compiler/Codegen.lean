@@ -73,6 +73,8 @@ example : (crun (initial_state ∅ 0) (allocate_places [ι"a",ι"b"] [ι"R19"]))
 
 example : remove_dups [ι"a",ι"b",ι"a"] = [ι"b",ι"a"] := by cbv
 
+#print axioms alloc_saved
+#print axioms translate_let
 #print axioms statics_offset_app_length
 #print axioms statics_offset_ge_0
 #print axioms statics_offset_ext

@@ -5,6 +5,7 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.Base
+public import DimSum.Stdpp.Monad
 import DimSum.Axioms
 public meta import Lean.Meta.Tactic.Rename
 
@@ -13,6 +14,8 @@ public meta import Lean.Meta.Tactic.Rename
 @[expose] public section
 
 namespace DimSum.Examples
+
+open Stdpp
 
 universe u e r s
 
@@ -49,7 +52,7 @@ def fn_compiler_monoid (A : Type u) : CompilerMonoid :=
     @Std.LawfulRightIdentity.mk _ _ _ _ ⟨⟩ (fun _ => rfl), ⟨fun _ _ _ => rfl⟩⟩
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success]
-inductive CompilerSuccess (E : Type e) (R : Type r) where
+inductive CompilerSuccess (E : Sort e) (R : Type r) where
   | CSuccess (res : R)
   | CError (err : E)
 
@@ -58,46 +61,58 @@ attribute [rocq_alias dimsum.examples.compiler.monad.CError] CompilerSuccess.CEr
 export CompilerSuccess (CSuccess CError)
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_fmap]
-instance compiler_success_fmap (E : Type e) : Functor (CompilerSuccess.{e,r} E) where
-  map f
+instance compiler_success_fmap (E : Sort e) : FMap (CompilerSuccess.{e,r} E) where
+  fmap f
     | CSuccess y => CSuccess (f y)
     | CError err => CError err
 
+instance (E : Type e) : Functor (CompilerSuccess.{e+1,r} E) where
+  map := FMap.fmap
+
+instance (E : Prop) : Functor (CompilerSuccess.{0,r} E) where
+  map := FMap.fmap
+
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_fmap_success]
-theorem compiler_success_fmap_success (E : Type e) (RA RB : Type r) (f : RA → RB)
+theorem compiler_success_fmap_success (E : Sort e) (RA RB : Type r) (f : RA → RB)
     (x : CompilerSuccess E RA) (y : RB) :
-    f <$> x = CSuccess y ↔ ∃ x', x = CSuccess x' ∧ y = f x' := by
-  cases x <;> simp [Functor.map, eq_comm]
+    FMap.fmap f x = CSuccess y ↔ ∃ x', x = CSuccess x' ∧ y = f x' := by
+  cases x <;> simp [FMap.fmap, eq_comm]
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_fmap_error]
-def compiler_success_fmap_error {E₁ : Type e} {E₂ : Type _} {R : Type r} (f : E₁ → E₂) (x : CompilerSuccess E₁ R) :
+def compiler_success_fmap_error {E₁ : Sort e} {E₂ : Sort _} {R : Type r} (f : E₁ → E₂) (x : CompilerSuccess E₁ R) :
     CompilerSuccess E₂ R :=
   match x with
   | CSuccess y => CSuccess y
   | CError err => CError (f err)
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_fmap_error_success]
-theorem compiler_success_fmap_error_success (E₁ : Type e) (E₂ : Type _) (R : Type r)
+theorem compiler_success_fmap_error_success (E₁ : Sort e) (E₂ : Sort _) (R : Type r)
     (f : E₁ → E₂)
     (x : CompilerSuccess E₁ R) (y : R) :
     compiler_success_fmap_error f x = CSuccess y ↔ x = CSuccess y := by
   cases x <;> simp [compiler_success_fmap_error]
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_bind]
-instance compiler_success_bind (E : Type e) : Bind (CompilerSuccess.{e,r} E) where
-  bind x f := match x with
+instance compiler_success_bind (E : Sort e) : MBind (CompilerSuccess.{e,r} E) where
+  mbind f x := match x with
     | CSuccess y => f y
     | CError err => CError err
 
+instance (E : Type e) : Bind (CompilerSuccess.{e+1,r} E) where
+  bind x f := MBind.mbind f x
+
+instance (E : Prop) : Bind (CompilerSuccess.{0,r} E) where
+  bind x f := MBind.mbind f x
+
 @[rocq_alias dimsum.examples.compiler.monad.compiler_success_bind_success]
-theorem compiler_success_bind_success (E : Type e) (RA RB : Type r)
+theorem compiler_success_bind_success (E : Sort e) (RA RB : Type r)
     (f : RA → CompilerSuccess E RB)
     (x : CompilerSuccess E RA) (y : RB) :
-    x >>= f = CSuccess y ↔ ∃ x', x = CSuccess x' ∧ f x' = CSuccess y := by
-  cases x <;> simp [Bind.bind]
+    MBind.mbind f x = CSuccess y ↔ ∃ x', x = CSuccess x' ∧ f x' = CSuccess y := by
+  cases x <;> simp [MBind.mbind]
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_result]
-structure CompilerResult (S : Type s) (A : CompilerMonoid.{u}) (E : Type e) (R : Type r) where
+structure CompilerResult (S : Type s) (A : CompilerMonoid.{u}) (E : Sort e) (R : Type r) where
   CResult ::
   c_state : S
   c_prog : A
@@ -110,13 +125,13 @@ attribute [rocq_alias dimsum.examples.compiler.monad.c_result] CompilerResult.c_
 export CompilerResult (CResult c_state c_prog c_result)
 
 @[rocq_alias dimsum.examples.compiler.monad.compiler_monad]
-def compiler_monad (S : Type s) (A : CompilerMonoid.{u}) (E : Type e) (R : Type r) :=
+def compiler_monad (S : Type s) (A : CompilerMonoid.{u}) (E : Sort e) (R : Type r) :=
   S → CompilerResult S A E R
 
 @[rocq_alias dimsum.examples.compiler.monad.cbind]
-instance cbind (S : Type s) (A : CompilerMonoid.{u}) (E : Type e) :
-    Bind (compiler_monad.{u,e,r,s} S A E) where
-  bind c f s :=
+instance cbind (S : Type s) (A : CompilerMonoid.{u}) (E : Sort e) :
+    MBind (compiler_monad.{u,e,r,s} S A E) where
+  mbind f c s :=
     let ra := c s
     match ra.c_result with
     | CSuccess r =>
@@ -124,36 +139,51 @@ instance cbind (S : Type s) (A : CompilerMonoid.{u}) (E : Type e) :
       CResult rb.c_state (A.cm_comp ra.c_prog rb.c_prog) rb.c_result
     | CError err => CResult ra.c_state ra.c_prog (CError err)
 
+instance (S : Type s) (A : CompilerMonoid.{u}) (E : Type e) :
+    Bind (compiler_monad.{u,e+1,r,s} S A E) where
+  bind x f := MBind.mbind f x
+
+instance (S : Type s) (A : CompilerMonoid.{u}) (E : Prop) :
+    Bind (compiler_monad.{u,0,r,s} S A E) where
+  bind x f := MBind.mbind f x
+
 @[rocq_alias dimsum.examples.compiler.monad.cret]
-instance cret (S : Type s) (A : CompilerMonoid.{u}) (E : Type e) :
-    Pure (compiler_monad.{u,e,r,s} S A E) where
-  pure x s := CResult s A.cm_empty (CSuccess x)
+instance cret (S : Type s) (A : CompilerMonoid.{u}) (E : Sort e) :
+    MRet (compiler_monad.{u,e,r,s} S A E) where
+  mret x s := CResult s A.cm_empty (CSuccess x)
+
+instance (S : Type s) (A : CompilerMonoid.{u}) (E : Type e) :
+    Pure (compiler_monad.{u,e+1,r,s} S A E) where
+  pure := MRet.mret
+
+instance (S : Type s) (A : CompilerMonoid.{u}) (E : Prop) :
+    Pure (compiler_monad.{u,0,r,s} S A E) where
+  pure := MRet.mret
 
 section compiler_monad
-variable {S : Type s} {A : CompilerMonoid.{u}} {E : Type e} {R : Type r}
+variable {S : Type s} {A : CompilerMonoid.{u}} {E : Sort e} {R : Type r}
 
 @[rocq_alias dimsum.examples.compiler.monad.cmap]
-def cmap {B : Type _} {C : Type r} {S : Type s} {A : CompilerMonoid.{u}} {E : Type e}
+def cmap {B : Type _} {C : Type r} {S : Type s} {A : CompilerMonoid.{u}} {E : Sort e}
     (l : List B) (n : Nat)
     (f : Nat → B → compiler_monad S A E C) : compiler_monad S A E (List C) :=
   match l with
-  | [] => pure []
-  | x :: xs => do
-    let c ← f n x
-    let cs ← cmap xs (n + 1) f
-    pure (c :: cs)
+  | [] => MRet.mret []
+  | x :: xs =>
+    MBind.mbind (fun c =>
+      MBind.mbind (fun cs => MRet.mret (c :: cs)) (cmap xs (n + 1) f)) (f n x)
 
 @[rocq_alias dimsum.examples.compiler.monad.cerror]
 def cerror (err : E) : compiler_monad S A E R := fun s => CResult s A.cm_empty (CError err)
 
 @[rocq_alias dimsum.examples.compiler.monad.cassert]
 def cassert (err : E) (P : Prop) [Decidable P] : compiler_monad S A E Unit :=
-  if decide P then pure () else cerror err
+  if decide P then MRet.mret () else cerror err
 
 @[rocq_alias dimsum.examples.compiler.monad.cassert_opt]
 def cassert_opt (err : E) (o : Option R) : compiler_monad S A E R :=
   match o with
-  | some r => pure r
+  | some r => MRet.mret r
   | none => cerror err
 
 @[rocq_alias dimsum.examples.compiler.monad.cget]
@@ -180,14 +210,15 @@ variable {RA RB RC : Type r}
 
 @[rocq_alias dimsum.examples.compiler.monad.run_cbind_cret]
 theorem run_cbind_cret (y : RA) (f : RA → M RB) (s : S) :
-    crun s (pure y >>= f) = crun s (f y) := by
-  simp [crun, Bind.bind, Pure.pure, Std.LawfulLeftIdentity.left_id]
+    crun s (MBind.mbind f (MRet.mret y)) = crun s (f y) := by
+  simp [crun, MBind.mbind, MRet.mret, Std.LawfulLeftIdentity.left_id]
 
 @[rocq_alias dimsum.examples.compiler.monad.run_cbind_cbind]
 theorem run_cbind_cbind (x : M RA) (f : RA → M RB)
     (g : RB → M RC) (s : S) :
-    crun s ((x >>= f) >>= g) = crun s (x >>= fun y => f y >>= g) := by
-  simp only [crun, Bind.bind]
+    crun s (MBind.mbind g (MBind.mbind f x)) =
+      crun s (MBind.mbind (fun y => MBind.mbind g (f y)) x) := by
+  simp only [crun, MBind.mbind]
   cases hx : (x s).c_result with
   | CError => rfl
   | CSuccess v =>
@@ -207,18 +238,18 @@ theorem cmap_S {B : Type _} {C : Type r} (xs : List B) (f : Nat → B → M C)
 
 @[rocq_alias dimsum.examples.compiler.monad.cret_success]
 theorem cret_success (R : Type r) (r' : R) (s s' : S) (a : A) (r : R) :
-    crun (A := A) (E := E) s (pure r') = CResult s' a (CSuccess r) ↔
+    crun (A := A) (E := E) s (MRet.mret r') = CResult s' a (CSuccess r) ↔
       s' = s ∧ a = A.cm_empty ∧ r = r' := by
-  simp [crun, Pure.pure, eq_comm]
+  simp [crun, MRet.mret, eq_comm]
 
 @[rocq_alias dimsum.examples.compiler.monad.cbind_success]
 theorem cbind_success (x : M RA) (f : RA → M RB)
     (s₁ s₃ : S) (r₃ : RB) (a₃ : A) :
-    crun s₁ (x >>= f) = CResult s₃ a₃ (CSuccess r₃) ↔
+    crun s₁ (MBind.mbind f x) = CResult s₃ a₃ (CSuccess r₃) ↔
       ∃ s₂ a₂ r₂ a₃',
         crun s₁ x = CResult s₂ a₂ (CSuccess r₂) ∧
         crun s₂ (f r₂) = CResult s₃ a₃' (CSuccess r₃) ∧ a₃ = A.cm_comp a₂ a₃' := by
-  simp only [crun, Bind.bind]
+  simp only [crun, MBind.mbind]
   rcases hx : x s₁ with ⟨s₂, a₂, r₂ | err⟩
   · simp only [CompilerResult.CResult.injEq, CompilerSuccess.CSuccess.injEq]
     constructor
@@ -248,7 +279,9 @@ theorem cassert_success (P : Prop) [Decidable P] (err : E) (s s' : S) (a : A) (r
 theorem cassert_opt_success (R : Type r) (x : Option R) (err : E) (s s' : S) (a : A) (r : R) :
     crun (A := A) s (cassert_opt err x) = CResult s' a (CSuccess r) ↔
       s' = s ∧ a = A.cm_empty ∧ x = some r := by
-  cases x <;> simp [cassert_opt, cret_success, cerror_success, eq_comm]
+  cases x with
+  | none => simp [cassert_opt, cerror_success]
+  | some y => rw [cassert_opt, cret_success, Option.some.injEq, eq_comm (a := y)]
 
 @[rocq_alias dimsum.examples.compiler.monad.cget_success]
 theorem cget_success (s s' : S) (a' : A) (r : S) :
@@ -288,7 +321,8 @@ def runRule? (ty : Expr) : Option Name := do
   guard (lhs.isAppOf ``crun && rhs.isAppOf ``CompilerResult.CResult &&
     rhs.appArg!.isAppOf ``CompilerSuccess.CSuccess)
   let fn ← lhs.appArg!.headBeta.getAppFn.constName?
-  [(``Pure.pure, ``cret_success), (``Bind.bind, ``cbind_success), (``cerror, ``cerror_success),
+  [(``MRet.mret, ``cret_success), (``MBind.mbind, ``cbind_success),
+   (``Pure.pure, ``cret_success), (``Bind.bind, ``cbind_success), (``cerror, ``cerror_success),
    (``cassert, ``cassert_success), (``cassert_opt, ``cassert_opt_success), (``cget, ``cget_success),
    (``cput, ``cput_success), (``cappend, ``cappend_success), (``cscope, ``cscope_success)].lookup fn
 

@@ -9,6 +9,25 @@ open DimSum DimSum.Examples
 
 open compiler_test
 
+-- Both error sorts keep small results in Type and use the same operations.
+example (E : Prop) : Type := CompilerSuccess E Nat
+example (E : Type) : Type := CompilerSuccess E Nat
+example (E : Prop) : Type := compiler_monad Nat (list_compiler_monoid Nat) E Nat
+example (E : Type) : Type := compiler_monad Nat (list_compiler_monoid Nat) E Nat
+
+example (E : Prop) : ((CSuccess 1 >>= fun x => CSuccess (x+1)) : CompilerSuccess E Nat) =
+    CSuccess 2 := rfl
+
+example (E : Type _) (e : E) : (Nat.succ <$> (CError e : CompilerSuccess E Nat)) = CError e := rfl
+
+example (E : Sort _) (e : E) :
+    Stdpp.FMap.fmap Nat.succ (CError e : CompilerSuccess E Nat) = CError e := rfl
+
+example (E : Prop) : crun 0 (show compiler_monad Nat (list_compiler_monoid Nat) E Nat from do
+    cappend [1]
+    let x ← cget
+    pure (x+1)) = CResult 0 [1] (CSuccess 1) := rfl
+
 -- The three upstream computations end in Abort.
 example : crun 0 test_fn = CResult 1 [1, 2] (CSuccess 8) := by rfl
 example : crun 0 test_error = CResult 0 [] (CError (Ident.ofString "a")) := by rfl

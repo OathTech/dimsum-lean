@@ -33,7 +33,7 @@ instance tmp_var_inj : Inj Eq Eq tmp_var where
 namespace cr2a_linearize
 
 @[rocq_alias dimsum.examples.compiler.linearize.cr2a_linearize.error]
-inductive Error
+inductive Error : Prop
 
 @[rocq_alias dimsum.examples.compiler.linearize.cr2a_linearize.M]
 abbrev M := compiler_monad Nat (fn_compiler_monoid LExpr) Error
@@ -547,7 +547,7 @@ omit params in
 theorem pass_fn_args (fn : StaticFnDef) (fn' : LFnDef)
     (hs : pass_fn fn = CSuccess fn') : fn'.lfd_args = fn.sfd_args := by
   unfold pass_fn at hs
-  rw [compiler_success_fmap_success] at hs
+  erw [compiler_success_fmap_success] at hs
   obtain ⟨_, _, rfl⟩ := hs
   rfl
 
@@ -556,7 +556,7 @@ omit params in
 theorem pass_fn_statics (fn : StaticFnDef) (fn' : LFnDef)
     (hs : pass_fn fn = CSuccess fn') : fn'.lfd_static_vars = fn.sfd_static_vars := by
   unfold pass_fn at hs
-  rw [compiler_success_fmap_success] at hs
+  erw [compiler_success_fmap_success] at hs
   obtain ⟨_, _, rfl⟩ := hs
   rfl
 
@@ -565,7 +565,7 @@ omit params in
 theorem pass_fn_vars (fn : StaticFnDef) (fn' : LFnDef)
     (hs : pass_fn fn = CSuccess fn') : fn'.lfd_vars = fn.sfd_vars := by
   unfold pass_fn at hs
-  rw [compiler_success_fmap_success] at hs
+  erw [compiler_success_fmap_success] at hs
   obtain ⟨_, _, rfl⟩ := hs
   rfl
 
@@ -604,7 +604,7 @@ theorem pass_fn_correct (f : Ident) (fn : StaticFnDef) (fn' : LFnDef)
   rcases hr : crun 0 (pass fn.sfd_body) with ⟨s, p, res⟩
   unfold pass_fn at hs
   rw [hr] at hs
-  rw [compiler_success_fmap_success] at hs
+  erw [compiler_success_fmap_success] at hs
   obtain ⟨v, hres, rfl⟩ := hs
   dsimp only at hres
   subst res

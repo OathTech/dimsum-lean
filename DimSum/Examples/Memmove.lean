@@ -408,20 +408,6 @@ def main_prog : GMap Ident FnDef := <[MAIN := main_rec]>∅
 def main_f2i : Regs :=
   <[MAIN := main_addr]>(<[MOVE := 200]>(<[COPY := 300]>(<[PRINT := print_addr]>locle_f2i)))
 
--- Reduce one saved-register allocation before unfolding the recursive monadic bind.
--- This keeps evaluation of the two longer allocation runs within Lean's default depth.
-open cr2a_codegen in
-@[local cbv_eval] theorem alloc_saved (ns regs : List Ident) (n r : Ident)
-    (ft : Regs) (a : Int) (k : Nat) (ps : GMap Ident Place) (saved : List (Ident × Nat)) :
-    allocate_places (n::ns) (r::regs) (State ft a k ps saved true) =
-      let res := allocate_places ns regs
-        (State ft a (k+1) (<[n := PReg r]>ps) ((r,k)::saved) true)
-      CResult (A := list_compiler_monoid DeepAsmInstr) res.c_state
-        (Aload ι"R17" SP (-((k : Int) + 1)) :: Astore r SP (0 - (k : Int) - 1) :: res.c_prog)
-        res.c_result := by
-  rw [allocate_places]
-  rfl
-
 theorem main_ok : (match compile main_f2i 1000 main_rec with
     | CSuccess _ => True | CError _ => False) := by
   unfold compile

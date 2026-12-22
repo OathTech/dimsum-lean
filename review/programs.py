@@ -161,7 +161,6 @@ PRELUDE = """module
 import DimSum
 open DimSum DimSum.Examples Iris.Std Iris.Std.PartialMap
 attribute [local instance] default_rec_label_params
-attribute [local cbv_eval] Memmove.alloc_saved
 
 private theorem emitted {m : GMap Ident Int} {z : Int} {f : FnDef} {ok} {ins : List DeepAsmInstr}
     (h : compile m z f = CSuccess ins) : r2a_compile m z f ok = ins :=

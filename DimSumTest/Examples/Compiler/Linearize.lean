@@ -8,6 +8,9 @@ open DimSum DimSum.Examples
 open cr2a_linearize
 attribute [local instance] default_rec_label_params
 
+example : ¬ cr2a_linearize.Error := fun e => nomatch e
+example : Type := CompilerSuccess cr2a_linearize.Error LFnDef
+
 -- The four runs and the function computation all end in Abort.
 -- The expected names here are single digits encoded independently of pretty_N.
 private def num (n : Int) : VarVal := VVal (StaticValNum n)
