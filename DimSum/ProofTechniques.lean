@@ -757,24 +757,92 @@ instance {s : Σ m : ModTrans EV, m.m_state} {P} [h : TStepS s.1 s.2 P] :
 @[default_instance] theorem TStepS.select {ms : ModTrans EV} {t : ms.m_state} {P}
     [h : RuleResult (TStepS.atState ⟨ms,t⟩) P] : TStepS ms t P := h.selected
 
+namespace StepInput
+
+meta section
+open Lean Elab Tactic Meta
+
+-- Languages can expose just the constructors that select a step. Rocq
+-- conversion sees ordinary definitions during class search, Lean does not.
+scoped syntax "prepare_step " ident : tactic
+
+elab_rules : tactic
+  | `(tactic| prepare_step $_:ident) => pure ()
+
+def constructorHead (e : Expr) : MetaM Expr := do
+  let v ← whnf e
+  return if ← isConstructorApp v then v else e
+
+def changeArg (t : Expr) (i : Nat) (f : Expr → MetaM Expr) : MetaM Expr := do
+  let args := t.getAppArgs
+  let a := args[i]!
+  let b ← f a
+  if a == b then return t
+  return mkAppN t.getAppFn (args.set! i b)
+
+/-- Only expose the state being stepped. Keep the other state, the pending
+trace, local step hypotheses and suspended continuations as written. -/
+def prepare (side lang : Name) (f : Expr → MetaM Expr)
+    (other : Expr → MetaM Expr := pure) : TacticM Unit := withMainContext do
+  let goal ← getMainGoal
+  let t := (← instantiateMVars (← goal.getType)).consumeMData.headBeta
+  let isSpec := side == `spec || t.isAppOf ``TStepS
+  let args := t.getAppArgs
+  let state := fun (m i : Nat) => do
+    if !args[m]!.isAppOf lang then return t
+    let cls := if isSpec then ``TStepS else ``TStepI
+    for inst in ← getLocalInstances do
+      if inst.className != cls then continue
+      let ty := (← inferType inst.fvar).consumeMData
+      if ty.isAppOf cls && (← withoutModifyingState <| withReducibleAndInstances
+          (isDefEq ty.appFn!.appArg! args[i]!)) then return t
+    changeArg t i f
+  let t' ← if t.isAppOf ``tsim then
+      if isSpec then state 4 7 else state 3 5
+    else if [``TStepI, ``TStepS, ``steps_impl, ``steps_spec, ``thas_trace].any t.isAppOf then
+      state 1 2
+    else other t
+  if t == t' then throwUnsupportedSyntax
+  replaceMainGoal [← goal.replaceTargetDefEq t']
+
+end
+end StepInput
+
+section
+open scoped StepInput
+
 -- If the caller has simplified the postcondition, infer the preferred
 -- step first and compare its output at ordinary elaboration transparency.
 scoped macro "eauto_tstep" : tactic =>
-  `(tactic| first | exact inferInstance | exact TStepI.select | exact TStepS.select)
+  `(tactic| focus
+    first
+    | exact inferInstance
+    | (prepare_step impl; first | exact inferInstance | exact TStepI.select | exact TStepS.select))
+
 scoped macro "tstep_s" : tactic =>
-  `(tactic| (
+  `(tactic| focus
+    prepare_step spec
     first
       | refine tsim_tstep_s _ _ _ _ _ _ _ _ ?_
       | refine thas_trace_tstep_s _ _ _ _ ?_
       | refine steps_spec_tstep_s _ _ _ _ ?_
-    try dsimp only))
+    try dsimp only)
+
 scoped macro "tstep_i" : tactic =>
-  `(tactic| (
+  `(tactic| focus
+    prepare_step impl
     first
       | refine tsim_tstep_i _ _ _ _ _ _ _ ?_
       | refine steps_impl_tstep_i _ _ _ ?_
-    try dsimp only))
-scoped macro "tstep_both" : tactic => `(tactic| (refine tsim_tstep_both _ _ _ _ _ _ _ ?_; try dsimp only))
+    try dsimp only)
+
+scoped macro "tstep_both" : tactic =>
+  `(tactic| focus
+    prepare_step impl
+    refine tsim_tstep_both _ _ _ _ _ _ _ ?_
+    try dsimp only)
+
+end
 
 @[rocq_alias dimsum.core.proof_techniques.tstep_i_generic]
 theorem tstep_i_generic (EV : Type e) (m : ModTrans EV) (σ : m.m_state) :

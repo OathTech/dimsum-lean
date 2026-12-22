@@ -9,6 +9,13 @@ open DimSum DimSum.Examples Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialM
 variable (rs : GMap Ident Int) (mem : GMap Int (Option Int)) (i : GMap Int asm_instr)
     (r : Ident) (a : Int)
 
+private def namedWrite (r : Ident) := WriteReg r (fun _ => 5)
+
+example : (⟨ARunning [namedWrite r],rs,mem,i⟩ : AsmState.{1})
+    -{asm_trans, none}->ₛ (· = ⟨ARunning [], <[r := 5]>rs,mem,i⟩) := by
+  tstep_s
+  exact ⟨rfl,rfl⟩
+
 -- A read at an absent address puts no restriction on the specification continuation.
 example (h : mem !! a = none) :
     ⟨ARunning [ReadMem r r (fun _ => a)],rs,mem,i⟩ -{asm_trans.{1},none}->ₛ (fun _ => False) := by

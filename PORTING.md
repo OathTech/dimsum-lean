@@ -769,6 +769,9 @@ unavailable, while its full statement can be used for rewriting.
   Use `eauto_tstep` for a postcondition given up to simplification,
   as in [the nested call](review/Steps.lean). Lean's `inferInstance`
   alone uses narrower transparency than ordinary elaboration.
+  `StepInput.prepare` at 591–606 permits a language to expose the
+  relevant constructors before the step. It looks only at the
+  state selected by the rule and respects local step hypotheses.
   The mirror tactic abstracts the chosen
   module and state with Lean's `kabstract` and leaves silent and
   visible cases, with Lean-generated local names.
@@ -2244,6 +2247,14 @@ the correspondence claims for `refines_meta.v`.
   `instance_reducible` like the other concrete transition systems.
   A plain abbreviation caused step search under `link_trans` to fall
   back to the generic rule.
+* (2) Lines 113–293. For a direct Asm step, `exposeAsmStep`
+  reveals the run state and the first instruction, leaving the
+  register function and subsequent instructions untouched. The
+  [Rocq client](review/NamedSteps.v) selects a named write using the
+  result `f rs`. With a constant function and a precomputed result,
+  the same rule applies by conversion but `eauto_tstep` fails in
+  Rocq. [Lean](review/NamedSteps.lean) also accepts the reduced
+  form through the postcondition fallback at `TStepI.select`.
 * (4) Lines 330–335 and 705–760. The native tree-map union favors
   the right entry. The explicit `PartialMap.union` is left-biased,
   checked with a collision in the test. Iris has `FiniteMap.map_seqZ`
@@ -2440,6 +2451,18 @@ the correspondence claims for `refines_meta.v`.
   cases beat general binary operations. The implicit expression
   parameters of `rec_step_If_i` and `rec_step_If_s` occur after
   the branches as in Rocq's `About` output.
+* (2) Lines 1993–2066 and 2192–2252. `exposeRecStep` follows
+  evaluation contexts when the direct Rec tactics need to see a
+  named operation, value or argument. It stops at the first
+  unevaluated argument and leaves conditional branches alone.
+  [NamedSteps.v](review/NamedSteps.v) and
+  [NamedSteps.lean](review/NamedSteps.lean) exercise both sides
+  of addition, a pointer offset and a call after a value argument.
+  For standalone `RecExprFill` queries use `eauto_tstep`.
+  Plain `inferInstance` still requires an exposed constructor,
+  `abbrev` or `instance_reducible` at a discriminating field.
+  Under an arbitrary module combinator expose the named operation
+  before using the step tactic.
 
 ### Proof techniques for Rec
 

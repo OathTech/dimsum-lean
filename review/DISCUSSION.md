@@ -98,6 +98,29 @@ reconstructed makes `eauto_tstep` fail at the pin. Lean's
 before comparing the result, retaining this use of the nested rule.
 The Rocq client uses the first result directly to check conversion.
 
+## Named operations
+
+The implementation rule for addition yields one result, the sum.
+The generic binary operation rule asks the caller to exhibit a
+result of `eval_binop`. With `def myAdd := AddOp`, only the
+generic rule fired in the first translation. The difference was
+invisible in tests with `AddOp` written directly.
+
+[NamedSteps.v](NamedSteps.v) packages the inferred postcondition
+on each side, then checks the projections by reflexivity.
+[NamedSteps.lean](NamedSteps.lean) checks the resulting goals of
+`tstep_i` and `tstep_s` and requests explicit postconditions.
+[The default tests](../DimSumTest/Examples/Rec.lean) also use
+a symbolic operator, a conditional with a named guard and a local
+step hypothesis. The suspended branch retains its original name.
+
+The assembly tests give a register write and its enclosing
+instruction list names. For a function `f` and register map `rs`,
+Rocq finds the rule with result `f rs`. When `f` is the constant
+function returning 5 and the result is already written as 5,
+unification fails. Applying the first proof works. Lean also
+accepts this second form through the postcondition fallback.
+
 ## Repeated operands
 
 In `Store (Val v) (Val v)` either occurrence of `Val v` can fill

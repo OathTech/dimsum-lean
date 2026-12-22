@@ -4801,4 +4801,65 @@ theorem label_state_alloc_zip_with_fmap (xs : List Int) (ls : List Loc) (ιs : L
 
 end DefaultRec
 
+meta section
+open DimSum.StepInput Lean Meta Elab Tactic
+
+/-- Follow the same evaluation contexts as RecExprFill, stopping at
+the first non-value argument of a call. -/
+def exposeRecStep (input : Expr) : MetaM Expr := do
+  let mut e := input
+  let mut rebuild : Expr → Expr := id
+  repeat
+    if e.isAppOf ``expr_fill then
+      rebuild := rebuild ∘ mkApp e.appFn!
+      e := e.appArg!
+      continue
+    let t ← constructorHead e
+    if t.isAppOf ``Val then return rebuild (← changeArg t 1 constructorHead)
+    let some c := t.getAppFn.constName? | return rebuild t
+    let args := t.getAppArgs
+    let i ← match c with
+      | ``RecExpr.BinOp | ``RecExpr.Store | ``RecExpr.Load | ``RecExpr.If | ``RecExpr.Call => pure 1
+      | ``RecExpr.LetE | ``RecExpr.FreeA | ``RecExpr.ReturnExt => pure 2
+      | _ => return rebuild t
+    let lhs ← if args[i]!.isAppOf ``expr_fill then pure args[i]! else constructorHead args[i]!
+    let rebuildArg := fun a j x => mkAppN t.getAppFn (Array.set! a j x)
+    if !lhs.isAppOf ``Val then
+      rebuild := rebuild ∘ rebuildArg args i
+      e := lhs
+      continue
+    let args := args.set! i (← changeArg lhs 1 constructorHead)
+    if c == ``RecExpr.Call then
+      rebuild := rebuild ∘ rebuildArg args 2
+      let mut xs := args[2]!
+      repeat
+        if xs.isAppOf ``List.map then return rebuild xs
+        let a ← constructorHead xs
+        if !a.isAppOf ``List.cons then return rebuild a
+        let head ← constructorHead a.appFn!.appArg!
+        if !head.isAppOf ``Val then
+          rebuild := rebuild ∘ fun x => mkApp2 a.appFn!.appFn! x a.appArg!
+          e := head
+          break
+        rebuild := rebuild ∘ mkApp (mkApp a.appFn!.appFn! head)
+        xs := a.appArg!
+      continue
+    if c == ``RecExpr.BinOp || c == ``RecExpr.Store then
+      let args ← if c == ``RecExpr.BinOp then
+          pure (args.set! 2 (← constructorHead args[2]!))
+        else pure args
+      rebuild := rebuild ∘ rebuildArg args (args.size - 1)
+      e := args.back!
+      continue
+    return rebuild (mkAppN t.getAppFn args)
+
+elab_rules : tactic
+  | `(tactic| prepare_step $side:ident) => do
+    let f := fun s => do
+      let st ← constructorHead s
+      if st.isAppOf ``Rec then changeArg st 1 exposeRecStep else pure s
+    prepare side.getId.eraseMacroScopes ``rec_trans f fun t => do
+      if t.isAppOf ``RecExprFill then changeArg t 1 exposeRecStep else pure t
+
+end
 end DimSum.Examples

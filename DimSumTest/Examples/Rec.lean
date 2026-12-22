@@ -200,6 +200,66 @@ example (K : List ExprEctx) (b : Bool) (e : RecExpr) :
   exact h
 end
 
+namespace NamedSteps
+
+variable (a b : Int)
+    (fns : GMap Ident FnDef) (h : HeapState) (s : label_state)
+
+def myAdd := AddOp
+def myVal (z : Int) : RecExpr := Val (ValNum z)
+
+example (op : RecBinOp) (v : RecVal) (he : eval_binop op (ValNum a) (ValNum b) = some v) :
+    (Rec (BinOp (myVal a) op (myVal b)) h s fns)
+    -{rec_trans.{1}}-> (fun _ _ Q => Q (Rec (Val v) h s fns)) := by
+  tstep_i
+  intro _ _ _
+  exact ⟨v,he,id⟩
+
+def namedGuard (b : Bool) : RecVal := ValBool b
+def suspended (a b : Int) : RecExpr := BinOp (myVal a) myAdd (myVal b)
+
+-- Keep suspended branches intact.
+example (e : RecExpr) (flag : Bool) :
+    (Rec (If (Val (namedGuard flag)) (suspended a b) e) h s fns)
+    -{rec_trans.{1}}-> (fun _ _ Q => Q (Rec (if flag then suspended a b else e) h s fns)) := by
+  tstep_i
+  intro _ R _ hr
+  guard_hyp hr :ₛ R (Rec (expr_fill [] (if flag then suspended a b else e)) h s fns)
+  exact hr
+
+example (n : Ordinal.{1}) (x : RecState.{1})
+    (hs : Rec (Val (ValNum (a + b))) h s fns ⪯{rec_trans,rec_trans,n,true} x) :
+    Rec (suspended a b) h s fns ⪯{rec_trans,rec_trans,n,false} x := by
+  tstep_i
+  exact hs
+
+example (n : Ordinal.{1}) (x : RecState.{1})
+    (hs : x ⪯{rec_trans,rec_trans,n,false} Rec (Val (ValNum (a + b))) h s fns) :
+    x ⪯{rec_trans,rec_trans,n,false} Rec (suspended a b) h s fns := by
+  tstep_s
+  intro x y hx hy
+  cases hx
+  cases hy
+  exact hs
+
+example (n : Ordinal.{1}) (x : RecState.{1})
+    (hs : Rec (Val (ValNum (a + b))) h s fns ⪯{rec_trans,rec_trans,n,true} x) :
+    Rec (suspended a b) h s fns ⪯{rec_trans,rec_trans,n,false} x := by
+  tstep_both
+  apply TTraceEnd
+  · exact hs
+  · exact Std.Refl.refl _
+
+-- The local step on the named term has precedence.
+example (P : (Bool → Option rec_event → ((RecState.{1} → Prop) → Prop) → Prop) → Prop)
+    [hi : TStepI rec_trans.{1} (Rec (BinOp (myVal a) myAdd (myVal b)) h s fns) P]
+    (hp : ∀ G, P G) :
+    Rec (BinOp (myVal a) myAdd (myVal b)) h s fns -{rec_trans.{1}}-> (fun _ _ _ => False) := by
+  tstep_i
+  apply hp
+
+end NamedSteps
+
 -- With the call frame exposed, both searches match the requested output.
 example (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
     (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) :
