@@ -51,7 +51,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
 
 36 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `r2a_val_rel` in `dimsum_examples/rec_to_asm2.v` line 481.
+are complete. Next is `GUARD_PAGE_SIZE` in `dimsum_examples/rec_to_asm2.v` line 696.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2246,3 +2246,35 @@ the correspondence claims for `refines_meta.v`.
   unfold by default. Ordinary definitions already have that
   transparency for the two table predicates. The trader becomes
   irreducible after the switch lemma.
+
+### Shared blocks
+
+* Lines 480–595. `r2a_val_rel` interprets functions by table inclusion
+  and locations by a shared provenance plus an offset. The invariant
+  allows removal by **membership** in a list and otherwise owns both
+  blocks plus a paired map of related values. Both access directions
+  use `bigSepM_lookup_acc_impl`. Return removes the requested index.
+  `return_out_of_order` checks this with two simultaneous borrows.
+  Splitting uses a disjoint difference. Combining uses the affine
+  `big_sepM_union_2`, without a disjointness premise.
+* Lines 597–692. Lookup and update borrow the block, use the Rec
+  lookup and `bigSepM2_lookup_right`, then open the translated
+  address. Update closes both insertions with `kmap_insert` and
+  `bigSepM2_insert_elim`. Sharing rules out an existing key by block
+  exclusivity. Free returns empty maps at the same provenance and
+  converts the retained cells to a list using `big_sepM_zero_block`,
+  `big_sepM_kmap_intro`, `big_sepM_impl_strong'` and the block range.
+  The wrapper consumes these results at lines 1058 and 1087.
+
+### Encoding differences
+
+* (2) Lines 529–545 and 679–690. `List.mem_eraseIdx_iff_getElem?`
+  replaces the take/drop calculation. `bigSepM2_dom` relates predicate
+  domains, so `mem_dom_set` translates the finite-set membership in
+  `heap_range_dom_h_block1` to a lookup.
+* (4) Line 686. `BigSepM.bigSepM_map` at the pin accepts only
+  `V → V`. The `some : Int → Option Int` reproducer is in
+  [RecToAsm2](DimSumTest/Examples/RecToAsm2.lean).
+  [IrisAdapter.bigSepM_fmap](DimSum/Iris/Adapter/BigOp.lean) uses the
+  same `bigOpM_map_eq` proof at its existing two value types.
+  The wrapper loses no case.

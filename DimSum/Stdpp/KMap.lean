@@ -39,4 +39,10 @@ theorem kmap_delete (f : I → J) [Inj Eq Eq f] (m : M V) (i : I) :
   intro e
   rw [get?_delete_ne (show i ≠ k from by rintro rfl; exact he e.symm)]
 
+@[rocq_alias stdpp.fin_maps.kmap_empty]
+theorem kmap_empty (f : I → J) : (FiniteMap.kmap f (∅ : M V) : N V) = ∅ := by
+  unfold FiniteMap.kmap
+  rw [show FiniteMap.toList (∅ : M V) = [] from LawfulFiniteMap.toList_empty]
+  rfl
+
 end DimSum

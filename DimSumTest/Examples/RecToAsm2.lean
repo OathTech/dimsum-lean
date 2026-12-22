@@ -1,5 +1,6 @@
 import DimSum.Examples.RecToAsm2
 import DimSumTest.Iris.Stock
+import DimSum.Iris.Adapter.BigOp
 
 noncomputable section
 namespace DimSumTest.RecToAsm2
@@ -49,5 +50,34 @@ end Trade
 #print axioms DimSum.Examples.r2a_f2i_incl_union
 #print axioms DimSum.Examples.f2i_fns_ins_wf_not_in_ins
 #print axioms DimSum.Examples.f2i_fns_ins_wf_not_in_fns
+
+section Blocks
+local bi (UPred rec_to_asmUR)
+
+example (m : GMap Int Int) :
+    r2a_mem_map (PartialMap.map some m) = ([∗map] k ↦ v ∈ m, k ↦m (some v)) := by
+  fail_if_success exact BigSepM.bigSepM_map (f := some)
+  exact bigSepM_fmap some (fun k v => iprop(k ↦m v)) m
+
+-- Return the first block while the second remains borrowed. The list need not be sorted.
+theorem return_out_of_order (p q : Prov) (a b : Int) (rem : List Prov)
+    (hp : p ∉ rem) (hq : q ∉ p :: rem) :
+    ⊢ r2a_in_inj rem -∗ r2a_shared p a -∗ r2a_shared q b -∗ r2a_in_inj rem := by
+  iintro hi #hp #hq
+  ihave ⟨%bi,%bs,hi,hb,hm,hv⟩ := r2a_in_inj_borrow p a rem hp $$ hi hp
+  ihave ⟨%ci,%cs,hi,hc,hn,hw⟩ := r2a_in_inj_borrow q b _ hq $$ hi hq
+  ihave hi := r2a_in_inj_return 1 p bi bs a (q::p::rem) rfl $$ hi hp hb hm hv
+  rw [show (q::p::rem).eraseIdx 1 = q::rem from rfl]
+  iapply r2a_in_inj_return0 q ci cs b rem $$ hi hq hc hn hw
+
+#print axioms return_out_of_order
+#print axioms DimSum.Examples.r2a_in_inj_inv_split
+#print axioms DimSum.Examples.r2a_in_inj_inv_combine
+#print axioms DimSum.Examples.r2a_in_inj_lookup
+#print axioms DimSum.Examples.r2a_in_inj_update
+#print axioms DimSum.Examples.r2a_in_inj_share
+#print axioms DimSum.Examples.r2a_in_inj_free
+
+end Blocks
 
 end DimSumTest.RecToAsm2
