@@ -233,7 +233,7 @@ theorem seq_product_to_mods (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s
       thas_trace_all _ _ _ _ (fun a => (hf a).2.1),thas_trace_all _ _ _ _ (fun a => (hf a).2.2)⟩
 
 @[rocq_alias dimsum.core.seq_product.seq_product_nil_l]
-theorem seq_product_nil_l (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s,e₂} EV₂)
+theorem seq_product_nil_l (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂)
     (x : m₁.m_state) (y : m₂.m_state) (P : m₁.m_state → Prop) (xs : Trace EV₁) :
     x ~{m₁, xs}~>ₜ P → xs ⊆ tnil →
     ((some SPLeft,x),y) ~{seq_product_trans m₁ m₂, tnil}~>ₜ
@@ -256,7 +256,7 @@ theorem seq_product_nil_l (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s,e
     exact ih a ha
 
 @[rocq_alias dimsum.core.seq_product.seq_product_nil_r]
-theorem seq_product_nil_r (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s,e₂} EV₂)
+theorem seq_product_nil_r (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂)
     (x : m₁.m_state) (y : m₂.m_state) (P : m₂.m_state → Prop) (xs : Trace EV₂) :
     y ~{m₂, xs}~>ₜ P → xs ⊆ tnil →
     ((some SPRight,x),y) ~{seq_product_trans m₁ m₂, tnil}~>ₜ
@@ -423,7 +423,7 @@ instance seq_product_trans_step_None_s (m₁ : ModTrans EV₁) (m₂ : ModTrans 
     exact h
 
 @[rocq_alias dimsum.core.seq_product.seq_product_trans_step_l_s]
-instance seq_product_trans_step_l_s (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s,e₂} EV₂)
+instance seq_product_trans_step_l_s (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂)
     (x : m₁.m_state) (y : m₂.m_state) (P) [h : TStepS m₁ x P] :
     TStepS (seq_product_trans m₁ m₂) ((some SPLeft,x),y) (fun G => P (fun κ Q =>
       ∃ p, (match κ with | none => p = some SPLeft | some _ => True) ∧
@@ -448,7 +448,7 @@ instance seq_product_trans_step_l_s (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : Mod
       exact hc v hv
 
 @[rocq_alias dimsum.core.seq_product.seq_product_trans_step_r_s]
-instance seq_product_trans_step_r_s (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s,e₂} EV₂)
+instance seq_product_trans_step_r_s (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂)
     (x : m₁.m_state) (y : m₂.m_state) (P) [h : TStepS m₂ y P] :
     TStepS (seq_product_trans m₁ m₂) ((some SPRight,x),y) (fun G => P (fun κ Q =>
       ∃ p, (match κ with | none => p = some SPRight | some _ => True) ∧

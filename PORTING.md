@@ -26,9 +26,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/state_transform.v | StateTransform | state_transform_tstep_s |
 | dimsum/seq_product.v | SeqProduct | seq_map_trans_step_prog_recv_s |
 | dimsum/io_mod.v | IOMod | io_proof_recv |
+| dimsum/link.v | Link | link_mod_respectfulIO |
 
-13 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `link_case` at `dimsum/link.v` line 75.
+14 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `lhas_trace` at `dimsum/lrefines.v` line 45.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -524,11 +525,14 @@ remains open. Comments and aborted proofs supply no results.
 * **Lean idiom (2), lines 257–264 and 331–379.** The second product
   proof requires both event types to fit the state universe, as in
   `wp_complete`. The first has no such bound. The mapped refinement
-  and its silent-trace helper use a common state level for the mapper
-  and the module that accommodates the output events, as required by
-  `filtered_trace`. The mapper's operational definition allows separate
-  levels. A smaller state carrier may need an explicit universe lift
-  at a composition site.
+  uses a common state level for the mapper and the module that
+  accommodates the output events, as required by `filtered_trace`.
+  A smaller state carrier may need an explicit universe lift at a
+  composition site. `map_trans_nil` and `map_trans_step_s` require
+  just the mapper state to accommodate the output events. Both silent
+  prefix lemmas `mod_product_nil_l` and `mod_product_nil_r` work with
+  separate state levels. These generalizations allow `link_comm` to
+  match the component rules with different linker state types.
 
 ## dimsum/state_transform.v
 
@@ -639,3 +643,80 @@ remains open. Comments and aborted proofs supply no results.
   type to fit the state level because the wrapper stores an event and
   the two modules share a trace universe. The step rules are independent
   of that constraint.
+## dimsum/link.v
+
+* Lines 75–118. The active definition follows the commented-out
+  definition on lines 12–73. `link_filter` routes an outgoing event
+  externally only for a successful transfer to `none`. Internal
+  delivery uses a hidden send and a hidden receive. `MLFNoneS` exposes
+  the **result** event of the routing relation on an incoming step,
+  including when `ok` is false. `link_state_trans` keeps the side of
+  an undefined state and disables its mapper.
+* Lines 119–153. `link_trans_transform_wf` and `link_vis_no_all`
+  share `link_mapped_step`, which inverts the actual filter, product,
+  mapper and sequential steps. The first proof starts from a represented
+  state. In the second a visible step suffices to represent its successor.
+  `link_mod_trefines` applies `state_transform_mod_trefines`,
+  `map_mod_trefines` and `seq_product_mod_trefines`, with `VisNoAng`
+  for both implementation components. `rec_link_trefines` in
+  `dimsum_examples/rec.v` lines 2743–2753 specializes the theorem
+  with the empty stack. `asm_link_trefines` in
+  `dimsum_examples/asm.v` lines 382–392 starts at `none`.
+* Lines 155–338. The running and receiving implementation rules on
+  each side use `steps_impl_submodule` and the mapped-product
+  inversions. The environment rule inverts the idle step directly.
+  The specification rules compose the state, map and sequential
+  instances as in `seq_product.v`. `link_trans_step_ub_s` uses
+  `map_trans_ub_s`. The conditional rule discharges a negative decision
+  that way and uses `steps_spec_end` on the positive branch.
+* Lines 340–409. `LinkingFunctional` gives the partial routing function
+  and its graph condition. See `asm_linking_det` in `asm.v` and
+  `rec_linking_det` in `rec.v`. `link_comm` remembers the exchanged
+  states and the side invariant. It mirrors both running and receiving
+  components via `tsim_mirror` and handles incoming steps and failed
+  routes separately. See `asm_link_comm` at `asm.v` line 539.
+* Lines 411–740. The four linkers and three component sides determine
+  both traversals. `la_wrap_R` leaves a linker untouched if its side
+  stays the same. The four reverse-selection lemmas precede
+  `link_assoc1`. Its remembered predicate `linkAssocInv` records all
+  four control states, the three corresponding module states and the
+  supplied invariant. The four `linkAssocFrom…` proofs cover lines
+  601–639, 640–676, 677–715 and 716–739. Their repeated receiving
+  subproofs are `linkAssocRecvLeft`, `linkAssocRecvMiddle` and
+  `linkAssocRecvRight`, each using `tsim_mirror` and `o_lt_impl_le`.
+  The left-to-right case uses `vis_no_all` on the first module to
+  identify the successor across a hidden step. The theorem keeps all
+  three visible-choice premises. See `asm_link_assoc1` at `asm.v`
+  lines 558–565.
+* Lines 743–771. `link_mod_respectfulIO` applies `io_proof_recv`
+  under `tsim_implies_trefines`. `link_io_step` inverts both cases
+  with `MLFRun none` as the waiting condition. The
+  [client](DimSumTest/Link.lean) checks a request whose payload changes
+  in routing, hidden delivery to the other module, an external reply,
+  a rejected transfer, arbitrary traces at undefined behavior, a
+  conditional destination and mixed state levels.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 1–2, 75–153 and 320–345.** The signatures
+  and reducing bodies require the public imports. `LinkRel` abbreviates
+  the section's relation type. `LinkCase` has a state universe parameter,
+  as for `SeqMapCase`. The control type can therefore bring the mapper
+  to the component state universe even for the small routing states
+  used by Rec and Asm. `link_trans` and `link_state_trans` follow the
+  reducibility conventions of `seq_product.v`. `linkFunctionalRel`
+  exposes the relation argument explicitly as directed by `Arguments`.
+* **Lean idiom (2), lines 144–153, 234–338 and 348–740.** Refinement
+  uses a common state level containing the event and linker types,
+  including both linker types for `link_comm`. The operational rules
+  allow separate levels. Previously a common level of the form
+  `max s e t` left a universe constraint unsolved in `link_comm` when
+  the second linker's state contributed another level. The silent
+  product and sequential lemmas can lift `tnil` at the destination
+  level directly by their original induction. The link instances use
+  priorities 980 and 970, preserving the source ordering.
+* **Lean idiom (2), lines 744–771.** `link_init_respectfulIO` registers
+  the same proof on the expanded initial state at lower priority.
+  Otherwise `inferInstance` succeeds on variable modules but reports
+  no instances after reducing the projections of `alternating` in
+  the client. No premise on the components is needed.

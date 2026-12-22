@@ -5,7 +5,8 @@ A standalone, partial Lean translation of
 See [source correspondence](PORTING.md) for coverage, proof dependencies
 and differences. The package includes both directions of `sim_trefines`,
 the indexed proof rules, set-based refinement, filtering, parallel and sequential products,
-state transformations and the I/O discipline.
+state transformations, the I/O discipline and linking. The link laws
+include refinement, commutativity and associativity.
 It has no dependency on the parent project.
 
 ```lean
@@ -27,6 +28,7 @@ Git checkouts at the recorded revisions in `.lake/packages/`.
 
 ```bash
 lake build
+lake env lean AxiomReport.lean
 lake check
 ```
 
@@ -36,6 +38,13 @@ replay. Standard Lean axioms are `propext`, `Classical.choice` and
 `Quot.sound`. Include tests in `DimSumTest` and import all translated
 modules in the checked targets. Inspect the build messages or run
 `lake env lean DimSumTest/Name.lean` on the relevant test file.
+
+`AxiomReport.lean` also checks the declarations in the imported DimSum
+and DimSumTest modules for placeholders and collects axiom dependencies
+of safe entries. This catches holes introduced by elaboration, even
+without a placeholder in the source. Review the separate list of unsafe
+compiled entries. Lean generates `ctorIdx._impl` for inductive types.
+These executable implementations are outside kernel proofs.
 
 Run `lake check` on a host that supports the Bubblewrap sandbox.
 Replay with isolation disabled is only a diagnostic.

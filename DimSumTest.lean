@@ -11,5 +11,6 @@ import DimSumTest.Product
 import DimSumTest.StateTransform
 import DimSumTest.SeqProduct
 import DimSumTest.IOMod
+import DimSumTest.Link
 
 /-! Additional Lean clients of the translated modules. -/

@@ -15,7 +15,7 @@ import DimSum.Axioms
 
 namespace DimSum
 
-universe s e₁ e₂
+universe s e₁ e₂ t
 variable {EV₁ : Type e₁} {EV₂ : Type e₂}
 
 /-! ## Product steps (5–45) -/
@@ -200,7 +200,7 @@ theorem tmod_product_to_mods (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{
     exact MPR_all (fun a => MPR_all1 a (MPR_all2 a (hf a).1)) (subtrace.refl _)
 
 @[rocq_alias dimsum.core.product.mod_product_nil_l]
-theorem mod_product_nil_l (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s,e₂} EV₂)
+theorem mod_product_nil_l (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂)
     (x : m₁.m_state) (y : m₂.m_state) (P : m₁.m_state → Prop) (xs : Trace EV₁) :
     x ~{m₁, xs}~>ₜ P → xs ⊆ tnil →
     (x,y) ~{product_trans m₁ m₂, tnil}~>ₜ (fun z => P z.1 ∧ y = z.2) := by
@@ -222,7 +222,7 @@ theorem mod_product_nil_l (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s,e
     exact ih a ha
 
 @[rocq_alias dimsum.core.product.mod_product_nil_r]
-theorem mod_product_nil_r (m₁ : ModTrans.{s,e₁} EV₁) (m₂ : ModTrans.{s,e₂} EV₂)
+theorem mod_product_nil_r (m₁ : ModTrans EV₁) (m₂ : ModTrans EV₂)
     (x : m₁.m_state) (y : m₂.m_state) (P : m₂.m_state → Prop) (xs : Trace EV₂) :
     y ~{m₂, xs}~>ₜ P → xs ⊆ tnil →
     (x,y) ~{product_trans m₁ m₂, tnil}~>ₜ (fun z => P z.2 ∧ x = z.1) := by
@@ -448,7 +448,7 @@ theorem map_mod_trefines {S : Type (max s e₂)} (m₁ m₂ : Module.{max s e₂
     (product_mod m₁ mf) (product_mod m₂ mf) (product_mod_trefines m₁ m₂ mf mf h (trefines.refl _))
 
 @[rocq_alias dimsum.core.product.map_trans_nil]
-theorem map_trans_nil {S : Type (max s e₂)} (m : ModTrans.{max s e₂,e₁} EV₁)
+theorem map_trans_nil {S : Type (max s e₂)} (m : ModTrans.{t,e₁} EV₁)
     (f : map_mod_fn EV₁ EV₂ S) (σ : m.m_state) (P : m.m_state → Prop)
     (Q : (map_trans m f).m_state → Prop) (σf : S × Bool) (xs : Trace EV₂) :
     σ ~{m, tnil}~>ₜ P →
@@ -456,7 +456,7 @@ theorem map_trans_nil {S : Type (max s e₂)} (m : ModTrans.{max s e₂,e₁} EV
     (σ,σf) ~{map_trans m f, xs}~>ₜ Q := by
   intro ht hc
   have h := mod_product_nil_l m (map_mod_trans f) σ σf P tnil ht .nil
-  have hf := tmod_to_mod_filter.{s,max e₁ e₂,e₂} (product_trans m (map_mod_trans f))
+  have hf := tmod_to_mod_filter.{max s t,max e₁ e₂,e₂} (product_trans m (map_mod_trans f))
     (fun e er => e.2 = Option.map (fun x => (x,er)) e.1) _ _ tnil h
   refine thas_trace_trans tnil xs (map_trans m f) _ _ _ hf ?_
   rintro ⟨x,_⟩ ⟨hx,rfl⟩
@@ -511,7 +511,7 @@ instance map_trans_step_i (m : ModTrans EV₁) (f : map_mod_fn EV₁ EV₂ S)
           exact ⟨(y,(σf',ok)),⟨hy,rfl⟩,h'⟩
 
 @[rocq_alias dimsum.core.product.map_trans_step_s]
-instance map_trans_step_s {S : Type (max s e₂)} (m : ModTrans.{max s e₂,e₁} EV₁)
+instance map_trans_step_s {S : Type (max s e₂)} (m : ModTrans.{t,e₁} EV₁)
     (f : map_mod_fn EV₁ EV₂ S) (σ : m.m_state) (σf : S) (P) [h : TStepS m σ P] :
     TStepS (map_trans m f) (σ,(σf,true)) (fun G => P (fun κ P' =>
       ∃ κ' σf' ok, (match κ with
