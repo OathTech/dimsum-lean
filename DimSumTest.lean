@@ -9,5 +9,7 @@ import DimSumTest.SRefines
 import DimSumTest.Filter
 import DimSumTest.Product
 import DimSumTest.StateTransform
+import DimSumTest.SeqProduct
+import DimSumTest.IOMod
 
 /-! Additional Lean clients of the translated modules. -/

@@ -405,7 +405,7 @@ theorem product_mod_trefines' (m₁ m₁' : Module.{max s e₁ e₂,e₁} EV₁)
 /-! ## Mapping events through a stateful relation (308–389) -/
 
 @[rocq_alias dimsum.core.product.map_mod_fn]
-def map_mod_fn (EV₁ EV₂ S : Type _) := S → EV₁ → Option EV₂ → S → Bool → Prop
+abbrev map_mod_fn (EV₁ EV₂ S : Type _) := S → EV₁ → Option EV₂ → S → Bool → Prop
 
 variable {S : Type s}
 

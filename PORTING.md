@@ -24,9 +24,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/filter.v | Filter | mod_filter_trefines' |
 | dimsum/product.v | Product | map_trans_ub_s |
 | dimsum/state_transform.v | StateTransform | state_transform_tstep_s |
+| dimsum/seq_product.v | SeqProduct | seq_map_trans_step_prog_recv_s |
+| dimsum/io_mod.v | IOMod | io_proof_recv |
 
-11 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `seq_product_side` at `dimsum/seq_product.v` line 6.
+13 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `link_case` at `dimsum/link.v` line 75.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -513,8 +515,10 @@ remains open. Comments and aborted proofs supply no results.
   Without instance reducibility even `TStepI (product_trans m m) (x,x) _`
   and `TStepS (filter_trans m R) x _` fail for generic modules.
   Transition constructors expose the state for instance search.
-  Module packages and `map_trans` are abbreviations so projections
-  and inherited `VisNoAng` instances are visible. The client tests
+  Module packages, `map_mod_fn` and `map_trans` are abbreviations so
+  projections and inherited `VisNoAng` instances are visible. In
+  `seq_map_vis_no_all` a regular definition of `map_mod_fn` prevented
+  matching the mapper instance against the inductive `seq_map_filter`. The client tests
   exercise fallback and specialized rules separately. Kernel equations
   are unchanged.
 * **Lean idiom (2), lines 257–264 and 331–379.** The second product
@@ -551,3 +555,87 @@ remains open. Comments and aborted proofs supply no results.
   800 below ordinary specialized rules and above the generic fallback.
   As in `product.v`, the transition structure reduces during instance
   search and packaging the initial state is an abbreviation.
+## dimsum/seq_product.v
+
+* Lines 6–117. `seq_product_step` retains the idle side, transfer
+  events and the requirement to stay on the same side on silent
+  steps. `seq_product_rel` has the nine source constructors including
+  both projection choices. `seq_product_rel_mono` weakens the combined
+  trace by induction on this relation.
+* Lines 119–240. `seq_product_to_mods` uses `vis_no_all` at visible
+  events. For silent steps `AxChoice1` selects projection pairs for
+  each possible successor, with `tex` on the stepping side and `tall`
+  on the other. `mods_to_seq_product` inducts on the relation, using
+  `seq_product_nil_l` and `seq_product_nil_r` to transport the silent
+  prefixes from trace inversion. `seq_product_mod_trefines` decomposes,
+  refines and recombines. See `link.v` lines 144–153.
+* Lines 242–315. The six rules cover idle transitions and lifting
+  component steps on each side. The implementation chooses universally
+  over destinations. The specification chooses existentially.
+* Lines 318–393. `seq_map_filter` controls the program and filter,
+  including both reception states. `seq_map_trans_transform_wf` and
+  `seq_map_vis_no_all` invert the nested steps. `seq_map_mod_trefines`
+  uses `state_transform_mod_trefines`, `map_mod_trefines` and
+  `seq_product_mod_trefines`. See `prepost.v` lines 242–256.
+  Lines 395–417 are commented out.
+* Lines 420–560. All four implementation rules use
+  `steps_impl_submodule`. `map_seq_left_inv` and `map_seq_right_inv`
+  factor the repeated inversion of the mapped product steps. They
+  follow directly from the filter, product and sequential step
+  constructors. The four specification rules compose the state
+  transformation, mapper and sequential step rules. The
+  [client](DimSumTest/SeqProduct.lean) checks hidden transfers,
+  external emission and the refinement theorem at state level 1.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 1–3, 47–60 and 348–385.** Public Lean
+  signatures and transparent bodies refer to `Product` and
+  `StateTransform`, so Lean reexports them. Rocq imports both
+  privately. As in `product.v`, the transition structures reduce for
+  instance search. `seq_map_state_trans` is an abbreviation following
+  the source reduction directive.
+* **Lean idiom (2), lines 318–393 and 497–560.** `SeqMapCase` can live
+  in the larger of the input event and state universes. The mapper
+  needs its state at the same level as the sequential product for the
+  mapped refinement law. This permits large program states with small
+  events. The law and specification rules use a common state level
+  containing both event types. Operational definitions allow each
+  component its own state level.
+* **Lean idiom (2), lines 420–560.** Priority 960 puts the eight
+  specialized instances above the generic rules. In the specification
+  proofs, search on a projection of `seq_map_state_trans` selects the
+  generic rule for the mapper. Passing `state_transform_tstep_s` and
+  `map_trans_step_s` explicitly with the reduced tuple exposes the
+  component to the same rule search as upstream.
+
+## dimsum/io_mod.v
+
+* Lines 9–70. `io_mod_step` makes an unobservable choice of the
+  incoming event outside the module. In the receiving and inside
+  phases a silent step retains the phase. `io_mod_nil_recv` and
+  `io_mod_nil_inside` induct on traces, using `subtrace_all_nil_inv`.
+* Lines 75–157. The two outside rules quantify over the event with
+  opposite polarities. Receive and inside rules lift implementation
+  steps using `steps_impl_submodule` and specification steps using
+  the silent prefix lemmas and `steps_spec_has_trace_elim`.
+* Lines 160–261. `RespectfulIO` asks for refinement by the wrapped
+  module. `io_proof_multi` uses `tsim_remember` with outside/inside
+  invariants, `tstep_both` and the specification rules. `io_proof`
+  discharges the multi-step premise with a single step. Both
+  receive-only variants specialize the send predicate to the
+  complement. See `link.v` line 744, `prepost.v` lines 952–977 and
+  `sim_io_adequacy` in `iris/sim.v` line 1723. The
+  [client](DimSumTest/IOMod.lean) checks an alternating module,
+  a mismatched input and an input during the inside phase.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 1–36 and 150–160.** Public signatures need
+  `ProofTechniques`. The duplicate source instance name is qualified
+  as `IOMod.seq_product_vis_no_all`. The transition and packaging
+  conventions and priority 960 are as in `seq_product.v`.
+  `RespectfulIO` and the four simulation theorems require the event
+  type to fit the state level because the wrapper stores an event and
+  the two modules share a trace universe. The step rules are independent
+  of that constraint.
