@@ -54,6 +54,7 @@ translation, recursive calls and the guarded interpreter used by DimSum.
 `DimSum.Spec` provides the smaller specification language and proves
 its weak equivalence and sequencing laws via interaction trees.
 `DimSum.SpecMod` connects it to traces and the two step tactics.
+`DimSum.Iris.Spec` supplies Hotpot rules for its actions and choices.
 The package has no dependency on the parent project.
 
 ```lean

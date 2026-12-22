@@ -65,9 +65,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/itree/upstream.v | ITree.Upstream | ITreeToTranslate_Ret (258) |
 | dimsum/spec.v | Spec | bind_ret_l (503) |
 | dimsum/spec_mod.v | SpecMod | spec_test.test_spec (563) |
+| dimsum/iris/spec.v | Iris.Spec | sim_src_TAssertOpt (328) |
 
-52 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `spec_inhabited` in `dimsum/iris/spec.v` line 5.
+53 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `rec_mod_lang` in `dimsum_examples/iris/rec.v` line 9.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3234,3 +3235,36 @@ and do not count toward the 79 sources.
   fallback `SpecEq_refl` is below local instances. Failed search does
   not supply a step. `spec_bind_sgo` uses the stronger observation
   equality `unfold_bind_` when reducing the derived instructions.
+
+## dimsum/iris/spec.v → Iris.Spec
+
+* 5–36, `Hotpot.spec_inhabited` through `sim_gen_expr_spec_proper`.
+  The only evaluation context is unit. The expression relation is
+  Spec equivalence. Unfolding the expression fixed point on both
+  sides leaves the relation on the initial expression to transport.
+* 41–112. `sim_gen_TVis_strong` goes through `sim_gen_expr_steps`,
+  `sim_gen_step_end` and `ts_step_dem`. `sim_gen_TVis` keeps the
+  state and module resources across the switch. `sim_gen_TGet` uses
+  the first conjunct and `mstate_var_merge` to identify the current
+  state. `sim_gen_TPut` additionally uses `mstate_var_split` for the
+  updated state. The proofs use the corresponding `spec_step_inv_*`
+  lemmas and resume the expression with `sim_gen_expr_spec_proper`.
+* 114–328. For universal choice the target picks one successor
+  and the source handles all. Existential choice reverses these
+  obligations. The target pays the ordinal later. Derived rules use
+  the four constructor lemmas, including the empty answer types.
+  The source's four aborted generic statements (181, 203, 251, 275)
+  contribute no theorems.
+
+### Encoding differences
+
+* (2) 7–23 and 68–110. `MStateG` stores values at the module state
+  level. `S` lives below that level and Lean has no implicit
+  cumulativity. `MName.up` retains the same ghost name and
+  `spec_state` packages `ULift.up s` at the level of `spec_trans`.
+  The read and write proofs recover equality with `ULift.down`.
+  `DimSumTest.Iris.Spec.alloc_split` checks the `mstate_var_alloc`
+  and split sequence at `dimsum_examples/iris/echo/echo_rec_speclang.v`
+  27–29 and 272–274 on unit and two integer buffers. `read_write`
+  uses both rules in an expression proof. These tests do not establish
+  the full Echo refinements.

@@ -56,5 +56,6 @@ public import DimSum.ITree.Upstream
 public import DimSum.ITree.Adapter.Shallow
 public import DimSum.Spec
 public import DimSum.SpecMod
+public import DimSum.Iris.Spec
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

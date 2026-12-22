@@ -54,5 +54,6 @@ import DimSumTest.ITree.Eqit
 import DimSumTest.ITree.Upstream
 import DimSumTest.Spec
 import DimSumTest.SpecMod
+import DimSumTest.Iris.Spec
 
 /-! Additional Lean clients of the translated modules. -/
