@@ -61,9 +61,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
 | dimsum_examples/compiler/codegen.v | Examples.Compiler.Codegen | `cr2a_codegen.pass_fn_correct` (1769) |
 | dimsum_examples/compiler/compiler.v | Examples.Compiler.Compiler | `compile_correct` (93), `cr2a_test.test_sum` (189) |
+| dimsum_examples/iris/rec_basic.v | Examples.Iris.RecBasic | `recgs_alloc` (202) |
 
-48 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `fnsUR` in `dimsum_examples/iris/rec_basic.v` line 12.
+49 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `ITree.flat_map` in `dimsum/itree/upstream.v` line 18.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3017,3 +3018,38 @@ the correspondence claims for `refines_meta.v`.
   `r2a_compile_success` proves the projected code equals the successful
   result. The compiler itself preserves every failure. Callers of
   the helper must use `compile` to examine a failure.
+
+## Hotpot Rec resources
+
+* `iris/rec_basic.v` in the examples, lines 9–47. `RecPreGS` and
+  `RecGS` supply heap and function-table ownership. `rec_heap_own`
+  instantiates `bi_own_own` with the heap name. The five notations
+  and abbreviations use that same ownership.
+* Lines 49–133. `array` changes the keys of a `map_seqZ` by the
+  location offset. `array_cons` shifts indices in both directions.
+  `array_insert` combines `map_seqZ_insert` and `kmap_insert`.
+  `array_dom_eq` uses `dom_kmap_L` and `map_seqZ_dom_eq`.
+  `zero_block_array` opens the domain and cell ownership.
+  `big_sepM_array_cons` uses `array_lookup_None` for disjointness.
+  The std++ lemmas in `Stdpp/Array` correspond to `fin_maps.v`
+  lines 4659–4663, 4715–4732 and `fin_map_dom.v` lines 433–436.
+* Lines 135–202. `rec_fn_mapsto` is sealed. `rec_fn_lookup` uses
+  `rec_fn_auth_agree` to identify the table behind the seal.
+  `rec_state_interp` chooses a concrete heap equality or ownership
+  of its invariant. `recgs_alloc` first allocates the table, then
+  the heap, and applies `heapUR_init_own`. The client `table_reopen`
+  combines `dimsumΣ` and `recΣ` and retains the table after projection.
+
+### Encoding differences
+
+* (4) Lines 12–35, 138–139, 172–179 and 195–202. The mixed
+  signature occurs in `iris/echo/echo_rec_speclang.v` lines 505–537.
+  `DimSumTest/Examples/Iris/RecBasic.lean` reproduces the failures
+  for `fnsUR` at signature level 2. The heap uses `ConstantG.lifted`.
+  Agreement has no unit, so it cannot use that function camera.
+  Iris-Lean has no CMRA instance for `ULift fnsUR`. The agreement
+  resource in the signature instead lifts its argument.
+  `Iris/Adapter/Agreement` uses `Agree.map` morphisms, proves both
+  compositions equal to identity on all frames and reflects indexed
+  validity. `agreeUp_toAgree` transports `to_fns`. There is no
+  additional state or limit on the table contents.
