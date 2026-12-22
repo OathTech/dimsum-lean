@@ -71,4 +71,36 @@ example (k : Nat) : map_preserved [k] (∅ : NatMap Nat) (<[k := 0]> ∅) := by
 #print axioms DimSum.prop_least_fixpoint_pair_ind_wf
 #print axioms DimSum.map_scramble_preserved
 
+section Logic
+open Iris Iris.BI
+local stepindex Nat
+variable {PROP : Type _} [BI PROP]
+local bi PROP
+
+-- The witness list may repeat a key. The paired-map rule must tolerate overlap.
+example [BIAffine PROP] (Φ : Nat → Nat → PROP) (k x y z w : Nat) :
+    ⊢ ([∗list] _i ↦ a;b ∈ [x,y];[z,w], Φ a b) -∗
+      ([∗map] _i ↦ a;b ∈ (ofList [(k,x),(k,y)] : NatMap Nat);
+         (ofList [(k,z),(k,w)] : NatMap Nat), Φ a b) :=
+  big_sepM2_list_to_map_2 [(k,x),(k,y)] [(k,z),(k,w)] Φ inferInstance rfl
+
+-- A lookup can be removed with a local affinity condition and arbitrary BI.
+example (Φ : Nat → Nat → Nat → PROP) (m n : NatMap Nat) (k : Nat)
+    (h : ∀ x y, Affine (Φ k x y)) :
+    ([∗map] i ↦ x;y ∈ m;n, Φ i x y) ⊢
+      ([∗map] i ↦ x;y ∈ PartialMap.delete m k;PartialMap.delete n k, Φ i x y) :=
+  big_sepM2_delete_2 _ _ _ _ fun xy => h xy.1 xy.2
+
+#print axioms DimSum.bi_mono1_dup
+#print axioms DimSum.big_sepL_impl_bupd_frame
+#print axioms DimSum.big_sepM_impl_rel
+#print axioms DimSum.big_sepM_impl_bupd_frame
+#print axioms DimSum.big_sepM2_union
+#print axioms DimSum.big_sepM2_delete_2
+#print axioms DimSum.big_sepS_exist
+#print axioms DimSum.big_sepS_map_img_1
+#print axioms DimSum.big_sepS_dom
+
+end Logic
+
 end DimSumTest.Base

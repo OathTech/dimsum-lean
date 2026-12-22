@@ -5,6 +5,9 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.Stdpp
+public import Iris.BI.BigOp
+public import Iris.BI.Updates
+import Iris.ProofMode
 
 /-! Shared constructions and lemmas. Source ranges follow the pinned Rocq file. -/
 
@@ -630,6 +633,7 @@ def sum_listZ_with (f : A → Int) : List A → Int
   | [] => 0
   | x :: l => f x + sum_listZ_with f l
 
+@[rocq_alias dimsum.core.base.sum_listZ]
 abbrev sum_listZ : List Int → Int := sum_listZ_with id
 
 @[rocq_alias dimsum.core.base.sum_listZ_with_app]
@@ -996,6 +1000,7 @@ theorem fmap_add_seqZ0 (m n : Int) : (m + ·) <$> seqZ 0 n = seqZ m n := by
 @[rocq_alias dimsum.core.base.Z_add_inj]
 instance Z_add_inj (a : Int) : Inj Eq Eq (a + ·) := ⟨fun _ _ h => by omega⟩
 
+@[rocq_alias dimsum.core.base.string_to_list]
 abbrev string_to_list (s : Ident) : List UInt8 := s
 
 @[rocq_alias dimsum.core.base.string_list_eq]
@@ -1395,4 +1400,685 @@ macro "simplify_map_list" : tactic =>
     map_preserved_insert_r_not_in, map_preserved_insert_r_in, map_preserved_insert_l_not_in,
     map_preserved_insert_l_in, map_scramble_eq', map_preserved_eq', and_true, true_and] at *)
 
+/-! ## Linear monotonicity (1421–1482) -/
+
+section Logic
+open Iris Iris.BI Iris.BI.BIBase
+local stepindex Nat
+variable {PROP : Type _} [BI PROP]
+local bi PROP
+
+section Linear
+variable {A : Type _}
+
+@[rocq_alias dimsum.core.base.bi_mono1]
+def bi_mono1 (P : (A → PROP) → PROP) (Q : A → PROP) : PROP :=
+  iprop(∃ Q' : A → PROP, P Q' ∗ (∀ a, Q' a -∗ Q a))
+
+@[rocq_alias dimsum.core.base.bi_mono1_intro0]
+theorem bi_mono1_intro0 (P : (A → PROP) → PROP) (Q : A → PROP) :
+    ⊢ P Q -∗ bi_mono1 P Q := by
+  iintro HP
+  unfold bi_mono1
+  iexists Q
+  iframe
+  iintro %a $
+
+@[rocq_alias dimsum.core.base.bi_mono1_mono]
+theorem bi_mono1_mono (P : (A → PROP) → PROP) (Q₁ Q₂ : A → PROP) :
+    ⊢ bi_mono1 P Q₁ -∗ (∀ x, Q₁ x -∗ Q₂ x) -∗ bi_mono1 P Q₂ := by
+  unfold bi_mono1
+  iintro ⟨%Q,HP,HQ₁⟩ HQ
+  iexists Q
+  iframe HP
+  iintro %a H
+  iapply HQ
+  iapply HQ₁ $$ H
+
+@[rocq_alias dimsum.core.base.bi_mono1_mono_l]
+theorem bi_mono1_mono_l (P₁ P₂ : (A → PROP) → PROP) (Q : A → PROP) :
+    ⊢ bi_mono1 P₁ Q -∗ (∀ R, P₁ R -∗ P₂ R) -∗ bi_mono1 P₂ Q := by
+  unfold bi_mono1
+  iintro ⟨%R,HP,HR⟩ HQ
+  iexists R
+  iframe HR
+  iapply HQ $$ HP
+
+@[rocq_alias dimsum.core.base.bi_mono1_elim]
+theorem bi_mono1_elim (P : (A → PROP) → PROP) (Q : A → PROP) :
+    ⊢ bi_mono1 P Q -∗ (∀ Q', (∀ x, Q' x -∗ Q x) -∗ P Q' -∗ P Q) -∗ P Q := by
+  unfold bi_mono1
+  iintro ⟨%R,H1,H2⟩ HP
+  iapply HP $$ H2 H1
+
+@[rocq_alias dimsum.core.base.bi_mono1_dup]
+theorem bi_mono1_dup (P : (A → PROP) → PROP) (Q : A → PROP) :
+    ⊢ bi_mono1 (bi_mono1 P) Q -∗ bi_mono1 P Q := by
+  iintro H
+  iapply bi_mono1_elim $$ H
+  iintro %R HR HP
+  iapply bi_mono1_mono $$ HP HR
+
+@[rocq_alias dimsum.core.base.bi_mono1_intro]
+theorem bi_mono1_intro (P : (A → PROP) → PROP) (Q Q' : A → PROP) :
+    ⊢ P Q' -∗ (∀ x, Q' x -∗ Q x) -∗ bi_mono1 P Q := by
+  iintro HP HQ
+  iapply bi_mono1_mono $$ [HP] HQ
+  iapply bi_mono1_intro0 $$ HP
+
+end Linear
+
+/-! ## Separating conjunctions over lists (1484–1554) -/
+
+open BigSepL BigSepL2 BigSepM BigSepM2 BigSepS
+
+section SepLists
+variable {A B C : Type _}
+
+@[rocq_alias dimsum.core.base.big_sepL_zip_with_same_length]
+theorem big_sepL_zip_with_same_length (Φ : Nat → A → PROP) (f : B → C → A)
+    (l₁ : List B) (l₂ : List C) :
+    l₁.length = l₂.length →
+    ([∗list] k ↦ x ∈ List.zipWith f l₁ l₂, Φ k x) ⊣⊢
+      ([∗list] k ↦ x;y ∈ l₁;l₂, Φ k (f x y)) := by
+  intro hl
+  have he : List.zipWith f l₁ l₂ = (l₁.zip l₂).map (Function.uncurry f) := by
+    clear hl
+    induction l₁ generalizing l₂ with
+    | nil => rfl
+    | cons x l ih => cases l₂ <;> simp [Function.uncurry,ih]
+  refine BiEntails.trans ?_ bigSepL2_alt.symm
+  rw [he,bigSepL_map]
+  exact ⟨and_intro (pure_intro hl) .rfl,and_elim_r⟩
+
+@[rocq_alias dimsum.core.base.big_sepL_impl_frame]
+theorem big_sepL_impl_frame (Φ Φ' : Nat → A → PROP) (l : List A) (P : PROP) :
+    ⊢ ([∗list] k ↦ v ∈ l, Φ k v) -∗
+      □ (∀ (k : Nat) v, ⌜l[k]? = some v⌝ → P -∗ Φ k v -∗ P ∗ Φ' k v) -∗
+      P -∗ ([∗list] k ↦ v ∈ l, Φ' k v) ∗ P := by
+  induction l generalizing Φ Φ' with
+  | nil =>
+    iintro Hm #Himpl HP
+    iframe HP
+    iapply bigSepL_nil.mpr
+    iapply bigSepL_nil.mp $$ Hm
+  | cons a l ih =>
+    iintro Hm #Himpl HP
+    icases bigSepL_cons.mp $$ Hm with ⟨Ha,Ht⟩
+    ihave ⟨HP,Ha'⟩ := Himpl $$ %0 %a %rfl HP Ha
+    ihave ⟨Ht',HP⟩ := ih (fun i => Φ (i+1)) (fun i => Φ' (i+1)) $$ Ht [] HP
+    · iintro !> %k %v %hv HP H
+      iapply Himpl $$ %(k+1) %v %hv HP H
+    iframe HP
+    iapply bigSepL_cons.mpr
+    iframe
+
+@[rocq_alias dimsum.core.base.big_sepL_impl_bupd_ex_frame]
+theorem big_sepL_impl_bupd_ex_frame [BIUpdate PROP] (P : B → PROP)
+    (Φ Φ' : Nat → A → PROP) (l : List A) (b : B) :
+    ⊢ ([∗list] k ↦ v ∈ l, Φ k v) -∗
+      □ (∀ (k : Nat) v c, ⌜l[k]? = some v⌝ → P c -∗ Φ k v ==∗ ∃ c', P c' ∗ Φ' k v) -∗
+      P b ==∗ ∃ b', ([∗list] k ↦ v ∈ l, Φ' k v) ∗ P b' := by
+  induction l generalizing Φ Φ' b with
+  | nil =>
+    iintro Hm #Himpl HP
+    imodintro
+    iexists b
+    iframe HP
+    iapply bigSepL_nil.mpr
+    iapply bigSepL_nil.mp $$ Hm
+  | cons a l ih =>
+    iintro Hm #Himpl HP
+    icases bigSepL_cons.mp $$ Hm with ⟨Ha,Ht⟩
+    imod Himpl $$ %0 %a %b %rfl HP Ha with ⟨%c,HP,Ha'⟩
+    imod ih (fun i => Φ (i+1)) (fun i => Φ' (i+1)) c $$ Ht [] HP with ⟨%d,Ht',HP⟩
+    · iintro !> %k %v %c' %hv HP H
+      iapply Himpl $$ %(k+1) %v %c' %hv HP H
+    imodintro
+    iexists d
+    iframe HP
+    iapply bigSepL_cons.mpr
+    iframe
+
+@[rocq_alias dimsum.core.base.big_sepL_impl_bupd_frame]
+theorem big_sepL_impl_bupd_frame [BIUpdate PROP] (Φ Φ' : Nat → A → PROP) (l : List A)
+    (P : PROP) :
+    ⊢ ([∗list] k ↦ v ∈ l, Φ k v) -∗
+      □ (∀ (k : Nat) v, ⌜l[k]? = some v⌝ → P -∗ Φ k v ==∗ P ∗ Φ' k v) -∗
+      P ==∗ ([∗list] k ↦ v ∈ l, Φ' k v) ∗ P := by
+  iintro Hm #Himpl HP
+  imod big_sepL_impl_bupd_ex_frame (fun _ : Unit => P) Φ Φ' l () $$ Hm [] HP with ⟨%_,H⟩
+  · iintro !> %k %v %_ %hv HP H
+    imod Himpl $$ %k %v %hv HP H with H
+    imodintro
+    iexists ()
+    iexact H
+  imodintro
+  iexact H
+
+@[rocq_alias dimsum.core.base.big_sepL2_const_sepL_l_1]
+theorem big_sepL2_const_sepL_l_1 (Φ : Nat → A → PROP) (l₁ : List A) (l₂ : List B) :
+    ([∗list] k ↦ x;_y ∈ l₁;l₂, Φ k x) ⊢ ([∗list] k ↦ x ∈ l₁, Φ k x) :=
+  bigSepL2_const_sepL_left.1.trans and_elim_r
+
+@[rocq_alias dimsum.core.base.big_sepL2_const_sepL_r_1]
+theorem big_sepL2_const_sepL_r_1 (Φ : Nat → B → PROP) (l₁ : List A) (l₂ : List B) :
+    ([∗list] k ↦ _x;y ∈ l₁;l₂, Φ k y) ⊢ ([∗list] k ↦ y ∈ l₂, Φ k y) :=
+  bigSepL2_const_sepL_right.1.trans and_elim_r
+
+end SepLists
+
+/-! ## Separating conjunctions over maps (1556–1713) -/
+
+section SepMap
+variable {K M A} [LawfulFiniteMap M K]
+
+@[rocq_alias dimsum.core.base.big_sepM_alter]
+theorem big_sepM_alter [DecidableEq K] (f : A → A) (Φ : K → A → PROP) (m : M A) (i : K) :
+    ([∗map] k ↦ y ∈ alter f i m, Φ k y) ⊣⊢
+      ([∗map] k ↦ y ∈ m, Φ k (if k = i then f y else y)) := by
+  induction m using LawfulFiniteMap.induction_on with
+  | hemp =>
+    rw [alter,get?_empty]
+    exact bigSepM_empty.trans bigSepM_empty.symm
+  | hins k y m hk ih =>
+    refine BiEntails.trans ?_ (bigSepM_insert hk).symm
+    by_cases he : k = i
+    · subst i
+      have eq : alter f k m = m := by rw [alter,hk]
+      rw [ite_eq_left rfl, alter_eq_insert _ _ _ _ (get?_insert_eq rfl),insert_insert_same]
+      rw [eq] at ih
+      exact (bigSepM_insert hk).trans (sep_congr .rfl ih)
+    · have e : alter f i (<[k := y]> m) = <[k := y]> (alter f i m) := by
+        unfold alter
+        rw [get?_insert_ne he]
+        cases m !! i with
+        | none => rfl
+        | some => exact insert_insert_comm he
+      have hk' : alter f i m !! k = none := (lookup_alter_ne _ m (Ne.symm he)).trans hk
+      rw [e,ite_eq_right he]
+      exact (bigSepM_insert hk').trans (sep_congr .rfl ih)
+
+@[rocq_alias dimsum.core.base.big_sepM_map_seq]
+theorem big_sepM_map_seq {N} [LawfulFiniteMap N Nat] (xs : List A) (n : Nat)
+    (Φ : Nat → A → PROP) :
+    ([∗map] k ↦ y ∈ (FiniteMap.map_seq n xs : N A), Φ k y) ⊣⊢
+      ([∗list] i ↦ x ∈ xs, Φ (n+i) x) := by
+  induction xs generalizing n with
+  | nil =>
+    rw [map_seq_nil]
+    exact bigSepM_empty.trans bigSepL_nil.symm
+  | cons x xs ih =>
+    have hd : (FiniteMap.map_seq (n+1) xs : N A) !! n = none := by
+      rw [get?_map_seq,ite_eq_right (by omega)]
+    rw [map_seq_cons]
+    refine (bigSepM_insert hd).trans (BiEntails.trans (sep_congr .rfl (ih (n+1))) ?_)
+    refine BiEntails.trans ?_ bigSepL_cons.symm
+    have h : (fun i => Φ (n+1+i)) = fun i => Φ (n+(i+1)) := by
+      funext i
+      rw [show n+1+i = n+(i+1) by omega]
+    exact sep_congr .rfl (BiEntails.of_eq (congrArg (fun f => bigSepL f xs) h))
+
+@[rocq_alias dimsum.core.base.big_sepM_map_seq_0]
+theorem big_sepM_map_seq_0 {N} [LawfulFiniteMap N Nat] (xs : List A) (Φ : Nat → A → PROP) :
+    ([∗map] k ↦ y ∈ (FiniteMap.map_seq 0 xs : N A), Φ k y) ⊣⊢
+      ([∗list] i ↦ x ∈ xs, Φ i x) := by
+  simpa only [Nat.zero_add] using big_sepM_map_seq (N := N) xs 0 Φ
+
+section Kmap
+variable {B N} [LawfulFiniteMap N B]
+
+private theorem lookup_kmap_at (f : K → B) [Inj Eq Eq f] (m : M A) (k : K) :
+    (FiniteMap.kmap f m : N A) !! f k = m !! k := by
+  apply Option.ext
+  intro y
+  rw [lookup_kmap_Some_strong _ _ _ _ (fun i j _ _ => Inj.inj i j)]
+  constructor
+  · rintro ⟨i,he,hi⟩
+    exact (Inj.inj (f := f) (R := Eq) k i he).symm ▸ hi
+  · exact fun h => ⟨k,rfl,h⟩
+
+private theorem kmap_insert (f : K → B) [Inj Eq Eq f] (m : M A) (k : K) (x : A) :
+    (FiniteMap.kmap f (<[k := x]> m) : N A) = <[f k := x]> (FiniteMap.kmap f m) := by
+  apply equiv_iff_eq.mp
+  intro j
+  by_cases he : f k = j
+  · subst j
+    rw [lookup_kmap_at,get?_insert_eq rfl,get?_insert_eq rfl]
+  rw [get?_insert_ne he]
+  apply Option.ext
+  intro y
+  rw [lookup_kmap_Some_strong _ _ _ _ (fun i j _ _ => Inj.inj i j),
+    lookup_kmap_Some_strong _ _ _ _ (fun i j _ _ => Inj.inj i j)]
+  apply _root_.exists_congr
+  intro i
+  apply _root_.and_congr_right
+  intro hi
+  rw [get?_insert_ne (show k ≠ i from by rintro rfl; exact he hi.symm)]
+
+@[rocq_alias dimsum.core.base.big_sepM_kmap_intro]
+theorem big_sepM_kmap_intro (f : K → B) (m : M A) (Φ : B → A → PROP) [Inj Eq Eq f] :
+    ([∗map] k ↦ y ∈ (FiniteMap.kmap f m : N A), Φ k y) ⊣⊢
+      ([∗map] k ↦ y ∈ m, Φ (f k) y) := by
+  classical
+  induction m using LawfulFiniteMap.induction_on with
+  | hemp =>
+    have e : (FiniteMap.kmap f (∅ : M A) : N A) = ∅ := by
+      apply equiv_iff_eq.mp
+      intro j
+      apply Option.ext
+      intro y
+      simp [lookup_kmap_Some_strong f _ _ _ (fun i j _ _ => Inj.inj (f := f) (R := Eq) i j),get?_empty]
+    rw [e]
+    exact bigSepM_empty.trans bigSepM_empty.symm
+  | hins k x m hk ih =>
+    have h : (FiniteMap.kmap f m : N A) !! f k = none := (lookup_kmap_at f m k).trans hk
+    rw [kmap_insert]
+    exact (bigSepM_insert h).trans ((sep_congr .rfl ih).trans (bigSepM_insert (Φ := fun i => Φ (f i)) (x := x) hk).symm)
+
+@[rocq_alias dimsum.core.base.big_sepM_kmap_intro']
+theorem big_sepM_kmap_intro' (f : K → B) (m : M A) (Φ : K → A → PROP) [Inj Eq Eq f]
+    [BIAffine PROP] :
+    ([∗map] k ↦ y ∈ (FiniteMap.kmap f m : N A), ∃ x, ⌜f x = k⌝ ∗ Φ x y) ⊣⊢
+      ([∗map] k ↦ y ∈ m, Φ k y) := by
+  refine (big_sepM_kmap_intro f m _).trans ⟨bigSepM_mono ?_,bigSepM_mono ?_⟩
+  · intro k y _
+    iintro ⟨%x,%he,H⟩
+    have h := Inj.inj (f := f) (R := Eq) x k he
+    subst x
+    iexact H
+  · intro k y _
+    iintro H
+    iexists k
+    iframe
+    ipureintro
+    rfl
+
+end Kmap
+
+@[rocq_alias dimsum.core.base.big_sepM_impl_strong']
+theorem big_sepM_impl_strong' {B} (Φ : K → A → PROP) (Ψ : K → B → PROP)
+    (m₁ : M A) (m₂ : M B) [BIAffine PROP] :
+    ⊢ ([∗map] k ↦ x ∈ m₁, Φ k x) -∗
+      □ (∀ k y, (m₁ !! k).elim iprop(emp) (Φ k) -∗ ⌜m₂ !! k = some y⌝ → Ψ k y) -∗
+      ([∗map] k ↦ y ∈ m₂, Ψ k y) := by
+  classical
+  iintro Hm Hi
+  ihave ⟨H,-⟩ := bigSepM_impl_strong (Φ := Φ) (Ψ := Ψ) (m₁ := m₁) (m₂ := m₂) $$ [$Hm $Hi]
+  iexact H
+
+@[rocq_alias dimsum.core.base.big_sepM_delete_2]
+theorem big_sepM_delete_2 (Φ : K → A → PROP) (m : M A) (i : K) :
+    (∀ y, Affine (Φ i y)) →
+    ⊢ ([∗map] k ↦ y ∈ m, Φ k y) -∗ ([∗map] k ↦ y ∈ PartialMap.delete m i, Φ k y) := by
+  intro ha
+  cases hi : m !! i with
+  | some y =>
+    haveI := ha y
+    iintro Hm
+    ihave ⟨-,H⟩ := (bigSepM_delete hi).mp $$ Hm
+    iexact H
+  | none =>
+    rw [delete_of_get? hi]
+    iintro $
+
+@[rocq_alias dimsum.core.base.big_sepM_union_2]
+theorem big_sepM_union_2 (Φ : K → A → PROP) (m₁ m₂ : M A) :
+    (∀ i y, Affine (Φ i y)) →
+    ⊢ ([∗map] k ↦ y ∈ m₁, Φ k y) -∗ ([∗map] k ↦ y ∈ m₂, Φ k y) -∗
+      ([∗map] k ↦ y ∈ m₁ ∪ m₂, Φ k y) := by
+  classical
+  intro ha
+  induction m₂ using LawfulFiniteMap.induction_on generalizing m₁ with
+  | hemp =>
+    rw [union_empty_right]
+    iintro Hm H
+    iapply sep_emp.mp
+    iframe Hm
+  | hins k x m hk ih =>
+    iintro Hm₁ Hm₂
+    icases (bigSepM_insert hk).mp $$ Hm₂ with ⟨Hx,Ht⟩
+    ihave H := ih m₁ $$ Hm₁ Ht
+    cases he : m₁ !! k with
+    | some y =>
+      haveI := ha k x
+      rw [← insert_union_r_Some _ _ _ _ (Option.isSome_of_eq_some he)]
+      iexact H
+    | none =>
+      have hu : m₁ ∪ (<[k := x]> m) = <[k := x]> (m₁ ∪ m) := by
+        apply equiv_iff_eq.mp
+        intro j
+        rw [get?_union,get?_insert,get?_insert,get?_union]
+        split
+        next h => subst j; rw [he]; rfl
+        next => rfl
+      rw [hu]
+      iapply (bigSepM_insert (get?_union_none.mpr ⟨he,hk⟩)).mpr
+      iframe
+
+@[rocq_alias dimsum.core.base.big_sepM_impl_rel]
+theorem big_sepM_impl_rel {K₁ K₂ M₁ M₂ A₁ A₂} [LawfulFiniteMap M₁ K₁] [LawfulFiniteMap M₂ K₂]
+    (R : K₁ → A₁ → K₂ → A₂ → Prop) (Φ : K₁ → A₁ → PROP) (Φ' : K₂ → A₂ → PROP)
+    (m₁ : M₁ A₁) (m₂ : M₂ A₂) [BIAffine PROP] :
+    (∀ k₂ v₂, m₂ !! k₂ = some v₂ →
+      ∃ k₁ v₁, R k₁ v₁ k₂ v₂ ∧ m₁ !! k₁ = some v₁ ∧ (Φ k₁ v₁ ⊢ Φ' k₂ v₂) ∧
+        ∀ k₂' v₂', m₂ !! k₂' = some v₂' → R k₁ v₁ k₂' v₂' → k₂ = k₂') →
+    ⊢ ([∗map] k ↦ v ∈ m₁, Φ k v) -∗ ([∗map] k ↦ v ∈ m₂, Φ' k v) := by
+  classical
+  intro hr
+  induction m₂ using LawfulFiniteMap.induction_on generalizing m₁ with
+  | hemp =>
+    iintro -
+    iapply bigSepM_empty.mpr
+    itrivial
+  | hins k v m hk ih =>
+    obtain ⟨i,x,_,hi,hΦ,hinj⟩ := hr k v (get?_insert_eq rfl)
+    have lift (j : K₂) (y : A₂) (h : m !! j = some y) :
+        (<[k := v]> m) !! j = some y := by
+      have hj : k ≠ j := by rintro rfl; simp [hk] at h
+      exact (get?_insert_ne hj).trans h
+    specialize ih (PartialMap.delete m₁ i) (by
+      intro j y hj
+      obtain ⟨i',x',hr',hi',he',hinj'⟩ := hr j y (lift _ _ hj)
+      refine ⟨i',x',hr',get?_delete_some_iff.mpr ⟨?_,hi'⟩,he',
+        fun j' y' h => hinj' j' y' (lift _ _ h)⟩
+      rintro rfl
+      obtain rfl := Option.some.inj (hi.symm.trans hi')
+      have := hinj j y (lift _ _ hj) hr'
+      subst j
+      simp [hk] at hj)
+    iintro H
+    icases (bigSepM_delete hi).mp $$ H with ⟨Hx,Ht⟩
+    iapply (bigSepM_insert hk).mpr
+    isplitl [Hx]
+    · iapply hΦ $$ Hx
+    · iapply ih $$ Ht
+
+@[rocq_alias dimsum.core.base.big_sepM_impl_frame]
+theorem big_sepM_impl_frame (Φ Φ' : K → A → PROP) (m : M A) (P : PROP) :
+    ⊢ ([∗map] k ↦ v ∈ m, Φ k v) -∗
+      □ (∀ k v, ⌜m !! k = some v⌝ → P -∗ Φ k v -∗ P ∗ Φ' k v) -∗
+      P -∗ ([∗map] k ↦ v ∈ m, Φ' k v) ∗ P := by
+  classical
+  induction m using LawfulFiniteMap.induction_on with
+  | hemp =>
+    iintro Hm #Himpl HP
+    iframe HP
+    iapply bigSepM_empty.mpr
+    iapply bigSepM_empty.mp $$ Hm
+  | hins i x m hi ih =>
+    iintro Hm #Himpl HP
+    icases (bigSepM_insert hi).mp $$ Hm with ⟨Hx,Ht⟩
+    ihave ⟨HP,Hx'⟩ := Himpl $$ %i %x %(get?_insert_eq rfl) HP Hx
+    ihave ⟨Ht',HP⟩ := ih $$ Ht [] HP
+    · iintro !> %k %v %hv
+      have hne : i ≠ k := by rintro rfl; simp [hi] at hv
+      iapply Himpl $$ %k %v %((get?_insert_ne hne).trans hv)
+    iframe HP
+    iapply (bigSepM_insert hi).mpr
+    iframe
+
+@[rocq_alias dimsum.core.base.big_sepM_impl_bupd_ex_frame]
+theorem big_sepM_impl_bupd_ex_frame [BIUpdate PROP] {B} (P : B → PROP)
+    (Φ Φ' : K → A → PROP) (m : M A) (b : B) :
+    ⊢ ([∗map] k ↦ v ∈ m, Φ k v) -∗
+      □ (∀ k v c, ⌜m !! k = some v⌝ → P c -∗ Φ k v ==∗ ∃ c', P c' ∗ Φ' k v) -∗
+      P b ==∗ ∃ b', ([∗map] k ↦ v ∈ m, Φ' k v) ∗ P b' := by
+  classical
+  induction m using LawfulFiniteMap.induction_on generalizing b with
+  | hemp =>
+    iintro Hm #Himpl HP
+    imodintro
+    iexists b
+    iframe HP
+    iapply bigSepM_empty.mpr
+    iapply bigSepM_empty.mp $$ Hm
+  | hins i x m hi ih =>
+    iintro Hm #Himpl HP
+    icases (bigSepM_insert hi).mp $$ Hm with ⟨Hx,Ht⟩
+    imod Himpl $$ %i %x %b %(get?_insert_eq rfl) HP Hx with ⟨%c,HP,Hx'⟩
+    imod ih c $$ Ht [] HP with ⟨%d,Ht',HP⟩
+    · iintro !> %k %v %c' %hv
+      have hne : i ≠ k := by rintro rfl; simp [hi] at hv
+      iapply Himpl $$ %k %v %c' %((get?_insert_ne hne).trans hv)
+    imodintro
+    iexists d
+    iframe HP
+    iapply (bigSepM_insert hi).mpr
+    iframe
+
+@[rocq_alias dimsum.core.base.big_sepM_impl_bupd_frame]
+theorem big_sepM_impl_bupd_frame [BIUpdate PROP] (Φ Φ' : K → A → PROP) (m : M A) (P : PROP) :
+    ⊢ ([∗map] k ↦ v ∈ m, Φ k v) -∗
+      □ (∀ k v, ⌜m !! k = some v⌝ → P -∗ Φ k v ==∗ P ∗ Φ' k v) -∗
+      P ==∗ ([∗map] k ↦ v ∈ m, Φ' k v) ∗ P := by
+  iintro Hm #Himpl HP
+  imod big_sepM_impl_bupd_ex_frame (fun _ : Unit => P) Φ Φ' m () $$ Hm [] HP with ⟨%_,H⟩
+  · iintro !> %k %v %_ %hv HP H
+    imod Himpl $$ %k %v %hv HP H with H
+    imodintro
+    iexists ()
+    iexact H
+  imodintro
+  iexact H
+
+end SepMap
+
+/-! ## Separating conjunctions over pairs of maps (1715–1768) -/
+
+section SepMap₂
+variable {K M A B} [LawfulFiniteMap M K]
+
+@[rocq_alias dimsum.core.base.big_sepM2_list_to_map_2]
+theorem big_sepM2_list_to_map_2 (xs : List (K × A)) (ys : List (K × B)) (Φ : A → B → PROP) :
+    BIAffine PROP → xs.map Prod.fst = ys.map Prod.fst →
+    ⊢ ([∗list] _k ↦ x;y ∈ xs.map Prod.snd;ys.map Prod.snd, Φ x y) -∗
+      ([∗map] _k ↦ x;y ∈ (ofList xs : M A);(ofList ys : M B), Φ x y) := by
+  intro h he
+  induction xs generalizing ys with
+  | nil =>
+    cases ys with
+    | nil =>
+      change ⊢ ([∗list] _k ↦ x;y ∈ [];[], Φ x y) -∗
+        ([∗map] _k ↦ x;y ∈ (∅ : M A);(∅ : M B), Φ x y)
+      exact entails_wand (bigSepL2_nil.1.trans (bigSepM2_empty _).2)
+    | cons => simp at he
+  | cons x xs ih =>
+    obtain ⟨i,a⟩ := x
+    cases ys with
+    | nil => simp at he
+    | cons y ys =>
+      obtain ⟨j,b⟩ := y
+      obtain ⟨hij,ht⟩ : i = j ∧ xs.map Prod.fst = ys.map Prod.fst := List.cons.inj he
+      subst j
+      rw [List.map_cons,List.map_cons,ofList_cons,ofList_cons]
+      iintro H
+      icases bigSepL2_cons.mp $$ H with ⟨Hx,Hxs⟩
+      iapply bigSepM2_insert_elim (Φ := fun _ => Φ) $$ Hx
+      iapply ih ys ht $$ Hxs
+
+@[rocq_alias dimsum.core.base.big_sepM2_union]
+theorem big_sepM2_union (m₁ m₁' : M A) (m₂ m₂' : M B) (Φ : K → A → B → PROP) :
+    TCOr (∀ i x y, Affine (Φ i x y)) (∀ i x y, Absorbing (Φ i x y)) →
+    ⊢ ([∗map] k ↦ x;y ∈ m₁;m₂, Φ k x y) -∗ ([∗map] k ↦ x;y ∈ m₁';m₂', Φ k x y) -∗
+      ([∗map] k ↦ x;y ∈ m₁ ∪ m₁';m₂ ∪ m₂', Φ k x y) := by
+  classical
+  intro hor
+  induction m₁ using LawfulFiniteMap.induction_on generalizing m₂ with
+  | hemp =>
+    iintro H₁ H₂
+    ihave %he := bigSepM2_empty_right _ _ $$ H₁
+    rw [he,union_empty_left,union_empty_left]
+    iexact H₂
+  | hins i x m hi ih =>
+    apply entails_wand
+    apply BI.pure_elim _ (bigSepM2_dom _ _ _)
+    intro hd
+    have h : dom m₂ i := by
+      rw [← hd,dom,get?_insert_eq rfl]; rfl
+    obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp h
+    rw [← insert_delete_cancel hy,← union_insert_left,← union_insert_left]
+    haveI inst : TCOr (∀ a b, Affine (Φ i a b)) (Absorbing (Φ i x y)) := by
+      cases hor with
+      | @l h => exact .l (t := h i)
+      | @r h => exact .r (u := h i x y)
+    iintro H₁ H₂
+    icases (bigSepM2_insert hi (get?_delete_eq rfl)).mp $$ H₁ with ⟨Hx,Ht⟩
+    iapply bigSepM2_insert_elim $$ Hx
+    iapply ih $$ Ht H₂
+
+@[rocq_alias dimsum.core.base.big_sepM2_delete_2]
+theorem big_sepM2_delete_2 (Φ : K → A → B → PROP) (m₁ : M A) (m₂ : M B) (i : K) :
+    (∀ y : A × B, Affine (Φ i y.1 y.2)) →
+    ([∗map] k ↦ x;y ∈ m₁;m₂, Φ k x y) ⊢
+      ([∗map] k ↦ x;y ∈ PartialMap.delete m₁ i;PartialMap.delete m₂ i, Φ k x y) := by
+  intro ha
+  refine bigSepM2_alt.mp.trans (Entails.trans ?_ bigSepM2_alt.mpr)
+  rw [zipWith_delete]
+  apply pure_elim_left
+  intro hd
+  refine and_intro (pure_intro ?_) (wand_entails (big_sepM_delete_2 _ _ _ ha))
+  funext k
+  by_cases h : i = k
+  · rw [dom,dom,get?_delete_eq h,get?_delete_eq h]; rfl
+  · rw [dom,dom,get?_delete_ne h,get?_delete_ne h]
+    exact congrFun hd k
+
+end SepMap₂
+
+/-! ## Separating conjunctions over finite sets (1770–1840) -/
+
+section SepSet
+variable {A S} [LawfulFiniteSet S A]
+
+private theorem dom_set_empty {V M} [LawfulFiniteMap M A] :
+    (FiniteMap.dom_set (∅ : M V) : S) = ∅ := by
+  apply LawfulSet.ext
+  intro i
+  rw [mem_dom_set,get?_empty]
+  simp [mem_empty]
+
+private theorem dom_set_insert {V M} [LawfulFiniteMap M A] (m : M V) (k : A) (v : V) :
+    (FiniteMap.dom_set (<[k := v]> m) : S) = {k} ∪ FiniteMap.dom_set m := by
+  apply LawfulSet.ext
+  intro i
+  rw [mem_union,mem_singleton,mem_dom_set,mem_dom_set]
+  by_cases he : k = i
+  · rw [get?_insert_eq he]; simp [he]
+  · rw [get?_insert_ne he]; simp [Ne.symm he]
+
+@[rocq_alias dimsum.core.base.big_sepS_exist]
+theorem big_sepS_exist {V M} [LawfulFiniteMap M A] (Φ : A → V → PROP) (s : S) :
+    ([∗set] k ∈ s, ∃ v, Φ k v) ⊢
+      ∃ m : M V, ⌜s = FiniteMap.dom_set m⌝ ∗ ([∗map] k ↦ v ∈ m, Φ k v) := by
+  induction s using FiniteSet.set_ind with
+  | hemp =>
+    iintro H
+    iexists (∅ : M V)
+    isplitr
+    · ipureintro; exact dom_set_empty.symm
+    · iapply bigSepM_empty.mpr
+      iapply bigSepS_empty.mp $$ H
+  | hadd k s hk ih =>
+    iintro H
+    icases (bigSepS_insert hk).mp $$ H with ⟨⟨%v,Hv⟩,Hs⟩
+    icases ih $$ Hs with ⟨%m,Hm⟩
+    icases Hm with ⟨He,Hm⟩
+    icases He with %he
+    subst s
+    have hn := Option.not_isSome_iff_eq_none.mp (mt mem_dom_set.mpr hk)
+    iexists (<[k := v]> m)
+    isplitr
+    · ipureintro; rw [dom_set_insert,LawfulSet.insert_union]
+    · iapply (bigSepM_insert hn).mpr
+      iframe
+
+section Image
+variable {K M} [LawfulFiniteMap M K]
+
+private theorem map_img_empty_L : (map_img (∅ : M A) : S) = ∅ := by
+  classical
+  apply LawfulSet.ext
+  intro x
+  simp [elem_of_map_img,get?_empty,mem_empty]
+
+@[rocq_alias dimsum.core.base.big_sepS_map_img_1]
+theorem big_sepS_map_img_1 (Φ : A → PROP) (m : M A) :
+    (∀ i j k, m !! i = some k → m !! j = some k → i = j) →
+    ([∗set] k ∈ (map_img m : S), Φ k) ⊢ ([∗map] _i ↦ k ∈ m, Φ k) := by
+  classical
+  induction m using LawfulFiniteMap.induction_on with
+  | hemp =>
+    intro _
+    rw [map_img_empty_L]
+    exact bigSepS_empty.mp.trans bigSepM_empty.mpr
+  | hins i x m hi ih =>
+    intro hinj
+    have lift {j : K} {k : A} (h : m !! j = some k) : (<[i := x]> m) !! j = some k := by
+      have hne : i ≠ j := by rintro rfl; simp [hi] at h
+      exact (get?_insert_ne hne).trans h
+    have hx : x ∉ (map_img (PartialMap.delete m i) : S) := by
+      rw [elem_of_map_img]
+      rintro ⟨j,hj⟩
+      obtain ⟨hne,h⟩ := get?_delete_some_iff.mp hj
+      exact hne (hinj i j _ (get?_insert_eq rfl) (lift h))
+    rw [map_img_insert_L,← LawfulSet.insert_union]
+    refine (bigSepS_insert hx).mp.trans (Entails.trans ?_ (bigSepM_insert hi).mpr)
+    rw [delete_of_get? hi]
+    exact sep_mono .rfl (ih fun j j' k h h' => hinj j j' k (lift h) (lift h'))
+
+@[rocq_alias dimsum.core.base.big_sepS_map_img_2]
+theorem big_sepS_map_img_2 (Φ : A → PROP) (m : M A) :
+    (∀ x, TCOr (Affine (Φ x)) (Absorbing (Φ x))) →
+    ([∗map] _i ↦ k ∈ m, Φ k) ⊢ ([∗set] k ∈ (map_img m : S), Φ k) := by
+  classical
+  intro hor
+  induction m using LawfulFiniteMap.induction_on with
+  | hemp =>
+    rw [map_img_empty_L]
+    exact bigSepM_empty.mp.trans bigSepS_empty.mpr
+  | hins i x m hi ih =>
+    rw [map_img_insert_L,delete_of_get? hi,← LawfulSet.insert_union]
+    haveI := hor x
+    exact (bigSepM_insert hi).mp.trans ((sep_mono .rfl ih).trans (wand_elim bigSepS_insert_elim))
+
+end Image
+
+@[rocq_alias dimsum.core.base.big_sepS_map]
+theorem big_sepS_map {B T} [LawfulFiniteSet T B] (f : A → B) (Φ : B → PROP) (s : S) :
+    Inj Eq Eq f →
+    ([∗set] k ∈ (FiniteSet.map f s : T), Φ k) ⊣⊢ ([∗set] k ∈ s, Φ (f k)) := by
+  intro hinj
+  induction s using FiniteSet.set_ind with
+  | hemp =>
+    rw [FiniteSet.map_empty]
+    exact bigSepS_empty.trans bigSepS_empty.symm
+  | hadd x s hx ih =>
+    rw [LawfulSet.insert_union,FiniteSet.map_union,FiniteSet.map_singleton]
+    have hd : {f x} ## (FiniteSet.map f s : T) := by
+      rw [LawfulSet.disjoint_singleton_left, FiniteSet.mem_map]
+      rintro ⟨y,he,hy⟩
+      exact hx (hinj.inj y x he ▸ hy)
+    refine (bigSepS_union hd).trans (BiEntails.trans ?_
+      (bigSepS_union (LawfulSet.disjoint_singleton_left.mpr hx)).symm)
+    exact sep_congr (bigSepS_singleton.trans (bigSepS_singleton (Φ := fun y => Φ (f y))).symm) ih
+
+@[rocq_alias dimsum.core.base.big_sepS_dom]
+theorem big_sepS_dom {B M} [LawfulFiniteMap M A] (Φ : A → PROP) (m : M B) :
+    ([∗set] k ∈ (FiniteMap.dom_set m : S), Φ k) ⊣⊢ ([∗map] k ↦ _v ∈ m, Φ k) := by
+  classical
+  induction m using LawfulFiniteMap.induction_on with
+  | hemp =>
+    rw [dom_set_empty]
+    exact bigSepS_empty.trans bigSepM_empty.symm
+  | hins i x m hi ih =>
+    rw [dom_set_insert]
+    have hd : {i} ## (FiniteMap.dom_set m : S) := by
+      rw [LawfulSet.disjoint_singleton_left,mem_dom_set,hi]; simp
+    refine (bigSepS_union hd).trans (BiEntails.trans ?_ (bigSepM_insert hi).symm)
+    exact sep_congr bigSepS_singleton ih
+
+end SepSet
+
+end Logic
 end DimSum

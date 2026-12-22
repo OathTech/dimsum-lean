@@ -13,10 +13,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 
 | Rocq file | Lean module under DimSum | Last declaration |
 | --- | --- | --- |
-| dimsum/base.v (partial) | Base | map_scramble_preserved and simplify_map_list |
+| dimsum/base.v | Base | big_sepS_dom |
 
-0 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `bi_mono1` at `dimsum/base.v` line 1423.
+1 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+is complete. Next is `Ax.eq_rect_eq` at `dimsum/axioms.v` line 7.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -86,6 +86,30 @@ remains open. Comments and aborted proofs supply no results.
   and the right rules. `memmove.v` lines 111–115 uses both kinds.
   [Base tests](DimSumTest/Base.lean) include an absent key and an explicit
   default value, repeated registers and a delimiter before a decimal suffix.
+* Lines 1421–1482. `bi_mono1` stores the witness predicate and a linear
+  wand to the requested predicate. Duplication uses elimination and
+  monotonicity. The introduction rule composes `bi_mono1_intro0` and
+  `bi_mono1_mono`. See `itree/wp_itree.v` lines 140–141 and 302.
+* Lines 1484–1713. The list and map frame proofs carry the resource
+  through the head before invoking induction. The basic update versions
+  pass the updated witness to the tail, then specialize at the unit type.
+  `iris/weak_embed.v` line 425 uses `big_sepM_impl_bupd_frame`. For
+  `big_sepM_impl_rel`, delete the matched source entry and use uniqueness
+  of the target key to justify the induction hypothesis. Both directions
+  of a correspondence in `r2a_bij_vertical2.v` lines 484 and 500 need this
+  rule. Map sequence and key relabelling preserve the insertion inductions.
+* Lines 1715–1768. `big_sepM2_list_to_map_2` permits duplicate keys under
+  affinity. `big_sepM2_union` extracts domain equality and calls the
+  overlapping insertion rule under the affine or absorbing alternative.
+  `compiler/mem2reg.v` line 742 applies it repeatedly. Deletion rewrites
+  the paired product with `bigSepM2_alt` and `zipWith_delete` before using
+  `big_sepM_delete_2`. The tests exercise overlap and deletion with only a
+  local affinity premise.
+* Lines 1770–1840. `big_sepS_exist` constructs the witnessing map by
+  insertion. `big_sepS_map_img_1` needs injective values to pull resources
+  back to the map, as in `r2a_bij_vertical2.v` line 454. The other
+  direction allows repeated values under the local discard condition.
+  `big_sepS_map` and `big_sepS_dom` split the fresh singleton from the union.
 
 ### Encoding differences
 
@@ -140,3 +164,11 @@ remains open. Comments and aborted proofs supply no results.
   conditions. For inclusion and lookup goals use
   `map_list_included_insert` and `map_list_included_is_Some` directly.
   This leaves procedural Ltac search out of the public interface.
+* **Lean idiom (2), lines 376, 429 and 1421–1840.** The section-local
+  specializations of `map_img` and `kmap` use implicit type arguments on
+  `DimSum.map_img` and `Iris.Std.FiniteMap.kmap`. The big operators follow
+  Iris-Lean's scoped notation. Rocq's validity coercion on wands becomes
+  an explicit `⊢`. Proof-mode tactics are imported privately as upstream.
+  The frame rules use `BIUpdate` and the paired-map insertion rule is
+  named `bigSepM2_insert_elim` in the pin. These results quantify over
+  `BI PROP`. No choice of ghost functors is needed here.
