@@ -72,4 +72,28 @@ instance SubG.append_right (fs xs ys : GFunctors.{u}) [h : SubG fs (toBundled ys
     refine ⟨xs.length + j,hj.trans ?_⟩
     simp [toBundled, List.getElem?_append, Nat.not_lt_of_ge (Nat.le_add_right xs.length j)]
 
+variable {fs gs : GFunctors.{u}} {GF : BundledGFunctors.{u,u,u}}
+
+@[instance_reducible]
+def SubG.get (h : SubG fs GF) (i : Fin fs.length) :
+    @ElemG GF (fs.get i).F (fs.get i).contractive :=
+  @ElemG.mk GF _ (fs.get i).contractive (h.in_subG i).val (fs.get i).affine
+    (h.in_subG i).property.symm
+
+@[instance_reducible]
+def SubG.left (h : SubG (fs ++ gs) GF) : SubG fs GF where
+  in_subG i := by
+    let k : Fin (fs ++ gs).length := ⟨i.val, by simp; omega⟩
+    obtain ⟨j,hj⟩ := h.in_subG k
+    refine ⟨j,?_⟩
+    simpa [k,List.getElem_append_left i.isLt] using hj
+
+@[instance_reducible]
+def SubG.right (h : SubG (fs ++ gs) GF) : SubG gs GF where
+  in_subG i := by
+    let k : Fin (fs ++ gs).length := ⟨fs.length+i.val,by simp⟩
+    obtain ⟨j,hj⟩ := h.in_subG k
+    refine ⟨j,?_⟩
+    simpa [k,List.getElem_append_right (Nat.le_add_right fs.length i.val)] using hj
+
 end DimSum.IrisAdapter

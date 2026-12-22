@@ -19,7 +19,10 @@ composition in both logics, implementation and I/O discipline.
 The first Hotpot modules add the no-step transition system and
 an authoritative minimum algebra over the original ordinal trees.
 The ordinal later modality includes allocation, Löb induction,
-strict-decrease elimination and proof mode instances.
+strict-decrease elimination and proof mode instances. Hotpot's ghost
+signature supports packaged states with state-sized ordinal choices
+and fancy-update soundness. The partial simulation module also includes
+the impredicative loop and its induction and coinduction laws.
 The package has no dependency on the parent project.
 
 ```lean

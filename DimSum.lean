@@ -25,5 +25,6 @@ public import DimSum.Prepost
 public import DimSum.NBMod
 public import DimSum.Iris.MonoOrd
 public import DimSum.Iris.OrdLater
+public import DimSum.Iris.Sim
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

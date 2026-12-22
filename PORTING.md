@@ -40,7 +40,8 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/ord_later.v | Iris.OrdLater | from_modal_ord_later |
 
 25 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `curly_lambda1` at `dimsum/iris/sim.v` line 14.
+are complete. The partial `Iris.Sim` currently reaches `from_modal_ord_later_ts`.
+Next is `ts_ex_all` at `dimsum/iris/sim.v` line 278.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1272,3 +1273,73 @@ the correspondence claims for `refines_meta.v`.
   As in `iris/weak_embed.v` the mixin also proves the conjunction
   law even though Iris-Lean's `Modality` omits that field. The local
   upper-bound helper factors out the identical uses of `iOwn_op`.
+## dimsum/iris/sim.v
+
+* Lines 10–47. `curly_lambda1` through `curly_lambda5` are transparent
+  dependent identities. The scoped `({{ x y, v }})` binder syntax
+  selects by arity. See the two-argument uses at lines 791 and 800.
+* Lines 60–135. `MStateVarType` stores a type **and** a value. A
+  single `MStateG` supplies the ghost algebra. Half ownership fixes
+  the state, full ownership existentially hides it. Agreement applies
+  dependent constructor injectivity followed by `eq_of_heq`. Merging
+  uses agreement and fraction addition. Splitting requires a full
+  update before getting the new halves. See lines 1123–1126 for
+  the four allocations, 1190 for splitting and 1224 for merging.
+  `accessible` includes the update back to the original predicate
+  for any new state.
+* Lines 137–237. `bi_loop_pre` existentially selects a predicate below
+  the candidate and applies the body to it. This supplies monotonicity
+  with **no** monotonicity requirement on the body. `bi_loop_eq` uses
+  `least_fixpoint_unfold`. `bi_loop_strong_ind` uses `least_fixpoint_ind`,
+  `bi_loop_ind` drops the recursive fact and `bi_loop_ind_fixed`
+  quantifies over bodies with a persistent implication to the chosen
+  one. `bi_loop_coind` uses `ord_loeb`, `bi_loop_eq` and `bi_loop_unfold`.
+* Lines 239–276. `DimsumPreG` and `DimsumGS` combine the three
+  signatures. `dimsumΣ` puts ordinal ownership first, then the four
+  invariant resources, then the shared state variable. `▷ₒ? ts` adds
+  ordinal later only on the target. See `sim_gen_raw_pre` at line 542
+  and `sim_adequacy` at lines 1069–1103.
+* [The combined client](DimSumTest/Iris/Sim.lean) instantiates
+  `fupd_finally_soundness` with credits enabled, zero credits and
+  the top mask. It frames one half of a state, spends a choice
+  ordinal branching over the state type and proves that updating
+  the other half under ordinal later is possible exactly when the
+  values agree. Instantiating states with `Type` rules out replacing
+  `Empty` by `Unit`. This exercises all six slots. The simulation
+  adequacy proof has its own trace and handler obligations.
+
+### Encoding differences
+
+* (2) Lines 10–47, 140–180. The scoped binders use Lean function
+  binders and reducible definitions. Rocq argument printing flags
+  have no counterpart here. The fixed point uses `OFE.ofDiscrete`
+  locally on the domain. Its public definition needs a public
+  import of `Iris.BI.Lib.Fixpoint`. `bi_loop_pre_mono` uses BI
+  implication, as checked with `Set Printing All` in Rocq.
+* (4) Lines 60–128, 239–258 and 1069–1081. [Stock tests](DimSumTest/Iris/Stock.lean)
+  reject the actual `MStateVarType` argument of `GhostVarF` and
+  independently the signature argument of `InvGpreS` and
+  `fupd_finally_soundness`. With states in `Type s`, both the
+  state package and the ordinals inhabit `Type (s+1)`. The Iris
+  step index is still `Nat`. Small `GhostVarF` bundles coincide
+  by reflexivity. There is no per-module ghost algebra.
+* (4) The adapters in [Iris/Adapter](DimSum/Iris/Adapter) isolate
+  the Iris work from the translation. They adapt the corresponding
+  `Instances/Lib` modules at `dd3afcc7`. `GhostVar` uses `constantRF`
+  for fractional agreement.
+  `WSat` and `LaterCredits` keep the invariant map and lift the
+  two masks and authoritative credits pointwise over a singleton.
+  `Singleton` proves reconstruction for all frames and preservation
+  of distance, unit, core, operation, validity, order, inclusion and
+  predicate updates. `disabled_alloc` uses the update equivalence.
+  `FUpd` reuses the world-satisfaction and credit proof, including
+  the same final soundness argument. These modules use the separate
+  `DimSum.IrisAdapter` namespace and scoped syntax. The three
+  singleton slots also apply at level zero in this adapter. Explicit
+  stock signatures for those slots are therefore different. The
+  dependency and its existing clients are untouched.
+* (2) Lines 65–75 and 239–258. `SubG.left` and `SubG.right` restrict
+  arbitrary signature inclusions to either part of a concatenation.
+  `SubG.get` provides a chosen `ElemG`. The projections determining
+  ownership and fancy updates are instance-reducible as required by
+  Iris-Lean. The Rocq opacity of `dimsum_invGS` is absent.
