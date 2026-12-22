@@ -23,6 +23,7 @@ open scoped DimSum.Hotpot
 local stepindex Nat
 attribute [local instance] default_rec_label_params
 
+section Operations
 variable {S : Type}
 local notation "E" => pseudoE RecEvent S
 
@@ -95,8 +96,11 @@ def rec_valid (heapI : InState HeapState S) (l : Loc) : itree E Unit :=
 @[rocq_alias dimsum.examples.iris.pseudo.pseudorec_heapN]
 def pseudorec_heapN : Namespace := nroot.@"pseudorec_heap"
 
+end Operations
+
 @[rocq_alias dimsum.examples.iris.pseudo.pseudorecGS]
-class PseudoRecGS (GF : BundledGFunctors.{2,2,2}) [ConstantG GF heapUR] (heapI : InState HeapState S) where
+class PseudoRecGS (GF : BundledGFunctors.{2,2,2}) [ConstantG GF heapUR] {S : Type}
+    (heapI : InState HeapState S) where
   pseudorec_fns : GMap Ident (PseudoRecFn S)
   pseudorec_pseudoGS : PseudoGS.{0,0,2} GF (pseudo_rec_fn heapI pseudorec_fns)
   pseudorec_heap_name : GName
@@ -113,9 +117,9 @@ export PseudoRecGS (pseudorec_fns pseudorec_pseudoGS pseudorec_heap_name pseudor
 attribute [instance_reducible, instance] PseudoRecGS.pseudorec_pseudoGS
 attribute [instance] PseudoRecGS.pseudorec_heap_inStateG
 
-section Rules
-variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [ConstantG GF heapUR]
-  (heapI : InState HeapState S) [rc : PseudoRecGS GF heapI] {ts : TgtSrc}
+section Resources
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] {S : Type} (heapI : InState HeapState S)
+  [ConstantG GF heapUR] [rc : PseudoRecGS GF heapI]
 local bi (IProp GF)
 
 abbrev pseudorec_own := bi_own_own (GF := GF) (A := heapUR) rc.pseudorec_heap_name
@@ -126,13 +130,23 @@ abbrev pseudorec_mod_lang (R : Type) :=
 abbrev pseudorec_token := ins_token (ig := rc.pseudorec_pseudoGS.pseudogs_ins_globalg)
   (n := pseudorec_heapN) (INV := heapUR_inv (pseudorec_own (GF := GF) heapI)) heapI
 
+end Resources
+
 @[rocq_alias dimsum.examples.iris.pseudo.rec_pseudo_waiting]
-def rec_pseudo_waiting (accept : Bool)
+def rec_pseudo_waiting {ts : TgtSrc} {S : Type} (heapI : InState HeapState S)
+    {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [ConstantG GF heapUR]
+    [rc : PseudoRecGS GF heapI] (accept : Bool)
     (π : DSHandler (GF := GF) true ts (mtrans (pseudorec_mod_lang (GF := GF) heapI RecEvent)))
     (Φ : RecVal → HeapState → IProp GF) : IProp GF :=
   iprop(∀ h, pseudorec_token (GF := GF) heapI h -∗
     pseudo_waiting (pg := rc.pseudorec_pseudoGS) accept erreturn_sel π (fun x =>
       iprop(∃ h', pseudorec_token (GF := GF) heapI h' ∗ Φ x.1 x.2)))
+
+section Rules
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] {S : Type} (heapI : InState HeapState S)
+  [ConstantG GF heapUR] [rc : PseudoRecGS GF heapI] {ts : TgtSrc}
+local bi (IProp GF)
+local notation "E" => pseudoE RecEvent S
 
 @[rocq_alias dimsum.examples.iris.pseudo.pseudorec_inv]
 abbrev pseudorec_inv := heapUR_inv (pseudorec_own (GF := GF) heapI)
@@ -534,6 +548,8 @@ theorem sim_src_rec_valid (π : Source Unit) (h : HeapState) (Φ : Post Unit) (l
 end Rules
 
 section Echo
+variable {S : Type}
+local notation "E" => pseudoE RecEvent S
 local prefix:max "ι" => Ident.ofString
 
 @[rocq_alias dimsum.examples.iris.pseudo.echo_pseudo]
@@ -1000,8 +1016,9 @@ end Echo
 
 section EchoRules
 local prefix:max "ι" => Ident.ofString
-variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [ConstantG GF heapUR]
-  {heapI : InState HeapState S} [rc : PseudoRecGS GF heapI]
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] {S : Type} {heapI : InState HeapState S}
+  [ConstantG GF heapUR] [rc : PseudoRecGS GF heapI]
+local notation "E" => pseudoE RecEvent S
 local bi (IProp GF)
 local notation "Lang" => pseudorec_mod_lang (GF := GF) heapI
 local notation "Post" R:max => itree E R → IProp GF
@@ -1259,8 +1276,8 @@ end EchoITree
 
 section EchoRefinement
 local prefix:max "ι" => Ident.ofString
-variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [ConstantG GF heapUR]
-  {It Is : InState HeapState HeapState} [rt : PseudoRecGS GF It] [rs : PseudoRecGS GF Is]
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] {It Is : InState HeapState HeapState}
+  [ConstantG GF heapUR] [rt : PseudoRecGS GF It] [rs : PseudoRecGS GF Is]
 local bi (IProp GF)
 local notation "M" => itree_trans rec_event HeapState
 local notation "TargetFn" I:max => echo_pseudo I (fun _ _ => True) false

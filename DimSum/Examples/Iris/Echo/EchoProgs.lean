@@ -1381,34 +1381,37 @@ end SpecProofs
 
 section PseudoProofs
 open DimSum.ITree (itree Ret)
-variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [ConstantG GF heapUR]
-  {S : Type} {heapI : InState HeapState S} [rc : PseudoRecGS GF heapI]
+variable {GF : BundledGFunctors.{2,2,2}}
 local bi (IProp GF)
-local notation "E" => pseudoE RecEvent S
-local notation "GS" => rc.pseudorec_pseudoGS.pseudogs_ins_globalg
-local notation "Lang" => pseudorec_mod_lang (GF := GF) heapI
-local notation "Post" R:max => itree E R → IProp GF
-local notation "Tok" => pseudorec_token (GF := GF) heapI
-local notation "Inv" => pseudorec_inv (GF := GF) heapI
-local notation "Own" => pseudorec_own (GF := GF) heapI
-local notation "Handler" ts:max => DSHandler (GF := GF) true ts (mtrans (Lang RecVal))
-local notation "HeapAt" => ins_inv_t (ig := GS) (n := pseudorec_heapN) (INV := Inv) heapI
-local notation "HeapInv" => pseudorec_ins (GF := GF) heapI
+local notation "Handler" I:arg ts:arg =>
+  DSHandler (GF := GF) true ts (mtrans (pseudorec_mod_lang (GF := GF) I RecVal))
+local notation "Tok" I:arg h:arg => pseudorec_token (GF := GF) I h
+local notation "Inv" I:arg h:arg => pseudorec_inv (GF := GF) I h
+local notation "Own" I:arg => pseudorec_own (GF := GF) I
+local notation "HeapAt" I:arg h:arg =>
+  ins_inv_t (n := pseudorec_heapN) (INV := pseudorec_inv (GF := GF) I) I h
+local notation "HeapInv" I:arg => pseudorec_ins (GF := GF) I
+local notation "GS" c:arg =>
+  PseudoGS.pseudogs_ins_globalg (self := PseudoRecGS.pseudorec_pseudoGS (self := c))
 
+-- The pin generalizes both nested Hotpot contexts (372, 926). Only the inner
+-- one determines the handler, state interpretation and proof rules.
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_rw_pseudo]
-theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecVal) (h : HeapState)
+theorem sim_echo_rw_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
+    {heapI : InState HeapState S} [ConstantG GF heapUR] [rc : PseudoRecGS GF heapI]
+    (π : Handler heapI Src) (Φ : itree (pseudoE RecEvent S) RecVal → IProp GF) (vs : List RecVal) (h : HeapState)
     (_hr : rc.pseudorec_fns !! ι"read" = none) (_hw : rc.pseudorec_fns !! ι"write" = none) :
-    ⊢ Tok h -∗
+    ⊢ Tok heapI h -∗
       (⌜vs = []⌝ -∗ |~[- @ π]~> bi_loop (fun (loop : Unit → IProp GF) _ =>
-        iprop(∃ l h, Inv h ∗ (∃ v, l ↦[Own] v) ∗
-          (HeapAt h -∗ (∃ v, l ↦[Own] v) -∗
+        iprop(∃ l h, Inv heapI h ∗ (∃ v, l ↦[Own heapI] v) ∗
+          (HeapAt heapI h -∗ (∃ v, l ↦[Own heapI] v) -∗
             WP (rec_call heapI false (read_into_heap l) ι"read" [ValNum 0,ValLoc l (),ValNum 1]) @ π
-            {{ t, ∃ r v h', ⌜t = Ret r⌝ ∗ HeapAt h' ∗ l ↦[Own] v ∗
-              (∀ z, ⌜v = ValNum z⌝ -∗ Inv h' -∗ l ↦[Own] v -∗
-                |~[- @ π]~> ∃ l h, Inv h ∗ l ↦[Own] v ∗
-                (HeapAt h -∗ WP (rec_call heapI false Eq ι"write" [ValNum 0,ValLoc l (),ValNum 1]) @ π
-                {{ t, ∃ r h', ⌜t = Ret r⌝ ∗ HeapAt h' ∗
-                  (Inv h' -∗ l ↦[Own] v -∗ |~[- @ π]~> loop ()) }})) }}))) ()) -∗
+            {{ t, ∃ r v h', ⌜t = Ret r⌝ ∗ HeapAt heapI h' ∗ l ↦[Own heapI] v ∗
+              (∀ z, ⌜v = ValNum z⌝ -∗ Inv heapI h' -∗ l ↦[Own heapI] v -∗
+                |~[- @ π]~> ∃ l h, Inv heapI h ∗ l ↦[Own heapI] v ∗
+                (HeapAt heapI h -∗ WP (rec_call heapI false Eq ι"write" [ValNum 0,ValLoc l (),ValNum 1]) @ π
+                {{ t, ∃ r h', ⌜t = Ret r⌝ ∗ HeapAt heapI h' ∗
+                  (Inv heapI h' -∗ l ↦[Own heapI] v -∗ |~[- @ π]~> loop ()) }})) }}))) ()) -∗
       SRC (echo_rw_pseudo heapI true vs) @ π {{ Φ }} := by
   unfold echo_rw_pseudo ins_inv_t
   simp only [ite_true]
@@ -1419,7 +1422,7 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   sim_norm
   iapply sim_gen_expr_None
   imod hw $$ %he with hw
-  iapply bi_loop_ind_fixed (fun _ : Unit => iprop(∀ h, Tok h -∗ SRC _ @ π {{ Φ }})) _ $$ [] %() hw %h ht
+  iapply bi_loop_ind_fixed (fun _ : Unit => iprop(∀ h, Tok heapI h -∗ SRC _ @ π {{ Φ }})) _ $$ [] %() hw %h ht
   iintro !> %loop %u #ih ⟨%l,%hr,hi,⟨%v,hv⟩,hw⟩ %h₀ ht
   conv => rhs; arg -2; rw [ITree.unfold_forever]
   sim_bind
@@ -1485,19 +1488,21 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   iapply ih $$ %() hw %h' ht
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_putc_buf_pseudo]
-theorem sim_putc_buf_pseudo {bufI : InState (List Int) S} {bufN : Namespace}
-    [hb : InStateG GF (p := (GS).ins_global_pre) bufI bufN (fun _ => iprop(True))]
-    (π : Handler Tgt) (Φ : Post RecVal) (z : Int) (buf : List Int) :
-    ⊢ ins_token (ig := GS) (n := bufN) (INV := fun _ => iprop(True)) bufI buf -∗
+theorem sim_putc_buf_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
+    {heapI : InState HeapState S} [ConstantG GF heapUR] [rc : PseudoRecGS GF heapI]
+    {bufI : InState (List Int) S} {bufN : Namespace}
+    [hb : InStateG GF (p := (GS rc).ins_global_pre) bufI bufN (fun _ => iprop(True))]
+    (π : Handler heapI Tgt) (Φ : itree (pseudoE RecEvent S) RecVal → IProp GF) (z : Int) (buf : List Int) :
+    ⊢ ins_token (ig := GS rc) (n := bufN) (INV := fun _ => iprop(True)) bufI buf -∗
       (∀ b : Bool, if b then
-        iprop(HeapInv ∗
-          (∀ l, HeapInv -∗ ([∗map] k ↦ v ∈ array l ((z :: buf).map ValNum), k ↦[Own] v) -∗
+        iprop(HeapInv heapI ∗
+          (∀ l, HeapInv heapI -∗ ([∗map] k ↦ v ∈ array l ((z :: buf).map ValNum), k ↦[Own heapI] v) -∗
             WP (rec_call heapI false (fun _ _ => True) ι"write" [ValNum 0,ValLoc l (),ValNum (z :: buf).length]) @ π
-            {{ t, ∃ v, ⌜t = Ret v⌝ ∗ HeapInv ∗
-              ([∗map] k ↦ v ∈ array l ((z :: buf).map ValNum), k ↦[Own] v) ∗
-              (ins_token (ig := GS) (n := bufN) (INV := fun _ => iprop(True)) bufI [] -∗
-                HeapInv -∗ Φ (Ret (ValNum 0))) }}))
-      else iprop(ins_token (ig := GS) (n := bufN) (INV := fun _ => iprop(True)) bufI (z :: buf) -∗
+            {{ t, ∃ v, ⌜t = Ret v⌝ ∗ HeapInv heapI ∗
+              ([∗map] k ↦ v ∈ array l ((z :: buf).map ValNum), k ↦[Own heapI] v) ∗
+              (ins_token (ig := GS rc) (n := bufN) (INV := fun _ => iprop(True)) bufI [] -∗
+                HeapInv heapI -∗ Φ (Ret (ValNum 0))) }}))
+      else iprop(ins_token (ig := GS rc) (n := bufN) (INV := fun _ => iprop(True)) bufI (z :: buf) -∗
         Φ (Ret (ValNum 0)))) -∗
       TGT (putc_buf_pseudo heapI bufI [ValNum z]) @ π {{ Φ }} := by
   iintro ht hw
@@ -1555,12 +1560,14 @@ theorem sim_putc_buf_pseudo {bufI : InState (List Int) S} {bufN : Namespace}
   iapply hw $$ ht hi
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_putc_pseudo]
-theorem sim_putc_pseudo (π : Handler Tgt) (Φ : Post RecVal) (z : Int) :
-    ⊢ HeapInv -∗
-      (∀ l, HeapInv -∗ l ↦[Own] (ValNum z) -∗
+theorem sim_putc_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
+    {heapI : InState HeapState S} [ConstantG GF heapUR] [rc : PseudoRecGS GF heapI]
+    (π : Handler heapI Tgt) (Φ : itree (pseudoE RecEvent S) RecVal → IProp GF) (z : Int) :
+    ⊢ HeapInv heapI -∗
+      (∀ l, HeapInv heapI -∗ l ↦[Own heapI] (ValNum z) -∗
         WP (rec_call heapI false (fun _ _ => True) ι"write" [ValNum 0,ValLoc l (),ValNum 1]) @ π
-        {{ t, ∃ v, ⌜t = Ret v⌝ ∗ HeapInv ∗ l ↦[Own] (ValNum z) ∗
-          (HeapInv -∗ Φ (Ret (ValNum 0))) }}) -∗
+        {{ t, ∃ v, ⌜t = Ret v⌝ ∗ HeapInv heapI ∗ l ↦[Own heapI] (ValNum z) ∗
+          (HeapInv heapI -∗ Φ (Ret (ValNum 0))) }}) -∗
       TGT (putc_pseudo heapI [ValNum z]) @ π {{ Φ }} := by
   iintro hi hw
   unfold putc_pseudo

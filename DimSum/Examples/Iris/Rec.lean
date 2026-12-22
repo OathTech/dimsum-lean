@@ -26,10 +26,8 @@ open scoped DimSum.Hotpot
 local stepindex Nat
 universe s b u v
 
-variable {GF : BundledGFunctors.{s+1,s+1,s+1}}
-
-section General
-variable [params : RecLabelParams]
+section language
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [params : RecLabelParams]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_mod_lang]
 def rec_mod_lang [RecGS GF] : ModLang.{s,0,0,0} rec_event GF where
@@ -44,8 +42,11 @@ def rec_mod_lang [RecGS GF] : ModLang.{s,0,0,0} rec_event GF where
 
 attribute [instance_reducible] rec_mod_lang
 
+end language
+
 section fn_spec
-variable [DimsumGS GF] [RecGS GF] {ts : TgtSrc}
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [params : RecLabelParams]
+  [RecGS GF] {ts : TgtSrc}
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Handler" => DSHandler (GF := GF) true ts (mtrans RecLang)
@@ -62,7 +63,8 @@ def rec_fn_spec_hoare (π : Handler) (f : Ident)
   rec_fn_spec π f (fun es Φ => pre es (fun post => iprop(∀ v, post v -∗ Φ v)))
 
 @[rocq_alias dimsum.examples.iris.rec.rec_hoare]
-def rec_hoare {A : Type u} (π : Handler) (f : Ident)
+def rec_hoare {A : Type u} {ts : TgtSrc}
+    (π : DSHandler (GF := GF) true ts (mtrans RecLang)) (f : Ident)
     (pre : List RecExpr → (A → IProp GF) → IProp GF) (post : A → RecVal → IProp GF) : IProp GF :=
   iprop(∀ es Φ, pre es (fun a => iprop(∀ v, post a v -∗ Φ (Val v))) -∗
     WP (Call (Val (ValFn f)) es) @ π {{ Φ }})
@@ -117,6 +119,9 @@ theorem rec_hoare_wand {A : Type u} {A' : Type v} (f : Ident) (π : Handler)
   iapply hc $$ %Φ %es hp
 
 end fn_spec
+
+section Raw
+variable [params : RecLabelParams]
 
 @[rocq_alias dimsum.examples.iris.rec.TCallRet]
 def TCallRet {S : Type b} (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) :
@@ -188,7 +193,7 @@ theorem sim_tgt_TCallRet (f : Ident) (vs : List RecVal) (h : HeapState) (ς : la
 
 end TCallRet
 
-variable [DimsumGS GF] [RecGS GF] {ts : TgtSrc}
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [RecGS GF] {ts : TgtSrc}
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Handler" => DSHandler (GF := GF) true ts (mtrans RecLang)
@@ -295,13 +300,25 @@ theorem sim_gen_rec_Waiting_raw {b : Bool} (fns : GMap Ident FnDef) (K : List Ex
   · exact sim_tgt_rec_Waiting_raw fns K π br h ς
   · exact sim_src_rec_Waiting_raw fns K π br h ς
 
+end Raw
+
 @[rocq_alias dimsum.examples.iris.rec.rec_waiting]
-def rec_waiting (π : DSHandler (GF := GF) true ts rec_trans.{s}) (P : IProp GF) : IProp GF :=
+def rec_waiting {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [RecLabelParams]
+    [RecGS GF] {ts : TgtSrc} (π : DSHandler (GF := GF) true ts rec_trans.{s})
+    (P : IProp GF) : IProp GF :=
   iprop(∀ fns K h ς, rec_fn_auth fns -∗ π.ds_handler_name ⤳ - -∗
     (P -∗ (∀/∃{ts} e, rec_ev_sel true e -∗/∗{ts} |~[(¿ e) @ π]~> |~[- @ π]~>
       π.ds_handler_name ⤳ - -∗ ∃ v h' ς', ⌜e = ERReturn v h' ς'⌝ ∗
         Rec (expr_fill K (Val v)) h' ς' fns ≈≈> π)) -∗
     Rec (expr_fill K (Waiting true)) h ς fns ≈≈> π)
+
+section General
+variable [params : RecLabelParams] {GF : BundledGFunctors.{s+1,s+1,s+1}}
+  [DimsumGS GF] [RecGS GF] {ts : TgtSrc}
+local bi (IProp GF)
+local notation "RecLang" => rec_mod_lang (GF := GF)
+local notation "Handler" => DSHandler (GF := GF) true ts (mtrans RecLang)
+local notation "Post" => RecExpr → IProp GF
 
 section gen_lifting
 private theorem rec_det_step (π : Handler) (e e' : RecExpr) (K : List ExprEctx) (h h' : HeapState)
@@ -764,7 +781,7 @@ end General
 
 section tgt_lifting_default_params
 attribute [local instance] default_rec_label_params
-variable [DimsumGS GF] [RecGS GF]
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [RecGS GF]
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Post" => RecExpr → IProp GF
@@ -892,7 +909,7 @@ theorem sim_tgt_rec_init (π : DSHandler (GF := GF) true Tgt (mtrans RecLang)) (
 end tgt_lifting_default_params
 
 section src_lifting
-variable [params : RecLabelParams] [DimsumGS GF] [RecGS GF]
+variable [params : RecLabelParams] {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [RecGS GF]
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Post" => RecExpr → IProp GF
@@ -996,7 +1013,7 @@ end src_lifting
 
 section src_lifting_default_params
 attribute [local instance] default_rec_label_params
-variable [DimsumGS GF] [RecGS GF]
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [RecGS GF]
 local bi (IProp GF)
 local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "Post" => RecExpr → IProp GF
@@ -1100,11 +1117,11 @@ theorem sim_src_rec_init (π : DSHandler (GF := GF) true Src (mtrans RecLang)) (
 end src_lifting_default_params
 
 section linking
-variable [params : RecLabelParams] [DimsumGS GF] {ml mr : ModTrans.{s,0} rec_event}
-  {fs_l fs_r : GSet Ident} {ts : TgtSrc}
+variable [params : RecLabelParams] {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF]
+  {ml mr : ModTrans.{s,0} rec_event} [VisNoAng ml] [VisNoAng mr]
+  [Inhabited ml.m_state] [Inhabited mr.m_state] {fs_l fs_r : GSet Ident} {ts : TgtSrc}
 local bi (IProp GF)
 local notation "RLink" => link_trans (rec_link_filter fs_l fs_r) ml mr
-variable [Inhabited ml.m_state] [Inhabited mr.m_state] [VisNoAng ml] [VisNoAng mr]
 
 @[rocq_alias dimsum.examples.iris.rec.rec_link_recv_switch]
 def rec_link_recv_switch (π : DSHandler (GF := GF) true ts RLink) (γ : LinkingMNames ml mr)

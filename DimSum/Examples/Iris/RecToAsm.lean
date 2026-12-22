@@ -760,11 +760,14 @@ theorem asm_fn_lookup_None (n : Nat) (a : Int) (b : List DeepAsmInstr) (a' : Int
   rw [← Option.not_isSome_iff_eq_none,← mem_dom_set (S := GSet Int),in_dom_asm_fn]
   omega
 
-omit [DimsumGS GF] [SatG GF rec_to_asmUR] [RecGS GF] in
+end prologue_epilogue
+
+-- The pin's prologue section also generalizes the ambient Hotpot instance.
 @[rocq_alias dimsum.examples.iris.rec_to_asm.asm_fn_asm_instrs_auth]
-theorem asm_fn_asm_instrs_auth (n : Nat) (a : Int) (b : List DeepAsmInstr) (instrs : GMap Int asm_instr)
+theorem asm_fn_asm_instrs_auth {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF]
+    [AsmGS GF] (n : Nat) (a : Int) (b : List DeepAsmInstr) (instrs : GMap Int asm_instr)
     (hs : asm_fn a n b ⊆ instrs) :
-    ⊢ asm_instrs_auth instrs -∗ (↪ₐ∗ (asm_fn_prologue a n)) ∗
+    ⊢ asm_instrs_auth (GF := GF) instrs -∗ (↪ₐ∗ (asm_fn_prologue a n)) ∗
       (↪ₐ∗ (deep_to_asm_instrs (a + 2) b)) ∗ (↪ₐ∗ (asm_fn_epilogue (a + 2 + b.length) n)) := by
   iintro #ha
   isplit
@@ -774,8 +777,6 @@ theorem asm_fn_asm_instrs_auth (n : Nat) (a : Int) (b : List DeepAsmInstr) (inst
   iapply asm_subseteq_instrs_big_intro _ _ (PartialMap.subset_trans (asm_fn_epilogue_subseteq_asm_fn a n b) hs) $$ ha
 
 attribute [irreducible] asm_fn_prologue asm_fn_epilogue
-
-end prologue_epilogue
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.r2a_tmp_registers]
 def r2a_tmp_registers : List Ident :=
@@ -1188,7 +1189,7 @@ theorem asm_mem_stack_delete (n sp : Int) (ssz : Nat) (hn : 0 ≤ n) :
 end asm_stack
 
 section stack_store
-variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [AsmGS GF]
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [AsmGS GF] [DimsumGS GF]
 local bi (IProp GF)
 local notation "AsmLang" => asm_mod_lang (GF := GF)
 

@@ -627,10 +627,10 @@ local notation "AsmLang" => asm_mod_lang (GF := GF)
 local notation "PC" => Ident.ofString "PC"
 local notation "RZero" => Ident.ofString "R0"
 
-variable [DimsumGS GF] {ts : TgtSrc}
+variable [DimsumGS GF]
 
 @[rocq_alias dimsum.examples.iris.asm.asm_spec]
-def asm_spec [AsmGS GF] {A : Type u} (π : DSHandler (GF := GF) true ts (mtrans AsmLang))
+def asm_spec [AsmGS GF] {A : Type u} {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (mtrans AsmLang))
     (pre : (A → IProp GF) → IProp GF) (post : A → IProp GF) : IProp GF :=
   iprop(pre (fun a => iprop(post a -∗ WP [] @ π {{ - }})) -∗ WP [] @ π {{ - }})
 
@@ -640,12 +640,12 @@ scoped macro:max "{" noWs "{[" ret:funBinder ", " P:term "]}" noWs "}" " ⋅ " "
     term => `(asm_spec $π (fun $ret => iprop($P)) (fun $a => iprop($Q)))
 
 @[rocq_alias dimsum.examples.iris.asm.asm_waiting]
-def asm_waiting [AsmGS GF] (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) : IProp GF :=
+def asm_waiting [AsmGS GF] {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (mtrans AsmLang)) : IProp GF :=
   iprop(∀ instrs, asm_instrs_auth instrs -∗ π.ds_handler_name ⤳ - -∗
     ∀ rs m, AsmState.mk AWaiting rs m instrs ≈≈> π)
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_Waiting_raw]
-theorem sim_gen_asm_Waiting_raw {π : DSHandler (GF := GF) true ts asm_trans.{s}}
+theorem sim_gen_asm_Waiting_raw {ts : TgtSrc} {π : DSHandler (GF := GF) true ts asm_trans.{s}}
     (regs : GMap Ident Int) (mem : GMap Int (Option Int)) (instrs : GMap Int asm_instr) :
     ⊢ (∀/∃{ts} regs' mem' instr, ⌜instrs !! (regs' !!! PC) = some instr⌝ -∗/∗{ts}
         ▷ₒ? ts (|==> π (¿EAJump regs' mem') ⟨ARunning [],regs',mem',instrs⟩)) -∗
@@ -677,7 +677,7 @@ theorem sim_gen_asm_Waiting_raw {π : DSHandler (GF := GF) true ts asm_trans.{s}
     imodintro
     iexact hs
 
-private theorem asm_enter_running [AsmGS GF] (π : DSHandler (GF := GF) true ts (mtrans AsmLang))
+private theorem asm_enter_running [AsmGS GF] {ts : TgtSrc} (π : DSHandler (GF := GF) true ts (mtrans AsmLang))
     (regs : GMap Ident Int) (mem : GMap Int (Option Int)) (instrs : GMap Int asm_instr) :
     ⊢ π.ds_handler_name ⤳ - -∗ asm_instrs_auth instrs -∗ asm_mem_inv mem -∗ asm_reg_auth regs -∗
       WP [] @ π {{ - }} -∗ AsmState.mk (ARunning []) regs mem instrs ≈≈> π := by
@@ -691,7 +691,7 @@ private theorem asm_enter_running [AsmGS GF] (π : DSHandler (GF := GF) true ts 
   exact hf.elim
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_init]
-theorem sim_gen_asm_init [AsmPreGS GF] {π : DSHandler (GF := GF) true ts asm_trans.{s}}
+theorem sim_gen_asm_init [AsmPreGS GF] {ts : TgtSrc} {π : DSHandler (GF := GF) true ts asm_trans.{s}}
     (used_regs : List Ident) (instrs : GMap Int asm_instr) (rs : GMap Ident Int)
     (m : GMap Int (Option Int)) (hn : used_regs.Nodup) :
     ⊢ π.ds_handler_name ⤳ - -∗
@@ -727,7 +727,7 @@ theorem sim_gen_asm_init [AsmPreGS GF] {π : DSHandler (GF := GF) true ts asm_tr
   iapply hs $$ %gs hi hr hb
 
 section gen_lifting
-variable [AsmGS GF]
+variable [AsmGS GF] {ts : TgtSrc}
 
 @[rocq_alias dimsum.examples.iris.asm.sim_gen_asm_init_waiting]
 theorem sim_gen_asm_init_waiting (π : DSHandler (GF := GF) true ts (mtrans AsmLang))
@@ -1103,8 +1103,8 @@ theorem sim_tgt_asm_Syscall [AsmGS GF] (π : DSHandler (GF := GF) true Tgt (mtra
 
 section linking
 variable {ml mr : ModTrans.{s,0} asm_event}
-  [Inhabited ml.m_state] [Inhabited mr.m_state] [VisNoAng ml] [VisNoAng mr]
-  {addrs_l addrs_r : GSet Int}
+  [VisNoAng ml] [VisNoAng mr] {addrs_l addrs_r : GSet Int}
+  [Inhabited ml.m_state] [Inhabited mr.m_state] {ts : TgtSrc}
 local notation "ALink" => link_trans (asm_link_filter addrs_l addrs_r) ml mr
 
 @[rocq_alias dimsum.examples.iris.asm.asm_link_recv_switch]

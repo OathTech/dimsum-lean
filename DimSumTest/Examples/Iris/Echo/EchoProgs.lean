@@ -18,6 +18,20 @@ theorem distinct_calls (args : List Int) (hr : read_args args) : ¬ write_args a
   have he := Option.some.inj (hr.2.2.symm.trans hw.2.2)
   exact (by decide : NR_READ ≠ NR_WRITE) he
 
+section nested
+open _root_.Iris DimSum.IrisAdapter
+local stepindex Nat
+attribute [local instance] default_rec_label_params
+
+-- Changing the enclosing section's parameter leaves the rule type unchanged.
+example {GF : BundledGFunctors.{2,2,2}} (outer₁ outer₂ inner : DimsumGS GF)
+    {S : Type} (heapI : InState HeapState S) [h : ConstantG GF heapUR]
+    [rc : PseudoRecGS GF heapI] :
+    @sim_putc_pseudo GF outer₁ inner S heapI h rc = @sim_putc_pseudo GF outer₂ inner S heapI h rc :=
+  rfl
+
+end nested
+
 #print axioms syscall_sites
 #print axioms distinct_calls
 #print axioms sim_echo

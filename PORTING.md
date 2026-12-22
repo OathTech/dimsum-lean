@@ -3456,6 +3456,9 @@ and do not count toward the 79 sources.
   path. The three code segments are submaps of the same `asm_fn`.
   `deep_to_asm_instrs_Some` bounds the addresses in the disjointness
   proofs. `asm_fn_lookup_None` negates `in_dom_asm_fn`.
+  `asm_fn_asm_instrs_auth` (418–433) retains the surrounding
+  `DimsumGS` parameter even though the splitting proof only uses
+  `AsmGS`. It is applied twice in `EchoAsmSpeclang`.
 * 437–605. Both incoming rules use `prepost_waiting_tgt_intro` and
   `close_exchange`. On return `reg_col_lookup` recovers SP and
   `learn_regs_elim` applies `learn_regs_reg_col` to the saved registers.
@@ -3799,7 +3802,12 @@ and do not count toward the 79 sources.
   used to justify the assertion. The two Pseudo `putc` rules pass
   updated cells to a call proof, and update the buffer token only in
   the buffered program. They use the same interpreter and heap rules
-  as `sim_src_echo_spec`.
+  as `sim_src_echo_spec`. Rocq generalizes the enclosing `dimsumGS`
+  from 372 and the second one at 926. The three rules keep both
+  arguments. `About sim_putc_pseudo.` shows that the handler uses
+  `dimsumGS1`. `DimSumTest.Examples.Iris.Echo.EchoProgs` checks that
+  changing the first argument preserves the rule type.
+
 ## Rec against Spec (`dimsum_examples/iris/echo/echo_rec_speclang.v`)
 
 * Lines 18–111. `linked_prog` combines the three Rec definitions.
