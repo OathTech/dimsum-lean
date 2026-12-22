@@ -793,39 +793,31 @@ private theorem dom_map_union_fresh {V} (f : V → HeapBijElem) {m : GMap Prov H
   rw [mem_dom_set,lookup_union,get?_map,hs,hm]
   exact Bool.false_ne_true
 
-private theorem alloc_shared_many (s : Rel) (m : GMap Prov HeapBijElem)
-    (hd : (FiniteMap.dom_set s : PS) ## FiniteMap.dom_set m) :
-    ⊢ heap_bij_auth_bij m ==∗ heap_bij_auth_bij (PartialMap.map HBShared s ∪ₘ m) ∗
-      [∗map] p₂ ↦ p₁ ∈ s, heap_bij_shared p₁ p₂ := by
-  induction s using LawfulFiniteMap.induction_on with
-  | hemp =>
-    rw [map_empty,map_empty_union]
-    iintro ha
-    imodintro
-    iframe
-    iapply bigSepM_empty.mpr
-    itrivial
-  | hins p₂ p₁ s hp ih =>
-    obtain ⟨hm,hd⟩ := dom_insert_disj hd
-    rw [map_insert,← insert_union_l]
-    iintro ha
-    imod ih hd $$ ha with ⟨ha,hs⟩
-    imod heap_bij_alloc_shared1 _ p₁ p₂ (dom_map_union_fresh HBShared hp hm) $$ ha with ⟨ha,hp⟩
-    imodintro
-    iframe ha
-    iapply (bigSepM_insert hp).mpr
-    iframe
-
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_alloc_shared_big]
 theorem heap_bij_alloc_shared_big (s : Rel) (bij : HeapBij) hf ha hk
     (hd : (FiniteMap.dom_set s : PS) ## FiniteMap.dom_set (hb_bij bij)) :
     ⊢ heap_bij_auth bij ==∗ heap_bij_auth (hb_share_big s bij hf ha hk) ∗
       [∗map] p₂ ↦ p₁ ∈ s, heap_bij_shared p₁ p₂ := by
   simp only [heap_bij_auth,hb_share_big]
-  iintro ⟨hm,hb⟩
-  imod alloc_shared_many s _ hd $$ hm with ⟨hm,hs⟩
-  imodintro
-  iframe
+  iintro ⟨ha,$⟩
+  generalize hb_bij bij = m at hd ⊢
+  clear hf ha
+  iinduction s using LawfulFiniteMap.induction_on generalizing %m %hd %hk ha with
+  | hemp =>
+    rw [map_empty,map_empty_union,bigSepM_empty.to_eq]
+    imodintro
+    iframe
+  | hins p₂ p₁ s hp ih =>
+    obtain ⟨hm,hd⟩ := dom_insert_disj hd
+    have hk' : ∀ i j, s !! j = some i → same_prov_kind i j := by
+      intro i j he
+      apply hk
+      rw [get?_insert_ne (show p₂ ≠ j from fun eq => by subst j; rw [hp] at he; contradiction)]
+      exact he
+    rw [(bigSepM_insert hp).to_eq]
+    imod ih $$ %m %hd %hk' ha with ⟨ha,$⟩
+    rw [map_insert,← insert_union_l]
+    iapply heap_bij_alloc_shared1 _ p₁ p₂ (dom_map_union_fresh HBShared hp hm) $$ ha
 
 private theorem shared_view_lookup (m : GMap Prov HeapBijElem) (p : Prov) (e : HeapBijElem)
     (dq : DFrac) :
@@ -851,14 +843,12 @@ theorem heap_bij_shared_lookup (p₁ p₂ : Prov) (bij : HeapBij) :
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_shared_lookup_big]
 theorem heap_bij_shared_lookup_big (m : Rel) (bij : HeapBij) :
     ⊢ heap_bij_auth bij -∗ ([∗map] p₂ ↦ p₁ ∈ m, heap_bij_shared p₁ p₂) -∗ ⌜m ⊆ hb_shared bij⌝ := by
-  induction m using LawfulFiniteMap.induction_on with
+  iintro ha hs
+  iinduction m using LawfulFiniteMap.induction_on generalizing ha hs with
   | hemp =>
-    iintro _ _
     ipureintro
-    intro k v h
-    simp [get?_empty] at h
+    exact map_empty_subseteq _
   | hins p₂ p₁ s hp ih =>
-    iintro ha hs
     icases (bigSepM_insert hp).mp $$ hs with ⟨hp,hs⟩
     ihave %hs := ih $$ ha hs
     ihave %he := heap_bij_shared_lookup p₁ p₂ bij $$ ha hp
@@ -892,10 +882,10 @@ theorem heap_bij_alloc_const_s_big (s : Blocks) (bij : HeapBij)
     (hd : (FiniteMap.dom_set s : PS) ## FiniteMap.dom_set (hb_bij bij)) :
     ⊢ heap_bij_auth bij ==∗ heap_bij_auth (hb_update_const_s_big s bij) ∗
       [∗map] p ↦ h ∈ s, heap_bij_const_s p h := by
-  induction s using LawfulFiniteMap.induction_on with
+  iintro ha
+  iinduction s using LawfulFiniteMap.induction_on generalizing %bij %hd ha with
   | hemp =>
     rw [hb_update_const_s_big_empty]
-    iintro ha
     imodintro
     iframe
     iapply bigSepM_empty.mpr
@@ -903,8 +893,7 @@ theorem heap_bij_alloc_const_s_big (s : Blocks) (bij : HeapBij)
   | hins p h s hp ih =>
     obtain ⟨hm,hd⟩ := dom_insert_disj hd
     rw [hb_update_const_s_big_insert]
-    iintro ha
-    imod ih hd $$ ha with ⟨ha,hs⟩
+    imod ih $$ %bij %hd ha with ⟨ha,hs⟩
     imod heap_bij_alloc_const_s (hb_update_const_s_big s bij) p h
       (dom_map_union_fresh HBConstant hp hm) $$ ha with ⟨ha,hp⟩
     imodintro
@@ -943,10 +932,10 @@ theorem heap_bij_alloc_const_i_big (s : Blocks) (bij : HeapBij) hd
       [∗map] p ↦ h ∈ s, heap_bij_const_i p h := by
   rw [hb_update_const_i_big_alt_eq]
   clear hd
-  induction s using LawfulFiniteMap.induction_on with
+  iintro ha
+  iinduction s using LawfulFiniteMap.induction_on generalizing %bij %hd' ha with
   | hemp =>
     rw [hb_update_const_i_big_alt_empty]
-    iintro ha
     imodintro
     iframe
     iapply bigSepM_empty.mpr
@@ -960,8 +949,7 @@ theorem heap_bij_alloc_const_i_big (s : Blocks) (bij : HeapBij) hd
         mem_dom_set,hp]
       exact fun h => h.elim Bool.false_ne_true hm
     rw [hb_update_const_i_big_alt_insert bij p h s (heap_bij_alloc_const_i_disj p _ hn) hs]
-    iintro ha
-    imod ih hd $$ ha with ⟨ha,hs⟩
+    imod ih $$ %bij %hd ha with ⟨ha,hs⟩
     imod heap_bij_alloc_const_i _ p h hn $$ ha with ⟨ha,hp⟩
     imodintro
     iframe ha
@@ -991,17 +979,17 @@ theorem heap_bij_free_const_s (bij : HeapBij) (p : Prov) (h : Block) :
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_free_const_s_big]
 theorem heap_bij_free_const_s_big (s : Blocks) (bij : HeapBij) :
     ⊢ heap_bij_auth bij -∗ ([∗map] p ↦ h ∈ s, heap_bij_const_s p h) ==∗ heap_bij_auth (hb_delete_s_big s bij) := by
-  induction s using LawfulFiniteMap.induction_on with
+  iintro ha hm
+  iinduction s using LawfulFiniteMap.induction_on generalizing %bij ha hm with
   | hemp =>
     rw [hb_delete_s_big_empty]
-    iintro ha _
+    iclear hm
     imodintro
     iexact ha
   | hins p h s hp ih =>
     rw [hb_delete_s_big_insert]
-    iintro ha hm
     icases (bigSepM_insert hp).mp $$ hm with ⟨hp,hm⟩
-    imod ih $$ ha hm with ha
+    imod ih $$ %bij ha hm with ha
     iapply heap_bij_free_const_s _ p h $$ [$ha $hp]
 
 private theorem free_const_i_raw (m : Blocks) (p : Prov) (h : Block) :
@@ -1025,17 +1013,17 @@ theorem heap_bij_free_const_i (bij : HeapBij) (p : Prov) (h : Block) :
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_free_const_i_big]
 theorem heap_bij_free_const_i_big (s : Blocks) (bij : HeapBij) :
     ⊢ heap_bij_auth bij -∗ ([∗map] p ↦ h ∈ s, heap_bij_const_i p h) ==∗ heap_bij_auth (hb_delete_i_big s bij) := by
-  induction s using LawfulFiniteMap.induction_on with
+  iintro ha hm
+  iinduction s using LawfulFiniteMap.induction_on generalizing %bij ha hm with
   | hemp =>
     rw [hb_delete_i_big_empty]
-    iintro ha _
+    iclear hm
     imodintro
     iexact ha
   | hins p h s hp ih =>
     rw [hb_delete_i_big_insert]
-    iintro ha hm
     icases (bigSepM_insert hp).mp $$ hm with ⟨hp,hm⟩
-    imod ih $$ ha hm with ha
+    imod ih $$ %bij ha hm with ha
     iapply heap_bij_free_const_i _ p h $$ [$ha $hp]
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_const_s_lookup]
@@ -1048,14 +1036,12 @@ theorem heap_bij_const_s_lookup (p : Prov) (f : Block) (bij : HeapBij) :
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_const_s_lookup_big]
 theorem heap_bij_const_s_lookup_big (m : Blocks) (bij : HeapBij) :
     ⊢ heap_bij_auth bij -∗ ([∗map] p ↦ h ∈ m, heap_bij_const_s p h) -∗ ⌜m ⊆ hb_priv_s bij⌝ := by
-  induction m using LawfulFiniteMap.induction_on with
+  iintro ha hs
+  iinduction m using LawfulFiniteMap.induction_on generalizing ha hs with
   | hemp =>
-    iintro _ _
     ipureintro
-    intro k v h
-    simp [get?_empty] at h
+    exact map_empty_subseteq _
   | hins p h s hp ih =>
-    iintro ha hs
     icases (bigSepM_insert hp).mp $$ hs with ⟨hp,hs⟩
     ihave %hs := ih $$ ha hs
     ihave %he := heap_bij_const_s_lookup p h bij $$ ha hp
@@ -1292,21 +1278,20 @@ private theorem bijScalar (vi vs : RecVal) (h : ∀ l t, vs ≠ ValLoc l t) :
 @[rocq_alias dimsum.examples.rec_heap_bij.big_sepL2_ValNum_inv_r]
 theorem big_sepL2_ValNum_inv_r (vl : List RecVal) (zl : List Int) :
     ⊢ ([∗list] _i ↦ v;z ∈ vl;zl.map ValNum, val_in_bij v z) -∗ ⌜vl = zl.map ValNum⌝ := by
-  induction vl generalizing zl with
+  iintro hs
+  iinduction vl generalizing %zl hs with
   | nil =>
-    iintro hs
     ihave %he := bigSepL2_nil_inv_left $$ hs
     ipureintro
     exact he.symm
   | cons v vl ih =>
-    iintro hs
     icases bigSepL2_cons_inv_left.mp $$ hs with ⟨%a,%as',%he,hv,hs⟩
     cases zl with
     | nil => cases he
     | cons z zl =>
       cases he
       ihave %hv := bijScalar _ _ (by intro a b e; cases e) $$ hv
-      ihave %ht := ih zl $$ hs
+      ihave %ht := ih $$ %zl hs
       ipureintro
       rw [hv,ht]
       rfl
@@ -1741,11 +1726,11 @@ theorem heap_bij_inv_alloc_list (hi hi' hs hs' : HeapState) (lsi lss : List Loc)
     (ai : heap_alloc_list xs lsi hi hi') (as' : heap_alloc_list xs lss hs hs') :
     ⊢ heap_bij_inv hi hs ==∗ heap_bij_inv hi' hs' ∗
       ([∗list] _i ↦ li;ls ∈ lsi;lss, loc_in_bij li ls) := by
-  induction xs generalizing hi hs lsi lss with
+  iintro hb
+  iinduction xs generalizing %lsi %lss %hi %hi' %hs %hs' %ai %as' hb with
   | nil =>
     obtain ⟨rfl,rfl⟩ := ai
     obtain ⟨rfl,rfl⟩ := as'
-    iintro hb
     imodintro
     iframe
     iapply bigSepL2_nil.mpr
@@ -1754,11 +1739,8 @@ theorem heap_bij_inv_alloc_list (hi hi' hs hs' : HeapState) (lsi lss : List Loc)
     obtain ⟨li,lsi,rfl,fi,ai⟩ := ai
     obtain ⟨ls,lss,rfl,fs,as'⟩ := as'
     rw [bigSepL2_cons.to_eq]
-    iintro hb
-    imod heap_bij_inv_alloc hi hs li ls x fi fs $$ hb with ⟨hb,hl⟩
-    imod ih _ _ _ _ ai as' $$ hb with ⟨hb,hls⟩
-    imodintro
-    iframe
+    imod heap_bij_inv_alloc hi hs li ls x fi fs $$ hb with ⟨hb,$⟩
+    iapply ih $$ %lsi %lss %(heap_alloc hi li x) %hi' %(heap_alloc hs ls x) %hs' %ai %as' hb
 
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bij_inv_range]
@@ -1804,13 +1786,14 @@ theorem heap_bij_inv_free_list (hi hs hs' : HeapState) (lis lss : List (Loc × I
     ⊢ heap_bij_inv hi hs -∗ ([∗list] _i ↦ li;ls ∈ lis';lss', loc_in_bij li ls) -∗
       ∃ hi', ⌜heap_free_list lis hi hi'⌝ ∗ heap_bij_inv hi' hs' := by
   subst lis' lss'
-  induction lss generalizing hi hs lis with
+  iintro hb hls
+  iinduction lss generalizing %hi %hs %hs' %lis %hf %he hb hls with
   | nil =>
     have he' : lis = [] := List.map_eq_nil_iff.mp he
     subst lis
     change hs' = hs at hf
     subst hs'
-    iintro hb -
+    iclear hls
     iexists hi
     iframe
     ipureintro
@@ -1823,11 +1806,11 @@ theorem heap_bij_inv_free_list (hi hs hs' : HeapState) (lis lss : List (Loc × I
     obtain ⟨rfl,he⟩ := he
     obtain ⟨hp,hr,hf⟩ := hf
     simp only [List.map_cons,bigSepL2_cons.to_eq]
-    iintro hb ⟨hl,hls⟩
+    icases hls with ⟨hl,hls⟩
     ihave %hk := loc_in_bij_same_prov_kind _ _ $$ hl
     ihave %hri := heap_bij_inv_range hi hs li ls z' hr $$ hb hl
     ihave hb := heap_bij_inv_free hi hs li ls hp $$ hb hl
-    ihave ⟨%hi',%hf',hb⟩ := ih _ _ _ hf he $$ hb hls
+    ihave ⟨%hi',%hf',hb⟩ := ih $$ %(heap_free hi li) %(heap_free hs ls) %hs' %lis %hf %he hb hls
     iexists hi'
     iframe
     ipureintro
@@ -1905,20 +1888,21 @@ theorem heap_bij_inv_share_big (hi hs : HeapState) (m : Blocks) :
       ([∗map] p ↦ h ∈ m, heap_bij_const_s p h) -∗
       ([∗map] _p ↦ h ∈ m, [∗map] _o ↦ v ∈ h, val_in_bij v v) ==∗
       heap_bij_inv hi hs ∗ ([∗map] p ↦ _h ∈ m, loc_in_bij (p,0) (p,0)) := by
-  induction m using LawfulFiniteMap.induction_on with
+  iintro hb hi hs hv
+  iinduction m using LawfulFiniteMap.induction_on generalizing hb hi hs hv with
   | hemp =>
-    iintro hb - - -
+    iclear hi hs hv
     imodintro
     iframe
     iapply bigSepM_empty.mpr
     itrivial
   | hins p b m hp ih =>
     simp only [(bigSepM_insert hp).to_eq]
-    iintro hb ⟨hi,hi'⟩ ⟨hs,hs'⟩ ⟨hv,hv'⟩
-    imod heap_bij_inv_share hi hs p b $$ hb hi hs hv with ⟨hb,hl⟩
-    imod ih $$ hb hi' hs' hv' with ⟨hb,hls⟩
-    imodintro
-    iframe
+    icases hi with ⟨hi,hi'⟩
+    icases hs with ⟨hs,hs'⟩
+    icases hv with ⟨hv,hv'⟩
+    imod heap_bij_inv_share hi hs p b $$ hb hi hs hv with ⟨hb,$⟩
+    iapply ih $$ hb hi' hs' hv'
 
 @[rocq_alias dimsum.examples.rec_heap_bij.rec_heap_bij_init]
 def rec_heap_bij_init (h₀ : Blocks) : UPred heap_bijUR :=
@@ -1974,9 +1958,10 @@ theorem heap_bij_inv_share_inits (hi hs : HeapState) (fns : GMap Ident (List (Id
     ⊢ heap_bij_inv hi hs -∗ rec_heap_bij_init (fds_init_heap fns) ==∗
       ([∗map] f ↦ fn ∈ fns, [∗list] l ∈ static_locs f fn, loc_in_bij l l) ∗
         heap_bij_inv hi hs := by
-  induction fns using LawfulFiniteMap.induction_on generalizing hi hs with
+  iintro hb hm
+  iinduction fns using LawfulFiniteMap.induction_on generalizing %hi %hs hb hm with
   | hemp =>
-    iintro hb -
+    iclear hm
     imodintro
     iframe
     iapply bigSepM_empty.mpr
@@ -1984,8 +1969,8 @@ theorem heap_bij_inv_share_inits (hi hs : HeapState) (fns : GMap Ident (List (Id
   | hins f fn m hf ih =>
     rw [fds_init_heap_insert f fn m hf,(rec_heap_bij_init_union _ _
       (fds_init_heap_map_disjoint _ _ _ hf)).to_eq,(bigSepM_insert hf).to_eq]
-    iintro hb ⟨hf,hm⟩
-    imod ih hi hs $$ hb hm with ⟨hm,hb⟩
+    icases hm with ⟨hf,hm⟩
+    imod ih $$ %hi %hs hb hm with ⟨hm,hb⟩
     imod heap_bij_inv_share_init hi hs f fn $$ hb hf with ⟨hf,hb⟩
     imodintro
     iframe

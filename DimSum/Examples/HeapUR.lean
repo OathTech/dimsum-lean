@@ -7,6 +7,7 @@ module
 public import Iris.Algebra.HeapView
 public import DimSum.Iris.BiOwn
 import DimSum.Iris.WeakEmbed
+import DimSum.Stdpp.Submap
 public import DimSum.Examples.Rec
 public import DimSum.Stdpp.KMap
 
@@ -129,19 +130,18 @@ theorem heapUR_ptsto_auth_alloc (h : GMap Loc RecVal) (l : Loc) (v : RecVal)
 theorem heapUR_ptsto_auth_alloc_big (h' h : GMap Loc RecVal) (hd : h' ##ₘ h) :
     ⊢ heapUR_ptsto_auth O h ==∗
       heapUR_ptsto_auth O (h' ∪ₘ h) ∗ [∗map] l ↦ v ∈ h', l ↦[O] v := by
-  induction h' using LawfulFiniteMap.induction_on with
+  iintro hh
+  iinduction h' using LawfulFiniteMap.induction_on generalizing %hd hh with
   | hemp =>
     rw [map_empty_union]
-    iintro hh
     imodintro
     iframe
     iapply bigSepM_empty.mpr
     itrivial
   | hins l v h' hl ih =>
     obtain ⟨hl', hd'⟩ := (disjoint_insert_left_iff hl).mp hd
+    imod ih $$ %hd' hh with ⟨hh,hb⟩
     rw [← insert_union_l]
-    iintro hh
-    imod ih hd' $$ hh with ⟨hh,hb⟩
     imod heapUR_ptsto_auth_alloc O _ l v ((lookup_union_None _ _ _).mpr ⟨hl,hl'⟩) $$ hh with ⟨hh,hv⟩
     imodintro
     iframe
@@ -164,14 +164,12 @@ theorem heapUR_ptsto_auth_lookup (h : GMap Loc RecVal) (l : Loc) (dq : DFrac) (v
 theorem heapUR_ptsto_auth_lookup_big (h h' : GMap Loc RecVal) (dq : DFrac) :
     ⊢ heapUR_ptsto_auth O h -∗ ([∗map] l ↦ v ∈ h', l ↦[O]{dq} v) -∗
       ⌜PartialMap.submap h' h⌝ := by
-  induction h' using LawfulFiniteMap.induction_on with
+  iintro hh hb
+  iinduction h' using LawfulFiniteMap.induction_on generalizing hh hb with
   | hemp =>
-    iintro _ _
     ipureintro
-    intro k v hk
-    simp [get?_empty] at hk
+    exact map_empty_subseteq _
   | hins l v h' hl ih =>
-    iintro hh hb
     icases (bigSepM_insert hl).mp $$ hb with ⟨hv,hb⟩
     ihave %hs := ih $$ hh hb
     ihave %hlv := heapUR_ptsto_auth_lookup O h l dq v $$ hh hv
@@ -192,11 +190,11 @@ theorem heapUR_ptsto_auth_update_big (m' h m : GMap Loc RecVal)
     (hd : (FiniteMap.dom_set m' : GSet Loc) = FiniteMap.dom_set m) :
     ⊢ heapUR_ptsto_auth O h -∗ ([∗map] l ↦ v ∈ m, l ↦[O] v) ==∗
       heapUR_ptsto_auth O (map_union_weak m' h) ∗ ([∗map] l ↦ v ∈ m', l ↦[O] v) := by
-  induction m using LawfulFiniteMap.induction_on generalizing m' h with
+  iintro hh hb
+  iinduction m using LawfulFiniteMap.induction_on generalizing %m' %h %hd hh hb with
   | hemp =>
     rw [dom_empty_L] at hd
     rw [dom_empty_inv_L _ hd,map_union_weak_empty]
-    iintro hh hb
     imodintro
     iframe
   | hins l v m hl ih =>
@@ -205,10 +203,9 @@ theorem heapUR_ptsto_auth_update_big (m' h m : GMap Loc RecVal)
     obtain ⟨v',hl'⟩ : ∃ v', m' !! l = some v' := by
       rw [← Option.isSome_iff_exists,← mem_dom_set (S := GSet Loc),hd,mem_dom_set,get?_insert_eq rfl]
       rfl
-    iintro hh hb
     icases (bigSepM_insert hl).mp $$ hb with ⟨hv,hb⟩
     ihave %hv' := heapUR_ptsto_auth_lookup O h l _ v $$ hh hv
-    imod ih _ h hd' $$ hh hb with ⟨hh,hb⟩
+    imod ih $$ %(delete m' l) %h %hd' hh hb with ⟨hh,hb⟩
     imod heapUR_ptsto_auth_update O v' _ l v $$ [$hh $hv] with ⟨hh,hv⟩
     have eq : map_union_weak m' h = <[l := v']>(map_union_weak (delete m' l) h) := by
       apply equiv_iff_eq.mp
@@ -238,17 +235,16 @@ theorem heapUR_ptsto_auth_free (h : GMap Loc RecVal) (l : Loc) (v : RecVal) :
 theorem heapUR_ptsto_auth_free_big (h' h : GMap Loc RecVal) :
     ⊢ heapUR_ptsto_auth O h -∗ ([∗map] l ↦ v ∈ h', l ↦[O] v) ==∗
       heapUR_ptsto_auth O (PartialMap.difference h h') := by
-  induction h' using LawfulFiniteMap.induction_on with
+  iintro hh hb
+  iinduction h' using LawfulFiniteMap.induction_on generalizing hh hb with
   | hemp =>
     rw [show PartialMap.difference h ∅ = h from map_difference_empty h]
-    iintro hh hb
     icases bigSepM_empty.mp $$ hb with -
     imodintro
     iframe
   | hins l v h' hl ih =>
     rw [show PartialMap.difference h (<[l := v]>h') = delete (PartialMap.difference h h') l from
       (delete_difference h h' l v).symm]
-    iintro hh hb
     icases (bigSepM_insert hl).mp $$ hb with ⟨hv,hb⟩
     imod ih $$ hh hb with hh
     iapply heapUR_ptsto_auth_free O _ l v $$ [$hh $hv]
@@ -405,21 +401,19 @@ theorem heapUR_alloc_list (h h' : HeapState) (xs : List Int) (ls : List Loc)
     (ha : heap_alloc_list xs ls h h') :
     ⊢ heapUR_inv O h ==∗ heapUR_inv O h' ∗
       [∗list] _i ↦ l;x ∈ ls;xs, l.1 ↦∗[O] (zero_block x) := by
-  induction xs generalizing ls h with
+  iintro hh
+  iinduction xs generalizing %ls %h %ha hh with
   | nil =>
     obtain ⟨rfl,rfl⟩ := ha
-    iintro hh
     imodintro
     iframe
     iapply bigSepL2_nil.mpr
     itrivial
   | cons x xs ih =>
     obtain ⟨l,ls,rfl,hf,ha⟩ := ha
-    iintro hh
-    imod heapUR_alloc O h l x hf $$ hh with ⟨hh,hb⟩
-    imod ih _ _ ha $$ hh with ⟨hh,hbs⟩
-    imodintro
-    iframe
+    rw [bigSepL2_cons.to_eq]
+    imod heapUR_alloc O h l x hf $$ hh with ⟨hh,$⟩
+    iapply ih $$ %ls %(heap_alloc h l x) %ha hh
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_alloc_loc]
 theorem heapUR_alloc_loc (h : HeapState) (l : Loc) (v : RecVal) (s : GSet Int)
@@ -469,10 +463,10 @@ theorem heapUR_alloc_blocks (bs : GMap Prov (GMap Int RecVal)) (h : HeapState)
     (hd : (FiniteMap.dom_set bs : GSet Prov) ## h.h_provs) :
     ⊢ heapUR_inv O h ==∗ heapUR_inv O (heap_merge (heap_from_blocks bs) h) ∗
       [∗map] p ↦ b ∈ bs, p ↦∗[O] b := by
-  induction bs using LawfulFiniteMap.induction_on generalizing h with
+  iintro hh
+  iinduction bs using LawfulFiniteMap.induction_on generalizing %h %hd hh with
   | hemp =>
     rw [heap_from_blocks_empty,heap_merge_left_id.left_id]
-    iintro hh
     imodintro
     iframe
     iapply bigSepM_empty.mpr
@@ -486,8 +480,7 @@ theorem heapUR_alloc_blocks (bs : GMap Prov (GMap Int RecVal)) (h : HeapState)
       rw [h_provs_heap_merge,h_provs_heap_from_blocks,mem_union,mem_dom_set,hp]
       exact fun e => e.elim Bool.false_ne_true
         (fun he => hd p ⟨mem_union.mpr (.inl (mem_singleton.mpr rfl)),he⟩)
-    iintro hh
-    imod ih h hd' $$ hh with ⟨hh,hbs⟩
+    imod ih $$ %h %hd' hh with ⟨hh,hbs⟩
     imod heapUR_alloc_block O _ p b hne $$ hh with ⟨hh,hb⟩
     imodintro
     iframe
@@ -735,9 +728,9 @@ theorem heapUR_free_list (h : HeapState) (ls : List Loc) (szs : List Int) [BIAff
       ([∗list] _i ↦ l;sz ∈ ls;szs, l.1 ↦?[O] (FiniteMap.dom_set (zero_block sz))) ==∗
       ∃ h', ⌜heap_free_list (ls.zip szs) h h'⌝ ∗ heapUR_inv O h' ∗
         [∗list] l ∈ ls, l.1 ↦∗[O] ∅ := by
-  induction szs generalizing h ls with
+  iintro hh hs
+  iinduction szs generalizing %h %ls %hls hh hs with
   | nil =>
-    iintro hh hs
     ihave %he := bigSepL2_nil_inv_right $$ hs
     subst ls
     imodintro
@@ -748,7 +741,6 @@ theorem heapUR_free_list (h : HeapState) (ls : List Loc) (szs : List Int) [BIAff
     iapply bigSepL_nil.mpr
     itrivial
   | cons sz szs ih =>
-    iintro hh hs
     icases bigSepL2_cons_inv_right.mp $$ hs with ⟨%l,%ls',%he,hb,hs⟩
     subst ls
     obtain ⟨hp,ho⟩ := hls l (by simp)
@@ -756,7 +748,7 @@ theorem heapUR_free_list (h : HeapState) (ls : List Loc) (szs : List Int) [BIAff
     ihave %he := heapUR_lookup_block O _ _ _ _ $$ hh hb
     subst b
     imod heapUR_free O l h _ $$ hh hb with ⟨hh,hb⟩
-    imod ih _ ls' (fun k hk => hls k (.tail _ hk)) $$ hh hs with ⟨%h',%hf,hh,hs⟩
+    imod ih $$ %(heap_free h l) %ls' %(fun k hk => hls k (.tail _ hk)) hh hs with ⟨%h',%hf,hh,hs⟩
     imodintro
     iexists h'
     iframe
@@ -771,12 +763,12 @@ theorem heapUR_free_heap_free_list (h h' : HeapState) (ls : List (Loc × Int))
       ⌜List.Forall₂ (fun b n => (FiniteMap.dom_set b : GSet Int) = FiniteMap.dom_set (zero_block n))
         bs (ls.map Prod.snd)⌝ ∗ heapUR_inv O h' ∗
       ([∗list] l ∈ ls.map Prod.fst, l.1 ↦∗[O] ∅) := by
-  induction ls generalizing h bs with
+  iintro hh hs
+  iinduction ls generalizing %h %hf %hls %bs hh hs with
   | nil =>
     change h' = h at hf
     subst h'
     simp only [List.map_nil]
-    iintro hh hs
     ihave %he := bigSepL2_nil_inv_left $$ hs
     subst bs
     imodintro
@@ -788,12 +780,11 @@ theorem heapUR_free_heap_free_list (h h' : HeapState) (ls : List (Loc × Int))
   | cons x xs ih =>
     obtain ⟨_,hr,hf⟩ := hf
     simp only [List.map_cons] at hls ⊢
-    iintro hh hs
     icases bigSepL2_cons_inv_left.mp $$ hs with ⟨%b,%bs',%he,hb,hs⟩
     subst bs
     ihave %he := heapUR_lookup_block O _ _ _ _ $$ hh hb
     imod heapUR_free O x.1 h _ $$ hh hb with ⟨hh,hb⟩
-    imod ih _ bs' (fun k hk => hls k (.tail _ hk)) hf $$ hh hs with ⟨%hd,hh,hs⟩
+    imod ih $$ %(heap_free h x.1) %hf %(fun k hk => hls k (.tail _ hk)) %bs' hh hs with ⟨%hd,hh,hs⟩
     imodintro
     iframe
     ipureintro

@@ -7,6 +7,7 @@ module
 public import Iris.Algebra.HeapView
 public import DimSum.Iris.BiOwn
 import DimSum.Iris.WeakEmbed
+import DimSum.Stdpp.Submap
 public import DimSum.Examples.Asm
 public import DimSum.Stdpp.Union
 public import DimSum.Stdpp.KMap
@@ -77,19 +78,18 @@ theorem memUR_auth_alloc (mem : GMap Int (Option Int)) (a : Int) (v : Option Int
 theorem memUR_auth_alloc_big (mem' mem : GMap Int (Option Int)) (hd : mem' ##ₘ mem) :
     ⊢ memUR_auth O mem ==∗
       memUR_auth O (mem' ∪ₘ mem) ∗ [∗map] a ↦ v ∈ mem', a ↦[O]ₘ v := by
-  induction mem' using LawfulFiniteMap.induction_on with
+  iintro hm
+  iinduction mem' using LawfulFiniteMap.induction_on generalizing %hd hm with
   | hemp =>
     rw [map_empty_union]
-    iintro hm
     imodintro
     iframe
     iapply bigSepM_empty.mpr
     itrivial
   | hins a v mem' ha ih =>
     obtain ⟨ha', hd'⟩ := (disjoint_insert_left_iff ha).mp hd
+    imod ih $$ %hd' hm with ⟨hm,hb⟩
     rw [← insert_union_l]
-    iintro hm
-    imod ih hd' $$ hm with ⟨hm,hb⟩
     imod memUR_auth_alloc O _ a v ((lookup_union_None _ _ _).mpr ⟨ha,ha'⟩) $$ hm with ⟨hm,hv⟩
     imodintro
     iframe
@@ -112,14 +112,12 @@ theorem memUR_auth_lookup (mem : GMap Int (Option Int)) (a : Int) (dq : DFrac) (
 theorem memUR_auth_lookup_big (mem mem' : GMap Int (Option Int)) (dq : DFrac) :
     ⊢ memUR_auth O mem -∗ ([∗map] a ↦ v ∈ mem', a ↦[O]ₘ{dq} v) -∗
       ⌜PartialMap.submap mem' mem⌝ := by
-  induction mem' using LawfulFiniteMap.induction_on with
+  iintro hm hb
+  iinduction mem' using LawfulFiniteMap.induction_on generalizing hm hb with
   | hemp =>
-    iintro _ _
     ipureintro
-    intro k v hk
-    simp [get?_empty] at hk
+    exact map_empty_subseteq _
   | hins a v mem' ha ih =>
-    iintro hm hb
     icases (bigSepM_insert ha).mp $$ hb with ⟨hv,hb⟩
     ihave %hs := ih $$ hm hb
     ihave %hav := memUR_auth_lookup O mem a dq v $$ hm hv
@@ -140,11 +138,11 @@ theorem memUR_auth_update_big (m' mem m : GMap Int (Option Int))
     (hd : (FiniteMap.dom_set m' : GSet Int) = FiniteMap.dom_set m) :
     ⊢ memUR_auth O mem -∗ ([∗map] a ↦ v ∈ m, a ↦[O]ₘ v) ==∗
       memUR_auth O (m' ∪ₘ mem) ∗ ([∗map] a ↦ v ∈ m', a ↦[O]ₘ v) := by
-  induction m using LawfulFiniteMap.induction_on generalizing m' mem with
+  iintro hm hb
+  iinduction m using LawfulFiniteMap.induction_on generalizing %m' %mem %hd hm hb with
   | hemp =>
     rw [dom_empty_L] at hd
     rw [dom_empty_inv_L _ hd,map_empty_union]
-    iintro hm hb
     imodintro
     iframe
   | hins a v m ha ih =>
@@ -153,10 +151,9 @@ theorem memUR_auth_update_big (m' mem m : GMap Int (Option Int))
     obtain ⟨v',ha'⟩ : ∃ v', m' !! a = some v' := by
       rw [← Option.isSome_iff_exists,← mem_dom_set (S := GSet Int),hd,mem_dom_set,get?_insert_eq rfl]
       rfl
-    iintro hm hb
     icases bigSepM_insert_delete.mp $$ hb with ⟨hv,hb⟩
     rw [delete_of_get? ha]
-    imod ih _ mem hd' $$ hm hb with ⟨hm,hb⟩
+    imod ih $$ %(delete m' a) %mem %hd' hm hb with ⟨hm,hb⟩
     imod memUR_auth_update O v' _ a v $$ [$hm $hv] with ⟨hm,hv⟩
     rw [insert_union_l,insert_delete,insert_id _ _ _ ha']
     imodintro
@@ -175,17 +172,16 @@ theorem memUR_auth_free (mem : GMap Int (Option Int)) (a : Int) (v : Option Int)
 theorem memUR_ptsto_auth_free_big (mem' mem : GMap Int (Option Int)) :
     ⊢ memUR_auth O mem -∗ ([∗map] a ↦ v ∈ mem', a ↦[O]ₘ v) ==∗
       memUR_auth O (PartialMap.difference mem mem') := by
-  induction mem' using LawfulFiniteMap.induction_on with
+  iintro hm hb
+  iinduction mem' using LawfulFiniteMap.induction_on generalizing hm hb with
   | hemp =>
     rw [show PartialMap.difference mem ∅ = mem from map_difference_empty mem]
-    iintro hm hb
     icases bigSepM_empty.mp $$ hb with -
     imodintro
     iframe
   | hins a v mem' ha ih =>
     rw [show PartialMap.difference mem (<[a := v]>mem') = delete (PartialMap.difference mem mem') a from
       (delete_difference mem mem' a v).symm]
-    iintro hm hb
     icases (bigSepM_insert ha).mp $$ hb with ⟨hv,hb⟩
     imod ih $$ hm hb with hm
     iapply memUR_auth_free O _ a v $$ [$hm $hv]
