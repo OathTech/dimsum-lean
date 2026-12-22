@@ -109,7 +109,7 @@ remains open. Comments and aborted proofs supply no results.
 Compare the `Require` commands at the top of each active source with
 the Lean module header. Counting each pair of active files once gives
 297 direct dependencies. All 115 `Require Export` edges have direct
-`public import` counterparts. Another 70 imports are public because
+`public import` counterparts. Another 72 imports are public because
 Lean checks that the types and exposed bodies of public declarations
 only use publicly available constants (2). For example, `Product`
 exposes `Filter` through `map_trans`. `RecToAsmExamples` exposes
@@ -938,7 +938,11 @@ unavailable, while its full statement can be used for rewriting.
 * Lines 188–321. `shas_trace_dem_has_trace` uses `dem_trace_to_set`
   and inverts the two possible embedded steps. `events_to_set`
   yields a canonical predicate. `dem_trace_to_set_inj` recovers
-  equality or a prefix followed by `DUb`. In the latter case
+  equality or a prefix followed by `DUb`. In the visible case
+  against the empty trace (283), `[Nb] = Vis a :: zs` is already
+  impossible by constructor disjointness. The additional fact
+  `events_to_set_nil` introduced before `naive_solver` is unnecessary
+  there. `lhas_trace_shas_trace` uses it at 332. In the prefix case
   `dem_has_trace_shas_trace` uses `dem_has_trace_app_inv`,
   `dem_has_trace_ub_app_inv` and `dem_has_trace_trans`. The two
   characterizations give the two directions between `dem_refines`
@@ -4208,8 +4212,10 @@ and do not count toward the 79 sources.
   `Eval vm_compute in compile all_f2i 2000 main_rec`.
 * 64–147. `main_refines_spec` executes the Rec components of
   `coro_link`, routing three yields into the recursive stream,
-  handling two external print calls and returning 2. `main_print`
-  and `main_return` name the continuations in `main_spec`.
+  handling two external print calls and returning 2. Both `main_spec`
+  and `top_level_spec` spell out the event sequences. The proof of
+  `top_level_refines_spec` gives `main_print`, `main_return` and
+  `final_jump` as continuations definitionally equal to those bodies.
 * 149–335. `PrintProofs.start` handles the initial jump and
   `initial_sat` splits `r2a_res_init` using the stack and the
   reserved memory. `top_level_refines_spec` uses
@@ -4219,7 +4225,8 @@ and do not count toward the 79 sources.
   uses the unchanged-memory assumption before transferring the
   resources back. At the final external jump the proof extracts
   2 via `bigSepL2_cons_inv_left`. The shared helpers also cover
-  the corresponding sequences in `memmove.v` (599–746).
+  the corresponding sequences in `memmove.v` (599–746). Both files
+  import [PrintProofs](DimSum/Examples/PrintProofs.lean) privately.
 * 337–383. `assembled` uses `asm_syn_link_refines_link`,
   `asm_link_trefines`, both compiler results, `coro_spec` and
   `rec_to_asm_trefines` on `main_refines_spec`. The memory proof
@@ -4319,6 +4326,8 @@ and do not count toward the 79 sources.
   the empty reserved map. It selects the two existential heaps
   on the implementation side and applies `PrintProofs.print_step`
   for 1 and 2. Each syscall reply must preserve that call's memory.
+  `main_spec_entry` and `top_level_spec_start` check by `rfl` that
+  the two spec bodies are the inputs to these shared proof steps.
 * 755–842. `syntactic_asm` and `linked_asm` expose the nested
   assembly links, lift the compiler and comparison results, and
   use `sub_combined`, `lib_combined` and `both_combined`. Each

@@ -9,8 +9,8 @@ import DimSum.SpecMod
 import DimSum.Examples.Rec
 import DimSum.Examples.Asm
 import DimSum.Examples.RecToAsm2
-import DimSum.Examples.Print
-public import DimSum.Examples.PrintProofs
+public import DimSum.Examples.Print
+import DimSum.Examples.PrintProofs
 public import DimSum.Examples.Coroutine
 public import DimSum.Examples.Compiler.Compiler
 
@@ -157,14 +157,14 @@ theorem main_asm_refines_rec :
     rfl main_lookup main_table ?_ rfl rfl
   simp [main_rec]
 
-abbrev is_return : RecEvent → Prop
+private abbrev is_return : RecEvent → Prop
   | ERReturn .. => True
   | ERCall .. => False
 
-abbrev main_return (h : HeapState) : spec rec_event Unit void :=
+private abbrev main_return (h : HeapState) : spec rec_event Unit void :=
   Spec.bind (TVis (Outgoing,ERReturn (ValNum 2) h ())) fun _ => TUb
 
-abbrev main_print (z : Int) (h : HeapState)
+private abbrev main_print (z : Int) (h : HeapState)
     (k : HeapState → spec rec_event Unit void) : spec rec_event Unit void :=
   Spec.bind (TVis (Outgoing,ERCall PRINT [ValNum z] h ())) fun _ =>
   Spec.bind (TExist RecEvent) fun e =>
@@ -177,7 +177,15 @@ def main_spec : spec rec_event Unit void :=
     (Incoming,ERCall x.1.1 x.1.2 x.2 ()))) fun x =>
   Spec.bind (TAssume (x.1.1 = MAIN)) fun _ =>
   Spec.bind (TAssume (x.1.2 = [])) fun _ =>
-  main_print 0 x.2 (fun h => main_print 1 h main_return)
+  Spec.bind (TVis (Outgoing,ERCall PRINT [ValNum 0] x.2 ())) fun _ =>
+  Spec.bind (TExist RecEvent) fun e =>
+  Spec.bind (TVis (Incoming,e)) fun _ =>
+  Spec.bind (TAssume (match e with | ERReturn .. => True | ERCall .. => False)) fun _ =>
+  Spec.bind (TVis (Outgoing,ERCall PRINT [ValNum 1] (heap_of_event e) ())) fun _ =>
+  Spec.bind (TExist RecEvent) fun e =>
+  Spec.bind (TVis (Incoming,e)) fun _ =>
+  Spec.bind (TAssume (match e with | ERReturn .. => True | ERCall .. => False)) fun _ =>
+  Spec.bind (TVis (Outgoing,ERReturn (ValNum 2) (heap_of_event e) ())) fun _ => TUb
 
 private abbrev main_link :=
   coro_link_trans {MAIN} {STREAM} rec_trans.{1} rec_trans.{1}
@@ -246,7 +254,6 @@ local macro "print_and_return" : tactic =>
     subst e p s ok
     simp only [link_to_case,ite_true,decide_true,List.getElem?_cons_zero,Option.getD_some]
     simpl_rec
-    rw [main_print]
     tstep_s
     refine ⟨rfl,?_⟩
     clear_spec
@@ -349,7 +356,6 @@ theorem main_refines_spec :
   simpl_rec
   tstep_i
   rintro p s e ok ⟨_,rfl,rfl,rfl,rfl⟩ _
-  unfold main_return
   tstep_s
   refine ⟨rfl,?_⟩
   clear_spec
@@ -368,7 +374,7 @@ abbrev ins := yield_asm_dom ∪ main_asm_dom ∪ stream_asm_dom
 abbrev reserved :=
   r2a_mem_stack_mem (stream_regs_init !!! SP) stream_ssz ∪ₘ coro_regs_mem stream_regs_init
 
-abbrev final_jump (rs : Regs) : spec asm_event Unit void :=
+private abbrev final_jump (rs : Regs) : spec asm_event Unit void :=
   Spec.bind (TExist Regs) fun rs' =>
   Spec.bind (TExist Mem) fun mem' =>
   Spec.bind (TAssert (rs' !!! PC = rs !!! LR)) fun _ =>
@@ -377,10 +383,28 @@ abbrev final_jump (rs : Regs) : spec asm_event Unit void :=
 
 @[rocq_alias dimsum.examples.coroutine_example.top_level_spec]
 def top_level_spec : spec asm_event Unit void :=
-  start_spec main_addr (ins ∪ Dom print_asm)
-    (fun rs m => ∃ sz, r2a_mem_stack_mem (rs !!! SP) sz ##ₘ reserved ∧
-      r2a_mem_stack_mem (rs !!! SP) sz ∪ₘ reserved ⊆ m)
-    fun rs => syscall 0 (syscall 1 (final_jump rs))
+  Spec.bind (TReceive (fun x : Regs × Mem => (Incoming,EAJump x.1 x.2))) fun x =>
+  Spec.bind (TAssume (x.1 !!! PC = main_addr)) fun _ =>
+  Spec.bind (TAssume (x.1 !!! LR ∉ ins ∪ Dom print_asm)) fun _ =>
+  Spec.bind (TAssume (∃ sz, r2a_mem_stack_mem (x.1 !!! SP) sz ##ₘ reserved ∧
+    r2a_mem_stack_mem (x.1 !!! SP) sz ∪ₘ reserved ⊆ x.2)) fun _ =>
+  Spec.bind (TExist (List Int)) fun args =>
+  Spec.bind (TExist Mem) fun mem =>
+  Spec.bind (TAssert (print_args 0 args)) fun _ =>
+  Spec.bind (TVis (Outgoing,EASyscallCall args mem)) fun _ =>
+  Spec.bind (TReceive (fun x : Int × Mem => (Incoming,EASyscallRet x.1 x.2))) fun ret =>
+  Spec.bind (TAssume (ret.2 = mem)) fun _ =>
+  Spec.bind (TExist (List Int)) fun args =>
+  Spec.bind (TExist Mem) fun mem =>
+  Spec.bind (TAssert (print_args 1 args)) fun _ =>
+  Spec.bind (TVis (Outgoing,EASyscallCall args mem)) fun _ =>
+  Spec.bind (TReceive (fun x : Int × Mem => (Incoming,EASyscallRet x.1 x.2))) fun ret =>
+  Spec.bind (TAssume (ret.2 = mem)) fun _ =>
+  Spec.bind (TExist Regs) fun rs' =>
+  Spec.bind (TExist Mem) fun mem' =>
+  Spec.bind (TAssert (rs' !!! PC = x.1 !!! LR)) fun _ =>
+  Spec.bind (TAssert (rs' !!! R0 = 2)) fun _ =>
+  Spec.bind (TVis (Outgoing,EAJump rs' mem')) fun _ => TUb
 
 private theorem yield_range (a : Int) : (yield_asm !! a).isSome ↔ 2000 ≤ a ∧ a < 2041 := by
   rw [yield_asm,deep_to_asm_instrs_is_Some,show yield_code.length = 41 by
@@ -409,7 +433,10 @@ theorem top_level_refines_spec :
         (rec_to_asm ins all_f2i reserved ∅ (spec_mod main_spec ())) (spec_mod print_spec ()))
       (spec_mod top_level_spec ()) := by
   unfold top_level_spec
-  refine start ins all_f2i reserved main_addr _ _ _
+  refine start ins all_f2i reserved main_addr (ins ∪ Dom print_asm)
+    (fun rs m => ∃ sz, r2a_mem_stack_mem (rs !!! SP) sz ##ₘ reserved ∧
+      r2a_mem_stack_mem (rs !!! SP) sz ∪ₘ reserved ⊆ m)
+    (fun rs => syscall 0 (syscall 1 (final_jump rs)))
     (fun h => main_print 0 h (fun h' => main_print 1 h' main_return)) main_lookup ?_ ?_
     (fun _ _ h => h) ?_
   · exact LawfulSet.mem_union.mpr (.inl (LawfulSet.mem_union.mpr (.inr (by

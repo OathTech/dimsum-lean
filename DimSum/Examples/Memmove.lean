@@ -10,8 +10,8 @@ import DimSum.SpecMod
 import DimSum.Examples.Rec
 import DimSum.Examples.Asm
 import DimSum.Examples.RecToAsm2
-import DimSum.Examples.Print
-public import DimSum.Examples.PrintProofs
+public import DimSum.Examples.Print
+import DimSum.Examples.PrintProofs
 public import DimSum.Examples.Compiler.Compiler
 
 /-! An assembly comparison, directional copying and the overlapping-copy client. -/
@@ -995,16 +995,35 @@ theorem memmove_refines_spec :
 
 open PrintProofs
 
-abbrev reply (h : HeapState) : RecEvent → Prop
-  | ERReturn _ h' _ => h = h'
+private abbrev reply (h : HeapState) : RecEvent → Prop
+  | ERReturn _ h' () => h = h'
   | ERCall .. => False
 
-abbrev print_with_heap (z : Int) (next : RT) : RT :=
+private abbrev print_with_heap (z : Int) (next : RT) : RT :=
   Spec.bind (TExist HeapState) fun h =>
   program_print z h (reply h) (fun _ => next)
 
 @[rocq_alias dimsum.examples.memmove.main_spec]
-def main_spec : RT := entry (fun _ => print_with_heap 1 (print_with_heap 2 TUb))
+def main_spec : RT :=
+  Spec.bind (TReceive (fun x : (Ident × List RecVal) × HeapState =>
+    (Incoming,ERCall x.1.1 x.1.2 x.2 ()))) fun x =>
+  Spec.bind (TAssume (x.1.1 = MAIN)) fun _ =>
+  Spec.bind (TAssume (x.1.2 = [])) fun _ =>
+  Spec.bind (TExist HeapState) fun h =>
+  Spec.bind (TVis (Outgoing,ERCall PRINT [ValNum 1] h ())) fun _ =>
+  Spec.bind (TExist RecEvent) fun e =>
+  Spec.bind (TVis (Incoming,e)) fun _ =>
+  Spec.bind (TAssume (match e with
+    | ERReturn _ h' () => h = h'
+    | ERCall .. => False)) fun _ =>
+  Spec.bind (TExist HeapState) fun h =>
+  Spec.bind (TVis (Outgoing,ERCall PRINT [ValNum 2] h ())) fun _ =>
+  Spec.bind (TExist RecEvent) fun e =>
+  Spec.bind (TVis (Incoming,e)) fun _ =>
+  Spec.bind (TAssume (match e with
+    | ERReturn _ h' () => h = h'
+    | ERCall .. => False)) fun _ =>
+  TUb
 
 private abbrev before (h : HeapState) (l : Loc) :=
   heap_update (heap_update (heap_alloc h l 3) l (ValNum 1)) (l +ₗ 1) (ValNum 2)
@@ -1087,11 +1106,9 @@ local macro "main_accept" : tactic =>
 
 local macro "print_once " m:term:max : tactic =>
   `(tactic| (
-    rw [print_with_heap]
     tstep_s
     refine ⟨$m,?_⟩
     clear_spec
-    rw [program_print]
     tstep_s
     refine ⟨rfl,?_⟩
     clear_spec
@@ -1127,7 +1144,7 @@ theorem main_refines_spec :
   intro n
   change (((MLFRun none,[]),rec_init main_prog),(memmove_spec,()))
     ⪯{main_trans,spec_trans rec_event Unit,n,false} (main_spec,())
-  unfold main_spec entry memmove_spec TReceive
+  unfold main_spec memmove_spec TReceive
   tstep_i
   rintro e p s e' ok ⟨he,rfl,hr⟩
   subst e'
@@ -1260,8 +1277,23 @@ local notation "Both" => (main_asm ∪ₘ Lib)
 
 @[rocq_alias dimsum.examples.memmove.top_level_spec]
 def top_level_spec : spec asm_event Unit void :=
-  start_spec main_addr AllIns (fun rs m => ∃ sz, r2a_mem_stack_mem (rs !!! SP) sz ⊆ m)
-    fun _ => syscall 1 (syscall 2 TUb)
+  Spec.bind (TReceive (fun x : Regs × Mem => (Incoming,EAJump x.1 x.2))) fun x =>
+  Spec.bind (TAssume (x.1 !!! PC = main_addr)) fun _ =>
+  Spec.bind (TAssume (x.1 !!! LR ∉ AllIns)) fun _ =>
+  Spec.bind (TAssume (∃ sz, r2a_mem_stack_mem (x.1 !!! SP) sz ⊆ x.2)) fun _ =>
+  Spec.bind (TExist (List Int)) fun args =>
+  Spec.bind (TExist Mem) fun mem =>
+  Spec.bind (TAssert (print_args 1 args)) fun _ =>
+  Spec.bind (TVis (Outgoing,EASyscallCall args mem)) fun _ =>
+  Spec.bind (TReceive (fun x : Int × Mem => (Incoming,EASyscallRet x.1 x.2))) fun ret =>
+  Spec.bind (TAssume (ret.2 = mem)) fun _ =>
+  Spec.bind (TExist (List Int)) fun args =>
+  Spec.bind (TExist Mem) fun mem =>
+  Spec.bind (TAssert (print_args 2 args)) fun _ =>
+  Spec.bind (TVis (Outgoing,EASyscallCall args mem)) fun _ =>
+  Spec.bind (TReceive (fun x : Int × Mem => (Incoming,EASyscallRet x.1 x.2))) fun ret =>
+  Spec.bind (TAssume (ret.2 = mem)) fun _ =>
+  TUb
 
 private theorem locle_range (a : Int) : (locle_asm !! a).isSome ↔ 400 ≤ a ∧ a < 402 := by
   rw [locle_asm,deep_to_asm_instrs_is_Some]
@@ -1285,12 +1317,20 @@ private theorem empty_right {I A M} [LawfulPartialMap M I] (m : M A) : m ##ₘ �
   intro k
   simp [get?_empty]
 
+private theorem main_spec_entry :
+    main_spec = entry (fun _ => print_with_heap 1 (print_with_heap 2 TUb)) := rfl
+
+private theorem top_level_spec_start :
+    top_level_spec = start_spec main_addr AllIns
+      (fun rs m => ∃ sz, r2a_mem_stack_mem (rs !!! SP) sz ⊆ m)
+      (fun _ => syscall 1 (syscall 2 TUb)) := rfl
+
 @[rocq_alias dimsum.examples.memmove.top_level_refines_spec]
 theorem top_level_refines_spec :
     trefines (asm_link AllIns (Dom print_asm)
         (rec_to_asm AllIns main_f2i ∅ ∅ (spec_mod main_spec ())) (spec_mod print_spec ()))
       (spec_mod top_level_spec ()) := by
-  unfold top_level_spec main_spec
+  rw [top_level_spec_start, main_spec_entry]
   refine start AllIns main_f2i ∅ main_addr _ _ _ _ (get?_insert_eq rfl) ?_ (fun _ h => h) ?_ ?_
   · simp only [main_asm_dom,memmove_asm_dom,memcpy_asm_dom,← lock,LawfulSet.mem_union,
       mem_dom_set,main_range,memmove_range,memcpy_range,locle_range]
