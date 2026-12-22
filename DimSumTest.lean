@@ -64,5 +64,6 @@ import DimSumTest.ITreeMod
 import DimSumTest.Iris.ITree
 import DimSumTest.Pseudo
 import DimSumTest.Examples.Iris.Pseudo
+import DimSumTest.Examples.Iris.Echo.EchoProgs
 
 /-! Additional Lean clients of the translated modules. -/

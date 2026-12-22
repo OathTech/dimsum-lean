@@ -77,7 +77,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/pseudo.v | Examples.Iris.Pseudo | echo_pseudo_refines_echo_pseudo (748) |
 
 62 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `echo_rec` in `dimsum_examples/iris/echo/echo_progs.v` line 13.
+are complete. Next is `putc_loop` in `dimsum_examples/iris/echo/echo_progs.v` line 604.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3651,3 +3651,33 @@ and do not count toward the 79 sources.
   choice, state and assumption steps to `tstep_i` and `tstep_s`.
   `echo_clear` specializes `clear_itree` to reduce the chosen Boolean.
   No new semantic rule is assumed.
+
+## Echo programs (`dimsum_examples/iris/echo/echo_progs.v`)
+
+* Lines 13–159. The Rec definitions call `getc` and `putc` and
+  recur. The four Spec programs retain the order of the choices
+  and the suffix check in the buffered version. In
+  `echo_rw_spec_prog` the read length has type `Nat`. In
+  `read_hoare` it has type `Int`, with coercion on the length of the
+  array. Check with `Set Printing Coercions.` and `Print` on each.
+* 166–260. `NR_READ` and `NR_WRITE` have Rocq aliases with their
+  leading double underscores. `write_args` checks register 8 for 64
+  and register 0 for 0, as in the code even though the comment on
+  line 181 says 63. `syscall_sites` in the test checks the translated
+  instructions at 1006 and 1107. `echo_syscall_spec_prog` retains
+  the return address exclusion and a stack submap.
+* 263–321. `echo_rw_pseudo` checks the arguments, validates both
+  locations and asserts equality of the loaded values. The two
+  `putc` variants assume the argument shape and use the Pseudo
+  allocation and store operations.
+* 326–446. The triples use `rec_hoare`. `sim_echo` applies
+  `bi_loop_ind_fixed` at a variable postcondition. `sim_getc`
+  and `sim_putc` bind the let contexts, pass the singleton array
+  to the environment and use `heapUR_ptsto_uninit_block` before
+  freeing. `echo_open_cell` and `echo_close_cell` share those
+  singleton conversions.
+* 447–602. `sim_getc_asm`, `sim_putc_asm` and `sim_read_asm`
+  use instruction lookup, register learning and `sim_tgt_asm_Syscall`.
+  The first two stop before the epilogue. The last follows `Aret`
+  through register 30. The source has no companion write wrapper
+  proof.

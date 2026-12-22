@@ -66,5 +66,6 @@ public import DimSum.ITreeMod
 public import DimSum.Iris.ITree
 public import DimSum.Pseudo
 public import DimSum.Examples.Iris.Pseudo
+public import DimSum.Examples.Iris.Echo.EchoProgs
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/
