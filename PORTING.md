@@ -48,7 +48,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
 
 33 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `static_val` in `dimsum_examples/rec.v` line 1840.
+are complete. Next is `rec_proof_call` in `dimsum_examples/rec.v` line 2398.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1928,3 +1928,36 @@ the correspondence claims for `refines_meta.v`.
   like `AsmState`. The expression, heap, label data and events are
   small. The positivity condition uses list membership. The proof
   tactic for simple subredexes is a scoped Lean macro.
+
+### Static language and step instances
+
+* Lines 1839–1962. The second, static syntax has no locations,
+  allocation, free, return or waiting constructors. Induction under
+  `SCall` proves staticness of the embedding. Reverse conversion
+  retains the source defaults on nonstatic inputs. The round trip
+  uses `fd_static` and `fndef_eq`, as needed at `compiler/compiler.v`
+  line 91 and in the singleton initial-state client.
+* Lines 1964–2066. `AsVals` separates an already evaluated prefix.
+  `RecExprFill` uses `expr_fill_app` to extend contexts, including
+  `CallCtx` with a value prefix and residual arguments. See
+  `rec_heap_bij2.v` lines 989–1028.
+* Lines 2069–2395. All 25 step instances. Implementation steps
+  use primitive inversion and specification steps construct an
+  evaluation-context step. The call case applies `list_expr_val_inv`
+  and cancels `List.map Val`. Addition and offset reuse the general
+  binary operation instances via `tstep_i` and `tstep_s`. The
+  allocation and free proofs preserve the different order of
+  quantification on each side. Clients select the specialized
+  arithmetic instance inside a call and the external-call instance
+  once all arguments are values.
+
+### Encoding differences
+
+* (2) Lines 1966–2395. `outParam` on prefixes and contexts,
+  `semiOutParam` on residual arguments and redexes, allow the rule
+  to constrain the constructor sought during instance search.
+  Numeric priorities are reversed in Lean. In particular a known
+  function beats the undefined-call rule, and arithmetic special
+  cases beat general binary operations. The implicit expression
+  parameters of `rec_step_If_i` and `rec_step_If_s` occur after
+  the branches as in Rocq's `About` output.

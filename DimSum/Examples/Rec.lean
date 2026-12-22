@@ -2208,7 +2208,7 @@ theorem sub_redexes_are_values_item (e : RecExpr)
     rw [hn] at hv
     contradiction
 
-macro "solve_sub_redexes_are_values" : tactic =>
+scoped macro "solve_sub_redexes_are_values" : tactic =>
   `(tactic| (apply sub_redexes_are_values_item
              intro Ki e' he
              cases Ki <;> simp [expr_fill_item] at he <;> grind [to_val]))
@@ -2335,6 +2335,774 @@ instance rec_vis_no_all : VisNoAng rec_trans.{s} where
         rintro rfl
         exact ⟨_,_,_,_,rfl,rfl⟩
       cases hs <;> exact unique _ _ _ _
+
+/-! ## Static expressions (1839–1962) -/
+
+@[rocq_alias dimsum.examples.rec.static_val]
+inductive StaticVal where
+  | StaticValNum (z : Int)
+  | StaticValBool (b : Bool)
+  | StaticValFn (f : Ident)
+  deriving DecidableEq
+
+attribute [rocq_alias dimsum.examples.rec.StaticValNum] StaticVal.StaticValNum
+attribute [rocq_alias dimsum.examples.rec.StaticValBool] StaticVal.StaticValBool
+attribute [rocq_alias dimsum.examples.rec.StaticValFn] StaticVal.StaticValFn
+export StaticVal (StaticValNum StaticValBool StaticValFn)
+
+attribute [rocq_alias dimsum.examples.rec.static_val_eqdec] instDecidableEqStaticVal
+
+@[rocq_alias dimsum.examples.rec.static_val_to_val]
+def static_val_to_val : StaticVal → RecVal
+  | StaticValNum z => ValNum z
+  | StaticValBool b => ValBool b
+  | StaticValFn f => ValFn f
+
+@[rocq_alias dimsum.examples.rec.val_to_static_val]
+def val_to_static_val : RecVal → StaticVal
+  | ValNum z => StaticValNum z
+  | ValBool b => StaticValBool b
+  | ValFn f => StaticValFn f
+  | ValLoc _ _ => StaticValNum 0
+
+@[rocq_alias dimsum.examples.rec.static_expr]
+inductive StaticExpr where
+  | SVar (v : Ident)
+  | SVal (v : StaticVal)
+  | SBinOp (e₁ : StaticExpr) (op : RecBinOp) (e₂ : StaticExpr)
+  | SLoad (e : StaticExpr)
+  | SStore (e₁ e₂ : StaticExpr)
+  | SIf (e e₁ e₂ : StaticExpr)
+  | SLetE (v : Ident) (e₁ e₂ : StaticExpr)
+  | SCall (e : StaticExpr) (args : List StaticExpr)
+
+attribute [rocq_alias dimsum.examples.rec.SVar] StaticExpr.SVar
+attribute [rocq_alias dimsum.examples.rec.SVal] StaticExpr.SVal
+attribute [rocq_alias dimsum.examples.rec.SBinOp] StaticExpr.SBinOp
+attribute [rocq_alias dimsum.examples.rec.SLoad] StaticExpr.SLoad
+attribute [rocq_alias dimsum.examples.rec.SStore] StaticExpr.SStore
+attribute [rocq_alias dimsum.examples.rec.SIf] StaticExpr.SIf
+attribute [rocq_alias dimsum.examples.rec.SLetE] StaticExpr.SLetE
+attribute [rocq_alias dimsum.examples.rec.SCall] StaticExpr.SCall
+export StaticExpr (SVar SVal SBinOp SLoad SStore SIf SLetE SCall)
+
+omit params in
+@[rocq_alias dimsum.examples.rec.static_expr_ind]
+theorem static_expr_ind (P : StaticExpr → Prop)
+    (var : ∀ x, P (SVar x)) (val : ∀ v, P (SVal v))
+    (bin : ∀ e₁ op e₂, P e₁ → P e₂ → P (SBinOp e₁ op e₂))
+    (load : ∀ e, P e → P (SLoad e))
+    (store : ∀ e₁ e₂, P e₁ → P e₂ → P (SStore e₁ e₂))
+    (cond : ∀ e e₁ e₂, P e → P e₁ → P e₂ → P (SIf e e₁ e₂))
+    (letE : ∀ x e₁ e₂, P e₁ → P e₂ → P (SLetE x e₁ e₂))
+    (call : ∀ e args, P e → (∀ a ∈ args, P a) → P (SCall e args))
+    : ∀ e, P e := by
+  refine StaticExpr.rec (motive_1 := P) (motive_2 := fun xs => ∀ x ∈ xs, P x)
+    var val bin load store cond letE call ?_ ?_
+  · intro _ h
+    cases h
+  intro x xs hx hs y hy
+  rcases List.mem_cons.mp hy with rfl | hy
+  · exact hx
+  exact hs y hy
+
+@[rocq_alias dimsum.examples.rec.static_expr_to_expr]
+def static_expr_to_expr : StaticExpr → RecExpr
+  | SVar x => Var x
+  | SVal v => Val (static_val_to_val v)
+  | SBinOp e₁ o e₂ => BinOp (static_expr_to_expr e₁) o (static_expr_to_expr e₂)
+  | SLoad e => Load (static_expr_to_expr e)
+  | SStore e₁ e₂ => Store (static_expr_to_expr e₁) (static_expr_to_expr e₂)
+  | SIf e e₁ e₂ => If (static_expr_to_expr e) (static_expr_to_expr e₁) (static_expr_to_expr e₂)
+  | SLetE v e₁ e₂ => LetE v (static_expr_to_expr e₁) (static_expr_to_expr e₂)
+  | SCall e args => Call (static_expr_to_expr e) (mapArgs args)
+where
+  mapArgs : List StaticExpr → List RecExpr
+    | [] => []
+    | a :: es => static_expr_to_expr a :: mapArgs es
+
+@[simp] theorem static_expr_to_expr_mapArgs (es : List StaticExpr) :
+    static_expr_to_expr.mapArgs es = es.map static_expr_to_expr := by
+  induction es with
+  | nil => rfl
+  | cons a es ih => rw [static_expr_to_expr.mapArgs,List.map_cons,ih]
+
+@[rocq_alias dimsum.examples.rec.static_expr_is_static]
+theorem static_expr_is_static (e : StaticExpr) : is_static_expr false (static_expr_to_expr e) := by
+  induction e using static_expr_ind <;>
+    simp only [static_expr_to_expr,static_expr_to_expr_mapArgs,is_static_expr,is_static_expr_allArgs,
+      Bool.and_eq_true,List.all_eq_true,List.forall_mem_map]
+  case val v => cases v <;> rfl
+  all_goals grind
+
+@[rocq_alias dimsum.examples.rec.expr_to_static_expr]
+def expr_to_static_expr : RecExpr → StaticExpr
+  | Var v => SVar v
+  | Val v => SVal (val_to_static_val v)
+  | BinOp e₁ o e₂ => SBinOp (expr_to_static_expr e₁) o (expr_to_static_expr e₂)
+  | Load e => SLoad (expr_to_static_expr e)
+  | Store e₁ e₂ => SStore (expr_to_static_expr e₁) (expr_to_static_expr e₂)
+  | If e e₁ e₂ => SIf (expr_to_static_expr e) (expr_to_static_expr e₁) (expr_to_static_expr e₂)
+  | LetE v e₁ e₂ => SLetE v (expr_to_static_expr e₁) (expr_to_static_expr e₂)
+  | Call e args => SCall (expr_to_static_expr e) (mapArgs args)
+  | _ => SVar []
+where
+  mapArgs : List RecExpr → List StaticExpr
+    | [] => []
+    | a :: es => expr_to_static_expr a :: mapArgs es
+
+@[simp] theorem expr_to_static_expr_mapArgs (es : List RecExpr) :
+    expr_to_static_expr.mapArgs es = es.map expr_to_static_expr := by
+  induction es with
+  | nil => rfl
+  | cons a es ih => rw [expr_to_static_expr.mapArgs,List.map_cons,ih]
+
+@[rocq_alias dimsum.examples.rec.static_expr_to_expr_to_static_expr]
+theorem static_expr_to_expr_to_static_expr (e : RecExpr) (he : is_static_expr false e) :
+    static_expr_to_expr (expr_to_static_expr e) = e := by
+  induction e using expr_ind <;>
+    simp only [is_static_expr,is_static_expr_allArgs,expr_to_static_expr,expr_to_static_expr_mapArgs,
+      static_expr_to_expr,static_expr_to_expr_mapArgs,Bool.and_eq_true,List.all_eq_true] at he ⊢
+  case val v => cases v <;> first | rfl | contradiction
+  case call e args ih ihs =>
+    rw [ih he.1,List.map_map,Function.comp_def,List.map_congr_left (g := id) (fun x hx => ihs x hx (he.2 x hx)),List.map_id]
+  all_goals grind
+
+@[rocq_alias dimsum.examples.rec.static_fndef]
+structure StaticFnDef where
+  sfd_args : List Ident
+  sfd_static_vars : List (Ident × Int)
+  sfd_vars : List (Ident × Int)
+  sfd_body : StaticExpr
+
+attribute [rocq_alias dimsum.examples.rec.sfd_args] StaticFnDef.sfd_args
+attribute [rocq_alias dimsum.examples.rec.sfd_static_vars] StaticFnDef.sfd_static_vars
+attribute [rocq_alias dimsum.examples.rec.sfd_vars] StaticFnDef.sfd_vars
+attribute [rocq_alias dimsum.examples.rec.sfd_body] StaticFnDef.sfd_body
+export StaticFnDef (sfd_args sfd_static_vars sfd_vars sfd_body)
+
+@[rocq_alias dimsum.examples.rec.static_fndef_to_fndef]
+def static_fndef_to_fndef (fn : StaticFnDef) : FnDef :=
+  ⟨fn.sfd_args,fn.sfd_static_vars,fn.sfd_vars,static_expr_to_expr fn.sfd_body,static_expr_is_static _⟩
+
+@[rocq_alias dimsum.examples.rec.fndef_to_static_fndef]
+def fndef_to_static_fndef (fn : FnDef) : StaticFnDef :=
+  ⟨fn.fd_args,fn.fd_static_vars,fn.fd_vars,expr_to_static_expr fn.fd_body⟩
+
+@[rocq_alias dimsum.examples.rec.rec_static_init]
+def rec_static_init (fns : GMap Ident StaticFnDef) : RecState.{s} :=
+  rec_init (PartialMap.map static_fndef_to_fndef fns)
+
+@[rocq_alias dimsum.examples.rec.rec_static_mod]
+abbrev rec_static_mod (fns : GMap Ident StaticFnDef) : Module.{s,0} rec_event :=
+  ⟨rec_trans,rec_static_init fns⟩
+
+@[rocq_alias dimsum.examples.rec.static_fndef_to_fndef_to_static_fndef]
+theorem static_fndef_to_fndef_to_static_fndef (fn : FnDef) :
+    static_fndef_to_fndef (fndef_to_static_fndef fn) = fn :=
+  (fndef_eq _ _).mpr ⟨rfl,rfl,rfl,static_expr_to_expr_to_static_expr _ fn.fd_static⟩
+
+/-! ## Discovering value prefixes and expression contexts (1964–2066) -/
+
+@[rocq_alias dimsum.examples.rec.AsVals]
+class AsVals (es : List RecExpr) (vs : outParam (List RecVal))
+    (es' : semiOutParam (Option (RecExpr × List RecExpr))) : Prop where
+  as_vals : es = vs.map Val ++ es'.elim [] (fun p => p.1 :: p.2)
+
+attribute [rocq_alias dimsum.examples.rec.as_vals] AsVals.as_vals
+export AsVals (as_vals)
+
+@[rocq_alias dimsum.examples.rec.as_vals_nil]
+instance as_vals_nil : AsVals [] [] none := ⟨rfl⟩
+
+@[rocq_alias dimsum.examples.rec.as_vals_cons]
+instance as_vals_cons (v : RecVal) (es : List RecExpr) (vs : List RecVal)
+    (es' : Option (RecExpr × List RecExpr)) [a : AsVals es vs es'] : AsVals (Val v :: es) (v :: vs) es' :=
+  ⟨congrArg (Val v :: ·) a.as_vals⟩
+
+@[rocq_alias dimsum.examples.rec.as_vals_expr_cons]
+instance (priority := 950) as_vals_expr_cons (e : RecExpr) (es : List RecExpr) :
+    AsVals (e :: es) [] (some (e,es)) := ⟨rfl⟩
+
+@[rocq_alias dimsum.examples.rec.as_vals_fmap]
+instance as_vals_fmap (vs : List RecVal) : AsVals (vs.map Val) vs none :=
+  ⟨(List.append_nil _).symm⟩
+
+@[rocq_alias dimsum.examples.rec.RecExprFill]
+class RecExprFill (e : RecExpr) (K : outParam (List ExprEctx)) (e' : semiOutParam RecExpr) : Prop where
+  rec_expr_fill_proof : e = expr_fill K e'
+
+attribute [rocq_alias dimsum.examples.rec.rec_expr_fill_proof] RecExprFill.rec_expr_fill_proof
+export RecExprFill (rec_expr_fill_proof)
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_end]
+instance (priority := 900) rec_expr_fill_end (e : RecExpr) : RecExprFill e [] e := ⟨rfl⟩
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_expr_fill]
+instance rec_expr_fill_expr_fill (e : RecExpr) (K K' : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e K' e'] : RecExprFill (expr_fill K e) (K' ++ K) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_BinOpL]
+instance rec_expr_fill_BinOpL (e₁ e₂ : RecExpr) (op : RecBinOp) (K : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e₁ K e'] : RecExprFill (BinOp e₁ op e₂) (K ++ [BinOpLCtx op e₂]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_BinOpR]
+instance rec_expr_fill_BinOpR (v₁ : RecVal) (e₂ : RecExpr) (op : RecBinOp) (K : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e₂ K e'] : RecExprFill (BinOp (Val v₁) op e₂) (K ++ [BinOpRCtx v₁ op]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_Load]
+instance rec_expr_fill_Load (e₁ : RecExpr) (K : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e₁ K e'] : RecExprFill (Load e₁) (K ++ [LoadCtx]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_StoreL]
+instance rec_expr_fill_StoreL (e₁ e₂ : RecExpr) (K : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e₁ K e'] : RecExprFill (Store e₁ e₂) (K ++ [StoreLCtx e₂]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_StoreR]
+instance rec_expr_fill_StoreR (v₁ : RecVal) (e₂ : RecExpr) (K : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e₂ K e'] : RecExprFill (Store (Val v₁) e₂) (K ++ [StoreRCtx v₁]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_FreeA]
+instance rec_expr_fill_FreeA (e₁ : RecExpr) (K : List ExprEctx) (e' : RecExpr) (ls : List (Loc × Int))
+    [he : RecExprFill e₁ K e'] : RecExprFill (FreeA ls e₁) (K ++ [FreeACtx ls]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_If]
+instance rec_expr_fill_If (e e₂ e₃ : RecExpr) (K : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e K e'] : RecExprFill (If e e₂ e₃) (K ++ [IfCtx e₂ e₃]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_LetE]
+instance rec_expr_fill_LetE (v : Ident) (e₁ e₂ : RecExpr) (K : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e₁ K e'] : RecExprFill (LetE v e₁ e₂) (K ++ [LetECtx v e₂]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_CallL]
+instance rec_expr_fill_CallL (e : RecExpr) (K : List ExprEctx) (e' : RecExpr) (es : List RecExpr)
+    [he : RecExprFill e K e'] : RecExprFill (Call e es) (K ++ [CallLCtx es]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_Call]
+instance rec_expr_fill_Call (e : RecExpr) (K : List ExprEctx) (e' : RecExpr) (v : RecVal)
+    (es : List RecExpr) (vs : List RecVal) (es' : List RecExpr) [a : AsVals es vs (some (e,es'))]
+    [he : RecExprFill e K e'] : RecExprFill (Call (Val v) es) (K ++ [CallCtx v vs es']) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,a.as_vals,he.rec_expr_fill_proof]; rfl
+
+@[rocq_alias dimsum.examples.rec.rec_expr_fill_ReturnExt]
+instance rec_expr_fill_ReturnExt (b : Bool) (e : RecExpr) (K : List ExprEctx) (e' : RecExpr)
+    [he : RecExprFill e K e'] : RecExprFill (ReturnExt b e) (K ++ [ReturnExtCtx b]) e' where
+  rec_expr_fill_proof := by rw [expr_fill_app,he.rec_expr_fill_proof]; rfl
+
+/-! ## Step instances (2069–2395) -/
+
+@[rocq_alias dimsum.examples.rec.rec_step_Var_s]
+instance rec_step_Var_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v : Ident)
+    [he : RecExprFill e K (Var v)] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G => G none (fun _ => True)) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl VarES)
+    rintro _ ⟨_,_,_,_,h,_⟩
+    contradiction
+
+@[rocq_alias dimsum.examples.rec.rec_step_Val_i]
+instance rec_step_Val_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) (v : RecVal) :
+    TStepI rec_trans.{s} (Rec (Val v) h ς fns) (fun G => G false none (fun _ => True)) where
+  tstepi_proof _ _ := by
+    apply steps_impl_step_end
+    intro κ P hp
+    cases hp with
+    | Ectx_step he hs =>
+      have hn := val_head_stuck _ _ _ _ _ _ hs
+      have hv := fill_val _ _ (by rw [← he]; rfl)
+      rw [hn] at hv
+      contradiction
+
+@[rocq_alias dimsum.examples.rec.rec_step_Waiting_i]
+instance rec_step_Waiting_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (K : List ExprEctx) (e : RecExpr) (b : Bool)
+    [he : RecExprFill e K (Waiting b)] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      (∀ f fn vs h' ς', fns !! f = some fn →
+        G true (¿ERCall f vs h' ς') (fun G' =>
+          G' (Rec (expr_fill K (ReturnExt b (Call (Val (ValFn f)) (vs.map Val)))) h' ς' fns))) ∧
+      ∀ v h' ς', b → G true (¿ERReturn v h' ς') (fun G' => G' (Rec (expr_fill K (Val v)) h' ς' fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs with
+    | RecvCallS hf =>
+      refine ⟨true,_,hg.1 _ _ _ _ _ hf,id,?_⟩
+      exact fun _ hx => ⟨_,⟨_,_,_,_,rfl,rfl⟩,hx⟩
+    | RecvReturnS =>
+      refine ⟨true,_,hg.2 _ _ _ rfl,id,?_⟩
+      exact fun _ hx => ⟨_,⟨_,_,_,_,rfl,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_Waiting_s]
+instance rec_step_Waiting_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (b : Bool)
+    [he : RecExprFill e K (Waiting b)] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      (∃ f fn vs h' ς', fns !! f = some fn ∧
+        G (¿ERCall f vs h' ς') (fun G' =>
+          G' (Rec (expr_fill K (ReturnExt b (Call (Val (ValFn f)) (vs.map Val)))) h' ς' fns))) ∨
+      ∃ v h' ς', b ∧ G (¿ERReturn v h' ς') (fun G' => G' (Rec (expr_fill K (Val v)) h' ς' fns))) where
+  tsteps_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    rcases hg with ⟨f,fn,vs,h',ς',hf,hg⟩ | ⟨v,h',ς',hb,hg⟩
+    · refine ⟨_,_,hg,?_⟩
+      intro G' hx
+      apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl (RecvCallS hf))
+      rintro _ ⟨_,_,_,_,he,rfl⟩
+      cases he
+      exact hx
+    subst b
+    refine ⟨_,_,hg,?_⟩
+    intro G' hx
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl RecvReturnS)
+    rintro _ ⟨_,_,_,_,he,rfl⟩
+    cases he
+    exact hx
+
+@[rocq_alias dimsum.examples.rec.rec_step_ReturnExt_i]
+instance rec_step_ReturnExt_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (b : Bool) (v : RecVal)
+    [he : RecExprFill e K (ReturnExt b (Val v))] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true (¡ERReturn v h ς) (fun G' => G' (Rec (expr_fill K (Waiting b)) h ς fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs
+    refine ⟨true,_,hg,id,?_⟩
+    exact fun _ hx => ⟨_,⟨_,_,_,_,rfl,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_ReturnExt_s]
+instance rec_step_ReturnExt_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (b : Bool) (v : RecVal)
+    [he : RecExprFill e K (ReturnExt b (Val v))] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G (¡ERReturn v h ς) (fun G' => G' (Rec (expr_fill K (Waiting b)) h ς fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl ReturnS)
+    rintro _ ⟨_,_,_,_,he,rfl⟩
+    cases he
+    exact h'
+
+private theorem call_values (v : RecVal) (vs : List RecVal) :
+    sub_redexes_are_values (Call (Val v) (vs.map Val)) := by
+  apply sub_redexes_are_values_item
+  intro Ki e he
+  cases Ki <;> simp [expr_fill_item] at he
+  · rw [← he.1]; rfl
+  exact list_expr_val_inv _ _ _ _ he.2
+
+@[rocq_alias dimsum.examples.rec.rec_step_Call_i]
+instance rec_step_Call_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (f : Ident) (vs : List RecVal) (es : List RecExpr)
+    [he : RecExprFill e K (Call (Val (ValFn f)) es)] [av : AsVals es vs none] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      (∀ fn ς', fns !! f = some fn → label_state_call f ς ς' →
+        G true none (fun G' => vs.length = fn.fd_args.length ∧
+          G' (Rec (expr_fill K (AllocA fn.fd_vars (subst_static f fn.fd_static_vars
+            (static_labels f (fn.fd_static_vars.map Prod.snd) ς') (subst_l fn.fd_args vs fn.fd_body)))) h ς' fns))) ∧
+      (fns !! f = none → G true (¡ERCall f vs h ς) (fun G' =>
+        G' (Rec (expr_fill K (Waiting true)) h ς fns)))) where
+  tstepi_proof G hg := by
+    have hab := av.as_vals
+    change es = vs.map Val ++ [] at hab
+    rw [List.append_nil] at hab
+    rw [he.rec_expr_fill_proof,hab]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (call_values _ _) rfl
+    generalize hv : vs.map Val = args at hs
+    cases hs with
+    | CallUbS hv' => contradiction
+    | CallInternalS hf hc =>
+      have he := (List.map_inj_right (f := Val) (fun _ _ h => RecExpr.Val.inj h)).mp hv
+      cases he
+      refine ⟨true,_,hg.1 _ _ hf hc,id,?_⟩
+      rintro G' ⟨hl,hx⟩
+      exact ⟨_,⟨_,_,_,_,⟨hl,rfl⟩,rfl⟩,hx⟩
+    | CallExternalS hf =>
+      have he := (List.map_inj_right (f := Val) (fun _ _ h => RecExpr.Val.inj h)).mp hv
+      cases he
+      refine ⟨true,_,hg.2 hf,id,?_⟩
+      exact fun _ hx => ⟨_,⟨_,_,_,_,rfl,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_Call_s]
+instance (priority := 995) rec_step_Call_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (f : Ident) (vs : List RecVal) {es : List RecExpr}
+    [he : RecExprFill e K (Call (Val (ValFn f)) es)] [av : AsVals es vs none] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      (∃ fn ς', fns !! f = some fn ∧ label_state_call f ς ς' ∧
+        G none (fun G' => vs.length = fn.fd_args.length →
+          G' (Rec (expr_fill K (AllocA fn.fd_vars (subst_static f fn.fd_static_vars
+            (static_labels f (fn.fd_static_vars.map Prod.snd) ς') (subst_l fn.fd_args vs fn.fd_body)))) h ς' fns))) ∨
+      (fns !! f = none ∧ G (¡ERCall f vs h ς) (fun G' =>
+        G' (Rec (expr_fill K (Waiting true)) h ς fns)))) where
+  tsteps_proof G hg := by
+    have hab := av.as_vals
+    change es = vs.map Val ++ [] at hab
+    rw [List.append_nil] at hab
+    rw [he.rec_expr_fill_proof,hab]
+    rcases hg with ⟨fn,ς',hf,hc,hg⟩ | ⟨hf,hg⟩
+    · refine ⟨_,_,hg,?_⟩
+      intro G' hx
+      apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl (CallInternalS hf hc))
+      rintro _ ⟨_,_,_,_,⟨hl,he⟩,rfl⟩
+      cases he
+      exact hx hl
+    refine ⟨_,_,hg,?_⟩
+    intro G' hx
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl (CallExternalS hf))
+    rintro _ ⟨_,_,_,_,he,rfl⟩
+    cases he
+    exact hx
+
+@[rocq_alias dimsum.examples.rec.rec_step_Call_Ub_s]
+instance (priority := 990) rec_step_Call_Ub_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v : RecVal) (vs : List RecVal) {es : List RecExpr}
+    [he : RecExprFill e K (Call (Val v) es)] [av : AsVals es vs none] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∀ f, v = ValFn f →
+        G' (Rec (expr_fill K (Call (Val (ValFn f)) es)) h ς fns))) where
+  tsteps_proof G hg := by
+    have hab := av.as_vals
+    change es = vs.map Val ++ [] at hab
+    rw [List.append_nil] at hab
+    rw [he.rec_expr_fill_proof,hab]
+    rw [hab] at hg
+    refine ⟨_,_,hg,?_⟩
+    intro G' hx
+    cases hv : val_to_fn v with
+    | some f =>
+      cases v <;> simp [val_to_fn] at hv
+      exact steps_spec_end _ _ _ (hx _ rfl)
+    | none =>
+      apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl (CallUbS hv))
+      rintro _ ⟨_,_,_,_,h,_⟩
+      contradiction
+
+@[rocq_alias dimsum.examples.rec.rec_step_Binop_i]
+instance (priority := 990) rec_step_Binop_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v₁ v₂ : RecVal) (op : RecBinOp)
+    [he : RecExprFill e K (BinOp (Val v₁) op (Val v₂))] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true none (fun G' => ∃ v', eval_binop op v₁ v₂ = some v' ∧
+        G' (Rec (expr_fill K (Val v')) h ς fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs
+    refine ⟨true,_,hg,id,?_⟩
+    rintro G' ⟨v,hv,hx⟩
+    exact ⟨_,⟨_,_,_,_,⟨v,hv,rfl⟩,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_Binop_s]
+instance (priority := 990) rec_step_Binop_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v₁ v₂ : RecVal) (op : RecBinOp)
+    [he : RecExprFill e K (BinOp (Val v₁) op (Val v₂))] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∀ v', eval_binop op v₁ v₂ = some v' →
+        G' (Rec (expr_fill K (Val v')) h ς fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl BinOpS)
+    rintro _ ⟨_,_,_,_,⟨v,hv,he⟩,rfl⟩
+    cases he
+    exact h' v hv
+
+@[rocq_alias dimsum.examples.rec.rec_step_BinopAdd_i]
+instance (priority := 995) rec_step_BinopAdd_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (n₁ n₂ : Int)
+    [he : RecExprFill e K (BinOp (Val (ValNum n₁)) AddOp (Val (ValNum n₂)))] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true none (fun G' => G' (Rec (expr_fill K (Val (ValNum (n₁ + n₂)))) h ς fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    tstep_i
+    intro b Q hb
+    refine ⟨_,rfl,?_⟩
+    intro hq
+    exact ⟨true,_,hg,hb,fun _ hx => ⟨_,hq,hx⟩⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_BinopAdd_s]
+instance (priority := 995) rec_step_BinopAdd_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v₁ v₂ : RecVal)
+    [he : RecExprFill e K (BinOp (Val v₁) AddOp (Val v₂))] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∀ n₁ n₂, v₁ = ValNum n₁ → v₂ = ValNum n₂ →
+        G' (Rec (expr_fill K (Val (ValNum (n₁ + n₂)))) h ς fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    tstep_s
+    refine ⟨rfl,?_⟩
+    intro v hv
+    cases v₁ <;> cases v₂ <;> try contradiction
+    cases hv
+    exact h' _ _ rfl rfl
+
+@[rocq_alias dimsum.examples.rec.rec_step_BinopOffset_i]
+instance (priority := 995) rec_step_BinopOffset_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (l : Loc) (ι : label) (z : Int)
+    [he : RecExprFill e K (BinOp (Val (ValLoc l ι)) OffsetOp (Val (ValNum z)))] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true none (fun G' => G' (Rec (expr_fill K (Val (ValLoc (l +ₗ z) ι))) h ς fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    tstep_i
+    intro b Q hb
+    refine ⟨_,rfl,?_⟩
+    intro hq
+    exact ⟨true,_,hg,hb,fun _ hx => ⟨_,hq,hx⟩⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_BinopOffset_s]
+instance (priority := 995) rec_step_BinopOffset_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v₁ v₂ : RecVal)
+    [he : RecExprFill e K (BinOp (Val v₁) OffsetOp (Val v₂))] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∀ l ι z, v₁ = ValLoc l ι → v₂ = ValNum z →
+        G' (Rec (expr_fill K (Val (ValLoc (l +ₗ z) ι))) h ς fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    tstep_s
+    refine ⟨rfl,?_⟩
+    intro v hv
+    cases v₁ <;> cases v₂ <;> try contradiction
+    cases hv
+    exact h' _ _ _ rfl rfl
+
+@[rocq_alias dimsum.examples.rec.rec_step_Load_i]
+instance rec_step_Load_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (l : Loc) (ι : label)
+    [he : RecExprFill e K (Load (Val (ValLoc l ι)))] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true none (fun G' => ∃ v', h.h_heap !! l = some v' ∧
+        G' (Rec (expr_fill K (Val v')) h ς fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs
+    refine ⟨true,_,hg,id,?_⟩
+    rintro G' ⟨v,hv,hx⟩
+    exact ⟨_,⟨_,_,_,_,⟨l,v,rfl,hv,rfl⟩,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_Load_s]
+instance rec_step_Load_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v : RecVal)
+    [he : RecExprFill e K (Load (Val v))] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∀ l ι v', v = ValLoc l ι → h.h_heap !! l = some v' →
+        G' (Rec (expr_fill K (Val v')) h ς fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl LoadS)
+    rintro _ ⟨_,_,_,_,⟨l,v',hl,hv,he⟩,rfl⟩
+    cases he
+    cases v <;> try contradiction
+    cases hl
+    exact h' _ _ _ rfl hv
+
+@[rocq_alias dimsum.examples.rec.rec_step_Store_i]
+instance rec_step_Store_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (l : Loc) (ι : label) (v : RecVal)
+    [he : RecExprFill e K (Store (Val (ValLoc l ι)) (Val v))] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true none (fun G' => heap_alive h l ∧
+        G' (Rec (expr_fill K (Val v)) (heap_update h l v) ς fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs
+    refine ⟨true,_,hg,id,?_⟩
+    rintro G' ⟨ha,hx⟩
+    exact ⟨_,⟨_,_,_,_,⟨l,rfl,ha,rfl⟩,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_Store_s]
+instance rec_step_Store_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v₁ v : RecVal)
+    [he : RecExprFill e K (Store (Val v₁) (Val v))] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∀ l ι, v₁ = ValLoc l ι → heap_alive h l →
+        G' (Rec (expr_fill K (Val v)) (heap_update h l v) ς fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl StoreS)
+    rintro _ ⟨_,_,_,_,⟨l,hl,ha,he⟩,rfl⟩
+    cases he
+    cases v₁ <;> try contradiction
+    cases hl
+    exact h' _ _ rfl ha
+
+@[rocq_alias dimsum.examples.rec.rec_step_AllocA_i]
+instance rec_step_AllocA_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (e' : RecExpr) (vs : List (Ident × Int))
+    [he : RecExprFill e K (AllocA vs e')] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G => ∀ ls ιs h' ς',
+      heap_alloc_list (vs.map Prod.snd) ls h h' →
+      label_state_alloc_list (vs.map Prod.snd) ls ιs ς ς' →
+      G true none (fun G' => (∀ z ∈ vs.map Prod.snd, 0 < z) ∧
+        G' (Rec (expr_fill K (FreeA (ls.zip (vs.map Prod.snd))
+          (subst_l (vs.map Prod.fst) (List.zipWith ValLoc ls ιs) e'))) h' ς' fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs with
+    | AllocAS ha hl =>
+      refine ⟨true,_,hg _ _ _ _ ha hl,id,?_⟩
+      rintro G' ⟨hp,hx⟩
+      exact ⟨_,⟨_,_,_,_,⟨hp,rfl⟩,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_Alloc_s]
+instance rec_step_Alloc_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e e' : RecExpr) (K : List ExprEctx) (vs : List (Ident × Int))
+    [he : RecExprFill e K (AllocA vs e')] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∃ ls ιs h' ς', heap_alloc_list (vs.map Prod.snd) ls h h' ∧
+        label_state_alloc_list (vs.map Prod.snd) ls ιs ς ς' ∧
+        ((∀ z ∈ vs.map Prod.snd, 0 < z) →
+        G' (Rec (expr_fill K (FreeA (ls.zip (vs.map Prod.snd))
+          (subst_l (vs.map Prod.fst) (List.zipWith ValLoc ls ιs) e'))) h' ς' fns)))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    rintro G' ⟨ls,ιs,h',ς',ha,hl,hx⟩
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl (AllocAS ha hl))
+    rintro _ ⟨_,_,_,_,⟨hp,he⟩,rfl⟩
+    cases he
+    exact hx hp
+
+@[rocq_alias dimsum.examples.rec.rec_step_FreeA_i]
+instance rec_step_FreeA_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (v : RecVal) (ls : List (Loc × Int))
+    [he : RecExprFill e K (FreeA ls (Val v))] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true none (fun G' => ∃ h' ς', heap_free_list ls h h' ∧ label_state_free_list ls ς ς' ∧
+        G' (Rec (expr_fill K (Val v)) h' ς' fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs
+    refine ⟨true,_,hg,id,?_⟩
+    rintro G' ⟨h',ς',hh,hl,hx⟩
+    exact ⟨_,⟨_,_,_,_,⟨h',ς',hh,hl,rfl⟩,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_FreeA_s]
+instance rec_step_FreeA_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (ls : List (Loc × Int)) (v : RecVal)
+    [he : RecExprFill e K (FreeA ls (Val v))] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∀ h' ς', heap_free_list ls h h' → label_state_free_list ls ς ς' →
+        G' (Rec (expr_fill K (Val v)) h' ς' fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl FreeAS)
+    rintro _ ⟨_,_,_,_,⟨_,_,hh,hl,he⟩,rfl⟩
+    cases he
+    exact h' _ _ hh hl
+
+@[rocq_alias dimsum.examples.rec.rec_step_LetE_i]
+instance rec_step_LetE_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (x : Ident) (v : RecVal) (e₁ : RecExpr)
+    [he : RecExprFill e K (LetE x (Val v) e₁)] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true none (fun G' => G' (Rec (expr_fill K (subst x v e₁)) h ς fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs
+    refine ⟨true,_,hg,id,?_⟩
+    exact fun _ hx => ⟨_,⟨_,_,_,_,rfl,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_LetE_s]
+instance rec_step_LetE_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (e : RecExpr) (K : List ExprEctx) (x : Ident) (v : RecVal) (e₁ : RecExpr)
+    [he : RecExprFill e K (LetE x (Val v) e₁)] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => G' (Rec (expr_fill K (subst x v e₁)) h ς fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl LetS)
+    rintro _ ⟨_,_,_,_,he,rfl⟩
+    cases he
+    exact h'
+
+@[rocq_alias dimsum.examples.rec.rec_step_If_i]
+instance (priority := 990) rec_step_If_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (b : Bool) (K : List ExprEctx) (e₁ e₂ : RecExpr) {e : RecExpr}
+    [he : RecExprFill e K (If (Val (ValBool b)) e₁ e₂)] :
+    TStepI rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G true none (fun G' => G' (Rec (expr_fill K (if b then e₁ else e₂)) h ς fns))) where
+  tstepi_proof G hg := by
+    rw [he.rec_expr_fill_proof]
+    apply steps_impl_step_end
+    intro κ P hp
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    cases hs
+    refine ⟨true,_,hg,id,?_⟩
+    exact fun _ hx => ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,hx⟩
+
+@[rocq_alias dimsum.examples.rec.rec_step_If_s]
+instance (priority := 990) rec_step_If_s (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state)
+    (v : RecVal) (K : List ExprEctx) (e₁ e₂ : RecExpr) {e : RecExpr}
+    [he : RecExprFill e K (If (Val v) e₁ e₂)] :
+    TStepS rec_trans.{s} (Rec e h ς fns) (fun G =>
+      G none (fun G' => ∀ b, v = ValBool b →
+        G' (Rec (expr_fill K (if b then e₁ else e₂)) h ς fns))) where
+  tsteps_proof G hg := by
+    refine ⟨_,_,hg,?_⟩
+    intro G' h'
+    rw [he.rec_expr_fill_proof]
+    apply steps_spec_step_end rec_trans _ _ _ _ (Ectx_step (K := K) rfl IfS)
+    rintro _ ⟨_,_,_,_,⟨b,hb,he⟩,rfl⟩
+    cases he
+    cases v <;> try contradiction
+    cases hb
+    exact h' _ rfl
 
 end Rec
 

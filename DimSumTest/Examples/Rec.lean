@@ -119,4 +119,36 @@ example (K : List ExprEctx) (h : HeapState) (ς : label_state) (fns : GMap Ident
 #print axioms DimSum.Examples.prim_step_inv_head
 #print axioms DimSum.Examples.rec_vis_no_all
 
+example (fn : FnDef) :
+    (rec_static_init.{1} (PartialMap.map fndef_to_static_fndef (<[[] := fn]>∅))).st_fns !! [] = some fn := by
+  dsimp only [rec_static_init,rec_init]
+  rw [get?_map,get?_map,get?_insert_eq rfl,Option.map_some,Option.map_some,static_fndef_to_fndef_to_static_fndef]
+
+example (v : RecVal) (es : List RecExpr) (e : RecExpr) (x : Ident) :
+    RecExprFill (Call (Val v) (Val v :: Store e (Var x) :: es))
+      [StoreLCtx (Var x),CallCtx v [v] es] e := inferInstance
+
+example (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
+    (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) :
+    TStepI rec_trans.{1}
+      (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,BinOp (Val (ValNum a)) AddOp (Val (ValNum b))])) h ς fns)
+      (fun G => G true none (fun G' =>
+        G' (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,Val (ValNum (a + b))])) h ς fns))) := inferInstance
+
+example (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) :
+    Rec (Call (Val (ValFn f)) (vs.map Val)) h ς ∅ -{rec_trans.{0}, ¡ERCall f vs h ς}->ₛ
+      (· = Rec (Waiting true) h ς ∅) := by
+  tstep_s
+  exact .inr ⟨get?_empty _,rfl,rfl⟩
+
+#print axioms DimSum.Examples.static_fndef_to_fndef_to_static_fndef
+#print axioms DimSum.Examples.rec_step_Waiting_i
+#print axioms DimSum.Examples.rec_step_Call_i
+#print axioms DimSum.Examples.rec_step_Call_s
+#print axioms DimSum.Examples.rec_step_Call_Ub_s
+#print axioms DimSum.Examples.rec_step_BinopAdd_i
+#print axioms DimSum.Examples.rec_step_BinopOffset_s
+#print axioms DimSum.Examples.rec_step_AllocA_i
+#print axioms DimSum.Examples.rec_step_FreeA_s
+
 end DimSumTest.Rec
