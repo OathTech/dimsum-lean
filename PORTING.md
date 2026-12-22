@@ -4644,8 +4644,14 @@ for the same example.
 
 * (2) Lines 72–104 and 223–535. Lean record fields hold the
   `Program` obligations. Equality of the map fields gives record
-  equality by Lean proof irrelevance. Uses of `simplify_bij`
-  become explicit `hb_iff` applications or `same_shared`.
+  equality by Lean proof irrelevance. The scoped `simplify_bij`
+  tactic at 88–93 uses `hb_iff` to identify keys with the same
+  shared implementation provenance in the same bijection.
+  It uses Lean's `subst_vars` on local equalities. See the reverse
+  lookup (145), insertion of missing shared blocks (884, 889)
+  and the forward direction of `same_shared` for updates and frees.
+  The [client](DimSumTest/Examples/RecHeapBij.lean) checks a chain of
+  equalities and lookups in two different bijections.
   The namespace keeps both files' identically named declarations
   available together. The compiler still uses the second one.
 
