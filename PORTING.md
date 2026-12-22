@@ -73,9 +73,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/itree/small_itree.v | ITree.SmallITree | SmallITree_supseteq_preorder and both inference checks |
 | dimsum/itree_mod.v | ITreeMod | itree_test.test_itree (986) |
 | dimsum/iris/itree.v | Iris.ITree | sim_gen_assert (388) |
+| dimsum/pseudo.v | Pseudo | sim_gen_pcall_int (563) |
 
-60 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `sel_check` in `dimsum/pseudo.v` line 8.
+61 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `pseudo_rec_fn` in `dimsum_examples/iris/pseudo.v` line 9.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3539,3 +3540,64 @@ and do not count toward the 79 sources.
   `itree_mod_lang` recovers the expression language for `WP`.
   `sim_gen_itree_bind` specifies the input language separately because
   the input and output have different return types.
+
+## dimsum/pseudo.v → Pseudo
+
+* 8–124. `sel_check` and `sel_select` use angelic choice.
+  `sel_checkI` and the side-dependent introduction and wand lemmas
+  give their expression rules. `Inj Eq And` expresses uniqueness
+  of successful replies. Failure requires excluding every possible
+  success.
+* 127–230. `InState` contains the getter, modifier and exactly the
+  read-after-modify equation. `InStateGlobalPreG` keeps the finite
+  namespace table and its pairwise disjointness condition.
+  `ins_col` filters on the encoded namespace. `ins_state_interp`
+  holds the other half of every stored value.
+* 231–379. `ins_names_alloc` inducts by fresh insertion, allocates
+  and splits state variables. `ins_col_open` uses `bigSepM_delete`
+  and `big_sepM_impl_strong'`. Closing uses `bigSepM_filter` and
+  reinserts the component. `ins_interp_set` merges the two halves,
+  writes the new value and uses `ins_global_disj` for all other
+  entries. `ins_init` separates the halves again and supplies
+  membership evidence per entry. The get and set rules use
+  `HasInsStateInterp` and the Hotpot tree rules.
+* 382–451. `PseudoFn`, `pseudo_wait_body`, `pseudo_wait`,
+  `pseudo_sem`, `pseudo_itree` and `pcall` retain both dispatch
+  branches. As noted upstream at 413–417, internal calls ignore
+  the reentry flag. No syntactic/semantic linking equivalence is
+  claimed. `pseudoGS_itreeGS` uses `recursive'` on this very body.
+* 457–580. `sim_gen_pseudo_call'` uses the recursive interpretation
+  equations. `sim_gen_pseudo_init` applies `sim_gen_expr_elim` and
+  handles the empty selector on both sides. `pseudo_waiting_intro`
+  unfolds one iteration and splits on returning or accepting a call.
+  The external and internal proofs use `sim_gen_sel_select_None`
+  and `sim_gen_sel_select_Some` respectively.
+
+### Encoding differences
+
+* (2) 14–23, 382–430. Lean indexed sums require one reply universe.
+  `pseudoE` takes the event and state types at that level because
+  `demonic EV`, `callE _ EV` and `get_state` must all be available.
+  Selectors and the waiting loop choose `ULift Bool`.
+  `ts_ex_all_lift_bool` proves the two-branch rule from
+  `ts_ex_all_bool` and both projections. Rec and Echo use level zero.
+* (2) 160–379. A component can live below the universe of the
+  packaged module state. `InStateLift` makes inclusion explicit with
+  two inverse laws. `inStateLift` uses `ULift` at any common upper
+  bound. The component universe is a parameter of the namespace
+  table. Mixed levels can be brought to that bound before building
+  the table. `ins_interp_get` uses `down_up` after `mstate_var_agree`.
+  `DimSumTest.Pseudo.single_update` and `upper_get` exercise smaller
+  and state-sized components against the same signature. Lean
+  needed explicit universe arguments at `HasInsStateInterp` in the
+  latter. The namespace and invariant are outputs of `InStateG`
+  search. With semi-output parameters even the singleton client
+  left both stuck. Particular entries can be passed explicitly.
+* (2) 433–449. The function table `F` cannot be inferred from the
+  event and state types. `pseudo_mod_lang F` supplies the interpreter
+  explicitly. `sim_bind` and `sim_norm` (also `iris/itree.v` 95–100)
+  now read the language and return types from the proof-mode goal.
+  In `pseudo_waiting_intro` a nested bind returns `Unit ⊕ EV` inside
+  a computation returning `EV`. Typeclass search alone left the
+  return universe unresolved. Both tactics still apply only the
+  corresponding proved expression rules.

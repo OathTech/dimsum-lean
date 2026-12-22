@@ -152,8 +152,39 @@ theorem sim_gen_itree_bind (π : Handle U) (Φ : Post U) (t : itree E R) (K : R 
   iintro %b h
   iexact h
 
-scoped macro "sim_norm" : tactic => `(tactic| iapply sim_gen_itree_norm)
-scoped macro "sim_bind" : tactic => `(tactic| iapply sim_gen_itree_bind)
+meta section
+open Lean Meta Elab Tactic
+
+/-- Preserve the interpreter and both return types, even under nested binds. -/
+def applyITreeRule (norm : Bool) : TacticM Unit := withMainContext do
+  evalTactic (← `(tactic| istart))
+  let some ctx := parseIrisGoal? (← instantiateMVars (← getMainTarget))
+    | throwError "expected a proof-mode goal"
+  let some wp ← whnfUntil ctx.goal.consumeMData ``sim_gen_expr
+    | throwError "expected an expression judgment"
+  let a := wp.getAppArgs
+  let some lang ← whnfUntil a[2]! ``itree_mod_lang
+    | throwError "expected the interaction-tree language"
+  let l := lang.getAppArgs
+  let x := a[6]!.consumeMData.headBeta
+  let pf ← if norm then do
+    let y ← mkFreshExprMVar (← inferType x)
+    let cls ← mkAppOptM ``ITreeTStepEq #[l[3]!,l[4]!,mkConst ``Bool.true,x,y]
+    let ht ← synthInstance cls
+    mkAppOptM ``sim_gen_itree_norm #[l[0]!,l[1]!,l[2]!,l[3]!,l[4]!,a[3]!,l[5]!,a[4]!,
+      a[5]!,a[7]!,x,← instantiateMVars y,ht]
+  else do
+    let some t ← whnfUntil x ``ITree.bind | throwError "expected an interaction-tree bind"
+    let b := t.getAppArgs
+    mkAppOptM ``sim_gen_itree_bind #[l[0]!,l[1]!,l[2]!,l[3]!,b[1]!,l[4]!,a[3]!,l[5]!,a[4]!,
+      a[5]!,a[7]!,b[3]!,b[4]!]
+  let proof ← Term.exprToSyntax pf
+  evalTactic (← `(tactic| iapply ($proof)))
+
+scoped elab "sim_norm" : tactic => applyITreeRule true
+scoped elab "sim_bind" : tactic => applyITreeRule false
+
+end
 
 local notation "M" => itree_trans EV S
 local notation "St" => ITreeState EV S
