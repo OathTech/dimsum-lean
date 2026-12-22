@@ -1709,23 +1709,31 @@ private theorem argWrites (m : Nat) (r : Ident) (pc av : Int) (rs rs' : GMap Ide
   obtain ⟨hm,he⟩ := List.getElem?_eq_some_iff.mp hr
   have htake : args_registers.take (m+1) = args_registers.take m ++ [r] :=
     (List.take_append_getElem hm).symm.trans (by rw [he])
-  have hnd : (ι"R9" :: args_registers.take (m+1)).Nodup :=
-    (by decide : (ι"R9" :: args_registers).Nodup).sublist
-      (List.Sublist.cons_cons _ (List.take_sublist _ _))
-  rw [htake, ← List.cons_append] at hp hnd
+  rw [htake] at hp
+  obtain ⟨h9,hp⟩ := (map_preserved_app [ι"R9"] _ _ _).mp hp
   obtain ⟨hp₁,hp₂⟩ := (map_preserved_app _ _ _ _).mp hp
-  have hpc : ι"PC" ∉ ι"R9" :: args_registers.take m := by
-    intro h
-    rcases List.mem_cons.mp h with h | h
-    · exact (by decide : ι"PC" ≠ ι"R9") h
-    exact (by decide : ι"PC" ∉ args_registers) (List.mem_of_mem_take h)
-  have hn : r ∉ ι"R9" :: args_registers.take m :=
-    fun h => (List.nodup_append.mp hnd).2.2 r h r List.mem_cons_self rfl
-  have hne : ι"PC" ≠ r := fun h => (by decide : ι"PC" ∉ args_registers)
-    (h.symm ▸ List.mem_of_getElem? hr)
+  have harg := List.mem_of_getElem? hr
+  have hpc : ι"PC" ∉ args_registers := by decide
+  have hne : ι"PC" ≠ r := fun h => hpc (h.symm ▸ harg)
   constructor
-  · rw [map_preserved_insert_l_not_in _ _ _ _ _ hpc,map_preserved_insert_l_not_in _ _ _ _ _ hn] at hp₁
-    exact hp₁
+  · apply (map_preserved_app [ι"R9"] _ _ _).mpr
+    constructor
+    · refine Trans.trans (r := map_preserved [ι"R9"]) ?_ h9
+      have hr9 : r ∉ [ι"R9"] := by
+        intro h
+        have he := List.mem_singleton.mp h
+        exact (by decide : ι"R9" ∉ args_registers) (he ▸ harg)
+      rw [map_preserved_insert_r_not_in _ _ _ _ _ (by decide),
+        map_preserved_insert_r_not_in _ _ _ _ _ hr9]
+      exact map_preserved_eq _ _
+    · refine Trans.trans (r := map_preserved (args_registers.take m)) ?_ hp₁
+      have hn : r ∉ args_registers.take m := by
+        have hnd := (by decide : args_registers.Nodup).sublist (List.take_sublist (m+1) _)
+        rw [htake] at hnd
+        exact fun h => (List.nodup_append.mp hnd).2.2 r h r List.mem_cons_self rfl
+      rw [map_preserved_insert_r_not_in _ _ _ _ _ (fun h => hpc (List.mem_of_mem_take h)),
+        map_preserved_insert_r_not_in _ _ _ _ _ hn]
+      exact map_preserved_eq _ _
   rw [← map_preserved_elem_of_eq _ _ _ _ List.mem_cons_self hp₂,readNe _ _ _ _ hne,readEq]
 
 @[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.translate_args_correct]
