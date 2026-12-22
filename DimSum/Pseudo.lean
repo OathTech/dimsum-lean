@@ -791,7 +791,7 @@ theorem sim_gen_pseudo_init (π : Handle EV) (s : S) :
   iexists none,(fun σ => ∃ x : PEmpty.{b+1}, σ = (↓ᵢ(show Tree from nomatch x),s'))
   isplit
   · ipureintro
-    exact IAngelicS ht
+    exact IAngelicS PEmpty t _ s' ht
   imodintro
   iintro %y %hy
   obtain ⟨x,_⟩ := hy

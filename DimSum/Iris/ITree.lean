@@ -211,7 +211,7 @@ omit [ITreeGS GF EV S E] in
 private theorem ts_itree_Tau {t : Small} {s : S} {u : Tree} (ht : t ≈ ↓ᵢ(Tau u))
     (ts : TgtSrc) (Φ : Option EV → St → IProp GF) :
     ⊢ (∀ σ : St, ⌜σ.1 ≈ ↓ᵢu ∧ σ.2 = s⌝ -∗ Φ none σ) -∗ ts_step ts M (t,s) Φ :=
-  ts_step_dem (m := M) (fun σ => σ.1 ≈ ↓ᵢu ∧ σ.2 = s) ts (t,s) none _ _ (ITauS ht)
+  ts_step_dem (m := M) (fun σ => σ.1 ≈ ↓ᵢu ∧ σ.2 = s) ts (t,s) none _ _ (ITauS t u s ht)
     (by rintro _ rfl; exact ⟨Std.Refl.refl _,rfl⟩)
     (by
       intro κ P hp
@@ -271,7 +271,7 @@ theorem sim_gen_visible_strong (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1})
   change t ≈ ↓ᵢ(ITree.bind (visible e) k) at ht
   iapply sim_gen_step_end
   iapply ts_step_dem (m := M) (fun σ => σ.1 ≈ ↓ᵢ(k .unit) ∧ σ.2 = s) ts
-    (t,s) (some e) _ _ (IVisS (k := k) (by unfold visible send at ht; rw [bind_trigger] at ht; exact ht))
+    (t,s) (some e) _ _ (IVisS t k s e (by unfold visible send at ht; rw [bind_trigger] at ht; exact ht))
     (by rintro _ rfl; exact ⟨Std.Refl.refl _,rfl⟩)
     (by
       intro κ P hp
@@ -312,7 +312,7 @@ private theorem ts_itree_get_state {t : Small} {s : S} {k : S → Tree}
     (ht : t ≈ ↓ᵢ(ITree.bind (get_state (S := S)) k)) (ts : TgtSrc) (Φ : Option EV → St → IProp GF) :
     ⊢ (∀ σ : St, ⌜σ.1 ≈ ↓ᵢ(k s) ∧ σ.2 = s⌝ -∗ Φ none σ) -∗ ts_step ts M (t,s) Φ :=
   ts_step_dem (m := M) (fun σ => σ.1 ≈ ↓ᵢ(k s) ∧ σ.2 = s) ts
-    (t,s) none _ _ (IGetS (k := k)
+    (t,s) none _ _ (IGetS t k s
       (by unfold get_state send at ht; rw [bind_trigger] at ht; exact ht))
     (by rintro _ rfl; exact ⟨Std.Refl.refl _,rfl⟩)
     (by
@@ -359,7 +359,7 @@ private theorem ts_itree_set_state {t : Small} {s s' : S} {k : PUnit.{b+1} → T
     (ht : t ≈ ↓ᵢ(ITree.bind (set_state s') k)) (ts : TgtSrc) (Φ : Option EV → St → IProp GF) :
     ⊢ (∀ σ : St, ⌜σ.1 ≈ ↓ᵢ(k .unit) ∧ σ.2 = s'⌝ -∗ Φ none σ) -∗ ts_step ts M (t,s) Φ :=
   ts_step_dem (m := M) (fun σ => σ.1 ≈ ↓ᵢ(k .unit) ∧ σ.2 = s') ts
-    (t,s) none _ _ (ISetS (s' := s') (k := k)
+    (t,s) none _ _ (ISetS t k s s'
       (by unfold set_state send at ht; rw [bind_trigger] at ht; exact ht))
     (by rintro _ rfl; exact ⟨Std.Refl.refl _,rfl⟩)
     (by
@@ -505,7 +505,7 @@ theorem sim_gen_angelic (X : Type b) (π : Handle X) (Φ : Post X) :
     · ipureintro
       unfold angelic send at ht
       rw [bind_trigger] at ht
-      exact IAngelicS ht
+      exact IAngelicS X t k s ht
     imodintro
     iintro %y %hy
     obtain ⟨x,rfl⟩ := hy
@@ -576,7 +576,7 @@ theorem sim_gen_demonic (X : Type b) (π : Handle X) (Φ : Post X) :
     · ipureintro
       unfold demonic send at ht
       rw [bind_trigger] at ht
-      exact IDemonicS x ht
+      exact IDemonicS X x t k s ht
     imodintro
     iintro %y %hy
     obtain rfl := hy

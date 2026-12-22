@@ -27,6 +27,11 @@ theorem test_itree_self : trefines (itree_mod test_itree 0) (itree_mod test_itre
 
 abbrev E := moduleE Nat Nat
 
+example (t : SmallITree.itree E void) (k : Nat → itree E void) (s x : Nat)
+    (h : t ≈ ↓ᵢ(Vis (inl1 (EDemonic Nat)) k)) :
+    itree_step Nat Nat (t,s) none (fun σ => σ = (↓ᵢ(k x),s)) :=
+  @IDemonicS Nat Nat Nat x t k s h
+
 -- Call the relation with the argument order used in both Rocq morphisms.
 example (P : SmallITree.itree E Nat × Bool → Prop) (x : SmallITree.itree E Nat × Bool)
     (h : @itree_mod_rel E Nat Bool inferInstance P x) : P x :=

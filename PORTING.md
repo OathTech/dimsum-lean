@@ -3597,8 +3597,10 @@ and do not count toward the 79 sources.
 ## dimsum/itree_mod.v → ITreeMod
 
 * 15–57. `itree_step` has all seven rules, including yield and
-  a predicate of successors for angelic choice. `itree_mod` shrinks
-  the initial tree. `itree_vis_no_all` uses the visible case alone.
+  a predicate of successors for angelic choice. Each continuation
+  precedes the state as in lines 16–36. [A positional call](DimSumTest/ITreeMod.lean)
+  checks `@IDemonicS` including the reply type and witness.
+  `itree_mod` shrinks the initial tree. `itree_vis_no_all` uses the visible case alone.
 * 92–365. `steps_impl_itree_equiv_mono` and `steps_spec_itree_equiv_mono`
   use well-founded induction on their respective least fixed points.
   `stutter_ind` handles finite skips of the larger tree.

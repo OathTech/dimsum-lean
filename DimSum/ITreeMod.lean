@@ -28,26 +28,26 @@ abbrev ITreePost (EV : Type e) (S : Type b) := Bool → Option EV → (ITreeStat
 @[rocq_alias dimsum.core.itree_mod.itree_step]
 inductive itree_step (EV : Type e) (S : Type b) :
     ITreeState EV S → Option EV → (ITreeState EV S → Prop) → Prop where
-  | ITauS {t t' s} (he : t ≈ ↓ᵢ(Tau t')) :
+  | ITauS (t t' s) (he : t ≈ ↓ᵢ(Tau t')) :
       itree_step EV S (t,s) none (fun σ => σ = (↓ᵢt',s))
-  | IAngelicS {T : Type b} {t s} {k : T → itree (moduleE EV S) void}
-      (he : t ≈ ↓ᵢ(Vis (inl1 (EAngelic T)) k)) :
-      itree_step EV S (t,s) none (fun σ => ∃ x, σ = (↓ᵢ(k x),s))
-  | IDemonicS {T : Type b} (x : T) {t s} {k : T → itree (moduleE EV S) void}
-      (he : t ≈ ↓ᵢ(Vis (inl1 (EDemonic T)) k)) :
-      itree_step EV S (t,s) none (fun σ => σ = (↓ᵢ(k x),s))
-  | IVisS {t s e} {k : PUnit.{b+1} → itree (moduleE EV S) void}
-      (he : t ≈ ↓ᵢ(Vis (inr1 (inl1 (EVisible e))) k)) :
-      itree_step EV S (t,s) (some e) (fun σ => σ = (↓ᵢ(k .unit),s))
-  | IGetS {t s} {k : S → itree (moduleE EV S) void}
-      (he : t ≈ ↓ᵢ(Vis (inr1 (inr1 EGetState)) k)) :
-      itree_step EV S (t,s) none (fun σ => σ = (↓ᵢ(k s),s))
-  | ISetS {t s s'} {k : PUnit.{b+1} → itree (moduleE EV S) void}
-      (he : t ≈ ↓ᵢ(Vis (inr1 (inr1 (ESetState s'))) k)) :
-      itree_step EV S (t,s) none (fun σ => σ = (↓ᵢ(k .unit),s'))
-  | IYieldS {t s} {k : PUnit.{b+1} → itree (moduleE EV S) void}
-      (he : t ≈ ↓ᵢ(Vis (inr1 (inr1 EYield)) k)) :
-      itree_step EV S (t,s) none (fun σ => σ = (↓ᵢ(k .unit),s))
+  | IAngelicS (T : Type b) (t) (t' : T → itree (moduleE EV S) void) (s)
+      (he : t ≈ ↓ᵢ(Vis (inl1 (EAngelic T)) t')) :
+      itree_step EV S (t,s) none (fun σ => ∃ x, σ = (↓ᵢ(t' x),s))
+  | IDemonicS (T : Type b) (x : T) (t) (t' : T → itree (moduleE EV S) void) (s)
+      (he : t ≈ ↓ᵢ(Vis (inl1 (EDemonic T)) t')) :
+      itree_step EV S (t,s) none (fun σ => σ = (↓ᵢ(t' x),s))
+  | IVisS (t) (t' : PUnit.{b+1} → itree (moduleE EV S) void) (s e)
+      (he : t ≈ ↓ᵢ(Vis (inr1 (inl1 (EVisible e))) t')) :
+      itree_step EV S (t,s) (some e) (fun σ => σ = (↓ᵢ(t' .unit),s))
+  | IGetS (t) (t' : S → itree (moduleE EV S) void) (s)
+      (he : t ≈ ↓ᵢ(Vis (inr1 (inr1 EGetState)) t')) :
+      itree_step EV S (t,s) none (fun σ => σ = (↓ᵢ(t' s),s))
+  | ISetS (t) (t' : PUnit.{b+1} → itree (moduleE EV S) void) (s s')
+      (he : t ≈ ↓ᵢ(Vis (inr1 (inr1 (ESetState s'))) t')) :
+      itree_step EV S (t,s) none (fun σ => σ = (↓ᵢ(t' .unit),s'))
+  | IYieldS (t) (t' : PUnit.{b+1} → itree (moduleE EV S) void) (s)
+      (he : t ≈ ↓ᵢ(Vis (inr1 (inr1 EYield)) t')) :
+      itree_step EV S (t,s) none (fun σ => σ = (↓ᵢ(t' .unit),s))
 
 attribute [rocq_alias dimsum.core.itree_mod.ITauS] itree_step.ITauS
 attribute [rocq_alias dimsum.core.itree_mod.IAngelicS] itree_step.IAngelicS
@@ -78,13 +78,13 @@ theorem itree_step_mono (σ₁ σ₂ : ITreeState EV S) (κ : Option EV) (P : IT
     itree_step EV S σ₂ κ P := by
   rcases σ₂ with ⟨u,s⟩
   cases hs <;> change _ = s at hs' <;> subst s
-  · exact .ITauS (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
-  · exact .IAngelicS (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
-  · exact .IDemonicS _ (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
-  · exact .IVisS (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
-  · exact .IGetS (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
-  · exact .ISetS (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
-  · exact .IYieldS (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
+  · exact .ITauS u _ _ (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
+  · exact .IAngelicS _ u _ _ (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
+  · exact .IDemonicS _ _ u _ _ (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
+  · exact .IVisS u _ _ _ (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
+  · exact .IGetS u _ _ (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
+  · exact .ISetS u _ _ _ (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
+  · exact .IYieldS u _ _ (SmallITree_equiv_equiv.trans (SmallITree_equiv_equiv.symm he) (by assumption))
 
 @[rocq_alias dimsum.core.itree_mod.steps_impl_itree_equiv_rel]
 def steps_impl_itree_equiv_rel (P Q : ITreePost EV S) : Prop :=
@@ -147,7 +147,7 @@ private theorem matched_step {a b : Small} {s : S} {κ : Option EV} {P : ITreeSt
   | EqTau hr =>
     cases hs <;> rename_i he <;> have hv := step_observation he <;>
       simp only [ha,observe_tau,observe_vis,moduleE_eq_itree_view] at hv
-    refine ⟨_,ITauS (equiv_of_observe hb),?_⟩
+    refine ⟨_,ITauS b _ s (equiv_of_observe hb),?_⟩
     rintro _ _ ⟨⟩
     refine ⟨_,lift _ _ hr,?_⟩
     rw [eq_itree_eq hv]
@@ -157,32 +157,32 @@ private theorem matched_step {a b : Small} {s : S} {κ : Option EV} {P : ITreeSt
       rcases e with (⟨X⟩ | ⟨X⟩) | (⟨⟨ev⟩⟩ | (_ | ⟨st⟩ | _)) <;>
         simp only [observe_tau,observe_vis,moduleE_eq_itree_view] at hv
     · obtain ⟨rfl,hk⟩ := hv
-      refine ⟨_,IAngelicS (equiv_of_observe hb),?_⟩
+      refine ⟨_,IAngelicS _ b l s (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨x,hx⟩
       cases hx
       refine ⟨_,lift _ _ (hr x),x,?_⟩
       rw [eq_itree_eq (hk x)]
     · obtain ⟨rfl,hk⟩ := hv
       rename_i x _
-      refine ⟨_,IDemonicS x (equiv_of_observe hb),?_⟩
+      refine ⟨_,IDemonicS _ x b l s (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
       refine ⟨_,lift _ _ (hr x),?_⟩
       rw [eq_itree_eq (hk x)]
     · obtain ⟨rfl,hk⟩ := hv
-      refine ⟨_,IVisS (equiv_of_observe hb),?_⟩
+      refine ⟨_,IVisS b l s _ (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
       refine ⟨_,lift _ _ (hr _),?_⟩
       rw [eq_itree_eq hk]
-    · refine ⟨_,IGetS (equiv_of_observe hb),?_⟩
+    · refine ⟨_,IGetS b l s (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
       refine ⟨_,lift _ _ (hr s),?_⟩
       rw [eq_itree_eq (hv s)]
     · obtain ⟨rfl,hk⟩ := hv
-      refine ⟨_,ISetS (equiv_of_observe hb),?_⟩
+      refine ⟨_,ISetS b l s _ (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
       refine ⟨_,lift _ _ (hr _),?_⟩
       rw [eq_itree_eq hk]
-    · refine ⟨_,IYieldS (equiv_of_observe hb),?_⟩
+    · refine ⟨_,IYieldS b l s (equiv_of_observe hb),?_⟩
       rintro _ _ ⟨⟩
       refine ⟨_,lift _ _ (hr _),?_⟩
       rw [eq_itree_eq hv]
@@ -279,7 +279,7 @@ theorem steps_spec_itree_equiv_mono (t' : Small) (σ : ITreeState EV S) (κ : Op
       have ih := (prop_least_fixpoint_unfold_1 _ _ hfix).1
       exact ih _ ha'
   intro a u ha ih
-  refine steps_spec_step _ _ _ _ _ (ITauS ha) ?_
+  refine steps_spec_step _ _ _ _ _ (ITauS a u _ ha) ?_
   rintro _ rfl
   exact ih
 
@@ -604,7 +604,7 @@ variable (EV S)
 instance itree_step_Tau_s (k : Tree) (s : S) :
     ITreeTStepS (Tau k) s none (fun G => G k s) where
   itree_tsteps_proof G h := by
-    refine steps_spec_step_end _ _ _ _ _ (ITauS (Std.Refl.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (ITauS _ k s (Std.Refl.refl _)) ?_
     rintro _ rfl
     exact h
 
@@ -656,7 +656,7 @@ instance itree_step_Vis_s (k : PUnit.{b+1} → Tree) (s : S) (e : EV) :
   itree_tsteps_proof G h := by
     unfold visible send
     rw [bind_trigger]
-    refine steps_spec_step_end _ _ _ _ _ (IVisS (k := k) (Std.Refl.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (IVisS _ k s e (Std.Refl.refl _)) ?_
     rintro _ rfl
     exact h
 
@@ -690,7 +690,7 @@ instance itree_step_All_s (T : Type b) (k : T → Tree) (s : S) :
   itree_tsteps_proof G h := by
     unfold angelic send
     rw [bind_trigger]
-    refine steps_spec_step_end _ _ _ _ _ (IAngelicS (k := k) (Std.Refl.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (IAngelicS T _ k s (Std.Refl.refl _)) ?_
     rintro _ ⟨x,rfl⟩
     exact h x
 
@@ -729,7 +729,7 @@ instance itree_step_Exist_s (T : Type b) (k : T → Tree) (s : S) :
     obtain ⟨x,h⟩ := h
     unfold demonic send
     rw [bind_trigger]
-    refine steps_spec_step_end _ _ _ _ _ (IDemonicS x (k := k) (Std.Refl.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (IDemonicS T x _ k s (Std.Refl.refl _)) ?_
     rintro _ rfl
     exact h
 
@@ -762,7 +762,7 @@ instance itree_step_Get_s (k : S → Tree) (s : S) :
   itree_tsteps_proof G h := by
     unfold get_state send
     rw [bind_trigger]
-    refine steps_spec_step_end _ _ _ _ _ (IGetS (k := k) (Std.Refl.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (IGetS _ k s (Std.Refl.refl _)) ?_
     rintro _ rfl
     exact h
 
@@ -795,7 +795,7 @@ instance itree_step_Put_s (k : PUnit.{b+1} → Tree) (s : S) (s' : S) :
   itree_tsteps_proof G h := by
     unfold set_state send
     rw [bind_trigger]
-    refine steps_spec_step_end _ _ _ _ _ (ISetS (s' := s') (k := k) (Std.Refl.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (ISetS _ k s s' (Std.Refl.refl _)) ?_
     rintro _ rfl
     exact h
 
