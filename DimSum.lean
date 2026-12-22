@@ -14,5 +14,7 @@ public import DimSum.StateTransform
 public import DimSum.SeqProduct
 public import DimSum.IOMod
 public import DimSum.Link
+public import DimSum.LRefines
+public import DimSum.DemModule
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

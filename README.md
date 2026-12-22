@@ -5,7 +5,8 @@ A standalone, partial Lean translation of
 See [source correspondence](PORTING.md) for coverage, proof dependencies
 and differences. The package includes both directions of `sim_trefines`,
 the indexed proof rules, set-based refinement, filtering, parallel and sequential products,
-state transformations, the I/O discipline and linking. The link laws
+state transformations, the I/O discipline, linking, linear traces and
+demonic modules. The link laws
 include refinement, commutativity and associativity.
 It has no dependency on the parent project.
 

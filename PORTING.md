@@ -27,9 +27,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/seq_product.v | SeqProduct | seq_map_trans_step_prog_recv_s |
 | dimsum/io_mod.v | IOMod | io_proof_recv |
 | dimsum/link.v | Link | link_mod_respectfulIO |
+| dimsum/lrefines.v | LRefines | lrefines_preorder |
+| dimsum/dem_module.v | DemModule | dem_refines_preorder |
 
-14 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `lhas_trace` at `dimsum/lrefines.v` line 45.
+16 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `mod1_step` at `dimsum/refinement_examples.v` line 12.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -720,3 +722,50 @@ remains open. Comments and aborted proofs supply no results.
   Otherwise `inferInstance` succeeds on variable modules but reports
   no instances after reducing the projections of `alternating` in
   the client. No premise on the components is needed.
+## dimsum/lrefines.v
+
+* Lines 45–70. `lhas_trace` appends zero or one events before a common
+  suffix at every successor. `LTraceStep` retains the equality with the
+  resulting list as a premise. `lrefines` compares finite words from
+  the initial states. See `mod12_ang_lrefines_mod3'` in
+  `refinement_examples.v` line 346 and the projections in
+  `refines_meta.v` lines 325–391. The [client](DimSumTest/LRefines.lean)
+  checks a silent delay followed by a visible step and inclusion from
+  a stopped implementation.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 1 and 45–70.** Public signatures require
+  `Module`. `Option.toList` is the zero-or-one-element list.
+  `lrefines_preorder` uses the relation-specific preorder and the
+  `Std.Refl` and `Trans` conventions of `srefines.v`.
+
+## dimsum/dem_module.v
+
+* Lines 6–71. `DemModTrans` has individual successors and a distinct
+  undefined-state predicate. `DTraceUb` accepts every suffix. The
+  monotonicity proof inducts over the trace, followed by the end and
+  step rules.
+* Lines 73–148. `dem_has_trace_trans` inducts on the first trace.
+  `dem_has_trace_inv` yields a final state satisfying the postcondition
+  or undefined behavior. `dem_has_trace_app_inv` inducts on the prefix
+  and uses the separate `DUb` and `DVis` inversions. The trailing
+  undefined-event lemma uses this split, composition and elimination
+  of the empty suffix. See `dem_has_trace_shas_trace` in
+  `refines_meta.v` lines 297–306.
+* Lines 150–199. `dem_ub_step` embeds each ordinary step as a singleton
+  and undefined behavior as a silent step with no successors.
+  `dem_refines` is inclusion from the initial states and preserves
+  `dem_safe`. See the two directions relating the embedded modules to
+  `srefines` in `refines_meta.v` lines 308–321. The
+  [client](DimSumTest/DemModule.lean) checks both coercions, arbitrary
+  suffixes and recovery of an empty postcondition.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 34–48 and 158–199.** The `Proper` proof
+  exposes both equalities and pointwise implication. Lean `Coe`
+  instances use transparent abbreviations so the embedded states
+  retain their original types. `DimSum.Stdpp` supplies `SqSubsetEq`
+  and `⊑` from std++ `base.v` lines 1499–1509. The source preorder
+  has the same encoding as `lrefines_preorder`.

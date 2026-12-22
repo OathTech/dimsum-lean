@@ -18,6 +18,17 @@ namespace DimSum
 
 open Iris.Std Iris.Std.LawfulPartialMap
 
+@[rocq_alias stdpp.base.SqSubsetEq]
+class SqSubsetEq (A : Type _) where
+  sqsubseteq : A → A → Prop
+
+attribute [rocq_alias stdpp.base.sqsubseteq] SqSubsetEq.sqsubseteq
+export SqSubsetEq (sqsubseteq)
+scoped infix:50 " ⊑ " => sqsubseteq
+scoped notation "(⊑)" => sqsubseteq
+scoped notation "(" x " ⊑.)" => sqsubseteq x
+scoped notation "(.⊑ " y ")" => fun x => sqsubseteq x y
+
 @[rocq_alias stdpp.base.Inj]
 class Inj {A B : Type _} (R : A → A → Prop) (S : B → B → Prop) (f : A → B) : Prop where
   inj (x y : A) : S (f x) (f y) → R x y
