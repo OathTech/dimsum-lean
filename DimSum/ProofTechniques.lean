@@ -624,6 +624,7 @@ class TStepI (mi : ModTrans EV) (i : mi.m_state)
     P G → i -{mi}-> (fun b κ Q => ∃ b' P', G b' κ P' ∧ (b' → b) ∧
       ∀ G', P' G' → ∃ x, Q x ∧ G' x)
 
+attribute [rocq_alias dimsum.core.proof_techniques.Build_TStepI] TStepI.mk
 attribute [rocq_alias dimsum.core.proof_techniques.tstepi_proof] TStepI.tstepi_proof
 export TStepI (tstepi_proof)
 
@@ -668,6 +669,7 @@ class TStepS (ms : ModTrans EV) (t : ms.m_state)
   tsteps_proof (G : Option EV → ((ms.m_state → Prop) → Prop) → Prop) :
     P G → ∃ κ P', G κ P' ∧ ∀ G', P' G' → t -{ms, κ}->ₛ G'
 
+attribute [rocq_alias dimsum.core.proof_techniques.Build_TStepS] TStepS.mk
 attribute [rocq_alias dimsum.core.proof_techniques.tsteps_proof] TStepS.tsteps_proof
 export TStepS (tsteps_proof)
 

@@ -692,6 +692,7 @@ structure trefines (mimpl mspec : Module EV) : Prop where
   tref_subset (xs : Trace EV) :
     mimpl.m_init ~{mimpl.m_trans, xs}~>ₜ - → mspec.m_init ~{mspec.m_trans, xs}~>ₜ -
 
+attribute [rocq_alias dimsum.core.trefines.Build_trefines] trefines.mk
 attribute [rocq_alias dimsum.core.trefines.tref_subset] trefines.tref_subset
 export trefines (tref_subset)
 

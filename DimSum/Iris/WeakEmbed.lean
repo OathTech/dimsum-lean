@@ -28,6 +28,7 @@ structure WeakEmbed (A : Type _) (B : Type _) where
   weak_embed : A → B
   weak_embed_tok : B
 
+attribute [rocq_alias dimsum.core.iris.weak_embed.Build_WeakEmbed] WeakEmbed.mk
 attribute [rocq_alias dimsum.core.iris.weak_embed.weak_embed] WeakEmbed.weak_embed
 attribute [rocq_alias dimsum.core.iris.weak_embed.weak_embed_tok] WeakEmbed.weak_embed_tok
 export WeakEmbed (weak_embed weak_embed_tok)
@@ -52,6 +53,7 @@ structure BiWeakEmbedMixin (A : Type _) (B : Type _) [BI A] [BI B]
   bi_weak_embed_mixin_sep : ∀ P Q, ⌈P ∗ Q @ᵂ W⌉ ⊣⊢ ⌈P @ᵂ W⌉ ∗ ⌈Q @ᵂ W⌉
   bi_weak_embed_mixin_persistently_1 : ∀ P, ⌈<pers> P @ᵂ W⌉ ⊢ <pers> ⌈P @ᵂ W⌉
 
+attribute [rocq_alias dimsum.core.iris.weak_embed.Build_BiWeakEmbedMixin] BiWeakEmbedMixin.mk
 attribute [rocq_alias dimsum.core.iris.weak_embed.bi_weak_embed_mixin_ne] BiWeakEmbedMixin.bi_weak_embed_mixin_ne
 attribute [rocq_alias dimsum.core.iris.weak_embed.bi_weak_embed_mixin_mono] BiWeakEmbedMixin.bi_weak_embed_mixin_mono
 attribute [rocq_alias dimsum.core.iris.weak_embed.bi_weak_embed_mixin_emp] BiWeakEmbedMixin.bi_weak_embed_mixin_emp
@@ -65,6 +67,7 @@ attribute [rocq_alias dimsum.core.iris.weak_embed.bi_weak_embed_mixin_persistent
 structure BiWeakEmbed (A : Type _) (B : Type _) [BI A] [BI B] extends bi_weak_embed_embed : WeakEmbed A B where
   bi_weak_embed_mixin : BiWeakEmbedMixin A B bi_weak_embed_embed
 
+attribute [rocq_alias dimsum.core.iris.weak_embed.Build_BiWeakEmbed] BiWeakEmbed.mk
 attribute [rocq_alias dimsum.core.iris.weak_embed.bi_weak_embed_embed] BiWeakEmbed.bi_weak_embed_embed
 attribute [rocq_alias dimsum.core.iris.weak_embed.bi_weak_embed_mixin] BiWeakEmbed.bi_weak_embed_mixin
 export BiWeakEmbed (bi_weak_embed_embed bi_weak_embed_mixin)

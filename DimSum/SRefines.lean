@@ -88,6 +88,7 @@ structure srefines (mimpl mspec : Module EV) : Prop where
     mimpl.m_init ~{mimpl.m_trans, K}~>ₛ (fun _ => True) →
     mspec.m_init ~{mspec.m_trans, K}~>ₛ (fun _ => True)
 
+attribute [rocq_alias dimsum.core.srefines.Build_srefines] srefines.mk
 attribute [rocq_alias dimsum.core.srefines.sref_subset] srefines.sref_subset
 export srefines (sref_subset)
 

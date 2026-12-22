@@ -124,6 +124,7 @@ structure LFnDef where
   lfd_vars : List (Ident × Int)
   lfd_body : LExpr
 
+attribute [rocq_alias dimsum.examples.compiler.linear_rec.Build_lfndef] LFnDef.mk
 attribute [rocq_alias dimsum.examples.compiler.linear_rec.lfd_args] LFnDef.lfd_args
 attribute [rocq_alias dimsum.examples.compiler.linear_rec.lfd_static_vars] LFnDef.lfd_static_vars
 attribute [rocq_alias dimsum.examples.compiler.linear_rec.lfd_vars] LFnDef.lfd_vars

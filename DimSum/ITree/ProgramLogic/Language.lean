@@ -31,6 +31,7 @@ structure LanguageMixin {expr : Type e} {val : Type v} {state : Type s} {observa
   mixin_of_to_val (e v) : to_val e = some v → of_val v = e
   mixin_val_stuck (e σ κ e' σ' efs yld) : prim_step e σ κ e' σ' efs yld → to_val e = none
 
+attribute [rocq_alias dimsum.core.itree.program_logic.language.Build_LanguageMixin] LanguageMixin.mk
 attribute [rocq_alias dimsum.core.itree.program_logic.language.mixin_to_of_val] LanguageMixin.mixin_to_of_val
 attribute [rocq_alias dimsum.core.itree.program_logic.language.mixin_of_to_val] LanguageMixin.mixin_of_to_val
 attribute [rocq_alias dimsum.core.itree.program_logic.language.mixin_val_stuck] LanguageMixin.mixin_val_stuck
@@ -77,6 +78,7 @@ class LanguageCtx {Λ : Language} (K : Λ.expr → Λ.expr) : Prop where
     Λ.to_val e₁' = none → Λ.prim_step (K e₁') σ₁ κ e₂ σ₂ efs yld →
     ∃ e₂', e₂ = K e₂' ∧ Λ.prim_step e₁' σ₁ κ e₂' σ₂ efs yld
 
+attribute [rocq_alias dimsum.core.itree.program_logic.language.Build_LanguageCtx] LanguageCtx.mk
 attribute [rocq_alias dimsum.core.itree.program_logic.language.fill_not_val] LanguageCtx.fill_not_val
 attribute [rocq_alias dimsum.core.itree.program_logic.language.fill_step] LanguageCtx.fill_step
 attribute [rocq_alias dimsum.core.itree.program_logic.language.fill_step_inv] LanguageCtx.fill_step_inv
@@ -297,6 +299,7 @@ structure PureStep (e₁ e₂ : Λ.expr) : Prop where
   pure_step_det (σ₁ κ e₂' σ₂ efs yld) : Λ.prim_step e₁ σ₁ κ e₂' σ₂ efs yld →
     κ = [] ∧ σ₂ = σ₁ ∧ e₂' = e₂ ∧ efs = [] ∧ yld = true
 
+attribute [rocq_alias dimsum.core.itree.program_logic.language.Build_pure_step] PureStep.mk
 attribute [rocq_alias dimsum.core.itree.program_logic.language.pure_step_safe] PureStep.pure_step_safe
 attribute [rocq_alias dimsum.core.itree.program_logic.language.pure_step_det] PureStep.pure_step_det
 export PureStep (pure_step_safe pure_step_det)

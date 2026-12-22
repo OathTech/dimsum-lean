@@ -208,6 +208,7 @@ structure InState (T : Type u) (S : Type b) where
   ins_modify : (T → T) → S → S
   ins_get_modify (f : T → T) (s : S) : ins_get (ins_modify f s) = f (ins_get s)
 
+attribute [rocq_alias dimsum.core.pseudo.Build_inState] InState.mk
 attribute [rocq_alias dimsum.core.pseudo.ins_get] InState.ins_get
 attribute [rocq_alias dimsum.core.pseudo.ins_modify] InState.ins_modify
 attribute [rocq_alias dimsum.core.pseudo.ins_get_modify] InState.ins_get_modify
@@ -257,6 +258,7 @@ class InStateGlobalPreG (GF : BundledGFunctors.{w,w,w}) (S : Type b) where
     ∀ (f : e₁.ins_entry_T → e₁.ins_entry_T) (s : S),
       ins_get e₂.ins_entry_ins (ins_modify e₁.ins_entry_ins f s) = ins_get e₂.ins_entry_ins s
 
+attribute [rocq_alias dimsum.core.pseudo.Build_inStateGlobalPreG] InStateGlobalPreG.mk
 attribute [rocq_alias dimsum.core.pseudo.ins_global_invs] InStateGlobalPreG.ins_global_invs
 attribute [rocq_alias dimsum.core.pseudo.ins_global_disj] InStateGlobalPreG.ins_global_disj
 export InStateGlobalPreG (ins_global_invs ins_global_disj)
@@ -295,6 +297,7 @@ class InStateG (GF : BundledGFunctors.{w,w,w}) {S : Type b} {T : Type u}
     (I : InState T S) (n : outParam Namespace) (INV : outParam (T → IProp GF)) : Prop where
   insg_in : p.ins_global_invs !! n = some ⟨T,I,INV⟩
 
+attribute [rocq_alias dimsum.core.pseudo.Build_inStateG] InStateG.mk
 attribute [rocq_alias dimsum.core.pseudo.insg_in] InStateG.insg_in
 export InStateG (insg_in)
 
@@ -358,6 +361,7 @@ class HasInsStateInterp {GF : BundledGFunctors.{r+1,r+1,r+1}} [lift : InStateLif
     [MStateG GF] [ig : InStateGlobalG.{b,u,_} GF S] : Prop where
   has_ins_state_interp : gs.itree_state_interp = ins_state_interp.{b,u,r} (GF := GF) (S := S)
 
+attribute [rocq_alias dimsum.core.pseudo.Build_HasInsStateInterp] HasInsStateInterp.mk
 attribute [rocq_alias dimsum.core.pseudo.has_ins_state_interp] HasInsStateInterp.has_ins_state_interp
 export HasInsStateInterp (has_ins_state_interp)
 
@@ -624,6 +628,7 @@ structure PseudoFn (EV : TypeEvent.{b}) (S : TypeBelowState.{b}) where
   pfn_sel : EV → pfn_sel_A → Prop
   pfn : pfn_sel_A → itree (pseudoE EV S) EV
 
+attribute [rocq_alias dimsum.core.pseudo.Build_pseudo_fn] PseudoFn.mk
 attribute [rocq_alias dimsum.core.pseudo.pfn_sel_A] PseudoFn.pfn_sel_A
 attribute [rocq_alias dimsum.core.pseudo.pfn_sel] PseudoFn.pfn_sel
 attribute [rocq_alias dimsum.core.pseudo.pfn] PseudoFn.pfn

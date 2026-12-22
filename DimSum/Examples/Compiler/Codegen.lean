@@ -373,6 +373,7 @@ class ProofFixedValues where
   pf_f2i : GMap Ident Int
   pf_statics_base : Int
 
+attribute [rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.Build_ProofFixedValues] ProofFixedValues.mk
 attribute [rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.pf_sp] ProofFixedValues.pf_sp
 attribute [rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.pf_ins] ProofFixedValues.pf_ins
 attribute [rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.pf_fns] ProofFixedValues.pf_fns

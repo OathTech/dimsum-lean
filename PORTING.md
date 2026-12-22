@@ -126,10 +126,14 @@ The remaining seven source entries are `sqsupseteq_rewrite`,
 `o_le_rewrite`, `subtrace_rewrite`, `eta_state` and the local
 specializations `map_img`, `kmap` and `M`. See the encoding notes for
 `base.v`, `ordinal.v`, `trefines.v`, `compiler/codegen.v` and
-`compiler/monad.v`. The 4,222 aliases also cover names outside these
-record kinds, including record constructors, `wp_ind`, `UIPM.inj_pair2`
-and the tactic `r2a_compile`. Names and ordering alone say nothing
-about proof dependencies. The reviews below trace their uses.
+`compiler/monad.v`. The 4,269 aliases include 93 names outside
+these record kinds. In particular, the compiler assigns 41 record
+constructors names starting with `Build_`. These name the corresponding
+Lean `.mk` constructors, including `Build_fndef` and `Build_TStepI`.
+The other names include explicit record constructors, `wp_ind`, all
+seven results exported by `UIPM` and the tactic `r2a_compile`.
+Names and ordering alone say nothing about proof dependencies.
+The reviews below trace their uses.
 
 ### Imports and visibility
 
@@ -407,8 +411,12 @@ unavailable, while its full statement can be used for rewriting.
 ## dimsum/axioms.v
 
 * Lines 4–20. `Ax.eq_rect_eq` is reflexivity by proof irrelevance.
-  `UIPM.inj_pair2` obtains homogeneous equality from the second projection
-  of dependent-pair injectivity. Both are axiom-free.
+  `Print Module UIPM.` shows the seven fields exported by the
+  application of `EqdepTheory`. `UIPM.eq_dep_eq` derives equality
+  in the same fiber from transport and `UIPM.eq_rect_eq`. It feeds
+  both `UIP` (then `UIP_refl` and `Streicher_K`) and `inj_pair2`.
+  The latter converts equality of dependent pairs to `EqDep` by
+  transporting its reflexivity proof. These proofs have no axioms.
 * Lines 22–52. `AxChoice` uses `Classical.axiomOfChoice`. `AxChoice1`
   applies it on a subtype. `AxChoice2` applies the first variant to a
   product, as required by `product.v` line 148. `AxClassic` uses
@@ -420,8 +428,12 @@ unavailable, while its full statement can be used for rewriting.
 ### Encoding differences
 
 * **Lean idiom (2), lines 4–32.** The five Rocq assumptions follow
-  from Lean foundations. The EqdepTheory functor is a standard library
-  import. The scoped tactic `simplify_K` rewrites `Sigma.mk`
+  from Lean foundations. A namespace provides the instantiated
+  interface of the standard library functor. `UIPM.EqDep` has the
+  single constructor of `Stdlib.Logic.EqdepFacts.eq_dep`.
+  The family for `eq_dep_eq` and `eq_rect_eq` takes values in `Sort`
+  so `UIP` can specialize the family to `x = ·` as in Rocq.
+  The scoped tactic `simplify_K` rewrites `Sigma.mk`
   equalities with `UIPM.mk_eq`, derived from `UIPM.inj_pair2`.
   It also reduces same-type heterogeneous equalities after Lean
   `injection`, then substitutes variables. See `mstate_var_merge`

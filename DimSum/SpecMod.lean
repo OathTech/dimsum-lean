@@ -287,6 +287,7 @@ theorem tsim_spec_r_proper (EV : Type e) (S : Type b)
 class SpecEq (t : spec EV S R) (t' : outParam (spec EV S R)) : Prop where
   spec_eq_proof : t ≈ t'
 
+attribute [rocq_alias dimsum.core.spec_mod.Build_SpecEq] SpecEq.mk
 attribute [rocq_alias dimsum.core.spec_mod.spec_eq_proof] SpecEq.spec_eq_proof
 export SpecEq (spec_eq_proof)
 
@@ -298,6 +299,7 @@ instance (priority := 50) SpecEq_refl (t : spec EV S R) : SpecEq t t :=
 class SpecTStep (cont : Bool) (t : spec EV S void) (t' : outParam (spec EV S void)) : Prop where
   spec_tstep_proof : t ≈ t'
 
+attribute [rocq_alias dimsum.core.spec_mod.Build_SpecTStep] SpecTStep.mk
 attribute [rocq_alias dimsum.core.spec_mod.spec_tstep_proof] SpecTStep.spec_tstep_proof
 export SpecTStep (spec_tstep_proof)
 
@@ -307,6 +309,7 @@ class SpecTStepS (t : spec EV S void) (s : S) (κ : outParam (Option EV))
   spec_tsteps_proof (G : SpecState EV S → Prop) :
     P (fun t' s' => spec_rel G (t',s')) → (t,s) -{spec_trans EV S, κ}->ₛ spec_rel G
 
+attribute [rocq_alias dimsum.core.spec_mod.Build_SpecTStepS] SpecTStepS.mk
 attribute [rocq_alias dimsum.core.spec_mod.spec_tsteps_proof] SpecTStepS.spec_tsteps_proof
 export SpecTStepS (spec_tsteps_proof)
 
@@ -347,6 +350,7 @@ class SpecTStepI (t : spec EV S void) (s : S)
     P G → (t,s) -{spec_trans EV S}-> (fun b κ Q => ∃ (b' : Bool), ∃ P',
       G b' κ P' ∧ (b' → b) ∧ ∀ G', P' G' → ∃ t t' s, Q (t,s) ∧ t ≈ t' ∧ G' t' s)
 
+attribute [rocq_alias dimsum.core.spec_mod.Build_SpecTStepI] SpecTStepI.mk
 attribute [rocq_alias dimsum.core.spec_mod.spec_tstepi_proof] SpecTStepI.spec_tstepi_proof
 export SpecTStepI (spec_tstepi_proof)
 

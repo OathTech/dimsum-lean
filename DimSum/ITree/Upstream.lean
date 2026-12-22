@@ -226,6 +226,7 @@ class ITreeToTranslate {F : Type u → Type w} {E : Type u → Type v} {R : Type
     (i : itree F R) (h : E -< F) (o : outParam (itree E R)) : Prop where
   itree_to_translate : i ≅ translate h.resum o
 
+attribute [rocq_alias dimsum.core.itree.upstream.Build_ITreeToTranslate] ITreeToTranslate.mk
 attribute [rocq_alias dimsum.core.itree.upstream.itree_to_translate] ITreeToTranslate.itree_to_translate
 export ITreeToTranslate (itree_to_translate)
 

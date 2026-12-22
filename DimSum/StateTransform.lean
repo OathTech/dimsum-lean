@@ -21,6 +21,7 @@ class StateTransformWf (m : ModTrans EV) (R : S → m.m_state → Prop) : Prop w
   stwf_exist (x : S) (y y' : m.m_state) (k : Option EV) (P : m.m_state → Prop) :
     m.m_step y k P → P y' → R x y → ∃ x', R x' y'
 
+attribute [rocq_alias dimsum.core.state_transform.Build_StateTransformWf] StateTransformWf.mk
 attribute [rocq_alias dimsum.core.state_transform.stwf_fun] StateTransformWf.stwf_fun
 attribute [rocq_alias dimsum.core.state_transform.stwf_exist] StateTransformWf.stwf_exist
 export StateTransformWf (stwf_fun stwf_exist)

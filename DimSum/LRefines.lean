@@ -36,6 +36,7 @@ structure lrefines (mimpl mspec : Module EV) : Prop where
   lref_subset (xs : List EV) :
     mimpl.m_init ~{mimpl.m_trans, xs}~>ₗ - → mspec.m_init ~{mspec.m_trans, xs}~>ₗ -
 
+attribute [rocq_alias dimsum.core.lrefines.Build_lrefines] lrefines.mk
 attribute [rocq_alias dimsum.core.lrefines.lref_subset] lrefines.lref_subset
 export lrefines (lref_subset)
 

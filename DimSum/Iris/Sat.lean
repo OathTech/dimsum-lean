@@ -387,6 +387,7 @@ instance (priority := 900) «subG_satLiftΣ» (GF : BundledGFunctors.{max u v,ma
 structure SatName (M : Type u) where
   sat_name_name : GName
 
+attribute [rocq_alias dimsum.core.iris.sat.Build_sat_name] SatName.mk
 attribute [rocq_alias dimsum.core.iris.sat.sat_name_name] SatName.sat_name_name
 export SatName (sat_name_name)
 

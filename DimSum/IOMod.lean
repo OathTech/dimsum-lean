@@ -257,6 +257,7 @@ instance (priority := 960) io_trans_step_Inside_s (m : ModTrans (io_event EV))
 class RespectfulIO (m : Module.{max s e,e} (io_event EV)) : Prop where
   respectfulIO : trefines m (io_mod m)
 
+attribute [rocq_alias dimsum.core.io_mod.Build_RespectfulIO] RespectfulIO.mk
 attribute [rocq_alias dimsum.core.io_mod.respectfulIO] RespectfulIO.respectfulIO
 export RespectfulIO (respectfulIO)
 

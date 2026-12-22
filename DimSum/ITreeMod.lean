@@ -370,6 +370,7 @@ class ITreeModEq [ShrinkEvents.{u,v,b,w} E] (t : SmallITree.itree E R)
     (t' : outParam (itree E R)) : Prop where
   itree_mod_eq_proof : t ⊒ ↓ᵢt'
 
+attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeModEq] ITreeModEq.mk
 attribute [rocq_alias dimsum.core.itree_mod.itree_mod_eq_proof] ITreeModEq.itree_mod_eq_proof
 export ITreeModEq (itree_mod_eq_proof)
 
@@ -384,6 +385,7 @@ scoped macro "clear_itree" : tactic =>
 class ITreeTStep (cont : Bool) (t : itree E R) (t' : outParam (itree E R)) : Prop where
   itree_tstep_proof : t ≳ t'
 
+attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeTStep] ITreeTStep.mk
 attribute [rocq_alias dimsum.core.itree_mod.itree_tstep_proof] ITreeTStep.itree_tstep_proof
 export ITreeTStep (itree_tstep_proof)
 
@@ -391,6 +393,7 @@ export ITreeTStep (itree_tstep_proof)
 class ITreeTStepEq (cont : Bool) (t : itree E R) (t' : outParam (itree E R)) : Prop where
   itree_tstep_eq_proof : t ≅ t'
 
+attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeTStepEq] ITreeTStepEq.mk
 attribute [rocq_alias dimsum.core.itree_mod.itree_tstep_eq_proof] ITreeTStepEq.itree_tstep_eq_proof
 export ITreeTStepEq (itree_tstep_eq_proof)
 
@@ -404,6 +407,7 @@ class ITreeTStepS (t : Tree) (s : S) (κ : outParam (Option EV))
   itree_tsteps_proof (G : ITreeState EV S → Prop) :
     P (fun t' s' => itree_mod_rel G (↓ᵢt',s')) → (↓ᵢt,s) -{M,κ}->ₛ itree_mod_rel G
 
+attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeTStepS] ITreeTStepS.mk
 attribute [rocq_alias dimsum.core.itree_mod.itree_tsteps_proof] ITreeTStepS.itree_tsteps_proof
 export ITreeTStepS (itree_tsteps_proof)
 
@@ -443,6 +447,7 @@ class ITreeTStepI (t : Tree) (s : S)
     P G → (↓ᵢt,s) -{M}-> (fun b κ Q => ∃ (b' : Bool), ∃ P',
       G b' κ P' ∧ (b' → b) ∧ ∀ G', P' G' → ∃ t t' s, Q (t,s) ∧ t ⊒ ↓ᵢt' ∧ G' t' s)
 
+attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeTStepI] ITreeTStepI.mk
 attribute [rocq_alias dimsum.core.itree_mod.itree_tstepi_proof] ITreeTStepI.itree_tstepi_proof
 export ITreeTStepI (itree_tstepi_proof)
 

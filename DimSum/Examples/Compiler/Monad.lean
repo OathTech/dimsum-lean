@@ -25,6 +25,7 @@ structure CompilerMonoid where
   cm_right_id : Std.LawfulRightIdentity cm_comp cm_empty
   cm_assoc : Std.Associative cm_comp
 
+attribute [rocq_alias dimsum.examples.compiler.monad.Build_compiler_monoid] CompilerMonoid.mk
 attribute [rocq_alias dimsum.examples.compiler.monad.cm_car] CompilerMonoid.cm_car
 attribute [rocq_alias dimsum.examples.compiler.monad.cm_empty] CompilerMonoid.cm_empty
 attribute [rocq_alias dimsum.examples.compiler.monad.cm_comp] CompilerMonoid.cm_comp

@@ -25,6 +25,7 @@ structure BiOwn (PROP : Type v) [BI PROP] [BUpd PROP] (A : Type u) [UCMRA A] whe
   bi_own_core (x : A) [CoreId x] : Persistent (bi_own x)
   bi_own_proper : ∀ {x y}, x = y → bi_own x = bi_own y
 
+attribute [rocq_alias dimsum.core.iris.biown.Build_BiOwn] BiOwn.mk
 attribute [rocq_alias dimsum.core.iris.biown.bi_own] BiOwn.bi_own
 attribute [rocq_alias dimsum.core.iris.biown.bi_own_valid] BiOwn.bi_own_valid
 attribute [rocq_alias dimsum.core.iris.biown.bi_own_op] BiOwn.bi_own_op

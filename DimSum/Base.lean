@@ -1281,6 +1281,7 @@ theorem pretty_N_last (n : Nat) :
 class MonoPred {A : Type _} (F : (A → Prop) → A → Prop) : Prop where
   mono_pred (Φ Ψ : A → Prop) : (∀ x, Φ x → Ψ x) → ∀ x, F Φ x → F Ψ x
 
+attribute [rocq_alias dimsum.core.base.Build_MonoPred] MonoPred.mk
 attribute [rocq_alias dimsum.core.base.mono_pred] MonoPred.mono_pred
 export MonoPred (mono_pred)
 

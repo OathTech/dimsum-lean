@@ -226,6 +226,7 @@ structure dem_refines (mimpl mspec : DemModule EV) : Prop where
     mimpl.dem_init ~{mimpl.dem_trans, xs}~>ₘ (fun _ => True) →
     mspec.dem_init ~{mspec.dem_trans, xs}~>ₘ (fun _ => True)
 
+attribute [rocq_alias dimsum.core.dem_module.Build_dem_refines] dem_refines.mk
 attribute [rocq_alias dimsum.core.dem_module.dem_ref_subset] dem_refines.dem_ref_subset
 export dem_refines (dem_ref_subset)
 

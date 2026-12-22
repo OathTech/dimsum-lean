@@ -636,6 +636,7 @@ class LinkingFunctional (R : LinkRel EV S) where
       (s' : S) (a' : EV) (ok : Bool) :
     R p s a p' s' a' ok ↔ ok = true ∧ linkFunctionalF p s a = some ((p',s'),a')
 
+attribute [rocq_alias dimsum.core.link.Build_LinkingFunctional] LinkingFunctional.mk
 attribute [rocq_alias dimsum.core.link.linkFunctionalF] LinkingFunctional.linkFunctionalF
 export LinkingFunctional (linkFunctionalF)
 

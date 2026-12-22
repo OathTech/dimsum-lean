@@ -216,6 +216,7 @@ class RecLabelParams where
   static_labels : Ident → List Int → label_state → List label
   static_labels_length (f svars σ) : (static_labels f svars σ).length = svars.length
 
+attribute [rocq_alias dimsum.examples.rec.Build_RecLabelParams] RecLabelParams.mk
 attribute [rocq_alias dimsum.examples.rec.label] RecLabelParams.label
 attribute [rocq_alias dimsum.examples.rec.label_eq_dec] RecLabelParams.label_eq_dec
 attribute [rocq_alias dimsum.examples.rec.label_countable] RecLabelParams.label_countable
@@ -748,6 +749,7 @@ structure FnDef where
   fd_body : RecExpr
   fd_static : is_static_expr false fd_body
 
+attribute [rocq_alias dimsum.examples.rec.Build_fndef] FnDef.mk
 attribute [rocq_alias dimsum.examples.rec.fd_args] FnDef.fd_args
 attribute [rocq_alias dimsum.examples.rec.fd_static_vars] FnDef.fd_static_vars
 attribute [rocq_alias dimsum.examples.rec.fd_vars] FnDef.fd_vars
@@ -2551,6 +2553,7 @@ structure StaticFnDef where
   sfd_vars : List (Ident × Int)
   sfd_body : StaticExpr
 
+attribute [rocq_alias dimsum.examples.rec.Build_static_fndef] StaticFnDef.mk
 attribute [rocq_alias dimsum.examples.rec.sfd_args] StaticFnDef.sfd_args
 attribute [rocq_alias dimsum.examples.rec.sfd_static_vars] StaticFnDef.sfd_static_vars
 attribute [rocq_alias dimsum.examples.rec.sfd_vars] StaticFnDef.sfd_vars
@@ -2585,6 +2588,7 @@ class AsVals (es : List RecExpr) (vs : outParam (List RecVal))
     (es' : semiOutParam (Option (RecExpr × List RecExpr))) : Prop where
   as_vals : es = vs.map Val ++ es'.elim [] (fun p => p.1 :: p.2)
 
+attribute [rocq_alias dimsum.examples.rec.Build_AsVals] AsVals.mk
 attribute [rocq_alias dimsum.examples.rec.as_vals] AsVals.as_vals
 export AsVals (as_vals)
 
@@ -2608,6 +2612,7 @@ instance as_vals_fmap (vs : List RecVal) : AsVals (vs.map Val) vs none :=
 class RecExprFill (e : RecExpr) (K : outParam (List ExprEctx)) (e' : semiOutParam RecExpr) : Prop where
   rec_expr_fill_proof : e = expr_fill K e'
 
+attribute [rocq_alias dimsum.examples.rec.Build_RecExprFill] RecExprFill.mk
 attribute [rocq_alias dimsum.examples.rec.rec_expr_fill_proof] RecExprFill.rec_expr_fill_proof
 export RecExprFill (rec_expr_fill_proof)
 
