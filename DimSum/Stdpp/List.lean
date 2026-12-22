@@ -20,6 +20,12 @@ def max_list_with {A : Type _} (f : A → Nat) : List A → Nat
 @[rocq_alias stdpp.list_numbers.max_list]
 abbrev max_list : List Nat → Nat := max_list_with id
 
+@[rocq_alias stdpp.list_numbers.max_list_elem_of_le]
+theorem max_list_elem_of_le (n : Nat) (ns : List Nat) (h : n ∈ ns) : n ≤ max_list ns := by
+  induction h with
+  | head => exact Nat.le_max_left _ _
+  | tail _ _ ih => exact Nat.le_trans ih (Nat.le_max_right _ _)
+
 @[rocq_alias stdpp.list_relations.submseteq_length_Permutation]
 theorem submseteq_length_Permutation {A : Type _} (l₁ l₂ : List A)
     (h : l₁ ⊆+ l₂) (hl : l₂.length ≤ l₁.length) : l₁.Perm l₂ :=

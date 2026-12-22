@@ -82,5 +82,6 @@ public import DimSum.Examples.RecHeapBij
 public import DimSum.IRefines
 public import DimSum.ITree.ProgramLogic.Language
 public import DimSum.ITree.Asm
+public import DimSum.ITree.Rec
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

@@ -1,6 +1,6 @@
 # DimSum and Hotpot for Lean
 
-A standalone, partial Lean translation of
+A standalone Lean translation of
 [the Rocq development at `be5a4cc`](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd).
 See [source correspondence](PORTING.md) for coverage, proof dependencies
 and differences. The package includes both directions of `sim_trefines`,
@@ -97,7 +97,10 @@ The `memmove` example proves directional copying of an arbitrary
 list. Its compiled client moves two cells one cell to the right and
 prints 1 and 2 under the stated entry and syscall assumptions.
 The assembly interaction tree and the transition semantics refine one
-another for every instruction table.
+another for every instruction table. Rec has both refinements for
+arbitrary label parameters. The additional Lean test
+`DimSumTest.ITree.Rec.compile_interpreters` checks the compiler
+refinement between the two interpreters using the original wrapper.
 The package has no dependency on the parent project.
 
 ```lean

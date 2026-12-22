@@ -91,9 +91,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/irefines.v | IRefines | imports only (1–3) |
 | dimsum/itree/program_logic/language.v | ITree.ProgramLogic.Language | pure_steps_tp (347) |
 | dimsum/itree/asm.v | ITree.Asm | asm_refines_asm_itree (91–115) |
+| dimsum/itree/rec.v | ITree.Rec | rec_refines_rec_itree (379–473) |
 
-78 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `get_rec_heap` in `dimsum/itree/rec.v` line 11.
+79 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -4350,3 +4351,85 @@ for the same example.
   as required by `SmallITree`. The equalities in `asm_loop` compare
   the four fields directly across the two instances. This uses the
   same values, instruction tables and steps for both sides.
+
+## Rec as an interaction tree (`dimsum/itree/rec.v`)
+
+* 11–56. `get_rec_heap` through `get_rec_fns` read and update the
+  same state fields under `stateE`. `rec_expr_itree` produces a
+  tree with recursive call events. Even a value operand goes through
+  `call`, as in the active code at 25–32. The binary operator, load
+  and store use assumptions to constrain the result. A store checks
+  liveness before changing the heap.
+* 57–127. `AllocA` assumes positive sizes, makes four demonic
+  choices, checks the two allocation relations and updates both
+  components. It recursively evaluates the substituted body
+  before freeing, with angelic choices and two assumptions.
+  `RecExpr.Call` evaluates the function before `ITree.flat_map`
+  evaluates the arguments. A local call checks the label change and
+  arity and substitutes static locations. A missing definition
+  emits a call and waits. `Waiting` can receive another call or,
+  with permission, a return. `rec_itree` begins in `Waiting false`
+  and binds the top-level result to `NB`.
+* 129–193. The local `go` tactics combine stepping, directed
+  equivalence and rewriting. `rec_itree_expr_inv` excludes `FreeA`
+  and `ReturnExt` in a recursive call. Their work is performed by the
+  continuation. `Waiting` is admissible. `expr_ind` supplies the
+  nested induction principle used to prove preservation by
+  substitution and inclusion of `is_static_expr false`. The list
+  substitution proof iterates the one-variable lemma.
+* 196–228 and 344–377. Both call lemmas generalize the prefix of
+  argument values and induct over the remaining list. The head is
+  evaluated under `CallCtx`. `expr_fill_cons` computes this singleton
+  extension of the outer context. `interp_bind`, `ITree.bind_bind`,
+  `interp_ret` and `ITree.bind_ret_l` move the new value onto the
+  prefix for the induction hypothesis.
+* 230–304. `rec_itree_refines_rec` uses `tsim_remember` with
+  `rec_i_inv`. It remembers a focus, context, continuation and
+  directed tree relation. `rec_i_ret` works at either boolean index.
+  Each recursive operand returns through this continuation.
+  `call_i` uses `rec_itree_refines_rec_call`. The function body
+  invariant follows from `fd_static` followed by the two list
+  substitutions. A call outside the table matches the outgoing event.
+* 305–342. `alloc_i` uses `heap_alloc_list_fresh`, length and label
+  inhabitation to witness the specification step even for a failed
+  size check. On success the continuation carries `FreeACtx`.
+  `waiting_i` uses `rec_itree_expr_inv_forallb` for incoming
+  arguments and `ReturnExtCtx` for the return before resuming.
+* 379–433. `rec_refines_rec_itree` uses `rec_s_inv` and
+  `rec_expr_depth_ind` at a fixed ordinal inside the remembered
+  loop. For both operands, `rec_s_ind` permits a smaller expression
+  before the implementation takes a step. `let_s` uses
+  `rec_expr_depth_subst`. `tsim_mono_b_false` reinstates the
+  continuation's arbitrary boolean.
+* 434–473. `call_s` uses `rec_refines_rec_itree_call` and the
+  membership bound `max_list_elem_of_le` (std++ `list_numbers.v`
+  335–337) for the argument depth. `tstep_both` separates the
+  internal and external cases and `tend` finishes the corresponding
+  trace before the loop resumes. The allocation and waiting cases
+  now take witnesses from the Rec step for the tree choices.
+* The additional Lean client `DimSumTest.ITree.Rec.rec_spec`
+  transports refinements for arbitrary `RecLabelParams`.
+  `compile_interpreters` specializes to the compiler's default
+  parameters. It composes `asm_itree_refines_asm`, `compile_correct`
+  and `rec_to_asm_trefines` applied to `rec_refines_rec_itree`,
+  keeping all the compilation, layout and initialization premises.
+
+### Encoding differences
+
+* (2) Lines 11–127, 196–212 and 344–361. The tree payload uses
+  `RecState.{0}` and the other module uses `RecState.{1}` as
+  for assembly. The two invariants compare the same heap, label
+  state and function table. The current expression on the tree
+  side is immaterial in both sources. The constructor for Rec calls
+  is qualified to distinguish it from the recursive event `Call`.
+* (2) Lines 143–157. The auxiliary structural recursion `allArgs`
+  follows `is_static_expr`. `inv_allArgs` proves the equation with
+  `List.all` for arbitrary argument lists. The four invariant
+  lemmas and this predicate are private, following `Local`.
+* (2) Lines 230–342 and 379–473. The two loop invariants and their
+  continuations are named private definitions. Constructor proofs
+  are separate lemmas of `rec_i_case` and `rec_s_case`. The former
+  starts just after the common interpreter unfolding at 244. The
+  latter keeps that unfolding inside the cases as at 397–472.
+  This exposes the progress and depth hypotheses at each use
+  without increasing Lean's elaboration limits.
