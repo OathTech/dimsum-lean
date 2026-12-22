@@ -50,5 +50,8 @@ public import DimSum.Examples.Compiler.Codegen
 public import DimSum.Examples.Compiler.Compiler
 public import DimSum.Examples.Iris.RecBasic
 public import DimSum.ITree.Adapter.Definition
+public import DimSum.ITree.Adapter.Eqit
+public import DimSum.ITree.Adapter.Interp
+public import DimSum.ITree.Upstream
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

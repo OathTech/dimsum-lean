@@ -62,9 +62,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/codegen.v | Examples.Compiler.Codegen | `cr2a_codegen.pass_fn_correct` (1769) |
 | dimsum_examples/compiler/compiler.v | Examples.Compiler.Compiler | `compile_correct` (93), `cr2a_test.test_sum` (189) |
 | dimsum_examples/iris/rec_basic.v | Examples.Iris.RecBasic | `recgs_alloc` (202) |
+| dimsum/itree/upstream.v | ITree.Upstream | ITreeToTranslate_Ret (258) |
 
-49 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `ITree.flat_map` in `dimsum/itree/upstream.v` line 18.
+50 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `void` in `dimsum/spec.v` line 9.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3093,3 +3094,59 @@ and do not count toward the 79 sources.
   operations follow coq-itree, including the guard in `iter`. Lean's
   `Monad` instance covers a common result universe and explicit `bind`
   accepts different result universes.
+
+### Equivalence and interpreters
+
+* coq-itree `Eq/Eqit.v` 90–151 → `Adapter.Eqit`. `eqitF` inductively
+  counts finite one-sided skips. Matched silent and visible steps
+  go back to the coinductive relation. `eqit_body_mono` discharges
+  Lean's monotonicity condition. `eqit.unfold` and `eqit.coinduct`
+  expose the functional. `eq_itree_iff` identifies strong bisimulation
+  over equality with equality of coherent trees. Lines 796–845 and
+  1161–1198 → `eqit_trans` and `eqit_bind'`. Transitivity composes
+  different return relations. `transF_aux` uses matched-step inversion
+  and a second induction on the right witness for non-silent endpoints.
+  `DimSumTest.ITree.Eqit` proves that divergence cannot match a return,
+  a right skip fails for `euttge` and a left skip works.
+* `Indexed/Sum.v` 17–27, `Core/Subevent.v` 30–72 and
+  `Interp/Recursion.v` 116–158 → `Adapter.Interp`. `ReSum` resolves
+  indexed injections. `callE` keeps the answer indexed by the body result.
+  `Interp/Interp.v` 60–87 → `translate` and `interp`. The adapter supplies
+  the instance of interpretation into interaction trees used throughout
+  DimSum. It does not port the external library of arbitrary iterative
+  monads. `interp_vis` follows from `unfold_iter` and `bind_bind`.
+  `interp_id_h` permits the resulting extra step on the left.
+
+## dimsum/itree/upstream.v → ITree.Upstream
+
+* 4–86, `ITree.flat_map` through `euttge_cong_eq`. The two event
+  equations apply `interp_vis` and `translate_vis` respectively.
+  `DimSumTest.ITree.Upstream.read_not_strong` makes the distinction
+  observable at the continuation of a Boolean read.
+* 88–235, `interp_mrec'` through `interp_recursive'_call_eq`.
+  `unfold_interp_mrec'` uses guarded iteration. The call case of
+  `eq_itree_mrec'` applies `eqit_bind` and the sequencing theorem
+  reassociates the call body with its delayed continuation.
+  `interp_mrec'_as_interp_eq` uses that sequencing theorem,
+  coinduction up to bind and a guard on the resumed continuation.
+  `rec'_as_interp_eq` specializes to `callE` by handler congruence.
+  `repeat_call_guard` tests the recursive call equation used by
+  `itree_mod.v` and `itree/rec.v`.
+* 239–258, `ITreeToTranslate` and its rules. The trigger rule requires
+  equality of the two injections. Bind uses `translate_bind` and
+  pointwise translation of continuations. The output is inferred
+  using `outParam`, including for nested returns.
+
+### Encoding differences
+
+* (2) 4–14 and 57–86. Use Lean `do` and explicit universe-polymorphic
+  `ITree.bind`. `send` denotes the subevent version of `trigger`.
+  `≈ᵢ` distinguishes the weak relation from Lean's setoid notation.
+  `eqit_rewrite` transports through a supplied compatible predicate
+  and `euttge_cong_eq` applies it. There is no global Rocq setoid
+  rewrite database. Strong rewriting uses the proved `eq_itree_eq`.
+* (2) 143–227. Paco's coinduction and up-to-bind proof steps use
+  `coind_bind` with inductive `EqClosure` for a common prefix and
+  guarded continuations. `EqClosure.step` proves compatibility by
+  induction, reducing a returned prefix immediately. The recursive
+  cases still have to exhibit a matching outer constructor.

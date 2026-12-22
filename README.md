@@ -49,6 +49,8 @@ variables to let bindings in Linear Rec and assembly code generation.
 `compile_correct` composes all four passes and the wrappers for a
 single function. The compiler tests compare both complete instruction
 lists and prove refinement of the recursive sum example.
+The interaction-tree modules include strong and weak bisimulation,
+translation, recursive calls and the guarded interpreter used by DimSum.
 The package has no dependency on the parent project.
 
 ```lean
