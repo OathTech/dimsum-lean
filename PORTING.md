@@ -64,9 +64,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/rec_basic.v | Examples.Iris.RecBasic | `recgs_alloc` (202) |
 | dimsum/itree/upstream.v | ITree.Upstream | ITreeToTranslate_Ret (258) |
 | dimsum/spec.v | Spec | bind_ret_l (503) |
+| dimsum/spec_mod.v | SpecMod | spec_test.test_spec (563) |
 
-51 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `spec_step` in `dimsum/spec_mod.v` line 13.
+52 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `spec_inhabited` in `dimsum/iris/spec.v` line 5.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3193,3 +3194,43 @@ and do not count toward the 79 sources.
   in `PLift`. Lean `do` and `∀ₛ` / `∃ₛ` cover the program syntax.
   `HasEquiv` supplies `≈`. Explicit relation congruences, `Trans` and
   `spec_equiv_rewrite` take the place of setoid rewriting.
+
+## dimsum/spec_mod.v → SpecMod
+
+* 13–45, `spec_step` through `spec_step_mono`. Visible transitions
+  have a unique successor. The universal choice passes an entire
+  successor predicate and existential choice selects one answer.
+  There is no transition for `STau`. `no_silent_transition` tests a
+  hidden guard in front of an empty existential.
+* 47–225. The implementation postcondition changes covariantly in
+  the progress flag and matches successors up to specification
+  equivalence. The specification judgment uses a related postcondition.
+  Both proofs use the corresponding steps unfolding. Trace congruence
+  uses inversion under `tall`, unchanged successor ordinals and
+  `spec_step_mono`. The two `tsim` congruences use the indexed
+  implementation trace and the unindexed specification trace.
+* 229–340. `SpecEq` and `SpecTStep` normalize the expression.
+  `SpecTStepS` and `SpecTStepI` lift to the generic step classes via
+  `spec_rel_spec_elim` and `spec_impl_rel_elim`. The continuation
+  instances recurse at higher priority than the stopping instances.
+* 341–559. The implementation rules invert `spec_step` via the five
+  `spec_step_inv_*` lemmas and `spec_equiv_inv`. The specification
+  rules construct steps from the same bind observations. The optional
+  forms report no progress on successful return. `spec_test.test_spec`
+  is the local program at 562–563. The goal at 564–580 was aborted.
+  `DimSumTest.SpecMod.test_spec_self` is an additional Lean proof using
+  `tsim_implies_trefines`, `tstep_i`, `tstep_s` and `clear_spec`.
+
+### Encoding differences
+
+* (2) 40–225. Explicit congruence theorems carry the product relation
+  `specStateRel` and the pointwise iff `SpecPredRel`. For a simulation,
+  `clear_spec` applies the appropriate `tsim` congruence at the point
+  where an equivalent successor is introduced. Other continuations
+  retain the relation as a local `SpecEq` instance. It does not scan
+  unrelated hypotheses for redundant equality chains.
+* (2) 229–559. `outParam`, explicit instance priorities and ordinary
+  definitions implement the hint modes and opacity for search. The
+  fallback `SpecEq_refl` is below local instances. Failed search does
+  not supply a step. `spec_bind_sgo` uses the stronger observation
+  equality `unfold_bind_` when reducing the derived instructions.

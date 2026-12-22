@@ -53,5 +53,6 @@ import DimSumTest.ITree.Coalgebra
 import DimSumTest.ITree.Eqit
 import DimSumTest.ITree.Upstream
 import DimSumTest.Spec
+import DimSumTest.SpecMod
 
 /-! Additional Lean clients of the translated modules. -/
