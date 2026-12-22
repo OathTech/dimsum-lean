@@ -205,9 +205,8 @@ def applyITreeRule (norm : Bool) : TacticM Unit := withMainContext do
   let l := lang.getAppArgs
   let x := a[6]!.consumeMData.headBeta
   let pf ← if norm then do
-    let y ← mkFreshExprMVar (← inferType x)
-    let cls ← mkAppOptM ``ITreeTStepEq #[l[3]!,l[4]!,mkConst ``Bool.true,x,y]
-    let ht ← synthInstance cls
+    let ht ← mkAppOptM ``ITreeTStepEq.select #[l[3]!,l[4]!,mkConst ``Bool.true,x,none,none]
+    let y := (← inferType ht).appArg!
     mkAppOptM ``sim_gen_itree_norm #[l[0]!,a[3]!,l[1]!,l[2]!,l[3]!,l[5]!,a[4]!,l[4]!,
       a[5]!,a[7]!,x,← instantiateMVars y,ht]
   else do

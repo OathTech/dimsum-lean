@@ -98,6 +98,27 @@ reconstructed makes `eauto_tstep` fail at the pin. Lean's
 before comparing the result, retaining this use of the nested rule.
 The Rocq client uses the first result directly to check conversion.
 
+## Choosing the end of a rewrite
+
+[Rewrites.v](Rewrites.v) and [Rewrites.lean](Rewrites.lean)
+give an explicit result for two different rewrites of a nested
+bind, under both strong equivalence and the directed relation `≳`.
+Both rewrites were registered, yet a request for reassociation
+could fail when Lean first simplified the inner return. Two
+equivalences from a common source caused the same problem.
+
+The clients also put a guard (Spec) or a bind of a return (ITree)
+before a visible event. The silent and visible results are both
+derivable on both sides. With the results marked `outParam`,
+only the preferred continuing step was available by direct search.
+The [Spec](../DimSumTest/SpecMod.lean) and
+[ITree](../DimSumTest/ITreeMod.lean) tests now check the two
+requests, search with just the event or just the postcondition,
+the default choice, and rejection of an inconsistent pair.
+The proof-mode consumers matter here. Changing search also
+required `sim_norm` to ask explicitly for an inferred result in
+[Hotpot](../DimSum/Iris/ITree.lean).
+
 ## The linearizer's error sort
 
 Rocq infers `Prop` for the empty inductive at

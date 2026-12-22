@@ -3688,10 +3688,14 @@ and do not count toward the 79 sources.
   where an equivalent successor is introduced. Other continuations
   retain the relation as a local `SpecEq` instance. It does not scan
   unrelated hypotheses for redundant equality chains.
-* (2) 229–559. `outParam`, explicit instance priorities and ordinary
-  definitions implement the hint modes and opacity for search. The
-  fallback `SpecEq_refl` is below local instances. Failed search does
-  not supply a step. `spec_bind_sgo` uses `unfold_bind`, and the
+* (2) 229–559. `semiOutParam` checks a supplied result during
+  search. `RuleResult` and `RuleResults` infer omitted results for
+  these classes, as for the trace rules. The first `SpecTStepS`
+  step may stop after a guard when the required event is `none`,
+  even if the preferred rule would continue. The fallback
+  `SpecEq_refl` is below local instances. At a variable, Rocq
+  looks for an equivalence hypothesis. Lean also has reflexivity
+  there, which does not on its own yield a step. `spec_bind_sgo` uses `unfold_bind`, and the
   constructor lemmas use `sgo_proper`, the corresponding field
   congruence and `bind_ret_l`. The specification steps supply
   these equivalences to the step constructor. Implementation steps
@@ -3990,6 +3994,12 @@ and do not count toward the 79 sources.
   argument. Both recursive bind rules and `itree_tstep_interp_rec_inr`
   use that form, after the explicit result tree and flag. See
   `echo_effect` in `Examples/Iris/Pseudo.lean` for the non-call case.
+* (2) 498–585. As for `SpecTStepS`, the result can be supplied as
+  well as inferred. The [paired Rocq](review/Rewrites.v) and
+  [Lean](review/Rewrites.lean) clients choose between two
+  `ITreeModEq` hypotheses, between two outcomes at a nested bind,
+  and between continuing and stopping at a return. `sim_norm`
+  invokes `ITreeTStepEq.select` to infer the target in proof mode.
 * (2) 471–476, 498–520, 963–981. Local `ITreeModEq` instances
   carry the directed hypothesis after `clear_itree` or `itree_step_hyp`.
   Lean typeclass search cannot run a Rocq `eassumption` hint.
@@ -4096,7 +4106,7 @@ and do not count toward the 79 sources.
 * (2) 171–212. The namespace and invariant of `InStateG` may be
   supplied or inferred. Treating them as unconditional outputs
   could hide one of two entries for the same component. Both are
-  `semiOutParam` in ordinary search. If needed, `InStateG.Match`
+  `semiOutParam` in ordinary search. If needed, `RuleResults`
   chooses by namespace or by invariant, then by component when
   neither field is available. See the concrete table in
   [Clients.v](review/Clients.v) and [Clients.lean](review/Clients.lean)

@@ -367,7 +367,7 @@ variable {E : Type u → Type v} {R : Type r}
 
 @[rocq_alias dimsum.core.itree_mod.ITreeModEq]
 class ITreeModEq [ShrinkEvents.{u,v,b,w} E] (t : SmallITree.itree E R)
-    (t' : outParam (itree E R)) : Prop where
+    (t' : semiOutParam (itree E R)) : Prop where
   itree_mod_eq_proof : t ⊒ ↓ᵢt'
 
 attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeModEq] ITreeModEq.mk
@@ -382,7 +382,7 @@ scoped macro "clear_itree" : tactic =>
   `(tactic| (try (unfold itree_mod_rel; intro t ht; haveI : ITreeModEq t _ := ⟨ht⟩)))
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStep]
-class ITreeTStep (cont : Bool) (t : itree E R) (t' : outParam (itree E R)) : Prop where
+class ITreeTStep (cont : Bool) (t : itree E R) (t' : semiOutParam (itree E R)) : Prop where
   itree_tstep_proof : t ≳ t'
 
 attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeTStep] ITreeTStep.mk
@@ -390,7 +390,7 @@ attribute [rocq_alias dimsum.core.itree_mod.itree_tstep_proof] ITreeTStep.itree_
 export ITreeTStep (itree_tstep_proof)
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStepEq]
-class ITreeTStepEq (cont : Bool) (t : itree E R) (t' : outParam (itree E R)) : Prop where
+class ITreeTStepEq (cont : Bool) (t : itree E R) (t' : semiOutParam (itree E R)) : Prop where
   itree_tstep_eq_proof : t ≅ t'
 
 attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeTStepEq] ITreeTStepEq.mk
@@ -402,8 +402,8 @@ local notation "Small" => SmallITree.itree (moduleE EV S) void
 local notation "M" => itree_trans EV S
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStepS]
-class ITreeTStepS (t : Tree) (s : S) (κ : outParam (Option EV))
-    (P : outParam ((Tree → S → Prop) → Prop)) : Prop where
+class ITreeTStepS (t : Tree) (s : S) (κ : semiOutParam (Option EV))
+    (P : semiOutParam ((Tree → S → Prop) → Prop)) : Prop where
   itree_tsteps_proof (G : ITreeState EV S → Prop) :
     P (fun t' s' => itree_mod_rel G (↓ᵢt',s')) → (↓ᵢt,s) -{M,κ}->ₛ itree_mod_rel G
 
@@ -442,7 +442,7 @@ instance (priority := 980) itree_tstep_s (s : S) (t : Small) (t' : Tree) (κ : O
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStepI]
 class ITreeTStepI (t : Tree) (s : S)
-    (P : outParam ((Bool → Option EV → ((Tree → S → Prop) → Prop) → Prop) → Prop)) : Prop where
+    (P : semiOutParam ((Bool → Option EV → ((Tree → S → Prop) → Prop) → Prop) → Prop)) : Prop where
   itree_tstepi_proof (G : Bool → Option EV → ((Tree → S → Prop) → Prop) → Prop) :
     P G → (↓ᵢt,s) -{M}-> (fun b κ Q => ∃ (b' : Bool), ∃ P',
       G b' κ P' ∧ (b' → b) ∧ ∀ G', P' G' → ∃ t t' s, Q (t,s) ∧ t ⊒ ↓ᵢt' ∧ G' t' s)
@@ -492,6 +492,49 @@ instance (priority := 980) itree_tstep_i (s : S) (t : Small) (t' : Tree)
     obtain ⟨u,v,a,hu,he,hv'⟩ := hv _ h'
     obtain ⟨w,hw,hq'⟩ := hq u a hu
     exact ⟨(w,a),hq',hv' w (Trans.trans hw he)⟩
+
+section Inference
+
+instance [ShrinkEvents.{u,v,b,w} E] {t : SmallITree.itree E R} {t'} [h : ITreeModEq t t'] :
+    RuleResult (ITreeModEq t) t' := ⟨h⟩
+
+@[default_instance] theorem ITreeModEq.select [ShrinkEvents.{u,v,b,w} E] {t : SmallITree.itree E R} {t'}
+    [h : RuleResult (ITreeModEq t) t'] : ITreeModEq t t' := h.selected
+
+instance {cont : Bool} {t : itree E R} {t'} [h : ITreeTStep cont t t'] :
+    RuleResult (ITreeTStep cont t) t' := ⟨h⟩
+
+@[default_instance] theorem ITreeTStep.select {cont : Bool} {t : itree E R} {t'}
+    [h : RuleResult (ITreeTStep cont t) t'] : ITreeTStep cont t t' := h.selected
+
+instance {cont : Bool} {t : itree E R} {t'} [h : ITreeTStepEq cont t t'] :
+    RuleResult (ITreeTStepEq cont t) t' := ⟨h⟩
+
+@[default_instance] theorem ITreeTStepEq.select {cont : Bool} {t : itree E R} {t'}
+    [h : RuleResult (ITreeTStepEq cont t) t'] : ITreeTStepEq cont t t' := h.selected
+
+instance {t : Tree} {s : S} {P} [h : ITreeTStepI t s P] :
+    RuleResult (ITreeTStepI t s) P := ⟨h⟩
+
+@[default_instance] theorem ITreeTStepI.select {t : Tree} {s : S} {P}
+    [h : RuleResult (ITreeTStepI t s) P] : ITreeTStepI t s P := h.selected
+
+variable {t : itree (moduleE EV S) void} {s : S} {κ : Option EV}
+  {P : (itree (moduleE EV S) void → S → Prop) → Prop}
+
+instance {K : Type _} {key : Option EV → ((Tree → S → Prop) → Prop) → K}
+    [h : ITreeTStepS t s κ P] : RuleResults (ITreeTStepS t s) key (key κ P) κ P := ⟨h⟩
+
+@[default_instance] theorem ITreeTStepS.byEvent
+    [h : RuleResults (ITreeTStepS t s) (fun k _ => k) κ κ P] : ITreeTStepS t s κ P := h.selected
+
+@[default_instance] theorem ITreeTStepS.byPost
+    [h : RuleResults (ITreeTStepS t s) (fun _ p => p) P κ P] : ITreeTStepS t s κ P := h.selected
+
+@[default_instance low] theorem ITreeTStepS.select
+    [h : RuleResults (ITreeTStepS t s) (fun _ _ => ()) () κ P] : ITreeTStepS t s κ P := h.selected
+
+end Inference
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_bind]
 instance (priority := 650) itree_tstep_bind (A : Type s) (B : Type t) (R : Type r)

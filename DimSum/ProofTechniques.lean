@@ -735,30 +735,37 @@ theorem steps_impl_tstep_i (m : ModTrans EV) (σ : m.m_state)
   obtain ⟨x,hx,hp'⟩ := hg _ (hq b R hb)
   exact hp' hx
 
+/-- Infer the omitted argument of a rule. Direct searches with a
+specified result use the original class and may select a different rule. -/
+class RuleResult {α : Sort _} (C : α → Prop) (a : outParam α) : Prop where
+  selected : C a
+
+/-- Two outputs may be given independently. The key picks
+the known one, or returns unit when both must be inferred. -/
+class RuleResults {α : Type _} {β : Type _} {K : Type _} (C : α → β → Prop)
+    (key : α → β → K) (k : K) (a : outParam α) (b : outParam β) : Prop where
+  selected : C a b
+
 -- A fixed postcondition participates in search, even when a higher-priority
 -- step for this state would produce a different one. With no postcondition,
 -- retry the same search with a fresh output (Rocq's final "-" mode).
 -- Package m and σ together so the retry need not unfold m to match the
 -- type of σ before looking for a specialised rule.
-class TStepI.Auto (s : Σ m : ModTrans EV, m.m_state)
-    (P : outParam ((Bool → Option EV → ((s.1.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
-  selected : TStepI s.1 s.2 P
+def TStepI.atState (s : Σ m : ModTrans EV, m.m_state) := TStepI s.1 s.2
 
 instance {s : Σ m : ModTrans EV, m.m_state} {P} [h : TStepI s.1 s.2 P] :
-    TStepI.Auto s P := ⟨h⟩
+    RuleResult (TStepI.atState s) P := ⟨h⟩
 
 @[default_instance] theorem TStepI.select {mi : ModTrans EV} {i : mi.m_state} {P}
-    [h : TStepI.Auto ⟨mi,i⟩ P] : TStepI mi i P := h.selected
+    [h : RuleResult (TStepI.atState ⟨mi,i⟩) P] : TStepI mi i P := h.selected
 
-class TStepS.Auto (s : Σ m : ModTrans EV, m.m_state)
-    (P : outParam ((Option EV → ((s.1.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
-  selected : TStepS s.1 s.2 P
+def TStepS.atState (s : Σ m : ModTrans EV, m.m_state) := TStepS s.1 s.2
 
 instance {s : Σ m : ModTrans EV, m.m_state} {P} [h : TStepS s.1 s.2 P] :
-    TStepS.Auto s P := ⟨h⟩
+    RuleResult (TStepS.atState s) P := ⟨h⟩
 
 @[default_instance] theorem TStepS.select {ms : ModTrans EV} {t : ms.m_state} {P}
-    [h : TStepS.Auto ⟨ms,t⟩ P] : TStepS ms t P := h.selected
+    [h : RuleResult (TStepS.atState ⟨ms,t⟩) P] : TStepS ms t P := h.selected
 
 -- If the caller has simplified the postcondition, infer the preferred
 -- step first and compare its output at ordinary elaboration transparency.

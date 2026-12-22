@@ -306,28 +306,22 @@ section Inference
 variable {GF : BundledGFunctors.{w,w,w}} {S : Type b} {T : Type u}
   [p : InStateGlobalPreG.{b,u,w} GF S] {I : InState T S}
 
-/-- When an entry is only partially specified, use its known field as a key.
-Keep both fields as search inputs on `InStateG` itself. -/
-class InStateG.Match {K : Type _} (key : Namespace → (T → IProp GF) → K) (k : K)
-    (I : InState T S) (n : outParam Namespace) (INV : outParam (T → IProp GF)) : Prop where
-  entry : InStateG GF (p := p) I n INV
-
 variable {n : Namespace} {INV : T → IProp GF}
 
 instance {K : Type _} {key : Namespace → (T → IProp GF) → K} [h : InStateG GF I n INV] :
-    InStateG.Match key (key n INV) I n INV := ⟨h⟩
+    RuleResults (InStateG GF I) key (key n INV) n INV := ⟨h⟩
 
 @[default_instance]
-theorem InStateG.byName [h : InStateG.Match (fun a _ => a) n I n INV] :
-    InStateG GF I n INV := h.entry
+theorem InStateG.byName [h : RuleResults (InStateG GF I) (fun a _ => a) n n INV] :
+    InStateG GF I n INV := h.selected
 
 @[default_instance]
-theorem InStateG.byInvariant [h : InStateG.Match (fun _ f => f) INV I n INV] :
-    InStateG GF I n INV := h.entry
+theorem InStateG.byInvariant [h : RuleResults (InStateG GF I) (fun _ f => f) INV n INV] :
+    InStateG GF I n INV := h.selected
 
 @[default_instance low]
-theorem InStateG.byComponent [h : InStateG.Match (fun _ _ => ()) () I n INV] :
-    InStateG GF I n INV := h.entry
+theorem InStateG.byComponent [h : RuleResults (InStateG GF I) (fun _ _ => ()) () n INV] :
+    InStateG GF I n INV := h.selected
 
 end Inference
 
