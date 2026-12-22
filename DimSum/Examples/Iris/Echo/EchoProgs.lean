@@ -1385,9 +1385,6 @@ variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [ConstantG GF heapUR]
   {S : Type} {heapI : InState HeapState S} [rc : PseudoRecGS GF heapI]
 local bi (IProp GF)
 local notation "E" => pseudoE RecEvent S
-local notation "F" => pseudo_rec_fn heapI rc.pseudorec_fns
-local notation "PG" => rc.pseudorec_pseudoGS
-local notation "IG" => pseudoGS_itreeGS (pg := PG) F
 local notation "GS" => rc.pseudorec_pseudoGS.pseudogs_ins_globalg
 local notation "Lang" => pseudorec_mod_lang (GF := GF) heapI
 local notation "Post" R:max => itree E R → IProp GF
@@ -1417,7 +1414,7 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   simp only [ite_true]
   iintro ht hw
   sim_bind
-  iapply sim_src_assume (gs := IG) _ π
+  iapply sim_src_assume _ π
   iintro %he
   sim_norm
   iapply sim_gen_expr_None
@@ -1431,7 +1428,7 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   iintro ht
   sim_norm
   sim_bind
-  iapply sim_src_demonic (gs := IG) Loc π _ l
+  iapply sim_src_demonic Loc π _ l
   sim_norm
   sim_bind
   iapply sim_src_rec_valid π hr _ l v $$ ht hi hv
@@ -1451,7 +1448,7 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   iintro ht hi hv
   sim_norm
   sim_bind
-  iapply sim_src_assume (gs := IG) _ π
+  iapply sim_src_assume _ π
   iintro %hz
   obtain ⟨z,rfl⟩ := hz
   sim_norm
@@ -1462,7 +1459,7 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   iintro ht
   sim_norm
   sim_bind
-  iapply sim_src_demonic (gs := IG) Loc π _ l'
+  iapply sim_src_demonic Loc π _ l'
   sim_norm
   sim_bind
   iapply sim_src_rec_valid π hw' _ l' (ValNum z) $$ ht hi hv
@@ -1473,7 +1470,7 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   iintro ht hi hv
   sim_norm
   sim_bind
-  iapply sim_src_assert (gs := IG) (ValNum z = ValNum z) π _ rfl
+  iapply sim_src_assert (ValNum z = ValNum z) π _ rfl
   sim_norm
   ihave hw := hw $$ [ht hi]
   · iframe
@@ -1481,7 +1478,7 @@ theorem sim_echo_rw_pseudo (π : Handler Src) (Φ : Post RecVal) (vs : List RecV
   iintro %t ⟨%r,%h',%he,⟨ht,hi⟩,hw⟩
   subst t
   sim_norm
-  iapply sim_gen_Tau (gs := IG) Src _ π
+  iapply sim_gen_Tau Src _ π
   simp only [ts_ord_later]
   iapply sim_gen_expr_None
   imod hw $$ hi hv with hw
@@ -1506,23 +1503,23 @@ theorem sim_putc_buf_pseudo {bufI : InState (List Int) S} {bufN : Namespace}
   iintro ht hw
   unfold putc_buf_pseudo
   sim_bind
-  iapply sim_tgt_angelic (gs := IG) Int π _ z
+  iapply sim_tgt_angelic Int π _ z
   imodintro
   sim_norm
   sim_bind
-  iapply sim_tgt_assume (gs := IG) ([ValNum z] = [ValNum z]) π _ rfl
+  iapply sim_tgt_assume ([ValNum z] = [ValNum z]) π _ rfl
   imodintro
   sim_norm
   sim_bind
-  iapply sim_gen_getInS (gs := IG) (ig := GS) (hi := hb) bufI bufN _ π _ buf $$ ht
+  iapply sim_gen_getInS (hi := hb) bufI bufN _ Tgt π _ buf $$ ht
   iintro ht
   sim_norm
   sim_bind
-  iapply sim_gen_setInS (gs := IG) (ig := GS) (hi := hb) bufI bufN _ π _ buf (z :: buf) $$ ht
+  iapply sim_gen_setInS (hi := hb) bufI bufN _ Tgt π _ buf (z :: buf) $$ ht
   iintro ht
   sim_norm
   sim_bind
-  iapply sim_tgt_demonic (gs := IG) Bool π
+  iapply sim_tgt_demonic Bool π
   iintro %b !>
   sim_norm
   cases b
@@ -1551,7 +1548,7 @@ theorem sim_putc_buf_pseudo {bufI : InState (List Int) S} {bufN : Namespace}
   subst t
   sim_norm
   sim_bind
-  iapply sim_gen_setInS (gs := IG) (ig := GS) (hi := hb) bufI bufN _ π _ (z :: buf) [] $$ ht
+  iapply sim_gen_setInS (hi := hb) bufI bufN _ Tgt π _ (z :: buf) [] $$ ht
   iintro ht
   sim_norm
   iapply sim_gen_expr_stop
@@ -1568,11 +1565,11 @@ theorem sim_putc_pseudo (π : Handler Tgt) (Φ : Post RecVal) (z : Int) :
   iintro hi hw
   unfold putc_pseudo
   sim_bind
-  iapply sim_tgt_angelic (gs := IG) Int π _ z
+  iapply sim_tgt_angelic Int π _ z
   imodintro
   sim_norm
   sim_bind
-  iapply sim_tgt_assume (gs := IG) ([ValNum z] = [ValNum z]) π _ rfl
+  iapply sim_tgt_assume ([ValNum z] = [ValNum z]) π _ rfl
   imodintro
   sim_norm
   sim_bind

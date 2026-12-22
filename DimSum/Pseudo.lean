@@ -24,7 +24,8 @@ universe b e u v r w
 
 section Selectors
 
-variable {EV : Type e} {A : Type b} {E : Type b → Type v} {X : Type w} {S : Type b}
+section Operations
+variable {E : Type b → Type v} {EV : Type e} {A : Type b}
 
 @[rocq_alias dimsum.core.pseudo.sel_check]
 def sel_check [choiceE -< E] (sel : EV → A → Prop) (e : EV) : itree E A :=
@@ -40,9 +41,11 @@ def sel_select [choiceE -< E] (sel : EV → A → Prop) (e : EV) : itree E (Opti
 @[rocq_alias dimsum.core.pseudo.void_sel]
 def void_sel : EV → void → Prop := fun _ _ => False
 
+end Operations
+
 section Pure
 
-variable {GF : BundledGFunctors.{u,u,u}} {ts : TgtSrc}
+variable {GF : BundledGFunctors.{u,u,u}} {EV : Type e} {X : Type w} {A : Type b} {ts : TgtSrc}
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.pseudo.sel_checkI]
@@ -90,7 +93,8 @@ private theorem ts_ex_all_lift_bool (ts : TgtSrc) (P : ULift.{b} Bool → IProp 
 end Pure
 
 variable {GF : BundledGFunctors.{(max (b+1) e)+1,(max (b+1) e)+1,(max (b+1) e)+1}}
-  [DimsumGS GF] [gs : ITreeGS GF EV S E] {ts : TgtSrc}
+  [DimsumGS GF] {EV : Type e} {X : Type w} {A S : Type b} {E : Type b → Type v}
+  [gs : ITreeGS GF EV S E] {ts : TgtSrc}
 local bi (IProp GF)
 local notation "Lang" => itree_mod_lang (GF := GF) (EV := EV) (S := S) (E := E)
 local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
@@ -99,7 +103,7 @@ local notation "Post" R:max => itree E R → IProp GF
 @[rocq_alias dimsum.core.pseudo.sim_gen_sel_check]
 theorem sim_gen_sel_check (sel : X → A → Prop) (π : Handle A) (e : X) (Φ : Post A) :
     ⊢ sel_checkI ts sel e (fun x => Φ (Ret x)) -∗
-      WP (@sel_check X A E gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+      WP (@sel_check E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
   iintro h
   unfold sel_check
   sim_bind
@@ -123,7 +127,7 @@ theorem sim_gen_sel_select (sel : X → A → Prop) (π : Handle (Option A)) (e 
     (Φ : Post (Option A)) :
     ⊢ (sel_checkI ts sel e (fun x => Φ (Ret (some x))) ∨/∧{ts}
       ⌜∀ x, ¬ sel e x⌝ ∗/-∗{ts} Φ (Ret none)) -∗
-      WP (@sel_select X A E gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+      WP (@sel_select E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
   iintro h
   unfold sel_select
   sim_bind
@@ -158,7 +162,7 @@ theorem sim_gen_sel_select (sel : X → A → Prop) (π : Handle (Option A)) (e 
 @[rocq_alias dimsum.core.pseudo.sim_gen_sel_select_Some]
 theorem sim_gen_sel_select_Some (sel : X → A → Prop) (π : Handle (Option A)) (e : X)
     (Φ : Post (Option A)) (x : A) (hinj : Inj Eq And (sel e)) (hx : sel e x) :
-    ⊢ Φ (Ret (some x)) -∗ WP (@sel_select X A E gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+    ⊢ Φ (Ret (some x)) -∗ WP (@sel_select E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_sel_select
   iapply ts_or_and_left
@@ -173,7 +177,7 @@ theorem sim_gen_sel_select_Some (sel : X → A → Prop) (π : Handle (Option A)
 @[rocq_alias dimsum.core.pseudo.sim_gen_sel_select_None]
 theorem sim_gen_sel_select_None (sel : X → A → Prop) (π : Handle (Option A)) (e : X)
     (Φ : Post (Option A)) (hn : ∀ x, ¬ sel e x) :
-    ⊢ Φ (Ret none) -∗ WP (@sel_select X A E gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+    ⊢ Φ (Ret none) -∗ WP (@sel_select E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
   iintro h
   iapply sim_gen_sel_select
   iapply ts_or_and_right
@@ -192,7 +196,7 @@ theorem sim_gen_sel_select_None (sel : X → A → Prop) (π : Handle (Option A)
 theorem sim_gen_sel_select_or (sel : X → A → Prop) (π : Handle (Option A)) (e : X)
     (Φ : Post (Option A)) (hinj : Inj Eq And (sel e)) :
     ⊢ ((∃ x, ⌜sel e x⌝ ∗ Φ (Ret (some x))) ∨ ⌜∀ x, ¬ sel e x⌝ ∗ Φ (Ret none)) -∗
-      WP (@sel_select X A E gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
+      WP (@sel_select E X A gs.itreegs_choiceE sel e) @ π {{ Φ }} := by
   iintro (⟨%x,%hx,h⟩|⟨%hn,h⟩)
   · iapply sim_gen_sel_select_Some sel π e Φ x hinj hx $$ h
   iapply sim_gen_sel_select_None sel π e Φ hn $$ h
@@ -210,7 +214,8 @@ attribute [rocq_alias dimsum.core.pseudo.ins_modify] InState.ins_modify
 attribute [rocq_alias dimsum.core.pseudo.ins_get_modify] InState.ins_get_modify
 export InState (ins_get ins_modify ins_get_modify)
 
-variable {S : Type b} {T : Type u} {E : Type b → Type v}
+section StateOps
+variable {T : Type u} {S : Type b} {E : Type b → Type v}
 
 @[rocq_alias dimsum.core.pseudo.inState_id]
 def inState_id : InState S S := ⟨id,id,fun _ _ => rfl⟩
@@ -230,6 +235,8 @@ def getInS [stateE S -< E] (I : InState T S) : itree E T :=
 @[rocq_alias dimsum.core.pseudo.setInS]
 def setInS [stateE S -< E] (I : InState T S) (t : T) : itree E PUnit.{b+1} :=
   modify_state (fun s => ins_modify I (fun _ => t) s)
+
+end StateOps
 
 @[rocq_alias dimsum.core.pseudo.inStateGlobalEntry]
 structure InStateGlobalEntry (GF : BundledGFunctors.{w,w,w}) (S : Type b) where
@@ -284,7 +291,8 @@ attribute [rocq_alias dimsum.core.pseudo.ins_global_dom] InStateGlobalG.ins_glob
 export InStateGlobalG (ins_global_pre ins_global_names ins_global_dom)
 
 @[rocq_alias dimsum.core.pseudo.inStateG]
-class InStateG (GF : BundledGFunctors.{w,w,w}) [p : InStateGlobalPreG.{b,u,w} GF S]
+class InStateG (GF : BundledGFunctors.{w,w,w}) {S : Type b} {T : Type u}
+    [p : InStateGlobalPreG.{b,u,w} GF S]
     (I : InState T S) (n : outParam Namespace) (INV : outParam (T → IProp GF)) : Prop where
   insg_in : p.ins_global_invs !! n = some ⟨T,I,INV⟩
 
@@ -311,7 +319,7 @@ section Tokens
 
 open scoped Classical
 variable {GF : BundledGFunctors.{r+1,r+1,r+1}} [lift : InStateLift.{u,r}] [MStateG GF]
-  [ig : InStateGlobalG.{b,u,_} GF S] {n : Namespace} {INV : T → IProp GF}
+  {S : Type b} {T : Type u} [ig : InStateGlobalG.{b,u,_} GF S]
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.pseudo.ins_token_raw]
@@ -320,15 +328,18 @@ def ins_token_raw (n : Namespace) (t : T) : IProp GF :=
     MName.mk γ ⤳ (lift.up t))
 
 @[rocq_alias dimsum.core.pseudo.ins_token]
-def ins_token (I : InState T S) [InStateG GF I n INV] (t : T) : IProp GF :=
+def ins_token (I : InState T S) {n : Namespace} {INV : T → IProp GF}
+    [InStateG GF I n INV] (t : T) : IProp GF :=
   ins_token_raw.{b,u,r} (S := S) n t
 
 @[rocq_alias dimsum.core.pseudo.ins_inv]
-def ins_inv (I : InState T S) [InStateG GF I n INV] : IProp GF :=
+def ins_inv (I : InState T S) {n : Namespace} {INV : T → IProp GF}
+    [InStateG GF I n INV] : IProp GF :=
   iprop(∃ t, ins_token.{b,u,r} (n := n) (INV := INV) I t ∗ INV t)
 
 @[rocq_alias dimsum.core.pseudo.ins_inv_t]
-def ins_inv_t (I : InState T S) [InStateG GF I n INV] (t : T) : IProp GF :=
+def ins_inv_t (I : InState T S) {n : Namespace} {INV : T → IProp GF}
+    [InStateG GF I n INV] (t : T) : IProp GF :=
   iprop(ins_token.{b,u,r} (n := n) (INV := INV) I t ∗ INV t)
 
 @[rocq_alias dimsum.core.pseudo.ins_col]
@@ -343,7 +354,9 @@ def ins_state_interp (s : S) : IProp GF :=
     ins_token_raw.{b,u,r} (S := S) n (ins_get e.ins_entry_ins s))
 
 @[rocq_alias dimsum.core.pseudo.HasInsStateInterp]
-class HasInsStateInterp {EV : Type e} [gs : ITreeGS GF EV S E] : Prop where
+class HasInsStateInterp {GF : BundledGFunctors.{r+1,r+1,r+1}} [lift : InStateLift.{u,r}]
+    {EV : Type e} {S : Type b} {E : Type b → Type v} [gs : ITreeGS GF EV S E]
+    [MStateG GF] [ig : InStateGlobalG.{b,u,_} GF S] : Prop where
   has_ins_state_interp : gs.itree_state_interp = ins_state_interp.{b,u,r} (GF := GF) (S := S)
 
 attribute [rocq_alias dimsum.core.pseudo.has_ins_state_interp] HasInsStateInterp.has_ins_state_interp
@@ -399,7 +412,8 @@ section Inclusion
 open Iris.BI.BigSepM Iris.Std.LawfulSet
 open scoped Classical
 variable {GF : BundledGFunctors.{r+1,r+1,r+1}} [lift : InStateLift.{u,r}] [DimsumGS GF]
-  [ig : InStateGlobalG.{b,u,_} GF S] (I : InState T S) (n : Namespace) (INV : T → IProp GF)
+  {S : Type b} [ig : InStateGlobalG.{b,u,_} GF S] {T : Type u}
+  (I : InState T S) (n : Namespace) (INV : T → IProp GF)
   [hi : InStateG GF I n INV]
 local bi (IProp GF)
 
@@ -511,7 +525,7 @@ theorem ins_init {H : InStateGlobalPreG.{b,u,_} GF S} (s : S) :
       ins_state_interp.{b,u,r} (ig := g) s ∗
       [∗map] k ↦ e ∈ g.ins_global_pre.ins_global_invs,
         ∃ hk : InStateG GF (p := g.ins_global_pre) e.ins_entry_ins k e.ins_entry_inv,
-          @ins_token.{b,u,r} S e.ins_entry_T GF lift _ g k e.ins_entry_inv e.ins_entry_ins hk
+          @ins_token.{b,u,r} GF lift _ S e.ins_entry_T g e.ins_entry_ins k e.ins_entry_inv hk
             (ins_get e.ins_entry_ins s) := by
   imod ins_names_alloc.{b,u,r} H.ins_global_invs s with ⟨%names,%hd,h⟩
   imodintro
@@ -536,10 +550,11 @@ theorem ins_init {H : InStateGlobalPreG.{b,u,_} GF S} (s : S) :
 end Inclusion
 
 section StateRules
-variable {EV : Type e} {GF : BundledGFunctors.{(max (b+1) e)+1,(max (b+1) e)+1,(max (b+1) e)+1}}
-  [lift : InStateLift.{u,max (b+1) e}] [DimsumGS GF] [gs : ITreeGS GF EV S E]
-  [ig : InStateGlobalG.{b,u,_} GF S] (I : InState T S) (n : Namespace) (INV : T → IProp GF)
-  [hi : InStateG GF I n INV] {ts : TgtSrc}
+variable {GF : BundledGFunctors.{(max (b+1) e)+1,(max (b+1) e)+1,(max (b+1) e)+1}}
+  [lift : InStateLift.{u,max (b+1) e}] [DimsumGS GF] {EV : Type e} {S : Type b}
+  {E : Type b → Type v} [gs : ITreeGS GF EV S E] [ig : InStateGlobalG.{b,u,_} GF S]
+  {T : Type u} (I : InState T S) (n : Namespace) (INV : T → IProp GF)
+  [hi : InStateG GF I n INV] (ts : TgtSrc)
 local bi (IProp GF)
 local notation "Lang" => itree_mod_lang (GF := GF) (EV := EV) (S := S) (E := E)
 local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
@@ -549,7 +564,7 @@ local notation "Interp" => HasInsStateInterp (ig := ig) (gs := gs) (lift := lift
 
 @[rocq_alias dimsum.core.pseudo.sim_gen_getInS]
 theorem sim_gen_getInS (π : Handle T) (Φ : Post T) (t : T) [hs : Interp] :
-    ⊢ Tok t -∗ (Tok t -∗ Φ (Ret t)) -∗ WP (@getInS S T E gs.itreegs_stateE I) @ π {{ Φ }} := by
+    ⊢ Tok t -∗ (Tok t -∗ Φ (Ret t)) -∗ WP (@getInS T S E gs.itreegs_stateE I) @ π {{ Φ }} := by
   iintro ht h
   unfold getInS
   sim_bind
@@ -568,7 +583,7 @@ theorem sim_gen_getInS (π : Handle T) (Φ : Post T) (t : T) [hs : Interp] :
 omit hi in
 @[rocq_alias dimsum.core.pseudo.sim_gen_getInS']
 theorem sim_gen_getInS' (π : Handle T) (Φ : Post T) [hs : Interp] :
-    ⊢ (∀ t, Φ (Ret t)) -∗ WP (@getInS S T E gs.itreegs_stateE I) @ π {{ Φ }} := by
+    ⊢ (∀ t, Φ (Ret t)) -∗ WP (@getInS T S E gs.itreegs_stateE I) @ π {{ Φ }} := by
   iintro h
   unfold getInS
   sim_bind
@@ -585,7 +600,7 @@ theorem sim_gen_getInS' (π : Handle T) (Φ : Post T) [hs : Interp] :
 @[rocq_alias dimsum.core.pseudo.sim_gen_setInS]
 theorem sim_gen_setInS (π : Handle PUnit.{b+1}) (Φ : Post PUnit.{b+1}) (t t' : T) [hs : Interp] :
     ⊢ Tok t -∗ (Tok t' -∗ Φ (Ret .unit)) -∗
-      WP (@setInS S T E gs.itreegs_stateE I t') @ π {{ Φ }} := by
+      WP (@setInS T S E gs.itreegs_stateE I t') @ π {{ Φ }} := by
   iintro ht h
   unfold setInS
   iapply sim_gen_modify_state (gs := gs) ts π
@@ -615,7 +630,8 @@ attribute [rocq_alias dimsum.core.pseudo.pfn_sel] PseudoFn.pfn_sel
 attribute [rocq_alias dimsum.core.pseudo.pfn] PseudoFn.pfn
 export PseudoFn (pfn_sel_A pfn_sel pfn)
 
-variable {EV : Type b} {A : Type b}
+section Dispatch
+variable {EV S A : Type b}
 
 @[rocq_alias dimsum.core.pseudo.pseudo_wait_body]
 def pseudo_wait_body (f : PseudoFn EV S) (accept : Bool) : itree (pseudoE EV S) (Unit ⊕ EV) :=
@@ -648,18 +664,24 @@ def pseudo_itree (f : PseudoFn EV S) : itree (moduleE (io_event EV) S) void :=
 def pcall (reentrant : Bool) (e : EV) (sel : EV → A → Prop) : itree (pseudoE EV S) A :=
   ITree.bind (ITree.call (e,reentrant)) fun e => sel_check sel e
 
+end Dispatch
+
 @[rocq_alias dimsum.core.pseudo.pseudoGS]
-class PseudoGS (GF : BundledGFunctors.{w,w,w}) (F : PseudoFn EV S) where
+class PseudoGS (GF : BundledGFunctors.{w,w,w}) {EV S : Type b}
+    (F : semiOutParam (PseudoFn EV S)) where
   pseudogs_ins_globalg : InStateGlobalG.{b,u,_} GF S
 
 attribute [rocq_alias dimsum.core.pseudo.PseudoGS] PseudoGS.mk
-attribute [rocq_alias dimsum.core.pseudo.pseudogs_ins_globalg] PseudoGS.pseudogs_ins_globalg
+attribute [instance_reducible, instance, rocq_alias dimsum.core.pseudo.pseudogs_ins_globalg] PseudoGS.pseudogs_ins_globalg
 export PseudoGS (pseudogs_ins_globalg)
 
-variable {GF : BundledGFunctors.{b+2,b+2,b+2}} [lift : InStateLift.{u,b+1}]
+section Interpreter
+variable {GF : BundledGFunctors.{b+2,b+2,b+2}} [lift : InStateLift.{u,b+1}] {EV S : Type b}
 
-@[instance_reducible, rocq_alias dimsum.core.pseudo.pseudoGS_itreeGS]
-def pseudoGS_itreeGS (F : PseudoFn EV S) [MStateG GF] [pg : PseudoGS.{b,u,_} GF F] :
+variable (GF EV S) in
+@[rocq_alias dimsum.core.pseudo.pseudoGS_itreeGS]
+instance pseudoGS_itreeGS (F : PseudoFn EV S) [MStateG GF] [pg : PseudoGS.{b,u,_} GF F]
+    [lift : InStateLift.{u,b+1}] :
     ITreeGS GF (io_event EV) S (pseudoE EV S) where
   itreegs_interp := recursive' (pseudo_sem F)
   itreegs_choiceE := inferInstance
@@ -675,25 +697,34 @@ def pseudoGS_itreeGS (F : PseudoFn EV S) [MStateG GF] [pg : PseudoGS.{b,u,_} GF 
 @[rocq_alias dimsum.core.pseudo.pseudo_has_ins_state_interp]
 instance pseudo_has_ins_state_interp (F : PseudoFn EV S) [MStateG GF] [pg : PseudoGS.{b,u,_} GF F] :
     HasInsStateInterp (lift := lift) (ig := pg.pseudogs_ins_globalg)
-      (gs := pseudoGS_itreeGS (lift := lift) F) :=
-  HasInsStateInterp.mk (ig := pg.pseudogs_ins_globalg) (gs := pseudoGS_itreeGS (lift := lift) F) rfl
+      (gs := pseudoGS_itreeGS GF EV S (lift := lift) F) :=
+  HasInsStateInterp.mk (ig := pg.pseudogs_ins_globalg) (gs := pseudoGS_itreeGS GF EV S (lift := lift) F) rfl
 
-variable [DimsumGS GF] {ts : TgtSrc}
-local bi (IProp GF)
+variable [DimsumGS GF]
 
 abbrev pseudo_mod_lang (F : PseudoFn EV S) [pg : PseudoGS.{b,u,_} GF F] (R : Type r) :=
-  itree_mod_lang R (gs := pseudoGS_itreeGS (lift := lift) (pg := pg) F)
+  itree_mod_lang R (gs := pseudoGS_itreeGS GF EV S (lift := lift) (pg := pg) F)
+
+end Interpreter
+
+section Waiting
+variable {ts : TgtSrc} {EV S : Type b} {B : Type r} {F : PseudoFn EV S}
+  {GF : BundledGFunctors.{b+2,b+2,b+2}} [lift : InStateLift.{u,b+1}] [DimsumGS GF]
+local bi (IProp GF)
 
 @[rocq_alias dimsum.core.pseudo.pseudo_waiting]
-def pseudo_waiting {B : Type r} {F : PseudoFn EV S} [pg : PseudoGS.{b,u,_} GF F]
+def pseudo_waiting [pg : PseudoGS.{b,u,_} GF F]
     (accept : Bool) (sel : EV → B → Prop)
     (π : DSHandler GF true ts (mtrans (pseudo_mod_lang (lift := lift) (pg := pg) F EV)))
     (Φ : B → IProp GF) : IProp GF :=
   WP (pseudo_wait F accept) @ π {{ v, ∃ e, ⌜v = Ret e⌝ ∗ sel_checkI ts sel e Φ }}
 
-variable (F : PseudoFn EV S) [pg : PseudoGS.{b,u,_} GF F]
+end Waiting
+
+variable {GF : BundledGFunctors.{b+2,b+2,b+2}} [lift : InStateLift.{u,b+1}] [DimsumGS GF]
+  {EV S : Type b} (F : PseudoFn EV S) [pg : PseudoGS.{b,u,_} GF F] {A : Type b} {ts : TgtSrc}
+local bi (IProp GF)
 local notation "Lang" => pseudo_mod_lang (lift := lift) (pg := pg) F
-local notation "IG" => pseudoGS_itreeGS (lift := lift) (pg := pg) F
 local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
 local notation "Post" R:max => itree (pseudoE EV S) R → IProp GF
 local notation "Tree" => itree (moduleE (io_event EV) S) void
@@ -719,16 +750,15 @@ theorem sim_gen_pseudo_call (π : Handle EV) (e : EV × Bool) (Φ : Post EV) :
     ⊢ WP (pseudo_sem F e) @ π {{ v, ∃ r, ⌜v = Ret r⌝ ∗ Φ (Ret r) }} -∗
       WP (ITree.call e) @ π {{ Φ }} := by
   iintro h
-  letI := IG
   iapply sim_gen_pseudo_call' F π
-  iapply sim_gen_Tau (gs := IG) ts _ π
+  iapply sim_gen_Tau ts _ π
   imodintro
   sim_bind
   iapply sim_gen_expr_wand $$ h
   iintro %v ⟨%r,%he,hr⟩
   subst v
   sim_norm
-  iapply sim_gen_Tau (gs := IG) ts _ π
+  iapply sim_gen_Tau ts _ π
   imodintro
   iapply sim_gen_expr_stop
   iexact hr
@@ -776,24 +806,23 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
             WP (F.pfn x) @ π {{ v, ∃ e', ⌜v = Ret e'⌝ ∗
               |~[(¡ e') @ π]~> pseudo_waiting (lift := lift) (pg := pg) accept sel π P }})))) -∗
       pseudo_waiting (lift := lift) (pg := pg) accept sel π P := by
-  letI := IG
   iintro h
   conv => rhs; rw [pseudo_waiting,pseudo_wait,ITree.unfold_iter]
   sim_bind
   conv => rhs; arg -2; unfold pseudo_wait_body
   sim_bind
-  iapply sim_gen_demonic (gs := IG) ts EV π
+  iapply sim_gen_demonic ts EV π
   iapply ts_all_ex_wand $$ h
   iintro %e he
   imod he with he
   sim_norm
   sim_bind
-  iapply sim_gen_visible (gs := IG) ts π
+  iapply sim_gen_visible ts π
   imodintro
   imod he with he
   sim_norm
   sim_bind
-  iapply sim_gen_angelic (gs := IG) ts (ULift.{b} Bool) π
+  iapply sim_gen_angelic ts (ULift.{b} Bool) π
   iapply ts_ex_all_lift_bool
   iapply ts_or_and_wand $$ he
   isplit
@@ -814,13 +843,13 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
     sim_norm
     simp only [Bool.false_eq_true,↓reduceIte]
     sim_bind
-    iapply sim_gen_assume (gs := IG) ts accept π
+    iapply sim_gen_assume ts accept π
     iapply ts_star_wand_wand $$ h
     iintro h
     imodintro
     sim_norm
     sim_bind
-    iapply sim_gen_sel_check (gs := IG) F.pfn_sel π e
+    iapply sim_gen_sel_check F.pfn_sel π e
     iapply sel_checkI_wand $$ h
     iintro %x h
     sim_norm
@@ -830,14 +859,14 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
     subst v
     sim_norm
     sim_bind
-    iapply sim_gen_visible (gs := IG) ts π
+    iapply sim_gen_visible ts π
     imodintro
     imod hr with hr
     sim_norm
     iapply sim_gen_expr_stop
     sim_norm
     simp only [ITree.onLeft]
-    iapply sim_gen_Tau (gs := IG) ts _ π
+    iapply sim_gen_Tau ts _ π
     imodintro
     unfold pseudo_waiting pseudo_wait
     iexact hr
@@ -854,11 +883,11 @@ theorem sim_gen_pcall_ext (sel : EV → A → Prop) (π : Handle A) (accept : Bo
   iapply sim_gen_pseudo_call F
   unfold pseudo_sem
   sim_bind
-  iapply sim_gen_sel_select_None (gs := IG) F.pfn_sel π e _ hn
+  iapply sim_gen_sel_select_None F.pfn_sel π e _ hn
   sim_norm
   dsimp only
   sim_bind
-  iapply sim_gen_visible (gs := IG) ts π
+  iapply sim_gen_visible ts π
   imodintro
   imod h with h
   sim_norm
@@ -870,7 +899,7 @@ theorem sim_gen_pcall_ext (sel : EV → A → Prop) (π : Handle A) (accept : Bo
   isplit
   · ipureintro; rfl
   sim_norm
-  iapply sim_gen_sel_check (gs := IG) sel π r Φ $$ hr
+  iapply sim_gen_sel_check sel π r Φ $$ hr
 
 @[rocq_alias dimsum.core.pseudo.sim_gen_pcall_int]
 theorem sim_gen_pcall_int (x : F.pfn_sel_A) (sel : EV → A → Prop) (π : Handle A)
@@ -884,7 +913,7 @@ theorem sim_gen_pcall_int (x : F.pfn_sel_A) (sel : EV → A → Prop) (π : Hand
   iapply sim_gen_pseudo_call F
   unfold pseudo_sem
   sim_bind
-  iapply sim_gen_sel_select_Some (gs := IG) F.pfn_sel π e _ x hinj hx
+  iapply sim_gen_sel_select_Some F.pfn_sel π e _ x hinj hx
   sim_norm
   dsimp only
   sim_bind
@@ -897,7 +926,7 @@ theorem sim_gen_pcall_int (x : F.pfn_sel_A) (sel : EV → A → Prop) (π : Hand
   isplit
   · ipureintro; rfl
   sim_norm
-  iapply sim_gen_sel_check (gs := IG) sel π r Φ $$ hr
+  iapply sim_gen_sel_check sel π r Φ $$ hr
 
 end Pseudo
 

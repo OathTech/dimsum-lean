@@ -3668,10 +3668,17 @@ and do not count toward the 79 sources.
   latter. The namespace and invariant are outputs of `InStateG`
   search. With semi-output parameters even the singleton client
   left both stuck. Particular entries can be passed explicitly.
-* (2) 433–449. The function table `F` cannot be inferred from the
-  event and state types. `pseudo_mod_lang F` supplies the interpreter
-  explicitly. `sim_bind` and `sim_norm` (also `iris/itree.v` 95–100)
-  now read the language and return types from the proof-mode goal.
+* (2) 433–449. The event and state types alone do not determine
+  which `F` to interpret. With `F` as a plain input to `PseudoGS`,
+  Lean rejects `pseudoGS_itreeGS` because `F` is still a metavariable
+  at the `PseudoGS GF F` premise. A `semiOutParam` permits inference
+  from a local table and respects an explicitly selected table.
+  Both `pseudogs_ins_globalg` and `pseudoGS_itreeGS` are instances.
+  `DimSumTest.Pseudo` checks resolution at two component universes
+  and explicit selection with two tables. The Rec and Echo proofs use
+  inference. `pseudo_mod_lang F` names the language for a given table.
+  `sim_bind` and `sim_norm` (also `iris/itree.v` 95–100)
+  read the language and return types from the proof-mode goal.
   In `pseudo_waiting_intro` a nested bind returns `Unit ⊕ EV` inside
   a computation returning `EV`. Typeclass search alone left the
   return universe unresolved. Both tactics still apply only the

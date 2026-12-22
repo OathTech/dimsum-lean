@@ -121,7 +121,7 @@ local bi (IProp GF)
 abbrev pseudorec_own := bi_own_own (GF := GF) (A := heapUR) rc.pseudorec_heap_name
 
 abbrev pseudorec_mod_lang (R : Type) :=
-  pseudo_mod_lang (pg := rc.pseudorec_pseudoGS) (pseudo_rec_fn heapI rc.pseudorec_fns) R
+  pseudo_mod_lang (GF := GF) (pseudo_rec_fn heapI rc.pseudorec_fns) R
 
 abbrev pseudorec_token := ins_token (ig := rc.pseudorec_pseudoGS.pseudogs_ins_globalg)
   (n := pseudorec_heapN) (INV := heapUR_inv (pseudorec_own (GF := GF) heapI)) heapI
@@ -139,8 +139,6 @@ abbrev pseudorec_inv := heapUR_inv (pseudorec_own (GF := GF) heapI)
 
 variable {heapI}
 local notation "F" => pseudo_rec_fn heapI rc.pseudorec_fns
-local notation "PG" => rc.pseudorec_pseudoGS
-local notation "IG" => pseudoGS_itreeGS (pg := PG) F
 local notation "GS" => rc.pseudorec_pseudoGS.pseudogs_ins_globalg
 local notation "Lang" => pseudorec_mod_lang (GF := GF) heapI
 local notation "Handle" R:max => DSHandler GF true ts (mtrans (Lang R))
@@ -148,10 +146,8 @@ local notation "Post" R:max => itree E R → IProp GF
 local notation "Tok" => pseudorec_token (GF := GF) heapI
 local notation "Inv" => pseudorec_inv (GF := GF) heapI
 local notation "Own" => pseudorec_own (GF := GF) heapI
-local notation "HeapGet" => sim_gen_getInS (gs := IG) (ig := GS) (hi := rc.pseudorec_heap_inStateG)
-  heapI pseudorec_heapN Inv
-local notation "HeapSet" => sim_gen_setInS (gs := IG) (ig := GS) (hi := rc.pseudorec_heap_inStateG)
-  heapI pseudorec_heapN Inv
+local notation "HeapGet" => sim_gen_getInS heapI pseudorec_heapN Inv
+local notation "HeapSet" => sim_gen_setInS heapI pseudorec_heapN Inv
 
 @[rocq_alias dimsum.examples.iris.pseudo.sim_gen_rec_pseudo_init]
 theorem sim_gen_rec_pseudo_init (π : Handle RecEvent) (s : S) (h : HeapState) :
@@ -161,7 +157,7 @@ theorem sim_gen_rec_pseudo_init (π : Handle RecEvent) (s : S) (h : HeapState) :
       (↓ᵢ(pseudo_itree F),s) ≈≈> π := by
   iintro hγ hs ht hw
   unfold rec_pseudo_waiting
-  iapply sim_gen_pseudo_init (pg := PG) F π s $$ hγ hs
+  iapply sim_gen_pseudo_init F π s $$ hγ hs
   ihave hw := hw $$ %h ht
   unfold pseudo_waiting
   iapply sim_gen_expr_wand $$ hw
@@ -186,13 +182,13 @@ theorem sim_gen_rec_pfn (π : Handle RecEvent) (accept : Bool) (f : Ident) (vs :
           rec_pseudo_waiting heapI accept π P)))) -∗
       WP ((F).pfn ((f,vs),h)) @ π
         {{ v, ∃ e', ⌜v = Ret e'⌝ ∗ |~[(¡ e') @ π]~>
-          pseudo_waiting (pg := PG) accept erreturn_sel π
+          pseudo_waiting accept erreturn_sel π
             (fun x => iprop(∃ h', Tok h' ∗ P x.1 x.2)) }} := by
   iintro ht hw
   conv => rhs; arg -2; simp only [pseudo_rec_fn,hf,assume_option]
   sim_norm
   sim_bind
-  iapply HeapSet π _ h₀ h $$ ht
+  iapply HeapSet ts π _ h₀ h $$ ht
   iintro ht
   sim_norm
   sim_bind
@@ -202,7 +198,7 @@ theorem sim_gen_rec_pfn (π : Handle RecEvent) (accept : Bool) (f : Ident) (vs :
   subst t
   sim_norm
   sim_bind
-  iapply HeapGet π _ h' $$ ht
+  iapply HeapGet ts π _ h' $$ ht
   iintro ht
   sim_norm
   iapply sim_gen_expr_stop
@@ -229,7 +225,7 @@ theorem rec_pseudo_waiting_intro (accept : Bool) (π : Handle RecEvent)
   iintro hw
   conv => rhs; unfold rec_pseudo_waiting
   iintro %h₀ ht
-  iapply pseudo_waiting_intro (pg := PG) F π
+  iapply pseudo_waiting_intro F π
   iapply ts_all_ex_wand $$ hw
   iintro %e he
   imod he with he
@@ -317,7 +313,7 @@ theorem sim_gen_rec_call_ext (π : Handle RecVal) (f : Ident) (R : HeapState →
   iintro ht hw
   unfold rec_call
   sim_bind
-  iapply HeapGet π _ h $$ ht
+  iapply HeapGet ts π _ h $$ ht
   iintro ht
   sim_norm
   sim_bind
@@ -327,7 +323,7 @@ theorem sim_gen_rec_call_ext (π : Handle RecVal) (f : Ident) (R : HeapState →
     rintro ⟨⟨g,ws⟩,h'⟩ ⟨he,hg⟩
     obtain ⟨rfl,rfl,rfl,_⟩ := RecEvent.ERCall.inj he
     simp [hf] at hg
-  iapply sim_gen_pcall_ext (pg := PG) F erreturn_sel π accept _ _ erreturn_sel_inj hn
+  iapply sim_gen_pcall_ext F erreturn_sel π accept _ _ erreturn_sel_inj hn
   imod hw with hw
   unfold rec_pseudo_waiting
   ihave hw := hw $$ %h ht
@@ -343,13 +339,13 @@ theorem sim_gen_rec_call_ext (π : Handle RecVal) (f : Ident) (R : HeapState →
   rcases x with ⟨v,h'⟩
   sim_norm
   sim_bind
-  iapply sim_gen_assume (gs := IG) ts (R h h') π
+  iapply sim_gen_assume ts (R h h') π
   iapply ts_star_wand_wand $$ hr
   iintro hw
   imodintro
   sim_norm
   sim_bind
-  iapply HeapSet π _ h₀ h' $$ ht
+  iapply HeapSet ts π _ h₀ h' $$ ht
   iintro ht
   sim_norm
   imod hw with hw
@@ -367,16 +363,16 @@ theorem sim_gen_rec_call_int (π : Handle RecVal) (f : Ident) (vs : List RecVal)
   iintro ht hw
   unfold rec_call
   sim_bind
-  iapply HeapGet π _ h $$ ht
+  iapply HeapGet ts π _ h $$ ht
   iintro ht
   sim_norm
   sim_bind
-  iapply sim_gen_pcall_int (pg := PG) F ((f,vs),h) erreturn_sel π accept (ERCall f vs h ()) _
+  iapply sim_gen_pcall_int F ((f,vs),h) erreturn_sel π accept (ERCall f vs h ()) _
     (pseudo_rec_fn_sel_inj _ _ _) ⟨rfl,by simp [hf]⟩
   conv => rhs; arg -2; simp only [pseudo_rec_fn,hf,assume_option]
   sim_norm
   sim_bind
-  iapply HeapSet π _ h h $$ ht
+  iapply HeapSet ts π _ h h $$ ht
   iintro ht
   sim_norm
   sim_bind
@@ -386,7 +382,7 @@ theorem sim_gen_rec_call_int (π : Handle RecVal) (f : Ident) (vs : List RecVal)
   subst t
   sim_norm
   sim_bind
-  iapply HeapGet π _ h' $$ ht
+  iapply HeapGet ts π _ h' $$ ht
   iintro ht
   sim_norm
   iapply sim_gen_expr_stop
@@ -396,13 +392,13 @@ theorem sim_gen_rec_call_int (π : Handle RecVal) (f : Ident) (vs : List RecVal)
   iapply sel_checkI_true (v,h') ts erreturn_sel (ERReturn v h' ()) _ (erreturn_sel_inj _) rfl
   sim_norm
   sim_bind
-  iapply sim_gen_assume (gs := IG) ts (R h h') π
+  iapply sim_gen_assume ts (R h h') π
   iapply ts_star_wand_wand $$ hr
   iintro hw
   imodintro
   sim_norm
   sim_bind
-  iapply HeapSet π _ h' h' $$ ht
+  iapply HeapSet ts π _ h' h' $$ ht
   iintro ht
   sim_norm
   iapply sim_gen_expr_stop
@@ -422,7 +418,7 @@ theorem sim_gen_rec_load_strong (π : Handle RecVal) (h : HeapState) (l : Loc) (
   iintro ht hh hl hw
   unfold rec_load
   sim_bind
-  iapply HeapGet π _ h $$ ht
+  iapply HeapGet ts π _ h $$ ht
   iintro ht
   sim_norm
   ihave %he := heapUR_lookup Own h l (.own 1) v $$ hh hl
@@ -450,14 +446,14 @@ theorem sim_gen_rec_store {π : Handle RecVal} (v' : RecVal) (l : Loc) (v : RecV
   iintro ⟨%h,ht,hh⟩ hl hw
   unfold rec_store
   sim_bind
-  iapply HeapGet π _ h $$ ht
+  iapply HeapGet ts π _ h $$ ht
   iintro ht
   sim_norm
   ihave %he := heapUR_lookup Own h l (.own 1) v $$ hh hl
   rw [he,assume_option]
   sim_norm
   sim_bind
-  iapply HeapSet π _ h (heap_update h l v') $$ ht
+  iapply HeapSet ts π _ h (heap_update h l v') $$ ht
   iintro ht
   sim_norm
   imod heapUR_update Own v' h l v $$ hh hl with ⟨hh,hl⟩
@@ -476,11 +472,11 @@ theorem sim_gen_rec_store_big {π : Handle Unit} (m' m : GMap Loc RecVal) (Φ : 
   iintro ⟨%h,ht,hh⟩ hm hw
   unfold rec_store_big
   sim_bind
-  iapply HeapGet π _ h $$ ht
+  iapply HeapGet ts π _ h $$ ht
   iintro ht
   sim_norm
   imod heapUR_update_big Own m' h m hd.symm $$ hh hm with ⟨hh,hm⟩
-  iapply HeapSet π _ h (heap_update_big h m') $$ ht
+  iapply HeapSet ts π _ h (heap_update_big h m') $$ ht
   iintro ht
   iapply hw $$ [ht hh] hm
   iexists heap_update_big h m'
@@ -495,11 +491,11 @@ theorem sim_gen_rec_alloc (π : Handle Loc) (n : Int) (Φ : Post Loc) :
   iintro ⟨%h,ht,hh⟩ hw
   unfold rec_alloc
   sim_bind
-  iapply HeapGet π _ h $$ ht
+  iapply HeapGet ts π _ h $$ ht
   iintro ht
   sim_norm
   sim_bind
-  iapply HeapSet π _ h (heap_alloc h (heap_fresh ∅ h) n) $$ ht
+  iapply HeapSet ts π _ h (heap_alloc h (heap_fresh ∅ h) n) $$ ht
   iintro ht
   sim_norm
   imod heapUR_alloc Own h (heap_fresh ∅ h) n (heap_fresh_is_fresh _ _) $$ hh with ⟨hh,hb⟩
@@ -516,9 +512,9 @@ theorem sim_src_rec_scramble_heap (π : Source Unit) (h h' : HeapState) (Φ : Po
   iintro ht hw
   unfold rec_scramble_heap
   sim_bind
-  iapply sim_src_demonic (gs := IG) HeapState π _ h'
+  iapply sim_src_demonic HeapState π _ h'
   sim_norm
-  iapply HeapSet π Φ h h' $$ ht hw
+  iapply HeapSet Src π Φ h h' $$ ht hw
 
 @[rocq_alias dimsum.examples.iris.pseudo.sim_src_rec_valid]
 theorem sim_src_rec_valid (π : Source Unit) (h : HeapState) (Φ : Post Unit) (l : Loc) (v : RecVal) :
@@ -527,12 +523,12 @@ theorem sim_src_rec_valid (π : Source Unit) (h : HeapState) (Φ : Post Unit) (l
   iintro ht hh hl hw
   unfold rec_valid
   sim_bind
-  iapply HeapGet π _ h $$ ht
+  iapply HeapGet Src π _ h $$ ht
   iintro ht
   sim_norm
   ihave %he := heapUR_lookup Own h l (.own 1) v $$ hh hl
   rw [he]
-  iapply sim_src_assert (gs := IG) ((some v).isSome = true) π _ rfl
+  iapply sim_src_assert ((some v).isSome = true) π _ rfl
   iapply hw $$ ht hh hl
 
 end Rules
@@ -1007,9 +1003,6 @@ local prefix:max "ι" => Ident.ofString
 variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [ConstantG GF heapUR]
   {heapI : InState HeapState S} [rc : PseudoRecGS GF heapI]
 local bi (IProp GF)
-local notation "F" => pseudo_rec_fn heapI rc.pseudorec_fns
-local notation "PG" => rc.pseudorec_pseudoGS
-local notation "IG" => pseudoGS_itreeGS (pg := PG) F
 local notation "Lang" => pseudorec_mod_lang (GF := GF) heapI
 local notation "Post" R:max => itree E R → IProp GF
 local notation "Tok" => pseudorec_token (GF := GF) heapI
@@ -1034,7 +1027,7 @@ theorem sim_tgt_echo_spec (π : EchoHandler Tgt) (Φ : Post RecVal) (vs : List R
   unfold echo_pseudo
   simp only [Bool.false_eq_true,ite_false]
   sim_bind
-  iapply sim_tgt_assume (gs := IG) True π _ trivial
+  iapply sim_tgt_assume True π _ trivial
   imodintro
   sim_norm
   sim_norm
@@ -1091,7 +1084,7 @@ theorem sim_src_echo_spec (π : EchoHandler Src) (Φ : Post RecVal) (vs : List R
   unfold echo_pseudo
   simp only [ite_true]
   sim_bind
-  iapply sim_src_assume (gs := IG) _ π
+  iapply sim_src_assume _ π
   iintro %he
   sim_norm
   sim_bind
@@ -1130,7 +1123,7 @@ theorem sim_src_echo_spec (π : EchoHandler Src) (Φ : Post RecVal) (vs : List R
   ihave ⟨-, -⟩ := hw $$ %w %rfl
   iintro !> -
   sim_norm
-  iapply sim_src_ub (gs := IG)
+  iapply sim_src_ub
 
 end EchoRules
 
