@@ -21,12 +21,11 @@ open scoped Hotpot
 local stepindex Nat
 universe b e r u
 
-variable {S : Type b} {EV : Type e} {R : Type r}
-
 namespace Hotpot
 
 @[rocq_alias dimsum.core.iris.spec.spec_inhabited]
-instance (priority := 900) spec_inhabited : Inhabited (spec EV S R) := ⟨TUb⟩
+instance spec_inhabited (EV : Type e) (S : Type b) (R : Type r) :
+    Inhabited (spec EV S R) := ⟨TUb⟩
 
 end Hotpot
 
@@ -38,11 +37,11 @@ attribute [rocq_alias dimsum.core.iris.spec.SpecGS] SpecGS.mk
 attribute [rocq_alias dimsum.core.iris.spec.spec_state_name] SpecGS.spec_state_name
 export SpecGS (spec_state_name)
 
-def MName.up (γ : MName S) : MName (ULift.{u} S) := ⟨γ.mname_gname⟩
+def MName.up {S : Type b} (γ : MName S) : MName (ULift.{u} S) := ⟨γ.mname_gname⟩
 
 @[rocq_alias dimsum.core.iris.spec.spec_state]
 def spec_state {GF : BundledGFunctors.{(max b u)+1,(max b u)+1,(max b u)+1}}
-    [SpecGS S] [MStateG GF] (s : S) : IProp GF :=
+    {S : Type b} [SpecGS S] [MStateG GF] (s : S) : IProp GF :=
   mstate_var (MName.up (spec_state_name (S := S))) (ULift.up s : ULift.{u} S)
 
 variable {GF : BundledGFunctors.{(max (b+1) e)+1,(max (b+1) e)+1,(max (b+1) e)+1}}
@@ -58,7 +57,7 @@ def spec_mod_lang (EV : Type e) (S : Type b) [MStateG GF] [SpecGS S] : ModLang E
   mstate_interp σ := spec_state.{b,max (b+1) e} σ.2
   mfill_comp _ _ _ _ := Iff.rfl
 
-variable [DimsumGS GF] [SpecGS S] {ts : TgtSrc}
+variable [DimsumGS GF] {EV : Type e} {S : Type b} [SpecGS S] {ts : TgtSrc} {R : Type r}
 local bi (IProp GF)
 local notation "SpecLang" => spec_mod_lang (GF := GF) EV S
 local notation "Handler" => DSHandler GF true ts (mtrans SpecLang)
@@ -92,7 +91,7 @@ theorem sim_gen_TVis_strong (k : Unit → spec EV S void) (π : Handler) (Φ : P
   change t ≈ SVis e (k ()) at he
   iapply sim_gen_step_end
   iapply ts_step_dem (m := spec_trans EV S) (fun σ => σ.1 ≈ k () ∧ σ.2 = s) ts
-    (t,s) (some e) _ _ (SVisS he)
+    (t,s) (some e) _ _ (SVisS t (k ()) s e he)
     (by rintro _ rfl; exact ⟨spec_equiv_equiv.refl _,rfl⟩)
     (by
       intro κ P h'
@@ -142,7 +141,7 @@ theorem sim_gen_TGet (k : S → spec EV S void) (π : Handler) (Φ : Post) (s : 
   subst s'
   iapply sim_gen_step
   iapply ts_step_dem (m := spec_trans EV S) (fun σ => σ.1 ≈ k s ∧ σ.2 = s) ts
-    (t,s) none _ _ (SGetS ht)
+    (t,s) none _ _ (SGetS t k s ht)
     (by rintro _ rfl; exact ⟨spec_equiv_equiv.refl _,rfl⟩)
     (by
       intro κ P h'
@@ -186,7 +185,7 @@ theorem sim_gen_TPut (k : Unit → spec EV S void) (π : Handler) (Φ : Post) (s
   imod mstate_var_split _ (ULift.up s' : ULift.{max (b+1) e} S) $$ hs with ⟨hs,hv⟩
   iapply sim_gen_step
   iapply ts_step_dem (m := spec_trans EV S) (fun σ => σ.1 ≈ k () ∧ σ.2 = s') ts
-    (t,s) none _ _ (SPutS ht)
+    (t,s) none _ _ (SPutS t (k ()) s s' ht)
     (by rintro _ rfl; exact ⟨spec_equiv_equiv.refl _,rfl⟩)
     (by
       intro κ P h'
@@ -257,7 +256,7 @@ theorem sim_src_SAll {X : Type} (k : X → spec EV S void) (π : Source) (Φ : P
   simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
   iexists none,(fun σ : SpecState EV S => ∃ x, σ = (k x,s))
   isplit
-  · ipureintro; exact SAllS ht
+  · ipureintro; exact SAllS t k s ht
   imodintro
   iintro %y %hy
   obtain ⟨x,rfl⟩ := hy
@@ -315,7 +314,7 @@ theorem sim_src_SExist {X : Type} (x : X) (k : X → spec EV S void) (π : Sourc
   simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
   iexists none,(fun σ : SpecState EV S => σ = (k x,s))
   isplit
-  · ipureintro; exact SExS x ht
+  · ipureintro; exact SExS t k s x ht
   imodintro
   iintro %y %hy
   subst y

@@ -95,6 +95,7 @@ def sgo (l : specF EV S R (spec EV S R)) : spec EV S R := node (Spec.pack l)
 @[rocq_alias dimsum.core.spec.sobserve]
 def sobserve (t : spec EV S R) : specF EV S R (spec EV S R) := Spec.unpack (out t)
 
+variable (EV S R) in
 @[rocq_alias dimsum.core.spec.spec_inhabited]
 instance spec_inhabited : Inhabited (spec EV S R) := ⟨sgo (SAllF (X := void) nofun)⟩
 
@@ -582,6 +583,7 @@ theorem spec_equiv_rewrite {x y : spec EV S R} {P : spec EV S R → Prop}
 theorem spec_equiv_equiv : Equivalence (α := spec EV S R) (· ≈ ·) :=
   ⟨fun _ => eqit_refl _,fun h => ITree.eqit.symm h,fun h g => ITree.eqit.trans h g⟩
 
+variable (EV S R) in
 @[rocq_alias dimsum.core.spec.sobserving_sub_equiv]
 theorem sobserving_sub_equiv {x y : spec EV S R} (h : sobserving Eq x y) : x ≈ y :=
   ITree.observing_sub_eqit (sobserving_spec_to_itree h)
@@ -592,7 +594,7 @@ theorem spec_equiv_proper {x y : spec EV S R} (h : x ≈ y) :
 
 @[rocq_alias dimsum.core.spec.spec_eta]
 theorem spec_eta (t : spec EV S R) : t ≈ sgo (sobserve t) :=
-  sobserving_sub_equiv ⟨(sobserve_sgo _).symm⟩
+  sobserving_sub_equiv EV S _ ⟨(sobserve_sgo _).symm⟩
 
 @[rocq_alias dimsum.core.spec.spec_eta_obs]
 theorem spec_eta_obs (t : spec EV S R) : sobserving Eq t (sgo (sobserve t)) :=
@@ -720,7 +722,7 @@ abbrev subst_ (k : R → spec EV S T) (x : spec EV S R) := Spec.bindBody k (sobs
 
 @[rocq_alias dimsum.core.spec.unfold_subst]
 theorem unfold_subst (k : R → spec EV S T) (x : spec EV S R) : Spec.subst k x ≈ subst_ k x :=
-  sobserving_sub_equiv ⟨congrArg sobserve (Spec.bind_eq x k)⟩
+  sobserving_sub_equiv EV S _ ⟨congrArg sobserve (Spec.bind_eq x k)⟩
 
 @[rocq_alias dimsum.core.spec.bind_]
 abbrev bind_ (x : spec EV S R) (k : R → spec EV S T) := Spec.bindBody k (sobserve x)
@@ -731,7 +733,7 @@ theorem unfold_bind_ (k : R → spec EV S T) (x : spec EV S R) :
 
 @[rocq_alias dimsum.core.spec.unfold_bind]
 theorem unfold_bind (k : R → spec EV S T) (x : spec EV S R) :
-    Spec.bind x k ≈ bind_ x k := sobserving_sub_equiv (unfold_bind_ k x)
+    Spec.bind x k ≈ bind_ x k := sobserving_sub_equiv EV S _ (unfold_bind_ k x)
 
 @[rocq_alias dimsum.core.spec.unfold_forever_]
 theorem unfold_forever_ (t : spec EV S R) :
@@ -739,13 +741,16 @@ theorem unfold_forever_ (t : spec EV S R) :
   ⟨congrArg sobserve (Spec.forever_eq t)⟩
 
 @[rocq_alias dimsum.core.spec.unfold_iter_]
-theorem unfold_iter_ {I : Type t} (step : I → spec EV S (I ⊕ R)) (i : I) :
+theorem unfold_iter_ {I : Type t} {R : Type r} (step : I → spec EV S (I ⊕ R)) (i : I) :
     sobserving Eq (Spec.iter step i) (Spec.bind (step i) (fun z => match z with
       | .inl j => STau (Spec.iter step j)
       | .inr r => TRet r)) := by
   rw [Spec.iter_eq]
   constructor
-  rfl
+  apply congrArg sobserve
+  apply congrArg (Spec.bind (step i))
+  funext lr
+  cases lr <;> rfl
 
 @[rocq_alias dimsum.core.spec.stau_equiv]
 theorem stau_equiv (t : spec EV S R) : STau t ≈ t := by
@@ -797,15 +802,15 @@ theorem bind_bind (s : spec EV S R) (k : R → spec EV S U) (h : U → spec EV S
 @[rocq_alias dimsum.core.spec.unfold_forever]
 theorem unfold_forever (t : spec EV S R) :
     (Spec.forever (T := T) t) ≈ Spec.bind t (fun _ => Spec.forever t) :=
-  spec_equiv_equiv.trans (sobserving_sub_equiv (unfold_forever_ t))
+  spec_equiv_equiv.trans (sobserving_sub_equiv EV S _ (unfold_forever_ t))
     (bind_Proper (spec_equiv_equiv.refl t) (fun _ => stau_equiv _))
 
 @[rocq_alias dimsum.core.spec.unfold_iter]
-theorem unfold_iter {I : Type t} (step : I → spec EV S (I ⊕ R)) (i : I) :
+theorem unfold_iter {I : Type t} {R : Type r} (step : I → spec EV S (I ⊕ R)) (i : I) :
     Spec.iter step i ≈ Spec.bind (step i) (fun z => match z with
       | .inl j => Spec.iter step j
       | .inr r => TRet r) := by
-  refine spec_equiv_equiv.trans (sobserving_sub_equiv (unfold_iter_ step i)) ?_
+  refine spec_equiv_equiv.trans (sobserving_sub_equiv EV S _ (unfold_iter_ step i)) ?_
   refine bind_Proper (spec_equiv_equiv.refl _) ?_
   rintro (j|r)
   · exact stau_equiv _

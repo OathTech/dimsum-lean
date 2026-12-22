@@ -13,7 +13,7 @@ variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
 local bi (IProp GF)
 
 theorem alloc_split (S : Type) [Inhabited S] (s : S) :
-    ⊢ |==> ∃ gs : SpecGS S, @spec_state.{0,1} S GF gs _ s ∗ @spec_state.{0,1} S GF gs _ s := by
+    ⊢ |==> ∃ gs : SpecGS S, @spec_state.{0,1} GF S gs _ s ∗ @spec_state.{0,1} GF S gs _ s := by
   imod mstate_var_alloc (ULift.{1} S) with ⟨%γ,h⟩
   imod mstate_var_split γ (.up s) $$ h with ⟨hl,hr⟩
   imodintro
@@ -24,12 +24,15 @@ theorem alloc_split (S : Type) [Inhabited S] (s : S) :
 abbrev Buffers := List Int × List Int
 
 example : ⊢ |==> ∃ gs : SpecGS Unit,
-    @spec_state.{0,1} Unit GF gs _ () ∗ @spec_state.{0,1} Unit GF gs _ () :=
+    @spec_state.{0,1} GF Unit gs _ () ∗ @spec_state.{0,1} GF Unit gs _ () :=
   alloc_split _ _
 
 example : ⊢ |==> ∃ gs : SpecGS Buffers,
-    @spec_state.{0,1} Buffers GF gs _ ([],[]) ∗ @spec_state.{0,1} Buffers GF gs _ ([],[]) :=
+    @spec_state.{0,1} GF Buffers gs _ ([],[]) ∗ @spec_state.{0,1} GF Buffers gs _ ([],[]) :=
   alloc_split _ _
+
+example : DimSum.spec_inhabited Nat Buffers void = Hotpot.spec_inhabited Nat Buffers void := rfl
+example : (default : spec Nat Buffers void) = TUb := rfl
 
 theorem read_write [SpecGS Buffers]
     (π : DSHandler GF true Src (spec_mod_lang (GF := GF) Nat Buffers).mtrans)

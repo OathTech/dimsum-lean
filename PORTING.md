@@ -3261,7 +3261,10 @@ and do not count toward the 79 sources.
   have a unique successor. The universal choice passes an entire
   successor predicate and existential choice selects one answer.
   There is no transition for `STau`. `no_silent_transition` tests a
-  hidden guard in front of an empty existential.
+  hidden guard in front of an empty existential. All five constructors
+  take the transition data in source order. Lean infers the inductive
+  parameters `EV` and `S`. The `SAllS` and `SExS` answer type remains
+  implicit.
 * 47–225. The implementation postcondition changes covariantly in
   the progress flag and matches successors up to specification
   equivalence. The specification judgment uses a related postcondition.
@@ -3304,7 +3307,9 @@ and do not count toward the 79 sources.
 ## dimsum/iris/spec.v → Iris.Spec
 
 * 5–36, `Hotpot.spec_inhabited` through `sim_gen_expr_spec_proper`.
-  The only evaluation context is unit. The expression relation is
+  Both `spec_inhabited` instances give definitionally equal witnesses
+  (checked in `DimSumTest.Iris.Spec`). The only evaluation context
+  is unit. The expression relation is
   Spec equivalence. Unfolding the expression fixed point on both
   sides leaves the relation on the initial expression to transport.
 * 41–112. `sim_gen_TVis_strong` goes through `sim_gen_expr_steps`,

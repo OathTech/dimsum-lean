@@ -23,7 +23,7 @@ variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
 local bi (IProp GF)
 
 theorem alloc_spec {S : Type} [Inhabited S] (s : S) :
-    ⊢ |==> ∃ g : SpecGS S, @spec_state.{0,1} S GF g _ s ∗ @spec_state.{0,1} S GF g _ s := by
+    ⊢ |==> ∃ g : SpecGS S, @spec_state.{0,1} GF S g _ s ∗ @spec_state.{0,1} GF S g _ s := by
   imod mstate_var_alloc (ULift.{1} S) with ⟨%γ,h⟩
   imod mstate_var_split γ (.up s) $$ h with ⟨hl,hr⟩
   imodintro

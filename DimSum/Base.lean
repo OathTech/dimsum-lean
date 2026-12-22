@@ -67,7 +67,7 @@ scoped infix:50 " ⊒ " => sqsupseteq
 /-! ## Weak union (280–309) -/
 
 @[rocq_alias dimsum.core.base.map_union_weak]
-def map_union_weak {K M A} [PartialMap M K] (m₁ m₂ : M A) :=
+def map_union_weak {K M} [PartialMap M K] {A} (m₁ m₂ : M A) :=
   bindAlter (fun i v => some ((m₁ !! i).getD v)) m₂
 
 section WeakUnion
@@ -106,8 +106,8 @@ end WeakUnion
 /-! ## Fresh maps (312–352) -/
 
 section FreshMap
-variable {A B SA SB M} [LawfulFiniteSet SA A] [LawfulFiniteSet SB B]
-  [Infinite B] [LawfulFiniteMap M A]
+variable {A SA} [LawfulFiniteSet SA A] {B SB} [LawfulFiniteSet SB B]
+  [Infinite B] {M} [LawfulFiniteMap M A]
 
 @[rocq_alias dimsum.core.base.fresh_map]
 def fresh_map (S : SA) (X : SB) : M B :=
@@ -178,7 +178,7 @@ def codom {K M A S} [LawfulFiniteMap M K] [LawfulFiniteSet S A] (m : M A) : S :=
 /-! ## Filtering, images and currying (358–412) -/
 
 @[rocq_alias dimsum.core.base.map_lookup_filter_true]
-theorem map_lookup_filter_true {K M A} [LawfulFiniteMap M K] (P : K × A → Prop)
+theorem map_lookup_filter_true {K M} [LawfulFiniteMap M K] {A} (P : K × A → Prop)
     [DecidablePred P] (m : M A) (i : K) :
     (∀ x, m !! i = some x → P (i, x)) →
       PartialMap.filter (fun k v => decide (P (k, v))) m !! i = m !! i := by
@@ -189,7 +189,7 @@ theorem map_lookup_filter_true {K M A} [LawfulFiniteMap M K] (P : K × A → Pro
   | some x => simp [h x hx]
 
 @[rocq_alias dimsum.core.base.map_img_insert_L]
-theorem map_img_insert_L {K M A S} [LawfulFiniteMap M K] [LawfulSet S A]
+theorem map_img_insert_L {K M} [LawfulFiniteMap M K] {A S} [LawfulSet S A]
     (m : M A) (i : K) (x : A) :
     (map_img (<[i := x]> m) : S) = {x} ∪ map_img (PartialMap.delete m i) := by
   classical
@@ -205,8 +205,8 @@ theorem map_img_insert_L {K M A S} [LawfulFiniteMap M K] [LawfulSet S A]
     · exact ⟨j, .inr h⟩
 
 section Curry
-variable {I J A : Type _} {M N P : Type _ → Type _}
-  [LawfulFiniteMap M I] [LawfulFiniteMap N J] [LawfulFiniteMap P (I × J)]
+variable {I M} [LawfulFiniteMap M I] {J N} [LawfulFiniteMap N J]
+  {A P} [LawfulFiniteMap P (I × J)]
 
 @[rocq_alias dimsum.core.base.lookup_gmap_curry_Some]
 theorem lookup_gmap_curry_Some (m : P A) (i : I) (x : N A) :
@@ -237,7 +237,7 @@ theorem lookup_total_gmap_curry (m : P A) (i : I) (j : J) :
 end Curry
 
 @[rocq_alias dimsum.core.base.insert_union_r_Some]
-theorem insert_union_r_Some {K M A} [LawfulFiniteMap M K] (m₁ m₂ : M A) (i : K) (x : A) :
+theorem insert_union_r_Some {K M} [LawfulFiniteMap M K] {A} (m₁ m₂ : M A) (i : K) (x : A) :
     (m₁ !! i).isSome → m₁ ∪ m₂ = m₁ ∪ (<[i := x]> m₂) := by
   intro h
   apply equiv_iff_eq.mp
@@ -251,7 +251,7 @@ theorem insert_union_r_Some {K M A} [LawfulFiniteMap M K] (m₁ m₂ : M A) (i :
 
 /-- The injection is only required on keys in the map. -/
 @[rocq_alias dimsum.core.base.lookup_kmap_Some_strong]
-theorem lookup_kmap_Some_strong {I J M N} [LawfulFiniteMap M I] [LawfulFiniteMap N J]
+theorem lookup_kmap_Some_strong {I M} [LawfulFiniteMap M I] {J N} [LawfulFiniteMap N J]
     (f : I → J) {A} (m : M A) (j : J) (x : A) :
     (∀ a b, (m !! a).isSome → (m !! b).isSome → f a = f b → a = b) →
     ((FiniteMap.kmap f m : N A) !! j = some x ↔ ∃ i, j = f i ∧ m !! i = some x) := by
@@ -280,7 +280,7 @@ theorem lookup_kmap_Some_strong {I J M N} [LawfulFiniteMap M I] [LawfulFiniteMap
       exact Option.isSome_of_eq_some (get?_insert_eq rfl)
 
 section Alter
-variable {K M A} [LawfulFiniteMap M K]
+variable {K M} [LawfulFiniteMap M K] {A}
 
 @[rocq_alias dimsum.core.base.insert_alter]
 theorem insert_alter (m : M A) (i : K) (x : A) (f : A → A) :
@@ -308,7 +308,7 @@ end Alter
 /-! ## Map difference (463–604) -/
 
 section Difference
-variable {K M A} [LawfulFiniteMap M K]
+variable {K M} [LawfulFiniteMap M K] {A}
 
 @[rocq_alias dimsum.core.base.map_disjoint_difference_l']
 theorem map_disjoint_difference_l' (m₁ m₂ : M A) : (m₂ \ m₁) ##ₘ m₁ := by
@@ -394,7 +394,10 @@ theorem map_subseteq_difference_r (m₁ m₂ m : M A) :
   rw [get?_difference, ite_eq_right (fun hi => hd i ⟨Option.isSome_of_eq_some hx, hi⟩)]
   exact h _ _ hx
 
-variable {D : Type _} [LawfulFiniteSet D K]
+end Difference
+
+section DifferenceDom
+variable {K M D} [LawfulFiniteMap M K] [LawfulFiniteSet D K] {A}
 
 @[rocq_alias dimsum.core.base.map_difference_empty_dom]
 theorem map_difference_empty_dom (m₁ m₂ : M A) :
@@ -444,12 +447,12 @@ theorem map_subseteq_exists_L (m : M A) (s : D) [∀ i : K, Decidable (i ∈ s)]
     | none => simp [show i ∉ s from fun hs => by simpa [he] using hi hs]
     | some v => simp
 
-end Difference
+end DifferenceDom
 
 /-! ## Agreement (606–630) -/
 
 section Agree
-variable {K M A} [LawfulFiniteMap M K]
+variable {K M} [LawfulFiniteMap M K] {A}
 
 @[rocq_alias dimsum.core.base.map_union_comm_agree]
 theorem map_union_comm_agree (m₁ m₂ : M A) :
@@ -487,7 +490,7 @@ end Agree
 /-! ## Conversion between association lists and finite maps (632–714) -/
 
 section ListToMap
-variable {K M A} [LawfulFiniteMap M K]
+variable {K M} [LawfulFiniteMap M K] {A}
 
 @[rocq_alias dimsum.core.base.list_to_map_list_find]
 theorem list_to_map_list_find [DecidableEq K] (l : List (K × A)) (i : K) (y : A) :
@@ -548,8 +551,9 @@ theorem list_to_map_lookup_Some_ag (l : List (K × A)) (i : K) (y : A) :
       · exact congrArg some (hag _ _ _ (.head _) (.tail _ h))
     · rw [ite_eq_right hk, ht, or_iff_right (fun h => hk (Prod.mk.inj h).1.symm)]
 
+-- The pin generalizes over its FinMap context even for this list-only rule.
 @[rocq_alias dimsum.core.base.NoDup_fst_imp_list_ag]
-theorem NoDup_fst_imp_list_ag (l : List (K × A)) :
+theorem NoDup_fst_imp_list_ag {K M} [LawfulFiniteMap M K] {A} (l : List (K × A)) :
     (l.map Prod.fst).Nodup → ∀ k a a', (k, a) ∈ l → (k, a') ∈ l → a = a' := by
   intro hn k a a' ha ha'
   obtain ⟨i,hi⟩ := List.mem_iff_getElem?.mp ha
@@ -565,7 +569,7 @@ theorem NoDup_fst_imp_list_ag (l : List (K × A)) :
 @[rocq_alias dimsum.core.base.list_to_map_lookup_Some_NoDup]
 theorem list_to_map_lookup_Some_NoDup (l : List (K × A)) (i : K) (y : A) :
     (l.map Prod.fst).Nodup → ((ofList l : M A) !! i = some y ↔ ∃ j : Nat, l[j]? = some (i,y)) :=
-  fun h => list_to_map_lookup_Some_ag l i y (NoDup_fst_imp_list_ag l h)
+  fun h => list_to_map_lookup_Some_ag l i y (NoDup_fst_imp_list_ag (M := M) l h)
 
 @[rocq_alias dimsum.core.base.list_to_map_lookup_is_Some]
 theorem list_to_map_lookup_is_Some (l : List (K × A)) (i : K) :
@@ -1514,7 +1518,7 @@ theorem big_sepL_impl_frame (Φ Φ' : Nat → A → PROP) (l : List A) (P : PROP
     iframe
 
 @[rocq_alias dimsum.core.base.big_sepL_impl_bupd_ex_frame]
-theorem big_sepL_impl_bupd_ex_frame [BIUpdate PROP] (P : B → PROP)
+theorem big_sepL_impl_bupd_ex_frame [BIUpdate PROP] {B : Type _} (P : B → PROP)
     (Φ Φ' : Nat → A → PROP) (l : List A) (b : B) :
     ⊢ ([∗list] k ↦ v ∈ l, Φ k v) -∗
       □ (∀ (k : Nat) v c, ⌜l[k]? = some v⌝ → P c -∗ Φ k v ==∗ ∃ c', P c' ∗ Φ' k v) -∗
@@ -1571,7 +1575,7 @@ end SepLists
 /-! ## Separating conjunctions over maps (1556–1713) -/
 
 section SepMap
-variable {K M A} [LawfulFiniteMap M K]
+variable {K M} [LawfulFiniteMap M K] {A}
 
 @[rocq_alias dimsum.core.base.big_sepM_alter]
 theorem big_sepM_alter [DecidableEq K] (f : A → A) (Φ : K → A → PROP) (m : M A) (i : K) :
@@ -1869,7 +1873,7 @@ end SepMap
 /-! ## Separating conjunctions over pairs of maps (1715–1768) -/
 
 section SepMap₂
-variable {K M A B} [LawfulFiniteMap M K]
+variable {K M} [LawfulFiniteMap M K] {A B}
 
 @[rocq_alias dimsum.core.base.big_sepM2_list_to_map_2]
 theorem big_sepM2_list_to_map_2 (xs : List (K × A)) (ys : List (K × B)) (Φ : A → B → PROP) :

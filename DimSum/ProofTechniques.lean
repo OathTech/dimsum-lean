@@ -403,7 +403,7 @@ theorem trefines_implies_tsim (mi ms : ModTrans EV) (i : mi.m_state) (t : ms.m_s
   fun h xs n' _ ht => h.tref_subset xs (thas_trace_n_2 mi i xs _ n' ht)
 
 section Remember
-variable {mi ms : ModTrans.{s,e} EV}
+variable {A : Type _} {mi ms : ModTrans.{s,e} EV}
 
 @[rocq_alias dimsum.core.proof_techniques.tsim_mono_to_true]
 theorem tsim_mono_to_true (i : mi.m_state) (t : ms.m_state) (n n' : Ordinal)
@@ -484,7 +484,7 @@ theorem tsim_remember (P : Ordinal.{s} → mi.m_state → ms.m_state → Prop)
   exact hmono k j i t (o_le.trans (oS_maybe_mono j j b true (fun _ => rfl) (o_le.refl _)) hj) ht
 
 @[rocq_alias dimsum.core.proof_techniques.tsim_remember_all]
-theorem tsim_remember_all {A : Type _} (i : A → mi.m_state) (t : A → ms.m_state)
+theorem tsim_remember_all (i : A → mi.m_state) (t : A → ms.m_state)
     (b : Bool) (n : Ordinal) :
     (∀ n', oS? b n' ⊆ n → Plater (fun b' => ∀ x, i x ⪯{mi, ms, n', b'} t x)) →
     ∀ x, i x ⪯{mi, ms, n, b} t x := by
