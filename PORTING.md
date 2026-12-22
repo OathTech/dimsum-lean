@@ -51,7 +51,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
 
 36 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `rec_to_asm_stack_item` in `dimsum_examples/rec_to_asm2.v` line 1211.
+are complete. Next is `rec_to_asm_proof` in `dimsum_examples/rec_to_asm2.v` line 1504.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2350,3 +2350,45 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 1061–1073. `List.zipWith` followed by `flatten` keeps
   the order of `mjoin`. Unary `Forall` uses the pointwise equivalent
   throughout, including the address bounds at line 916.
+
+### Wrapper and horizontal composition
+
+* Lines 1210–1319. `rec_to_asm_pre` leaves the call/return choice,
+  heap, stack size, Rec values and integer values under the outer
+  quantifiers. Both syscalls have the impossible premise followed
+  by a quantified result. `rec_to_asm_post` checks scrambling on
+  both paths and retains the last incoming registers. The table is
+  an unused parameter of `rec_to_asm_trans` but occurs in the
+  **initial permission** of `rec_to_asm`. The refinement proof
+  directly invokes `prepost_mod_trefines`.
+* Lines 1321–1385. `rec_to_asm_combine_stacks` records the global,
+  left and right stacks and the sequence of callers. The client
+  checks entry from outside followed by a cross-component call.
+  `combineInv` is the literal relation passed to `prepost_link`.
+  Its environment case uses BI equivalence and its component cases
+  use equality of resources and scrambling from the global last
+  registers. The initial case splits both disjoint maps and uses
+  `r2a_f2i_incl_union` with both one-way precision checks.
+* Lines 1386–1500. `enterLeft` and `enterRight` use
+  `pp_to_all_forall` and `pp_to_all_forall_2` around the choice.
+  `crossLeftRight` and `crossRightLeft` reconstruct the return value
+  with `bigSepL2_cons_inv_left`. `leaveLeft` and `leaveRight` use
+  both negative table-membership results. These six proofs use
+  `iSatStart`, `iSatStop` and `iSatMono` to move resources, then
+  `rec_to_asm_combine` applies them in the order of `prepost_link`.
+  The concrete consumer in `rec_to_asm_examples.v` line 211 links
+  the addition routine to a client that also names that routine.
+
+### Encoding differences
+
+* (2) Lines 1211–1339. Record constructors and projections are
+  exported with their aliases. `RAC_cons` uses implicit indices
+  in source order, as for the other indexed relations. The wrapper
+  quantifies over small events and resources while the state level
+  remains arbitrary. The total return-value lookup is
+  `avs[0]?.getD default`.
+* (2) Lines 1340–1353 and 1386–1500. The local Rocq destructuring
+  and splitting hints become explicit witness terms, transitivity
+  of scrambling and three private stack inversions (`popEnv`,
+  `popLeft`, `popRight`). Each inversion permits exactly the other
+  two callers. `routedOutside` eliminates both positive PC tests.

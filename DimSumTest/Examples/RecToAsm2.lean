@@ -141,4 +141,30 @@ theorem open_resources (mem : GMap Int (Option Int)) (h : HeapState) (f2i : GMap
 
 end Initial
 
+section Wrapper
+variable (ins : GSet Int) (s : RecToAsmState)
+
+-- The two quantifier interpretations of a forbidden incoming syscall.
+example (mem : GMap Int (Option Int)) (args : List Int) (Q) :
+    ¬ pp_to_ex (rec_to_asm_pre ins (EASyscallCall args mem) s) Q := by
+  simp [rec_to_asm_pre,pp_to_ex]
+
+example (mem : GMap Int (Option Int)) (r : Int) (Q) :
+    pp_to_all (rec_to_asm_pre ins (EASyscallRet r mem) s) Q := by
+  simp [rec_to_asm_pre,pp_to_all]
+
+-- Enter the left component from outside and then call the right component.
+example (a b : Int) (rs : GMap Ident Int) (xs ys : GSet Int)
+    (ha : a ∉ xs ∧ a ∉ ys) (hb : b ∈ xs) :
+    rec_to_asm_combine_stacks xs ys (some SPRight) [some SPLeft,none]
+      [R2AI false a rs] [R2AI true b rs,R2AI false a rs] [R2AI false b rs] :=
+  RAC_cons (ret := b) (rs := rs)
+    (RAC_cons (ret := a) (rs := rs) (s' := some SPLeft) RAC_nil (by decide) rfl rfl rfl ha)
+    (by decide) rfl rfl rfl hb
+
+#print axioms DimSum.Examples.rec_to_asm_trefines
+#print axioms DimSum.Examples.rec_to_asm_combine
+
+end Wrapper
+
 end DimSumTest.RecToAsm2

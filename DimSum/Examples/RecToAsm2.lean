@@ -1500,4 +1500,629 @@ theorem r2a_args_elim (o : Nat) (vs : List RecVal) (rs : GMap Ident Int) :
     | zero => exact ⟨r,hr,Option.some.inj hi⟩
     | succ i => simpa only [Nat.succ_add,Nat.add_succ] using hp i x hi
 
+/-! ## Wrapper state and preposts (1210–1319) -/
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_stack_item]
+structure RecToAsmStackItem where
+  R2AI ::
+  r2as_extern : Bool
+  r2as_ret : Int
+  r2as_regs : GMap Ident Int
+
+attribute [rocq_alias dimsum.examples.rec_to_asm2.R2AI] RecToAsmStackItem.R2AI
+attribute [rocq_alias dimsum.examples.rec_to_asm2.r2as_extern] RecToAsmStackItem.r2as_extern
+attribute [rocq_alias dimsum.examples.rec_to_asm2.r2as_ret] RecToAsmStackItem.r2as_ret
+attribute [rocq_alias dimsum.examples.rec_to_asm2.r2as_regs] RecToAsmStackItem.r2as_regs
+export RecToAsmStackItem (R2AI r2as_extern r2as_ret r2as_regs)
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_state]
+structure RecToAsmState where
+  R2A ::
+  r2a_calls : List RecToAsmStackItem
+  r2a_last_regs : GMap Ident Int
+
+attribute [rocq_alias dimsum.examples.rec_to_asm2.R2A] RecToAsmState.R2A
+attribute [rocq_alias dimsum.examples.rec_to_asm2.r2a_calls] RecToAsmState.r2a_calls
+attribute [rocq_alias dimsum.examples.rec_to_asm2.r2a_last_regs] RecToAsmState.r2a_last_regs
+export RecToAsmState (R2A r2a_calls r2a_last_regs)
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_state_inhabited]
+instance rec_to_asm_state_inhabited : Inhabited RecToAsmState := ⟨R2A [] ∅⟩
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_pre]
+def rec_to_asm_pre (ins : GSet Int) (e : AsmEvent) (s : RecToAsmState) :
+    Prepost.{0,0,0} (RecEvent × RecToAsmState) rec_to_asmUR :=
+  match e with
+  | EAJump rs mem =>
+    pp_quant fun b : Bool =>
+    pp_quant fun h : HeapState =>
+    pp_quant fun ssz : Nat =>
+    pp_quant fun vs : List RecVal =>
+    pp_quant fun avs : List Int =>
+    pp_star iprop(r2a_mem_inv (rs !!! Ident.ofString "SP") ssz mem ∗ r2a_heap_inv h ∗
+      [∗list] _i ↦ v;av ∈ vs;avs, r2a_val_rel v av) <|
+    if b then
+      pp_quant fun f : Ident =>
+      pp_prop (r2a_args_pure 0 avs rs) <|
+      pp_prop ((rs !!! Ident.ofString "PC") ∈ ins) <|
+      pp_star (r2a_f2i_incl (<[f := (rs !!! Ident.ofString "PC")]>∅) ∅) <|
+      pp_prop ((rs !!! Ident.ofString "R30") ∉ ins) <|
+      pp_end (ERCall f vs h (), R2A (R2AI false (rs !!! Ident.ofString "R30") rs :: s.r2a_calls) rs)
+    else
+      pp_quant fun v : RecVal =>
+      pp_quant fun av : Int =>
+      pp_prop (vs = [v] ∧ avs = [av]) <|
+      pp_quant fun rsold : GMap Ident Int =>
+      pp_quant fun cs' : List RecToAsmStackItem =>
+      pp_prop (s.r2a_calls = R2AI true (rs !!! Ident.ofString "PC") rsold :: cs') <|
+      pp_prop (r2a_regs_ret rs rsold av) <|
+      pp_end (ERReturn v h (), R2A cs' rs)
+  | _ => pp_prop False (pp_quant fun e => pp_end e)
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_post]
+def rec_to_asm_post (ins : GSet Int) (e : RecEvent) (s : RecToAsmState) :
+    Prepost.{0,0,0} (AsmEvent × RecToAsmState) rec_to_asmUR :=
+  pp_quant fun rs : GMap Ident Int =>
+  pp_quant fun mem : GMap Int (Option Int) =>
+  pp_quant fun ssz : Nat =>
+  pp_quant fun avs : List Int =>
+  pp_star iprop(r2a_mem_inv (rs !!! Ident.ofString "SP") ssz mem ∗ r2a_heap_inv (heap_of_event e) ∗
+    [∗list] _i ↦ v;av ∈ vals_of_event e;avs, r2a_val_rel v av) <|
+  match e with
+  | ERCall f _ _ _ =>
+    pp_prop (r2a_args_pure 0 avs rs) <|
+    pp_prop ((rs !!! Ident.ofString "PC") ∉ ins) <|
+    pp_star (r2a_f2i_incl (<[f := (rs !!! Ident.ofString "PC")]>∅) ∅) <|
+    pp_prop ((rs !!! Ident.ofString "R30") ∈ ins) <|
+    pp_prop (map_scramble touched_registers s.r2a_last_regs rs) <|
+    pp_end (EAJump rs mem, R2A (R2AI true (rs !!! Ident.ofString "R30") rs :: s.r2a_calls) s.r2a_last_regs)
+  | ERReturn _ _ _ =>
+    pp_quant fun rsold : GMap Ident Int =>
+    pp_quant fun cs' : List RecToAsmStackItem =>
+    pp_prop (s.r2a_calls = R2AI false (rs !!! Ident.ofString "PC") rsold :: cs') <|
+    pp_prop (r2a_regs_ret rs rsold (avs[0]?.getD default)) <|
+    pp_prop (map_scramble touched_registers s.r2a_last_regs rs) <|
+    pp_end (EAJump rs mem, R2A cs' s.r2a_last_regs)
+
+universe s
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_trans]
+abbrev rec_to_asm_trans (ins : GSet Int) (_f2i : GMap Ident Int)
+    (m : ModTrans.{s,0} rec_event) : ModTrans.{s,0} asm_event :=
+  prepost_trans.{0,0,0,0,0,s,0} (rec_to_asm_pre ins) (rec_to_asm_post ins) m
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm]
+abbrev rec_to_asm (ins : GSet Int) (f2i : GMap Ident Int) (mo : GMap Int (Option Int))
+    (h₀ : GMap Prov (GMap Int RecVal)) (m : Module.{s,0} rec_event) : Module.{s,0} asm_event :=
+  ⟨rec_to_asm_trans ins f2i m.m_trans,
+    ((SMFilter,m.m_init),((PPOutside,R2A [] ∅),uPred_shrink iprop(
+      r2a_mem_map mo ∗ ([∗map] p ↦ b ∈ h₀, p ↦∗h b) ∗ r2a_f2i_incl f2i ins)))⟩
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_trefines]
+theorem rec_to_asm_trefines (mo : GMap Int (Option Int)) (m m' : Module.{s,0} rec_event)
+    (ins : GSet Int) (f2i : GMap Ident Int) (h₀ : GMap Prov (GMap Int RecVal))
+    [VisNoAng m.m_trans] (ht : trefines m m') :
+    trefines (rec_to_asm ins f2i mo h₀ m) (rec_to_asm ins f2i mo h₀ m') :=
+  prepost_mod_trefines.{0,0,0,0,0,s,0} (rec_to_asm_pre ins) (rec_to_asm_post ins)
+    m m' (R2A [] ∅)
+    iprop(r2a_mem_map mo ∗ ([∗map] p ↦ b ∈ h₀, p ↦∗h b) ∗ r2a_f2i_incl f2i ins) ht
+
+/-! ## Horizontal composition (1321–1500) -/
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_combine_stacks]
+inductive rec_to_asm_combine_stacks (ins₁ ins₂ : GSet Int) :
+    SeqProductCase → List SeqProductCase →
+    List RecToAsmStackItem → List RecToAsmStackItem → List RecToAsmStackItem → Prop where
+  | RAC_nil : rec_to_asm_combine_stacks ins₁ ins₂ none [] [] [] []
+  | RAC_cons {s s' : SeqProductCase} {ret : Int} {rs : GMap Ident Int}
+      {ics cs cs₁ cs₂ cs' cs₁' cs₂'} :
+      rec_to_asm_combine_stacks ins₁ ins₂ s ics cs cs₁ cs₂ →
+      s ≠ s' →
+      cs' = (match s, s' with
+        | none, _ => R2AI false ret rs :: cs
+        | _, none => R2AI true ret rs :: cs
+        | _, _ => cs) →
+      cs₁' = (match s, s' with
+        | some SPLeft, _ => R2AI true ret rs :: cs₁
+        | _, some SPLeft => R2AI false ret rs :: cs₁
+        | _, _ => cs₁) →
+      cs₂' = (match s, s' with
+        | some SPRight, _ => R2AI true ret rs :: cs₂
+        | _, some SPRight => R2AI false ret rs :: cs₂
+        | _, _ => cs₂) →
+      (match s with
+        | none => ret ∉ ins₁ ∧ ret ∉ ins₂
+        | some SPLeft => ret ∈ ins₁
+        | some SPRight => ret ∈ ins₂) →
+      rec_to_asm_combine_stacks ins₁ ins₂ s' (s :: ics) cs' cs₁' cs₂'
+
+attribute [rocq_alias dimsum.examples.rec_to_asm2.RAC_nil] rec_to_asm_combine_stacks.RAC_nil
+attribute [rocq_alias dimsum.examples.rec_to_asm2.RAC_cons] rec_to_asm_combine_stacks.RAC_cons
+export rec_to_asm_combine_stacks (RAC_nil RAC_cons)
+
+section Combine
+
+private def combineInv (ins₁ ins₂ : GSet Int) (f2i₁ f2i₂ : GMap Ident Int)
+    (ips : SeqProductCase) (s₁ s₂ s : RecToAsmState) (x₁ x₂ x : UPred rec_to_asmUR)
+    (a : Option SeqProductSide) (ics : List SeqProductCase) : Prop :=
+  rec_to_asm_combine_stacks ins₁ ins₂ ips ics s.r2a_calls s₁.r2a_calls s₂.r2a_calls ∧
+  a = none ∧
+  ((ips = none ∧ (x ⊣⊢ x₁ ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂)) ∨
+   (ips = some SPLeft ∧ x₁ = iprop(x ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂) ∧
+    map_scramble touched_registers s.r2a_last_regs s₁.r2a_last_regs) ∨
+   (ips = some SPRight ∧ x₂ = iprop(x ∗ x₁ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂) ∧
+    map_scramble touched_registers s.r2a_last_regs s₂.r2a_last_regs))
+
+variable {ins₁ ins₂ : GSet Int} {fns₁ fns₂ : GSet Ident} {f2i₁ f2i₂ : GMap Ident Int}
+
+private theorem popEnv {ret : Int} {rs : GMap Ident Int} {ics cs cs₁ cs₂}
+    (h : rec_to_asm_combine_stacks ins₁ ins₂ none ics (R2AI true ret rs :: cs) cs₁ cs₂) :
+    (∃ ics' cs₁', ics = (some SPLeft) :: ics' ∧ cs₁ = R2AI true ret rs :: cs₁' ∧
+      ret ∈ ins₁ ∧ rec_to_asm_combine_stacks ins₁ ins₂ (some SPLeft) ics' cs cs₁' cs₂) ∨
+    (∃ ics' cs₂', ics = (some SPRight) :: ics' ∧ cs₂ = R2AI true ret rs :: cs₂' ∧
+      ret ∈ ins₂ ∧ rec_to_asm_combine_stacks ins₁ ins₂ (some SPRight) ics' cs cs₁ cs₂') := by
+  cases h with
+  | RAC_cons h hn e e₁ e₂ hm =>
+    rename_i side _ _ _ _ _ _
+    rcases side with _ | ⟨_|_⟩
+    · exact (hn rfl).elim
+    · cases e; cases e₁; cases e₂
+      exact .inl ⟨_,_,rfl,rfl,hm,h⟩
+    · cases e; cases e₁; cases e₂
+      exact .inr ⟨_,_,rfl,rfl,hm,h⟩
+
+private theorem popLeft {ret : Int} {rs : GMap Ident Int} {ics cs cs₁ cs₂}
+    (h : rec_to_asm_combine_stacks ins₁ ins₂ (some SPLeft) ics cs (R2AI false ret rs :: cs₁) cs₂) :
+    (∃ ics' cs', ics = none :: ics' ∧ cs = R2AI false ret rs :: cs' ∧
+      (ret ∉ ins₁ ∧ ret ∉ ins₂) ∧ rec_to_asm_combine_stacks ins₁ ins₂ none ics' cs' cs₁ cs₂) ∨
+    (∃ ics' cs₂', ics = (some SPRight) :: ics' ∧ cs₂ = R2AI true ret rs :: cs₂' ∧
+      ret ∈ ins₂ ∧ rec_to_asm_combine_stacks ins₁ ins₂ (some SPRight) ics' cs cs₁ cs₂') := by
+  cases h with
+  | RAC_cons h hn e e₁ e₂ hm =>
+    rename_i side _ _ _ _ _ _
+    rcases side with _ | ⟨_|_⟩
+    · cases e; cases e₁; cases e₂
+      exact .inl ⟨_,_,rfl,rfl,hm,h⟩
+    · exact (hn rfl).elim
+    · cases e; cases e₁; cases e₂
+      exact .inr ⟨_,_,rfl,rfl,hm,h⟩
+
+private theorem popRight {ret : Int} {rs : GMap Ident Int} {ics cs cs₁ cs₂}
+    (h : rec_to_asm_combine_stacks ins₁ ins₂ (some SPRight) ics cs cs₁ (R2AI false ret rs :: cs₂)) :
+    (∃ ics' cs', ics = none :: ics' ∧ cs = R2AI false ret rs :: cs' ∧
+      (ret ∉ ins₁ ∧ ret ∉ ins₂) ∧ rec_to_asm_combine_stacks ins₁ ins₂ none ics' cs' cs₁ cs₂) ∨
+    (∃ ics' cs₁', ics = (some SPLeft) :: ics' ∧ cs₁ = R2AI true ret rs :: cs₁' ∧
+      ret ∈ ins₁ ∧ rec_to_asm_combine_stacks ins₁ ins₂ (some SPLeft) ics' cs cs₁' cs₂) := by
+  cases h with
+  | RAC_cons h hn e e₁ e₂ hm =>
+    rename_i side _ _ _ _ _ _
+    rcases side with _ | ⟨_|_⟩
+    · cases e; cases e₁; cases e₂
+      exact .inl ⟨_,_,rfl,rfl,hm,h⟩
+    · cases e; cases e₁; cases e₂
+      exact .inr ⟨_,_,rfl,rfl,hm,h⟩
+    · exact (hn rfl).elim
+
+private theorem enterLeft (hd : ins₁ ## ins₂)
+    (hw : f2i_fns_ins_wf f2i₁ fns₁ ins₁) :
+    ∀ s₁ s₂ s x₁ x₂ x a ics e a' e' ok,
+      combineInv ins₁ ins₂ f2i₁ f2i₂ none s₁ s₂ s x₁ x₂ x a ics →
+      asm_link_filter ins₁ ins₂ none a e (some SPLeft) a' e' ok →
+      pp_to_all (rec_to_asm_pre (ins₁ ∪ ins₂) e' s) (fun r y =>
+        ∀ x', satisfiable iprop(x ∗ y ∗ x') → ok ∧
+        pp_to_ex (rec_to_asm_pre ins₁ e' s₁) (fun r' y' => ∃ e₀ ics' x₁' ok',
+          satisfiable iprop(x₁ ∗ y' ∗ x₁') ∧ r.1 = r'.1 ∧
+          rec_link_filter fns₁ fns₂ none ics e₀ (some SPLeft) ics' r.1 ok' ∧
+          (ok' → combineInv ins₁ ins₂ f2i₁ f2i₂ (some SPLeft) r'.2 s₂ r.2
+            x₁' x₂ x' a' ics'))) := by
+  rintro ⟨cs₁,lr₁⟩ ⟨cs₂,lr₂⟩ ⟨cs,lr⟩ x₁ x₂ x a ics e a' e' ok hi hr
+  simp only [combineInv,reduceCtorEq,true_and,false_and,or_false] at hi
+  obtain ⟨hst,rfl,hx⟩ := hi
+  obtain ⟨rfl,rfl,hr⟩ := hr
+  cases e' with
+  | EASyscallCall => cases hr.2.2.1
+  | EASyscallRet => cases hr.1
+  | EAJump rs mem =>
+    obtain ⟨_,rfl,hpc,_⟩ := hr
+    have pc : (rs !!! Ident.ofString "PC") ∈ ins₁ := by
+      split at hpc
+      · assumption
+      split at hpc <;> contradiction
+    intro b h ssz vs avs
+    apply (pp_to_all_forall _ _).mpr
+    intro r y hry x' hs
+    refine ⟨rfl,b,h,ssz,vs,avs,?_⟩
+    revert r y hry x' hs
+    apply pp_to_all_forall_2
+    cases b <;> simp only [pp_to_all,pp_to_ex,reduceCtorEq,↓reduceIte]
+    · rintro v av ⟨rfl,rfl⟩ rsold cs' rfl hret x' hs
+      rcases popEnv hst with ⟨ics',tail,hics,htail,_,hs'⟩|⟨_,_,_,_,hbad,_⟩
+      rw [hx.to_eq] at hs
+      refine ⟨v,av,⟨rfl,rfl⟩,rsold,tail,htail,hret,ERReturn v h (),ics',
+        iprop(x' ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,rfl,
+        ⟨rfl,rfl,hics,by decide⟩,fun _ => ⟨hs',rfl,.inr (.inl ⟨rfl,rfl,map_scramble_eq _ _⟩)⟩⟩
+      · iSatMono hs
+        iintro ⟨⟨h₁,h₂,ht⟩,hy,hx⟩
+        iframe
+      exact (hd _ ⟨pc,hbad⟩).elim
+    · intro f hargs _ hret x' hs
+      rw [hx.to_eq] at hs
+      have hm : f ∈ fns₁ := by
+        iSatStart hs
+        iintro ⟨⟨-,-,ht₁,ht₂⟩,⟨-,hs,-⟩,-⟩
+        ihave %hm := f2i_fns_ins_wf_in_ins f2i₁ fns₁ ins₁ f _ hw pc $$ ht₁ hs
+        iSatStop
+        exact hm
+      have hr₁ : (rs !!! Ident.ofString "R30") ∉ ins₁ := fun h => hret (mem_union.mpr (.inl h))
+      have hr₂ : (rs !!! Ident.ofString "R30") ∉ ins₂ := fun h => hret (mem_union.mpr (.inr h))
+      refine ⟨f,hargs,pc,hr₁,ERCall f vs h (),none::ics,
+        iprop(x' ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,rfl,
+        ⟨rfl,rfl,?_,rfl,by decide⟩,
+        fun _ => ⟨?_,rfl,.inr (.inl ⟨rfl,rfl,map_scramble_eq _ _⟩)⟩⟩
+      · iSatMono hs
+        iintro ⟨⟨h₁,h₂,ht⟩,hy,hx⟩
+        iframe
+      · simp [hm]
+      exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl ⟨hr₁,hr₂⟩
+
+private theorem enterRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
+    (hw : f2i_fns_ins_wf f2i₂ fns₂ ins₂) :
+    ∀ s₁ s₂ s x₁ x₂ x a ics e a' e' ok,
+      combineInv ins₁ ins₂ f2i₁ f2i₂ none s₁ s₂ s x₁ x₂ x a ics →
+      asm_link_filter ins₁ ins₂ none a e (some SPRight) a' e' ok →
+      pp_to_all (rec_to_asm_pre (ins₁ ∪ ins₂) e' s) (fun r y =>
+        ∀ x', satisfiable iprop(x ∗ y ∗ x') → ok ∧
+        pp_to_ex (rec_to_asm_pre ins₂ e' s₂) (fun r' y' => ∃ e₀ ics' x₂' ok',
+          satisfiable iprop(x₂ ∗ y' ∗ x₂') ∧ r.1 = r'.1 ∧
+          rec_link_filter fns₁ fns₂ none ics e₀ (some SPRight) ics' r.1 ok' ∧
+          (ok' → combineInv ins₁ ins₂ f2i₁ f2i₂ (some SPRight) s₁ r'.2 r.2
+            x₁ x₂' x' a' ics'))) := by
+  rintro ⟨cs₁,lr₁⟩ ⟨cs₂,lr₂⟩ ⟨cs,lr⟩ x₁ x₂ x a ics e a' e' ok hi hr
+  simp only [combineInv,reduceCtorEq,true_and,false_and,or_false] at hi
+  obtain ⟨hst,rfl,hx⟩ := hi
+  obtain ⟨rfl,rfl,hr⟩ := hr
+  cases e' with
+  | EASyscallCall => cases hr.2.2.1
+  | EASyscallRet => cases hr.1
+  | EAJump rs mem =>
+    obtain ⟨_,rfl,hpc,_⟩ := hr
+    have pc : (rs !!! Ident.ofString "PC") ∈ ins₂ := by
+      split at hpc
+      · contradiction
+      split at hpc <;> first | assumption | contradiction
+    intro b h ssz vs avs
+    apply (pp_to_all_forall _ _).mpr
+    intro r y hry x' hs
+    refine ⟨rfl,b,h,ssz,vs,avs,?_⟩
+    revert r y hry x' hs
+    apply pp_to_all_forall_2
+    cases b <;> simp only [pp_to_all,pp_to_ex,reduceCtorEq,↓reduceIte]
+    · rintro v av ⟨rfl,rfl⟩ rsold cs' rfl hret x' hs
+      rcases popEnv hst with ⟨_,_,_,_,hbad,_⟩|⟨ics',tail,hics,htail,_,hs'⟩
+      · exact (hd _ ⟨hbad,pc⟩).elim
+      rw [hx.to_eq] at hs
+      refine ⟨v,av,⟨rfl,rfl⟩,rsold,tail,htail,hret,ERReturn v h (),ics',
+        iprop(x' ∗ x₁ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,rfl,
+        ⟨rfl,rfl,hics,by decide⟩,fun _ => ⟨hs',rfl,.inr (.inr ⟨rfl,rfl,map_scramble_eq _ _⟩)⟩⟩
+      · iSatMono hs
+        iintro ⟨⟨h₁,h₂,ht⟩,hy,hx⟩
+        iframe
+    · intro f hargs _ hret x' hs
+      rw [hx.to_eq] at hs
+      have hm : f ∈ fns₂ := by
+        iSatStart hs
+        iintro ⟨⟨-,-,ht₁,ht₂⟩,⟨-,hs,-⟩,-⟩
+        ihave %hm := f2i_fns_ins_wf_in_ins f2i₂ fns₂ ins₂ f _ hw pc $$ ht₂ hs
+        iSatStop
+        exact hm
+      have hr₁ : (rs !!! Ident.ofString "R30") ∉ ins₁ := fun h => hret (mem_union.mpr (.inl h))
+      have hr₂ : (rs !!! Ident.ofString "R30") ∉ ins₂ := fun h => hret (mem_union.mpr (.inr h))
+      refine ⟨f,hargs,pc,hr₂,ERCall f vs h (),none::ics,
+        iprop(x' ∗ x₁ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,rfl,
+        ⟨rfl,rfl,?_,rfl,by decide⟩,
+        fun _ => ⟨?_,rfl,.inr (.inr ⟨rfl,rfl,map_scramble_eq _ _⟩)⟩⟩
+      · iSatMono hs
+        iintro ⟨⟨h₁,h₂,ht⟩,hy,hx⟩
+        iframe
+      · have hn : f ∉ fns₁ := fun h => hf _ ⟨h,hm⟩
+        simp [hn,hm]
+      exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl ⟨hr₁,hr₂⟩
+
+private theorem crossLeftRight (hd : ins₁ ## ins₂) (hf : fns₁ ## fns₂)
+    (hw : f2i_fns_ins_wf f2i₂ fns₂ ins₂) :
+    ∀ s₁ s₂ s x₁ x₂ x a ics e ok,
+      combineInv ins₁ ins₂ f2i₁ f2i₂ (some SPLeft) s₁ s₂ s x₁ x₂ x a ics →
+      pp_to_all (rec_to_asm_post ins₁ e s₁) (fun r y => ∀ a' e' x',
+        satisfiable iprop(x' ∗ y ∗ x₁) →
+        asm_link_filter ins₁ ins₂ (some SPLeft) a r.1 (some SPRight) a' e' ok →
+        ok ∧ pp_to_ex (rec_to_asm_pre ins₂ e' s₂) (fun r' y' => ∃ ics' x₂' ok',
+          satisfiable iprop(x₂ ∗ y' ∗ x₂') ∧
+          rec_link_filter fns₁ fns₂ (some SPLeft) ics e (some SPRight) ics' r'.1 ok' ∧
+          (ok' → combineInv ins₁ ins₂ f2i₁ f2i₂ (some SPRight) r.2 r'.2 s
+            x' x₂' x a' ics'))) := by
+  rintro ⟨cs₁,lr₁⟩ ⟨cs₂,lr₂⟩ ⟨cs,lr⟩ x₁ x₂ x a ics e ok hi
+  simp only [combineInv,reduceCtorEq,Option.some.injEq,true_and,false_and,or_false,false_or] at hi
+  obtain ⟨hst,rfl,hx,hmap⟩ := hi
+  subst x₁
+  cases e with
+  | ERCall f vs h ς =>
+    cases ς
+    simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
+    rintro rs mem ssz avs hargs _ hr hsc _ _ x' hs ⟨rfl,rfl,_,rfl,hpc,_⟩
+    have pc : (rs !!! Ident.ofString "PC") ∈ ins₂ := by
+      split at hpc
+      · contradiction
+      split at hpc <;> first | assumption | contradiction
+    have hm : f ∈ fns₂ := by
+      iSatStart hs
+      iintro ⟨-,⟨-,hs,-⟩,-,-,ht₁,ht₂⟩
+      ihave %hm := f2i_fns_ins_wf_in_ins f2i₂ fns₂ ins₂ f _ hw pc $$ ht₂ hs
+      iSatStop
+      exact hm
+    have hr' : (rs !!! Ident.ofString "R30") ∉ ins₂ := fun h => hd _ ⟨hr,h⟩
+    refine ⟨rfl,true,h,ssz,vs,avs,f,hargs,pc,hr',some SPLeft::ics,
+      iprop(x ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,
+      ⟨rfl,rfl,?_,rfl,by decide⟩,fun _ => ⟨?_,rfl,.inr (.inr ⟨rfl,rfl,Trans.trans hmap hsc⟩)⟩⟩
+    · iSatMono hs
+      iintro ⟨hx,hy,hx',hz,ht⟩
+      iframe
+    · have hn : f ∉ fns₁ := fun h => hf _ ⟨h,hm⟩
+      simp [hn,hm]
+    exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
+  | ERReturn v h ς =>
+    cases ς
+    simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
+    rintro rs mem ssz avs old cs' rfl hret hsc _ _ x' hs ⟨rfl,rfl,_,rfl,hpc,_⟩
+    have pc : (rs !!! Ident.ofString "PC") ∈ ins₂ := by
+      split at hpc
+      · contradiction
+      split at hpc <;> first | assumption | contradiction
+    rcases popLeft hst with ⟨_,_,_,_,hbad,_⟩|⟨ics',tail,hics,htail,_,hst'⟩
+    · exact (hbad.2 pc).elim
+    let av := avs[0]?.getD default
+    refine ⟨rfl,false,h,ssz,[v],[av],v,av,⟨rfl,rfl⟩,old,tail,htail,hret,ics',
+      iprop(x ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,
+      ⟨rfl,rfl,hics,by decide⟩,fun _ => ⟨hst',rfl,.inr (.inr ⟨rfl,rfl,Trans.trans hmap hsc⟩)⟩⟩
+    iSatMono hs
+    iintro ⟨hx,⟨⟨hm,hh,hvs⟩,-⟩,hx',hz,ht⟩
+    icases bigSepL2_cons_inv_left.mp $$ hvs with ⟨%a,%as',%he,hv,-⟩
+    subst avs
+    rw [bigSepL2_cons.to_eq,bigSepL2_nil.to_eq]
+    simp only [av,List.getElem?_cons_zero,Option.getD_some]
+    iframe
+
+private theorem routedOutside {pc : Int}
+    (he : none = (if pc ∈ ins₁ then some SPLeft else if pc ∈ ins₂ then some SPRight else none)) :
+    pc ∉ ins₁ ∪ ins₂ := by
+  split at he
+  · contradiction
+  split at he
+  · contradiction
+  exact fun h => (mem_union.mp h).elim (by assumption) (by assumption)
+
+private theorem leaveLeft (hw₁ : f2i_fns_ins_wf f2i₁ fns₁ ins₁)
+    (hw₂ : f2i_fns_ins_wf f2i₂ fns₂ ins₂) :
+    ∀ s₁ s₂ s x₁ x₂ x a ics e ok,
+      combineInv ins₁ ins₂ f2i₁ f2i₂ (some SPLeft) s₁ s₂ s x₁ x₂ x a ics →
+      pp_to_all (rec_to_asm_post ins₁ e s₁) (fun r y => ∀ a' e' x',
+        satisfiable iprop(x' ∗ y ∗ x₁) →
+        asm_link_filter ins₁ ins₂ (some SPLeft) a r.1 none a' e' ok →
+        ∃ e'' ics' ok',
+          rec_link_filter fns₁ fns₂ (some SPLeft) ics e none ics' e'' ok' ∧ ok ∧ ok' ∧
+          pp_to_ex (rec_to_asm_post (ins₁ ∪ ins₂) e'' s) (fun r' y' => ∃ x'',
+            satisfiable iprop(x'' ∗ y' ∗ x) ∧ r'.1 = e' ∧
+            combineInv ins₁ ins₂ f2i₁ f2i₂ none r.2 s₂ r'.2
+              x' x₂ x'' a' ics')) := by
+  rintro ⟨cs₁,lr₁⟩ ⟨cs₂,lr₂⟩ ⟨cs,lr⟩ x₁ x₂ x a ics e ok hi
+  simp only [combineInv,reduceCtorEq,Option.some.injEq,true_and,false_and,or_false,false_or] at hi
+  obtain ⟨hst,rfl,hx,hmap⟩ := hi
+  subst x₁
+  cases e with
+  | ERCall f vs h ς =>
+    cases ς
+    simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
+    rintro rs mem ssz avs hargs _ hr hsc _ _ x' hs ⟨rfl,rfl,_,rfl,hpc,_⟩
+    have pc : (rs !!! Ident.ofString "PC") ∉ ins₁ ∪ ins₂ := routedOutside hpc
+    have hm : f ∉ fns₁ ∪ fns₂ := by
+      have hn₁ : (rs !!! Ident.ofString "PC") ∉ ins₁ := fun h => pc (mem_union.mpr (.inl h))
+      have hn₂ : (rs !!! Ident.ofString "PC") ∉ ins₂ := fun h => pc (mem_union.mpr (.inr h))
+      iSatStart hs
+      iintro ⟨-,⟨-,#hs,-⟩,-,-,ht₁,ht₂⟩
+      ihave %hm₁ := f2i_fns_ins_wf_not_in_ins f2i₁ fns₁ ins₁ f _ hw₁ hn₁ $$ ht₁ hs
+      ihave %hm₂ := f2i_fns_ins_wf_not_in_ins f2i₂ fns₂ ins₂ f _ hw₂ hn₂ $$ ht₂ hs
+      iSatStop
+      exact fun h => (mem_union.mp h).elim hm₁ hm₂
+    refine ⟨ERCall f vs h (),some SPLeft::ics,true,⟨rfl,rfl,?_,rfl,by decide⟩,rfl,rfl,
+      rs,mem,ssz,avs,hargs,pc,mem_union.mpr (.inl hr),Trans.trans hmap hsc,
+      iprop(x' ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),?_,rfl,
+      ⟨?_,rfl,.inl ⟨rfl,.rfl⟩⟩⟩
+    · split
+      · exact (hm (mem_union.mpr (.inl (by assumption)))).elim
+      split
+      · exact (hm (mem_union.mpr (.inr (by assumption)))).elim
+      rfl
+    · iSatMono hs
+      iintro ⟨hx,hy,hx',hz,ht⟩
+      iframe
+    exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
+  | ERReturn v h ς =>
+    cases ς
+    simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
+    rintro rs mem ssz avs old cs' rfl hret hsc _ _ x' hs ⟨rfl,rfl,_,rfl,hpc,_⟩
+    have pc : (rs !!! Ident.ofString "PC") ∉ ins₁ ∪ ins₂ := routedOutside hpc
+    rcases popLeft hst with ⟨ics',tail,hics,htail,_,hst'⟩|⟨_,_,_,_,hbad,_⟩
+    · refine ⟨ERReturn v h (),ics',true,⟨rfl,rfl,hics,by decide⟩,rfl,rfl,
+        rs,mem,ssz,avs,old,tail,htail,hret,Trans.trans hmap hsc,
+        iprop(x' ∗ x₂ ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),?_,rfl,
+        ⟨hst',rfl,.inl ⟨rfl,.rfl⟩⟩⟩
+      iSatMono hs
+      iintro ⟨hx,hy,hx',hz,ht⟩
+      iframe
+    exact (pc (mem_union.mpr (.inr hbad))).elim
+
+private theorem crossRightLeft (hd : ins₁ ## ins₂)
+    (hw : f2i_fns_ins_wf f2i₁ fns₁ ins₁) :
+    ∀ s₁ s₂ s x₁ x₂ x a ics e ok,
+      combineInv ins₁ ins₂ f2i₁ f2i₂ (some SPRight) s₁ s₂ s x₁ x₂ x a ics →
+      pp_to_all (rec_to_asm_post ins₂ e s₂) (fun r y => ∀ a' e' x',
+        satisfiable iprop(x' ∗ y ∗ x₂) →
+        asm_link_filter ins₁ ins₂ (some SPRight) a r.1 (some SPLeft) a' e' ok →
+        ok ∧ pp_to_ex (rec_to_asm_pre ins₁ e' s₁) (fun r' y' => ∃ ics' x₁' ok',
+          satisfiable iprop(x₁ ∗ y' ∗ x₁') ∧
+          rec_link_filter fns₁ fns₂ (some SPRight) ics e (some SPLeft) ics' r'.1 ok' ∧
+          (ok' → combineInv ins₁ ins₂ f2i₁ f2i₂ (some SPLeft) r'.2 r.2 s
+            x₁' x' x a' ics'))) := by
+  rintro ⟨cs₁,lr₁⟩ ⟨cs₂,lr₂⟩ ⟨cs,lr⟩ x₁ x₂ x a ics e ok hi
+  simp only [combineInv,reduceCtorEq,Option.some.injEq,true_and,false_and,false_or] at hi
+  obtain ⟨hst,rfl,hx,hmap⟩ := hi
+  subst x₂
+  cases e with
+  | ERCall f vs h ς =>
+    cases ς
+    simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
+    rintro rs mem ssz avs hargs _ hr hsc _ _ x' hs ⟨rfl,rfl,_,rfl,hpc,_⟩
+    have pc : (rs !!! Ident.ofString "PC") ∈ ins₁ := by
+      split at hpc
+      · assumption
+      contradiction
+    have hm : f ∈ fns₁ := by
+      iSatStart hs
+      iintro ⟨-,⟨-,hs,-⟩,-,-,ht₁,ht₂⟩
+      ihave %hm := f2i_fns_ins_wf_in_ins f2i₁ fns₁ ins₁ f _ hw pc $$ ht₁ hs
+      iSatStop
+      exact hm
+    have hr' : (rs !!! Ident.ofString "R30") ∉ ins₁ := fun h => hd _ ⟨h,hr⟩
+    refine ⟨rfl,true,h,ssz,vs,avs,f,hargs,pc,hr',some SPRight::ics,
+      iprop(x ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,
+      ⟨rfl,rfl,?_,rfl,by decide⟩,fun _ => ⟨?_,rfl,.inr (.inl ⟨rfl,rfl,Trans.trans hmap hsc⟩)⟩⟩
+    · iSatMono hs
+      iintro ⟨hx,hy,hx',hz,ht⟩
+      iframe
+    · simp [hm]
+    exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
+  | ERReturn v h ς =>
+    cases ς
+    simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
+    rintro rs mem ssz avs old cs' rfl hret hsc _ _ x' hs ⟨rfl,rfl,_,rfl,hpc,_⟩
+    have pc : (rs !!! Ident.ofString "PC") ∈ ins₁ := by
+      split at hpc
+      · assumption
+      split at hpc <;> contradiction
+    rcases popRight hst with ⟨_,_,_,_,hbad,_⟩|⟨ics',tail,hics,htail,_,hst'⟩
+    · exact (hbad.1 pc).elim
+    let av := avs[0]?.getD default
+    refine ⟨rfl,false,h,ssz,[v],[av],v,av,⟨rfl,rfl⟩,old,tail,htail,hret,ics',
+      iprop(x ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),true,?_,
+      ⟨rfl,rfl,hics,by decide⟩,fun _ => ⟨hst',rfl,.inr (.inl ⟨rfl,rfl,Trans.trans hmap hsc⟩)⟩⟩
+    iSatMono hs
+    iintro ⟨hx,⟨⟨hm,hh,hvs⟩,-⟩,hx',hz,ht⟩
+    icases bigSepL2_cons_inv_left.mp $$ hvs with ⟨%a,%as',%he,hv,-⟩
+    subst avs
+    rw [bigSepL2_cons.to_eq,bigSepL2_nil.to_eq]
+    simp only [av,List.getElem?_cons_zero,Option.getD_some]
+    iframe
+
+private theorem leaveRight (hw₁ : f2i_fns_ins_wf f2i₁ fns₁ ins₁)
+    (hw₂ : f2i_fns_ins_wf f2i₂ fns₂ ins₂) :
+    ∀ s₁ s₂ s x₁ x₂ x a ics e ok,
+      combineInv ins₁ ins₂ f2i₁ f2i₂ (some SPRight) s₁ s₂ s x₁ x₂ x a ics →
+      pp_to_all (rec_to_asm_post ins₂ e s₂) (fun r y => ∀ a' e' x',
+        satisfiable iprop(x' ∗ y ∗ x₂) →
+        asm_link_filter ins₁ ins₂ (some SPRight) a r.1 none a' e' ok →
+        ∃ e'' ics' ok',
+          rec_link_filter fns₁ fns₂ (some SPRight) ics e none ics' e'' ok' ∧ ok ∧ ok' ∧
+          pp_to_ex (rec_to_asm_post (ins₁ ∪ ins₂) e'' s) (fun r' y' => ∃ x'',
+            satisfiable iprop(x'' ∗ y' ∗ x) ∧ r'.1 = e' ∧
+            combineInv ins₁ ins₂ f2i₁ f2i₂ none s₁ r.2 r'.2
+              x₁ x' x'' a' ics')) := by
+  rintro ⟨cs₁,lr₁⟩ ⟨cs₂,lr₂⟩ ⟨cs,lr⟩ x₁ x₂ x a ics e ok hi
+  simp only [combineInv,reduceCtorEq,Option.some.injEq,true_and,false_and,false_or] at hi
+  obtain ⟨hst,rfl,hx,hmap⟩ := hi
+  subst x₂
+  cases e with
+  | ERCall f vs h ς =>
+    cases ς
+    simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
+    rintro rs mem ssz avs hargs _ hr hsc _ _ x' hs ⟨rfl,rfl,_,rfl,hpc,_⟩
+    have pc : (rs !!! Ident.ofString "PC") ∉ ins₁ ∪ ins₂ := routedOutside hpc
+    have hm : f ∉ fns₁ ∪ fns₂ := by
+      have hn₁ : (rs !!! Ident.ofString "PC") ∉ ins₁ := fun h => pc (mem_union.mpr (.inl h))
+      have hn₂ : (rs !!! Ident.ofString "PC") ∉ ins₂ := fun h => pc (mem_union.mpr (.inr h))
+      iSatStart hs
+      iintro ⟨-,⟨-,#hs,-⟩,-,-,ht₁,ht₂⟩
+      ihave %hm₁ := f2i_fns_ins_wf_not_in_ins f2i₁ fns₁ ins₁ f _ hw₁ hn₁ $$ ht₁ hs
+      ihave %hm₂ := f2i_fns_ins_wf_not_in_ins f2i₂ fns₂ ins₂ f _ hw₂ hn₂ $$ ht₂ hs
+      iSatStop
+      exact fun h => (mem_union.mp h).elim hm₁ hm₂
+    refine ⟨ERCall f vs h (),some SPRight::ics,true,⟨rfl,rfl,?_,rfl,by decide⟩,rfl,rfl,
+      rs,mem,ssz,avs,hargs,pc,mem_union.mpr (.inr hr),Trans.trans hmap hsc,
+      iprop(x₁ ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),?_,rfl,
+      ⟨?_,rfl,.inl ⟨rfl,.rfl⟩⟩⟩
+    · split
+      · exact (hm (mem_union.mpr (.inl (by assumption)))).elim
+      split
+      · exact (hm (mem_union.mpr (.inr (by assumption)))).elim
+      rfl
+    · iSatMono hs
+      iintro ⟨hx,hy,hx',hz,ht⟩
+      iframe
+    exact RAC_cons (ret := (rs !!! Ident.ofString "R30")) (rs := rs) hst (by decide) rfl rfl rfl hr
+  | ERReturn v h ς =>
+    cases ς
+    simp only [rec_to_asm_post,heap_of_event,vals_of_event,pp_to_all,asm_link_filter]
+    rintro rs mem ssz avs old cs' rfl hret hsc _ _ x' hs ⟨rfl,rfl,_,rfl,hpc,_⟩
+    have pc : (rs !!! Ident.ofString "PC") ∉ ins₁ ∪ ins₂ := routedOutside hpc
+    rcases popRight hst with ⟨ics',tail,hics,htail,_,hst'⟩|⟨_,_,_,_,hbad,_⟩
+    · refine ⟨ERReturn v h (),ics',true,⟨rfl,rfl,hics,by decide⟩,rfl,rfl,
+        rs,mem,ssz,avs,old,tail,htail,hret,Trans.trans hmap hsc,
+        iprop(x₁ ∗ x' ∗ r2a_f2i_incl f2i₁ ins₁ ∗ r2a_f2i_incl f2i₂ ins₂),?_,rfl,
+        ⟨hst',rfl,.inl ⟨rfl,.rfl⟩⟩⟩
+      iSatMono hs
+      iintro ⟨hx,hy,hx',hz,ht⟩
+      iframe
+    exact (pc (mem_union.mpr (.inl hbad))).elim
+
+end Combine
+
+@[rocq_alias dimsum.examples.rec_to_asm2.rec_to_asm_combine]
+theorem rec_to_asm_combine (ins₁ ins₂ : GSet Int) (fns₁ fns₂ : GSet Ident)
+    (f2i₁ f2i₂ : GMap Ident Int) (mo₁ mo₂ : GMap Int (Option Int))
+    (h₀₁ h₀₂ : GMap Prov (GMap Int RecVal)) (m₁ m₂ : Module.{s,0} rec_event)
+    [VisNoAng m₁.m_trans] [VisNoAng m₂.m_trans]
+    (hdi : ins₁ ## ins₂) (hdf : fns₁ ## fns₂) (hdm : mo₁ ##ₘ mo₂) (hdh : h₀₁ ##ₘ h₀₂)
+    (hw₁ : f2i_fns_ins_wf f2i₁ fns₁ ins₁) (hw₂ : f2i_fns_ins_wf f2i₂ fns₂ ins₂)
+    (hag : map_agree f2i₁ f2i₂)
+    (hi₁ : map_Forall (fun f i => i ∉ ins₂ ∨ f2i₂ !! f = some i) f2i₁)
+    (hi₂ : map_Forall (fun f i => i ∉ ins₁ ∨ f2i₁ !! f = some i) f2i₂) :
+    trefines (asm_link ins₁ ins₂ (rec_to_asm ins₁ f2i₁ mo₁ h₀₁ m₁) (rec_to_asm ins₂ f2i₂ mo₂ h₀₂ m₂))
+      (rec_to_asm (ins₁ ∪ ins₂) (f2i₁ ∪ₘ f2i₂) (mo₁ ∪ₘ mo₂) (h₀₁ ∪ₘ h₀₂)
+        (rec_link fns₁ fns₂ m₁ m₂)) := by
+  refine prepost_link.{0,0,0,0,0,s,0,0,0,0,0} (combineInv ins₁ ins₂ f2i₁ f2i₂)
+    (rec_to_asm_pre ins₁) (rec_to_asm_post ins₁) (rec_to_asm_pre ins₂) (rec_to_asm_post ins₂)
+    (rec_to_asm_pre (ins₁ ∪ ins₂)) (rec_to_asm_post (ins₁ ∪ ins₂))
+    (asm_link_filter ins₁ ins₂) (rec_link_filter fns₁ fns₂) m₁ m₂
+    (R2A [] ∅) (R2A [] ∅)
+    iprop(r2a_mem_map mo₁ ∗ ([∗map] p ↦ b ∈ h₀₁, p ↦∗h b) ∗ r2a_f2i_incl f2i₁ ins₁)
+    iprop(r2a_mem_map mo₂ ∗ ([∗map] p ↦ b ∈ h₀₂, p ↦∗h b) ∗ r2a_f2i_incl f2i₂ ins₂)
+    iprop(r2a_mem_map (mo₁ ∪ₘ mo₂) ∗ ([∗map] p ↦ b ∈ h₀₁ ∪ₘ h₀₂, p ↦∗h b) ∗
+      r2a_f2i_incl (f2i₁ ∪ₘ f2i₂) (ins₁ ∪ ins₂))
+    none [] (R2A [] ∅) ?_ ?_
+    (enterLeft hdi hw₁) (enterRight hdi hdf hw₂)
+    (crossLeftRight hdi hdf hw₂) (leaveLeft hw₁ hw₂)
+    (crossRightLeft hdi hw₁) (leaveRight hw₁ hw₂)
+  · intro p a e p' a' e' ok hr
+    cases e <;> simp only [asm_link_filter] at hr <;> grind
+  refine ⟨RAC_nil,rfl,.inl ⟨rfl,?_⟩⟩
+  have ht := r2a_f2i_incl_union f2i₁ f2i₂ ins₁ ins₂ (map_agree_spec.mpr (map_agree_spec.mp hag))
+    (fun i f hm he => (hi₂ f i he).resolve_left (not_not_intro hm))
+    (fun i f hm he => (hi₁ f i he).resolve_left (not_not_intro hm))
+  have hh : ([∗map] p ↦ b ∈ h₀₁ ∪ₘ h₀₂, p ↦∗h b) ⊣⊢
+      ([∗map] p ↦ b ∈ h₀₁, p ↦∗h b) ∗ [∗map] p ↦ b ∈ h₀₂, p ↦∗h b := bigSepM_union hdh
+  rw [(r2a_mem_map_union _ _ hdm).to_eq,hh.to_eq,ht.to_eq]
+  constructor
+  · iintro ⟨⟨hm₁,hm₂⟩,⟨hh₁,hh₂⟩,#hf₁,#hf₂⟩
+    iframe hm₁ hm₂ hh₁ hh₂ hf₁ hf₂
+  iintro ⟨⟨hm₁,hh₁,#hf₁⟩,⟨hm₂,hh₂,#hf₂⟩,-⟩
+  iframe hm₁ hm₂ hh₁ hh₂ hf₁ hf₂
+
 end DimSum.Examples
