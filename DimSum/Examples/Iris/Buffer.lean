@@ -273,8 +273,8 @@ private theorem bind_arg (π : Target) (v : RecVal) (a : RecExpr) (Φ : RecExpr 
 
 private theorem offset_tail (l : Loc) (k : Nat) :
     l +ₗ (-(↑(k+1) : Int)) = l +ₗ (-1) +ₗ (-(k : Int)) := by
-  rw [offset_loc_assoc]
-  congr 1
+  refine (loc_eq _ _).mpr ⟨rfl,?_⟩
+  dsimp only [offset_loc]
   omega
 
 @[rocq_alias dimsum.examples.iris.buffer.sim_hash_buffer]

@@ -124,7 +124,11 @@ theorem array_app (l : Loc) (vs₁ vs₂ : List RecVal) :
     rw [List.nil_append,array_nil,map_empty_union]
     exact (congrArg (fun p => array p vs₂) (offset_loc_0 l)).symm
   | cons v vs ih =>
-    rw [List.cons_append,array_cons,array_cons,← insert_union_l,ih,List.length_cons,offset_loc_S]
+    rw [List.cons_append,array_cons,array_cons,← insert_union_l,ih,List.length_cons]
+    congr 3
+    refine (loc_eq _ _).mpr ⟨rfl,?_⟩
+    dsimp only [offset_loc]
+    omega
 
 @[rocq_alias dimsum.examples.iris.rec_basic.array_insert]
 theorem array_insert (l₁ l₂ : Loc) (v : RecVal) (vs : List RecVal)

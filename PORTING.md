@@ -3333,7 +3333,11 @@ and do not count toward the 79 sources.
   specified return. Both waiting introductions use the raw rule.
 * 395–691. The target rules invert an arbitrary step. The source ones
   exhibit a step and handle all successors via `sim_src_rec_head_wp`.
-  Calls retain the distinct arity and label obligations. Allocation
+  In `sim_src_rec_Load_block`, `heapUR_lookup_block1` yields the
+  value. `big_sepM_kmap_intro` reindexes the points by offset,
+  `bigSepM_lookup_acc` opens the selected cell and its continuation
+  restores the block before returning. Calls retain the distinct
+  arity and label obligations. Allocation
   specializes only to default labels. Both sides use `heapUR_alloc_list`
   and bind the body in a `FreeACtx`. The target chooses a successor via
   `heapUR_free_list`. The source derives the domain equalities for the
@@ -3356,10 +3360,7 @@ and do not count toward the 79 sources.
   `rec_link_recv_switch` through their rules after `[irreducible]`.
   They remain available to explicit unfolding. The source repeats the
   latter name in its opacity declarations.
-* (2) 568–588. The source destructs and reconstructs the block using
-  the map lookup accessor after `heapUR_lookup_block1`. Its conclusion
-  already leaves the original block in the context. Lean passes it to
-  the continuation directly. Both proofs require the same lookup.
+
 ## dimsum_examples/iris/asm.v → Examples.Iris.Asm
 
 * 9–165. Registers use full fragments of a ghost map under an
