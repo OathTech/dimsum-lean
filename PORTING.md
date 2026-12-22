@@ -43,9 +43,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/combinators.v | Iris.Combinators | simple_link_right_to_env |
 | dimsum/filter_srefines.v | FilterSRefines | mod_filter_srefines |
 | dimsum/product_srefines.v | ProductSRefines | failed_product_proof_attempts.mod_product_rel2 |
+| dimsum/iris/biown.v | Iris.BiOwn | bi_own_own |
+| dimsum/iris/iris.v | Iris.Iris | Hotpot imports |
 
-30 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `dimsum/iris/biown.v`.
+32 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `dimsum_examples/asm.v`.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1708,3 +1710,33 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 7–236 and 241–332. Lean namespaces preserve the two
   Rocq module paths inside the source file. The reduction of
   `filterR` uses explicit unfolding in each step.
+## dimsum/iris/biown.v
+
+* Lines 8–26. `BiOwn` packages an ownership predicate and its
+  validity, splitting, update, core persistence and congruence laws.
+  `bi_own_own` uses named ghost ownership and obtains pure validity
+  by discreteness. See `dimsum_examples/iris/rec_basic.v` lines
+  38–46 for the named heap. `memUR.v` lines 18–52 use the operation
+  abstractly. `rec_to_asm2.v` lines 49–76 provide ownership in a
+  product logic. The [Lean tests](DimSumTest/Iris/BiOwn.lean)
+  instantiate the record in `UPred` and `IProp`, check persistence
+  and use both operation and update laws.
+
+### Encoding differences
+
+* (2) Lines 13–14. `bi_own_core` is an instance. `bi_own_proper`
+  uses equality congruence since the pin uses equality for OFE
+  equivalence.
+* (4) Lines 19–26. `bi_own_own` uses the `ConstantG` adapter
+  checked for `SatG`. For `ConstantG.direct` the test recovers
+  the stock `iOwn` application by reflexivity. A smaller algebra
+  in a larger signature uses the same singleton-function
+  isomorphism as the satisfiability resource.
+
+## dimsum/iris/iris.v
+
+* Lines 1–4. Public imports of `Module`, `TRefines`, `Iris.Sat`,
+  `Iris.Sim` and `Iris.Combinators`, as required by
+  `dimsum_examples/iris/rec_basic.v` line 3. The entry point
+  [test](DimSumTest/Iris/Iris.lean) imports only this module.
+  There are no further declarations or encoding differences.

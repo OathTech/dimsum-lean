@@ -28,7 +28,9 @@ suspension, switching and both trace and I/O adequacy. Expression
 rules include evaluation contexts, binding, switching and elimination
 back to module simulations. The Hotpot combinators cover mapping,
 sequential products, state transformation, wrapper filters, named
-link handlers and functional routing.
+link handlers and functional routing. `DimSum.Iris.Iris` provides
+the upstream Hotpot import set. `DimSum.Iris.BiOwn` provides resource
+ownership for the heap and memory developments.
 The package has no dependency on the parent project.
 
 ```lean
