@@ -629,13 +629,19 @@ def specEventTag : Sigma (specE.{e,b,0} EV S) → Spec.Tag EV S Unit
   | ⟨_, EPut s⟩ => .put s
 
 theorem specView_of_eqitView (x y : spec EV S R) (p q : spec' EV S R)
-    (h : eqitView Eq true true (spec_to_itree x) (spec_to_itree y)
+    (hx : x ≈ sgo p) (hy : y ≈ sgo q)
+    (h : eqitView Eq true true (specTreeBody p) (specTreeBody q)
       (ITree.observe (specTreeBody p)) (ITree.observe (specTreeBody q))) :
     specView x y p q := by
+  have ex := spec_equiv_proper hx
+  have ey := spec_equiv_proper hy
+  rw [spec_to_itree_sgo] at ex ey
   cases p <;> cases q <;>
     simp only [specTreeBody,ITree.observe_ret,ITree.observe_tau,ITree.observe_vis,
       eqitView,specView] at h ⊢
   all_goals try exact h
+  all_goals try exact ITree.eqit.trans h (ITree.eqit.symm ey)
+  all_goals try exact ITree.eqit.trans ex h
   all_goals rcases h with ⟨p,he,hk⟩
   all_goals
     have ht := congrArg specEventTag (ITree.eqeq_sigma he)
@@ -649,10 +655,9 @@ theorem specView_of_eqitView (x y : spec EV S R) (p q : spec' EV S R)
 
 @[rocq_alias dimsum.core.spec.spec_equiv_inv]
 theorem spec_equiv_inv (t₁ t₂ : spec EV S R) (h : t₁ ≈ t₂) : spec_equiv_ t₁ t₂ := by
-  apply specView_of_eqitView
-  have hv := eqit_inv (spec_equiv_proper h)
-  rw [← spec_to_itree_eq,← spec_to_itree_eq]
-  exact hv
+  have hu := ITree.eqit.trans (ITree.eqit.symm (unfold_spec_to_itree t₁))
+    (ITree.eqit.trans (spec_equiv_proper h) (unfold_spec_to_itree t₂))
+  exact specView_of_eqitView t₁ t₂ _ _ (spec_eta t₁) (spec_eta t₂) (eqit_inv hu)
 
 @[rocq_alias dimsum.core.spec.spec'_equiv]
 instance spec'_equiv : HasEquiv (spec' EV S R) := ⟨fun p q => sgo p ≈ sgo q⟩
@@ -738,7 +743,8 @@ theorem unfold_iter_ {I : Type t} (step : I → spec EV S (I ⊕ R)) (i : I) :
 @[rocq_alias dimsum.core.spec.stau_equiv]
 theorem stau_equiv (t : spec EV S R) : STau t ≈ t := by
   change spec_to_itree (STau t) ≈ᵢ spec_to_itree t
-  rw [spec_to_itree_sgo,specTreeBody]
+  refine ITree.eqit.trans (unfold_spec_to_itree _) ?_
+  rw [spec_to_itree_,sobserve_sgo,specTreeBody]
   exact ITree.tau_eutt _
 
 @[rocq_alias dimsum.core.spec.spec_to_itree_bind]

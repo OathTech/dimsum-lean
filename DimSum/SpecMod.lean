@@ -121,9 +121,10 @@ theorem steps_spec_spec_equiv_mono (t' : spec EV S void) (σ : SpecState EV S) (
     (P Q : SpecState EV S → Prop) (hp : ∀ x y, specStateRel x y → P x → Q y)
     (ht : σ -{spec_trans EV S, κ}->ₛ P) (he : σ.1 ≈ t') :
     (t',σ.2) -{spec_trans EV S, κ}->ₛ Q := by
-  apply (steps_spec_unfold _ _ _ _).mpr
   rcases (steps_spec_unfold _ _ _ _).mp ht with ⟨hk,h⟩|⟨k,V,hs,hk,hv⟩
-  · exact .inl ⟨hk,hp _ _ ⟨he,rfl⟩ h⟩
+  · subst κ
+    exact steps_spec_end _ _ _ (hp _ _ ⟨he,rfl⟩ h)
+  apply (steps_spec_unfold _ _ _ _).mpr
   refine .inr ⟨k,V,spec_step_mono _ _ _ _ hs he rfl,hk,?_⟩
   intro y hy
   rcases hv y hy with ⟨hk',h⟩|⟨hk',h⟩
@@ -468,56 +469,87 @@ theorem spec_step_inv_Put {s' : S} {t : spec EV S void}
 
 end inversions
 
+-- Setoid rewriting of a bind at a constructor, with the inner return exposed as well.
 theorem spec_bind_sgo (p : spec' EV S R) (k : R → spec EV S void) :
-    Spec.bind (sgo p) k = Spec.bindBody k p := by
-  have h := congrArg sgo (unfold_bind_ k (sgo p)).sobserving_observe
-  rwa [sgo_sobserve,sgo_sobserve,bind_,sobserve_sgo] at h
+    Spec.bind (sgo p) k ≈ Spec.bindBody k p := by
+  have h := unfold_bind k (sgo p)
+  rwa [bind_,sobserve_sgo] at h
 
 theorem spec_bind_vis (e : EV) (k : Unit → spec EV S void) :
-    Spec.bind (TVis e) k = SVis e (k ()) := by
-  rw [TVis,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
+    Spec.bind (TVis e) k ≈ SVis e (k ()) := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SVisF_proper rfl (bind_ret_l _ _))
 
 theorem spec_bind_all {X : Type} (k : X → spec EV S void) :
-    Spec.bind (TAll X) k = SAll k := by
-  rw [TAll,spec_bind_sgo,Spec.bindBody]
-  simp only [Spec.bind_ret_eq]
+    Spec.bind (TAll X) k ≈ SAll k := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SAllF_proper fun i => bind_ret_l i k)
 
 theorem spec_bind_exist {X : Type} (k : X → spec EV S void) :
-    Spec.bind (TExist X) k = SExist k := by
-  rw [TExist,spec_bind_sgo,Spec.bindBody]
-  simp only [Spec.bind_ret_eq]
+    Spec.bind (TExist X) k ≈ SExist k := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SExistF_proper fun i => bind_ret_l i k)
 
-theorem spec_bind_get (k : S → spec EV S void) : Spec.bind TGet k = SGet k := by
-  rw [TGet,spec_bind_sgo,Spec.bindBody]
-  simp only [Spec.bind_ret_eq]
+theorem spec_bind_get (k : S → spec EV S void) : Spec.bind TGet k ≈ SGet k := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SGetF_proper fun i => bind_ret_l i k)
 
 theorem spec_bind_put (s : S) (k : Unit → spec EV S void) :
-    Spec.bind (TPut s) k = SPut s (k ()) := by
-  rw [TPut,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
+    Spec.bind (TPut s) k ≈ SPut s (k ()) := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SPutF_proper rfl (bind_ret_l _ _))
+
+theorem spec_bind_ub (k : R → spec EV S void) : Spec.bind TUb k ≈ TUb := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SAllF_proper fun i => nomatch i)
+
+theorem spec_bind_nb (k : R → spec EV S void) : Spec.bind TNb k ≈ TNb := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SExistF_proper fun i => nomatch i)
+
+theorem spec_bind_assume (P : Prop) (k : Unit → spec EV S void) :
+    Spec.bind (TAssume P) k ≈ SAll (X := PLift P) (fun _ => k ()) := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SAllF_proper fun _ => bind_ret_l () k)
+
+theorem spec_bind_assert (P : Prop) (k : Unit → spec EV S void) :
+    Spec.bind (TAssert P) k ≈ SExist (X := PLift P) (fun _ => k ()) := by
+  refine spec_equiv_equiv.trans (spec_bind_sgo _ _) ?_
+  rw [Spec.bindBody]
+  exact sgo_proper (SExistF_proper fun _ => bind_ret_l () k)
+
+private theorem spec_step_rewrite {x y : spec EV S void} {s : S} {κ Q}
+    (he : x ≈ y) (hs : spec_step EV S (x,s) κ Q) : spec_step EV S (y,s) κ Q :=
+  spec_step_mono _ _ _ _ hs he rfl
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Vis_s]
 instance spec_step_Vis_s (k : Unit → spec EV S void) (s : S) (e : EV) :
     SpecTStepS (Spec.bind (TVis e) k) s (some e) (fun G => G (k ()) s) where
   spec_tsteps_proof G h := by
-    rw [spec_bind_vis]
-    exact steps_spec_step_end _ _ _ _ _ (SVisS (spec_equiv_equiv.refl _)) (by rintro _ rfl; exact h)
+    exact steps_spec_step_end _ _ _ _ _ (SVisS (spec_bind_vis e k)) (by rintro _ rfl; exact h)
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Vis_i]
 instance spec_step_Vis_i (k : Unit → spec EV S void) (s : S) (e : EV) :
     SpecTStepI (Spec.bind (TVis e) k) s (fun G => G true (some e) (fun G' => G' (k ()) s)) where
   spec_tstepi_proof G h := by
-    rw [spec_bind_vis]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨t,rfl,ht,hq⟩ := spec_step_inv_Vis hs
+    obtain ⟨t,rfl,ht,hq⟩ := spec_step_inv_Vis (spec_step_rewrite (spec_bind_vis e k) hs)
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hq,spec_equiv_equiv.symm ht,hg⟩⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_All_s]
 instance spec_step_All_s (X : Type) (k : X → spec EV S void) (s : S) :
     SpecTStepS (Spec.bind (TAll X) k) s none (fun G => ∀ x, G (k x) s) where
   spec_tsteps_proof G h := by
-    rw [spec_bind_all]
-    refine steps_spec_step_end _ _ _ _ _ (SAllS (spec_equiv_equiv.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (SAllS (spec_bind_all k)) ?_
     rintro _ ⟨x,rfl⟩
     exact h x
 
@@ -525,10 +557,9 @@ instance spec_step_All_s (X : Type) (k : X → spec EV S void) (s : S) :
 instance spec_step_All_i (X : Type) (k : X → spec EV S void) (s : S) :
     SpecTStepI (Spec.bind (TAll X) k) s (fun G => G true none (fun G' => ∃ x, G' (k x) s)) where
   spec_tstepi_proof G h := by
-    rw [spec_bind_all]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hq⟩ := spec_step_inv_All hs
+    obtain ⟨rfl,hq⟩ := spec_step_inv_All (spec_step_rewrite (spec_bind_all k) hs)
     refine ⟨_,_,h,id,?_⟩
     rintro G' ⟨x,hg⟩
     obtain ⟨t,ht,hq'⟩ := hq x
@@ -539,8 +570,7 @@ instance spec_step_Exist_s (X : Type) (k : X → spec EV S void) (s : S) :
     SpecTStepS (Spec.bind (TExist X) k) s none (fun G => ∃ x, G (k x) s) where
   spec_tsteps_proof G h := by
     obtain ⟨x,hx⟩ := h
-    rw [spec_bind_exist]
-    refine steps_spec_step_end _ _ _ _ _ (SExS x (spec_equiv_equiv.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (SExS x (spec_bind_exist k)) ?_
     rintro _ rfl
     exact hx
 
@@ -548,52 +578,46 @@ instance spec_step_Exist_s (X : Type) (k : X → spec EV S void) (s : S) :
 instance spec_step_Exist_i (X : Type) (k : X → spec EV S void) (s : S) :
     SpecTStepI (Spec.bind (TExist X) k) s (fun G => ∀ x, G true none (fun G' => G' (k x) s)) where
   spec_tstepi_proof G h := by
-    rw [spec_bind_exist]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,x,t,ht,hq⟩ := spec_step_inv_Exist hs
+    obtain ⟨rfl,x,t,ht,hq⟩ := spec_step_inv_Exist (spec_step_rewrite (spec_bind_exist k) hs)
     exact ⟨_,_,h x,id,fun _ hg => ⟨_,_,_,hq,spec_equiv_equiv.symm ht,hg⟩⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Get_s]
 instance spec_step_Get_s (k : S → spec EV S void) (s : S) :
     SpecTStepS (Spec.bind TGet k) s none (fun G => G (k s) s) where
   spec_tsteps_proof G h := by
-    rw [spec_bind_get]
-    exact steps_spec_step_end _ _ _ _ _ (SGetS (spec_equiv_equiv.refl _)) (by rintro _ rfl; exact h)
+    exact steps_spec_step_end _ _ _ _ _ (SGetS (spec_bind_get k)) (by rintro _ rfl; exact h)
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Get_i]
 instance spec_step_Get_i (k : S → spec EV S void) (s : S) :
     SpecTStepI (Spec.bind TGet k) s (fun G => G true none (fun G' => G' (k s) s)) where
   spec_tstepi_proof G h := by
-    rw [spec_bind_get]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,t,ht,hq⟩ := spec_step_inv_Get hs
+    obtain ⟨rfl,t,ht,hq⟩ := spec_step_inv_Get (spec_step_rewrite (spec_bind_get k) hs)
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hq,spec_equiv_equiv.symm ht,hg⟩⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Put_s]
 instance spec_step_Put_s (k : Unit → spec EV S void) (s s' : S) :
     SpecTStepS (Spec.bind (TPut s') k) s none (fun G => G (k ()) s') where
   spec_tsteps_proof G h := by
-    rw [spec_bind_put]
-    exact steps_spec_step_end _ _ _ _ _ (SPutS (spec_equiv_equiv.refl _)) (by rintro _ rfl; exact h)
+    exact steps_spec_step_end _ _ _ _ _ (SPutS (spec_bind_put s' k)) (by rintro _ rfl; exact h)
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Put_i]
 instance spec_step_Put_i (k : Unit → spec EV S void) (s s' : S) :
     SpecTStepI (Spec.bind (TPut s') k) s (fun G => G true none (fun G' => G' (k ()) s')) where
   spec_tstepi_proof G h := by
-    rw [spec_bind_put]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,t,ht,hq⟩ := spec_step_inv_Put hs
+    obtain ⟨rfl,t,ht,hq⟩ := spec_step_inv_Put (spec_step_rewrite (spec_bind_put s' k) hs)
     exact ⟨_,_,h,id,fun _ hg => ⟨_,_,_,hq,spec_equiv_equiv.symm ht,hg⟩⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Ub_s]
 instance spec_step_Ub_s (k : R → spec EV S void) (s : S) :
     SpecTStepS (Spec.bind TUb k) s none (fun _ => True) where
   spec_tsteps_proof G _ := by
-    rw [TUb,spec_bind_sgo,Spec.bindBody]
-    refine steps_spec_step_end _ _ _ _ _ (SAllS (spec_equiv_equiv.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (SAllS (spec_bind_ub k)) ?_
     rintro _ ⟨x,_⟩
     nomatch x
 
@@ -609,10 +633,9 @@ instance spec_step_Ub_end_s (s : S) : SpecTStepS (EV := EV) TUb s none (fun _ =>
 instance spec_step_Nb_i (k : R → spec EV S void) (s : S) :
     SpecTStepI (Spec.bind TNb k) s (fun G => G true none (fun _ => True)) where
   spec_tstepi_proof G _ := by
-    rw [TNb,spec_bind_sgo,Spec.bindBody]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨_,x,_⟩ := spec_step_inv_Exist hs
+    obtain ⟨_,x,_⟩ := spec_step_inv_Exist (spec_step_rewrite (spec_bind_nb k) hs)
     nomatch x
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_Nb_end_i]
@@ -629,8 +652,7 @@ instance spec_step_Nb_end_i (s : S) :
 instance spec_step_Assume_s (P : Prop) (k : Unit → spec EV S void) (s : S) :
     SpecTStepS (Spec.bind (TAssume P) k) s none (fun G => P → G (k ()) s) where
   spec_tsteps_proof G h := by
-    rw [TAssume,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
-    refine steps_spec_step_end _ _ _ _ _ (SAllS (spec_equiv_equiv.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (SAllS (spec_bind_assume P k)) ?_
     rintro _ ⟨x,rfl⟩
     exact h x.down
 
@@ -638,10 +660,9 @@ instance spec_step_Assume_s (P : Prop) (k : Unit → spec EV S void) (s : S) :
 instance spec_step_Assume_i (P : Prop) (k : Unit → spec EV S void) (s : S) :
     SpecTStepI (Spec.bind (TAssume P) k) s (fun G => G true none (fun G' => P ∧ G' (k ()) s)) where
   spec_tstepi_proof G h := by
-    rw [TAssume,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,hq⟩ := spec_step_inv_All hs
+    obtain ⟨rfl,hq⟩ := spec_step_inv_All (spec_step_rewrite (spec_bind_assume P k) hs)
     refine ⟨_,_,h,id,?_⟩
     rintro G' ⟨hp,hg⟩
     obtain ⟨t,ht,hq'⟩ := hq ⟨hp⟩
@@ -651,8 +672,7 @@ instance spec_step_Assume_i (P : Prop) (k : Unit → spec EV S void) (s : S) :
 instance spec_step_Assert_s (P : Prop) (k : Unit → spec EV S void) (s : S) :
     SpecTStepS (Spec.bind (TAssert P) k) s none (fun G => P ∧ G (k ()) s) where
   spec_tsteps_proof G h := by
-    rw [TAssert,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
-    refine steps_spec_step_end _ _ _ _ _ (SExS (PLift.up h.1) (spec_equiv_equiv.refl _)) ?_
+    refine steps_spec_step_end _ _ _ _ _ (SExS (PLift.up h.1) (spec_bind_assert P k)) ?_
     rintro _ rfl
     exact h.2
 
@@ -660,10 +680,9 @@ instance spec_step_Assert_s (P : Prop) (k : Unit → spec EV S void) (s : S) :
 instance spec_step_Assert_i (P : Prop) (k : Unit → spec EV S void) (s : S) :
     SpecTStepI (Spec.bind (TAssert P) k) s (fun G => P → G true none (fun G' => G' (k ()) s)) where
   spec_tstepi_proof G h := by
-    rw [TAssert,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
     apply steps_impl_step_end
     intro κ Q hs
-    obtain ⟨rfl,x,t,ht,hq⟩ := spec_step_inv_Exist hs
+    obtain ⟨rfl,x,t,ht,hq⟩ := spec_step_inv_Exist (spec_step_rewrite (spec_bind_assert P k) hs)
     exact ⟨_,_,h x.down,id,fun _ hg => ⟨_,_,_,hq,spec_equiv_equiv.symm ht,hg⟩⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_AssumeOpt_s]
@@ -672,8 +691,7 @@ instance spec_step_AssumeOpt_s (o : Option R) (k : R → spec EV S void) (s : S)
   spec_tsteps_proof G h := by
     cases o with
     | some x =>
-      rw [TAssumeOpt,Spec.bind_ret_eq]
-      exact steps_spec_end _ _ _ (h _ rfl)
+      exact steps_spec_end _ _ _ fun t he => h x rfl t (spec_equiv_equiv.trans he (bind_ret_l x k))
     | none => exact (spec_step_Ub_s k s).spec_tsteps_proof G trivial
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_AssumeOpt_i]
@@ -683,17 +701,15 @@ instance spec_step_AssumeOpt_i (o : Option R) (k : R → spec EV S void) (s : S)
   spec_tstepi_proof G h := by
     cases o with
     | some x =>
-      rw [TAssumeOpt,Spec.bind_ret_eq]
       apply steps_impl_end
       refine ⟨_,_,h,id,?_⟩
       rintro G' ⟨_,he,hg⟩
       cases he
-      exact ⟨_,_,_,rfl,spec_equiv_equiv.refl _,hg⟩
+      exact ⟨_,_,_,rfl,bind_ret_l x k,hg⟩
     | none =>
-      rw [TAssumeOpt,TUb,spec_bind_sgo,Spec.bindBody]
       apply steps_impl_step_end
       intro κ Q hs
-      obtain ⟨rfl,_⟩ := spec_step_inv_All hs
+      obtain ⟨rfl,_⟩ := spec_step_inv_All (spec_step_rewrite (spec_bind_ub k) hs)
       refine ⟨_,_,h,fun _ => rfl,?_⟩
       rintro G' ⟨_,he,_⟩
       contradiction
@@ -703,8 +719,7 @@ instance spec_step_AssertOpt_s (o : Option R) (k : R → spec EV S void) (s : S)
     SpecTStepS (Spec.bind (TAssertOpt o) k) s none (fun G => ∃ x, o = some x ∧ G (k x) s) where
   spec_tsteps_proof G h := by
     obtain ⟨x,rfl,hx⟩ := h
-    rw [TAssertOpt,Spec.bind_ret_eq]
-    exact steps_spec_end _ _ _ hx
+    exact steps_spec_end _ _ _ fun t he => hx t (spec_equiv_equiv.trans he (bind_ret_l x k))
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_AssertOpt_i]
 instance spec_step_AssertOpt_i (o : Option R) (k : R → spec EV S void) (s : S) :
@@ -713,14 +728,12 @@ instance spec_step_AssertOpt_i (o : Option R) (k : R → spec EV S void) (s : S)
   spec_tstepi_proof G h := by
     cases o with
     | some x =>
-      rw [TAssertOpt,Spec.bind_ret_eq]
       apply steps_impl_end
-      exact ⟨_,_,h _ rfl,id,fun _ hg => ⟨_,_,_,rfl,spec_equiv_equiv.refl _,hg⟩⟩
+      exact ⟨_,_,h _ rfl,id,fun _ hg => ⟨_,_,_,rfl,bind_ret_l x k,hg⟩⟩
     | none =>
-      rw [TAssertOpt,TNb,spec_bind_sgo,Spec.bindBody]
       apply steps_impl_step_end
       intro κ Q hs
-      obtain ⟨_,x,_⟩ := spec_step_inv_Exist hs
+      obtain ⟨_,x,_⟩ := spec_step_inv_Exist (spec_step_rewrite (spec_bind_nb k) hs)
       nomatch x
 
 theorem spec_rel_tsim_l {m : ModTrans EV} {n : Ordinal} {b : Bool} {p : Trace EV}

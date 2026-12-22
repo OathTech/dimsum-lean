@@ -84,7 +84,7 @@ theorem sim_gen_TVis_strong (k : Unit → spec EV S void) (π : Handler) (Φ : P
       ▷ₒ? ts (π.ds_handler_name ⤳ σ ~[(some e) @ π]~> (∃ σ' : SpecState EV S, ∃ t : spec EV S void,
         ⌜σ'.1 ≈ t⌝ ∗ spec_state.{b,max (b+1) e} σ'.2 ∗ π.ds_handler_name ⤳ σ' ∗ WP t @ π {{ Φ }}))) -∗
     WP (Spec.bind (TVis e) k) @ π {{ Φ }} := by
-  rw [spec_bind_vis]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_vis e k) (Φ := Φ) rfl).to_eq]
   iintro h
   iapply sim_gen_expr_steps
   iintro %σ %K %he hs
@@ -127,7 +127,7 @@ theorem sim_gen_TVis (k : Unit → spec EV S void) (π : Handler) (Φ : Post) (e
 @[rocq_alias dimsum.core.iris.spec.sim_gen_TGet]
 theorem sim_gen_TGet (k : S → spec EV S void) (π : Handler) (Φ : Post) (s : S) :
     ⊢ (spec_state.{b,max (b+1) e} s ∧ ▷ₒ? ts WP (k s) @ π {{ Φ }}) -∗ WP (Spec.bind TGet k) @ π {{ Φ }} := by
-  rw [spec_bind_get]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_get k) (Φ := Φ) rfl).to_eq]
   iintro h
   iapply sim_gen_expr_steps_None
   iintro %σ %K %ht hs
@@ -172,7 +172,7 @@ theorem sim_gen_TGet (k : S → spec EV S void) (π : Handler) (Φ : Post) (s : 
 theorem sim_gen_TPut (k : Unit → spec EV S void) (π : Handler) (Φ : Post) (s s' : S) :
     ⊢ spec_state.{b,max (b+1) e} s -∗ (spec_state.{b,max (b+1) e} s' -∗ ▷ₒ? ts WP (k ()) @ π {{ Φ }}) -∗
       WP (Spec.bind (TPut s') k) @ π {{ Φ }} := by
-  rw [spec_bind_put]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_put s' k) (Φ := Φ) rfl).to_eq]
   iintro hv h
   iapply sim_gen_expr_steps_None
   iintro %σ %K %ht hs
@@ -333,31 +333,31 @@ theorem sim_src_SExist {X : Type} (x : X) (k : X → spec EV S void) (π : Sourc
 @[rocq_alias dimsum.core.iris.spec.sim_tgt_TAll]
 theorem sim_tgt_TAll {X : Type} (x : X) (k : X → spec EV S void) (π : Target) (Φ : Post) :
     ⊢ (▷ₒ TGT (k x) @ π {{ Φ }}) -∗ TGT (Spec.bind (TAll X) k) @ π {{ Φ }} := by
-  rw [spec_bind_all]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_all k) (Φ := Φ) rfl).to_eq]
   exact sim_tgt_SAll x k π Φ
 
 @[rocq_alias dimsum.core.iris.spec.sim_src_TAll]
 theorem sim_src_TAll {X : Type} (k : X → spec EV S void) (π : Source) (Φ : Post) :
     ⊢ (∀ x, SRC (k x) @ π {{ Φ }}) -∗ SRC (Spec.bind (TAll X) k) @ π {{ Φ }} := by
-  rw [spec_bind_all]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_all k) (Φ := Φ) rfl).to_eq]
   exact sim_src_SAll k π Φ
 
 @[rocq_alias dimsum.core.iris.spec.sim_tgt_TExist]
 theorem sim_tgt_TExist {X : Type} (k : X → spec EV S void) (π : Target) (Φ : Post) :
     ⊢ (∀ x, ▷ₒ TGT (k x) @ π {{ Φ }}) -∗ TGT (Spec.bind (TExist X) k) @ π {{ Φ }} := by
-  rw [spec_bind_exist]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_exist k) (Φ := Φ) rfl).to_eq]
   exact sim_tgt_SExist k π Φ
 
 @[rocq_alias dimsum.core.iris.spec.sim_src_TExist]
 theorem sim_src_TExist {X : Type} (x : X) (k : X → spec EV S void) (π : Source) (Φ : Post) :
     ⊢ SRC (k x) @ π {{ Φ }} -∗ SRC (Spec.bind (TExist X) k) @ π {{ Φ }} := by
-  rw [spec_bind_exist]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_exist k) (Φ := Φ) rfl).to_eq]
   exact sim_src_SExist x k π Φ
 
 @[rocq_alias dimsum.core.iris.spec.sim_tgt_TNb]
 theorem sim_tgt_TNb (T : Type r) (k : T → spec EV S void) (π : Target) (Φ : Post) :
     ⊢ TGT (Spec.bind TNb k) @ π {{ Φ }} := by
-  rw [TNb,spec_bind_sgo,Spec.bindBody]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_nb k) (Φ := Φ) rfl).to_eq,TNb]
   iapply sim_tgt_SExist
   iintro %x
   nomatch x
@@ -372,7 +372,7 @@ theorem sim_tgt_TNb_end (π : Target) (Φ : Post) : ⊢ TGT TNb @ π {{ Φ }} :=
 @[rocq_alias dimsum.core.iris.spec.sim_src_TUb]
 theorem sim_src_TUb (T : Type r) (k : T → spec EV S void) (π : Source) (Φ : Post) :
     ⊢ SRC (Spec.bind TUb k) @ π {{ Φ }} := by
-  rw [TUb,spec_bind_sgo,Spec.bindBody]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_ub k) (Φ := Φ) rfl).to_eq,TUb]
   iapply sim_src_SAll
   iintro %x
   nomatch x
@@ -388,13 +388,13 @@ theorem sim_src_TUb_end (π : Source) (Φ : Post) : ⊢ SRC TUb @ π {{ Φ }} :=
 theorem sim_tgt_TAssume (k : Unit → spec EV S void) (π : Target) (Φ : Post) (P : Prop)
     (hp : P) :
     ⊢ (▷ₒ TGT (k ()) @ π {{ Φ }}) -∗ TGT (Spec.bind (TAssume P) k) @ π {{ Φ }} := by
-  rw [TAssume,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_assume P k) (Φ := Φ) rfl).to_eq]
   exact sim_tgt_SAll (PLift.up hp) (fun _ => k ()) π Φ
 
 @[rocq_alias dimsum.core.iris.spec.sim_src_TAssume]
 theorem sim_src_TAssume (k : Unit → spec EV S void) (π : Source) (Φ : Post) (P : Prop) :
     ⊢ (⌜P⌝ -∗ SRC (k ()) @ π {{ Φ }}) -∗ SRC (Spec.bind (TAssume P) k) @ π {{ Φ }} := by
-  rw [TAssume,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_assume P k) (Φ := Φ) rfl).to_eq]
   iintro h
   iapply sim_src_SAll
   iintro %x
@@ -403,7 +403,7 @@ theorem sim_src_TAssume (k : Unit → spec EV S void) (π : Source) (Φ : Post) 
 @[rocq_alias dimsum.core.iris.spec.sim_tgt_TAssert]
 theorem sim_tgt_TAssert (k : Unit → spec EV S void) (π : Target) (Φ : Post) (P : Prop) :
     ⊢ (⌜P⌝ -∗ ▷ₒ TGT (k ()) @ π {{ Φ }}) -∗ TGT (Spec.bind (TAssert P) k) @ π {{ Φ }} := by
-  rw [TAssert,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_assert P k) (Φ := Φ) rfl).to_eq]
   iintro h
   iapply sim_tgt_SExist
   iintro %x
@@ -412,14 +412,14 @@ theorem sim_tgt_TAssert (k : Unit → spec EV S void) (π : Target) (Φ : Post) 
 @[rocq_alias dimsum.core.iris.spec.sim_src_TAssert]
 theorem sim_src_TAssert (k : Unit → spec EV S void) (π : Source) (Φ : Post) (P : Prop)
     (hp : P) : ⊢ SRC (k ()) @ π {{ Φ }} -∗ SRC (Spec.bind (TAssert P) k) @ π {{ Φ }} := by
-  rw [TAssert,spec_bind_sgo,Spec.bindBody,Spec.bind_ret_eq]
+  rw [(sim_gen_expr_spec_proper π (spec_bind_assert P k) (Φ := Φ) rfl).to_eq]
   exact sim_src_SExist (PLift.up hp) (fun _ => k ()) π Φ
 
 @[rocq_alias dimsum.core.iris.spec.sim_tgt_TAssumeOpt]
 theorem sim_tgt_TAssumeOpt (o : Option R) (x : R) (k : R → spec EV S void) (π : Target)
     (Φ : Post) (he : o = some x) :
     ⊢ TGT (k x) @ π {{ Φ }} -∗ TGT (Spec.bind (TAssumeOpt o) k) @ π {{ Φ }} := by
-  rw [he,TAssumeOpt,Spec.bind_ret_eq]
+  rw [he,TAssumeOpt,← TRet,(sim_gen_expr_spec_proper π (bind_ret_l x k) (Φ := Φ) rfl).to_eq]
   iintro h
   iexact h
 
@@ -430,7 +430,7 @@ theorem sim_src_TAssumeOpt (k : R → spec EV S void) (o : Option R) (π : Sourc
   iintro h
   cases o with
   | some x =>
-    rw [TAssumeOpt,Spec.bind_ret_eq]
+    rw [TAssumeOpt,← TRet,(sim_gen_expr_spec_proper π (bind_ret_l x k) (Φ := Φ) rfl).to_eq]
     iapply h $$ %x %rfl
   | none => rw [TAssumeOpt]; iapply sim_src_TUb R k π Φ
 
@@ -441,7 +441,7 @@ theorem sim_tgt_TAssertOpt (o : Option R) (k : R → spec EV S void) (π : Targe
   iintro h
   cases o with
   | some x =>
-    rw [TAssertOpt,Spec.bind_ret_eq]
+    rw [TAssertOpt,← TRet,(sim_gen_expr_spec_proper π (bind_ret_l x k) (Φ := Φ) rfl).to_eq]
     iapply h $$ %x %rfl
   | none => rw [TAssertOpt]; iapply sim_tgt_TNb R k π Φ
 
@@ -449,7 +449,7 @@ theorem sim_tgt_TAssertOpt (o : Option R) (k : R → spec EV S void) (π : Targe
 theorem sim_src_TAssertOpt (o : Option R) (x : R) (k : R → spec EV S void) (π : Source)
     (Φ : Post) (he : o = some x) :
     ⊢ SRC (k x) @ π {{ Φ }} -∗ SRC (Spec.bind (TAssertOpt o) k) @ π {{ Φ }} := by
-  rw [he,TAssertOpt,Spec.bind_ret_eq]
+  rw [he,TAssertOpt,← TRet,(sim_gen_expr_spec_proper π (bind_ret_l x k) (Φ := Φ) rfl).to_eq]
   iintro h
   iexact h
 

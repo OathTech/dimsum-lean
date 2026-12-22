@@ -3199,8 +3199,10 @@ and do not count toward the 79 sources.
   `eutt Eq` on those trees. `ITree.Adapter.Shallow` supplies the
   dependent comparison of responses and `eqit_inv` from coq-itree
   `Eq/Shallow.v` 21–30, 62–66 and `Eq/Eqit.v` 710–737.
-  `specView_of_eqitView` splits both observations and recovers each
-  choice domain before comparing continuations. The tests recover
+  `spec_equiv_inv` uses `unfold_spec_to_itree` on both sides before
+  `eqit_inv`. `specView_of_eqitView` splits both observations and
+  recovers each choice domain before comparing continuations. The
+  one-sided silent cases compose with `spec_eta`. The tests recover
   arbitrary domains and separate the two empty choices.
 * 359–503, `spec'_equiv` through `bind_ret_l`. The properness proofs
   lift related continuations through matching events. The guarded
@@ -3262,8 +3264,11 @@ and do not count toward the 79 sources.
 * (2) 229–559. `outParam`, explicit instance priorities and ordinary
   definitions implement the hint modes and opacity for search. The
   fallback `SpecEq_refl` is below local instances. Failed search does
-  not supply a step. `spec_bind_sgo` uses the stronger observation
-  equality `unfold_bind_` when reducing the derived instructions.
+  not supply a step. `spec_bind_sgo` uses `unfold_bind`, and the
+  constructor lemmas use `sgo_proper`, the corresponding field
+  congruence and `bind_ret_l`. The specification steps supply
+  these equivalences to the step constructor. Implementation steps
+  use `spec_step_mono` to transport a step before inversion.
 
 ## dimsum/iris/spec.v → Iris.Spec
 
@@ -3281,7 +3286,8 @@ and do not count toward the 79 sources.
 * 114–328. For universal choice the target picks one successor
   and the source handles all. Existential choice reverses these
   obligations. The target pays the ordinal later. Derived rules use
-  the four constructor lemmas, including the empty answer types.
+  `sim_gen_expr_spec_proper` with the bind equivalences, then the
+  four constructor lemmas, including the empty answer types.
   The source's four aborted generic statements (181, 203, 251, 275)
   contribute no theorems.
 
@@ -3295,8 +3301,9 @@ and do not count toward the 79 sources.
   `DimSumTest.Iris.Spec.alloc_split` checks the `mstate_var_alloc`
   and split sequence at `dimsum_examples/iris/echo/echo_rec_speclang.v`
   27–29 and 272–274 on unit and two integer buffers. `read_write`
-  uses both rules in an expression proof. These tests do not establish
-  the full Echo refinements.
+  uses both rules in an expression proof. The full Echo proofs
+  follow under `Examples.Iris.Echo`.
+
 ## dimsum_examples/iris/rec.v → Examples.Iris.Rec
 
 * 9–114. `rec_mod_lang` composes evaluation contexts in reverse order.
