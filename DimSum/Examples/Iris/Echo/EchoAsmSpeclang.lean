@@ -608,8 +608,10 @@ private theorem getc_entry : getc_addr ∈ Right getc_asm := by
 
 private theorem getc_putc_disjoint : getc_asm ##ₘ putc_asm := by
   rintro a ⟨hg,hp⟩
-  rw [getc_asm,asm_fn_lookup_is_Some] at hg
-  rw [putc_asm,asm_fn_lookup_is_Some] at hp
+  obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp hg
+  obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp hp
+  have hg := asm_fn_lookup_Some _ _ _ _ x hx
+  have hp := asm_fn_lookup_Some _ _ _ _ y hy
   have he : (getc_body_instrs.length : Int) = 6 := rfl
   unfold getc_addr at hg
   unfold putc_addr at hp
@@ -775,8 +777,10 @@ private theorem read_entry : read_addr ∈ Right read_asm := by
 
 private theorem read_putc_disjoint : read_asm ##ₘ putc_asm := by
   rintro a ⟨hr,hp⟩
-  rw [read_asm,deep_to_asm_instrs_is_Some] at hr
-  rw [putc_asm,asm_fn_lookup_is_Some] at hp
+  obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp hr
+  obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp hp
+  have hr := deep_to_asm_instrs_Some _ _ _ x hx
+  have hp := asm_fn_lookup_Some _ _ _ _ y hy
   simp only [read_addr,List.length_cons,List.length_nil] at hr
   unfold putc_addr at hp
   omega
@@ -843,7 +847,8 @@ theorem echo_getc_linked_read_putc_refines_echo_syscall [AsmPreGS GF] (rGS : Rec
   iintro %r %z hv hctrl hs
   iapply hΦr
   iexists [z]
-  ieval (simp only [List.map_cons,List.map_nil,(single_cell _ _).to_eq])
+  ieval (simp only [List.map_cons,List.map_nil,(big_sepM_array_cons _ _ _ _).to_eq,
+    array_nil,bigSepM_empty.to_eq,sep_emp.to_eq])
   iframe hv
   isplit
   · ipureintro; rfl

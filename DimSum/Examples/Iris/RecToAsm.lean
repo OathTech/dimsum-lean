@@ -703,18 +703,36 @@ theorem asm_fn_prologue_subseteq_asm_fn (a : Int) (n : Nat) (b : List DeepAsmIns
 @[rocq_alias dimsum.examples.iris.rec_to_asm.asm_fn_epilogue_subseteq_asm_fn]
 theorem asm_fn_epilogue_subseteq_asm_fn (a : Int) (n : Nat) (b : List DeepAsmInstr) :
     asm_fn_epilogue (a + 2 + b.length) n ⊆ asm_fn a n b := by
-  apply map_union_subseteq_r
-  intro k
-  simp only [asm_fn_prologue,asm_fn_epilogue,lookup_union_is_Some,deep_to_asm_instrs_is_Some,
-    List.length_cons,List.length_nil]
+  rw [asm_fn,← map_union_assoc]
+  refine PartialMap.subset_trans (map_union_subseteq_r _ _ ?_) (map_union_subseteq_r _ _ ?_)
+  · intro k hk
+    obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp hk.1
+    obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp hk.2
+    have hi := deep_to_asm_instrs_Some _ _ _ _ hx
+    have hj := deep_to_asm_instrs_Some _ _ _ _ hy
+    simp only [List.length_cons,List.length_nil] at hj
+    omega
+  intro k hk
+  obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp hk.1
+  have hi := deep_to_asm_instrs_Some _ _ _ _ hx
+  simp only [List.length_cons,List.length_nil] at hi
+  rcases (lookup_union_is_Some _ _ _).mp hk.2 with hy|hy
+  · rw [deep_to_asm_instrs_is_Some] at hy
+    omega
+  obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp hy
+  have hj := deep_to_asm_instrs_Some _ _ _ _ hy
   omega
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.fn_body_subseteq_asm_fn]
 theorem fn_body_subseteq_asm_fn (a : Int) (n : Nat) (b : List DeepAsmInstr) :
     deep_to_asm_instrs (a + 2) b ⊆ asm_fn a n b := by
   refine PartialMap.subset_trans (map_union_subseteq_r _ _ ?_) (map_union_subseteq_l _ _)
-  intro k
-  simp only [asm_fn_prologue,deep_to_asm_instrs_is_Some,List.length_cons,List.length_nil]
+  intro k hk
+  obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp hk.1
+  obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp hk.2
+  have hi := deep_to_asm_instrs_Some _ _ _ _ hx
+  have hj := deep_to_asm_instrs_Some _ _ _ _ hy
+  simp only [List.length_cons,List.length_nil] at hi
   omega
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.asm_fn_lookup_is_Some]
@@ -739,9 +757,8 @@ theorem in_dom_asm_fn (addr' addr : Int) (n : Nat) (body : List DeepAsmInstr) :
 @[rocq_alias dimsum.examples.iris.rec_to_asm.asm_fn_lookup_None]
 theorem asm_fn_lookup_None (n : Nat) (a : Int) (b : List DeepAsmInstr) (a' : Int) :
     asm_fn a n b !! a' = none ↔ a' < a ∨ a + b.length + 4 ≤ a' := by
-  have h := asm_fn_lookup_is_Some n a b a'
-  cases he : asm_fn a n b !! a' <;> simp only [he,Option.isSome,reduceCtorEq,
-    Bool.false_eq_true,true_iff,false_iff] at h ⊢ <;> omega
+  rw [← Option.not_isSome_iff_eq_none,← mem_dom_set (S := GSet Int),in_dom_asm_fn]
+  omega
 
 omit [DimsumGS GF] [SatG GF rec_to_asmUR] [RecGS GF] in
 @[rocq_alias dimsum.examples.iris.rec_to_asm.asm_fn_asm_instrs_auth]
@@ -784,14 +801,29 @@ local notation "Wrap" =>
 local notation "Target" => DSHandler GF true Tgt Wrap
 
 omit [DimsumGS GF] [SatG GF rec_to_asmUR] [RecGS GF] in
-private theorem touched (rs : GMap Ident Int) :
-    reg_col (GF := GF) touched_registers rs ⊣⊢
+private theorem split_touched (rs : GMap Ident Int) :
+    ⊢ reg_col (GF := GF) touched_registers rs -∗
       RZero ↦ᵣ (rs !!! RZero) ∗ reg_col r2a_tmp_registers rs ∗ LR ↦ᵣ (rs !!! LR) ∗
       PC ↦ᵣ (rs !!! PC) ∗ reg_col saved_registers rs := by
-  rw [show touched_registers = RZero :: (r2a_tmp_registers ++ LR :: PC :: saved_registers) from rfl,
-    (reg_col_cons _ _ _).to_eq,(reg_col_app _ _ _).to_eq,(reg_col_cons _ _ _).to_eq,
-    (reg_col_cons _ _ _).to_eq]
-  exact .rfl
+  have hs : [RZero,LR,PC] ⊆+ tmp_registers :=
+    Submseteq.iff_subperm.mpr (List.Sublist.subperm (by decide))
+  have hd : list_difference tmp_registers [RZero,LR,PC] = r2a_tmp_registers := by decide
+  rw [touched_registers,(reg_col_app _ _ _).to_eq]
+  iintro ⟨ht,hs⟩
+  ihave ⟨ht,hr⟩ := reg_col_split [RZero,LR,PC] rs tmp_registers hs $$ ht
+  ieval (simp only [bigSepL_cons.to_eq]) at hr
+  icases hr with ⟨h0,hlr,hpc,-⟩
+  rw [← hd]
+  iframe
+
+omit [DimsumGS GF] [SatG GF rec_to_asmUR] [RecGS GF] in
+private theorem forget_regs (rs : GMap Ident Int) (l : List Ident) :
+    ([∗list] r ∈ l, r ↦ᵣ (rs !!! r)) ⊢@{IProp GF} [∗list] r ∈ l, r ↦ᵣ? := by
+  apply bigSepL_mono
+  intro i r _
+  iintro hr
+  iexists (rs !!! r)
+  iexact hr
 
 omit [DimsumGS GF] in
 private theorem close_exchange (γs : SatName rec_to_asmUR) (mem : GMap Int (Option Int)) :
@@ -834,9 +866,11 @@ theorem r2a_waiting_tgt_intro_Return {π : Target} (r30 : Int) (rs rs' : GMap Id
   imod close_exchange γs mem $$ hex hm with ⟨%h,hh,hhw,hmw,ht,hγ⟩
   ihave %hpc := asm_reg_mapsto_lookup _ _ _ $$ ha hpc
   ihave %hr0 := asm_reg_mapsto_lookup _ _ _ $$ ha h0
-  ihave %hlr := asm_reg_mapsto_lookup _ _ _ $$ ha hlr
-  ihave %hpres := reg_col_preserved _ _ _ $$ ha hsaved
-  ihave ⟨hsaved,ha⟩ := reg_col_update _ _ _ $$ ha hsaved
+  ihave %hsp := reg_col_lookup SP regs rs saved_registers (by decide) $$ ha hsaved
+  ihave %hlearn := learn_regs_elim (fun r => map_preserved saved_registers rs r ∧ True) regs $$ [hsaved] ha
+  · iapply learn_regs_reg_col _ _ _ $$ hsaved
+    iapply learn_regs_done
+  obtain ⟨hpres,_⟩ := hlearn
   imodintro
   iexists (ERReturn ret h (),R2A cs regs),
     iprop((r2a_mem_inv (regs !!! SP) ssz mem ∗ r2a_heap_inv h ∗
@@ -848,15 +882,26 @@ theorem r2a_waiting_tgt_intro_Return {π : Target} (r30 : Int) (rs rs' : GMap Id
   imodintro
   iframe hγ hx
   isplitl [hstk hhw hmw hrel]
-  · rw [map_preserved_elem_of_eq SP _ _ _ (by decide) hpres,bigSepL2_cons.to_eq,bigSepL2_nil.to_eq]
+  · rw [hsp,bigSepL2_cons.to_eq,bigSepL2_nil.to_eq]
     unfold r2a_mem_inv
     iframe
+  ihave ⟨hr,ha⟩ := reg_col_construct touched_registers regs $$ ha [htmp hsaved h0 hlr hpc]
+  · ihave htmp := reg_col_big_sepL _ _ $$ htmp
+    ihave hsaved := reg_col_big_sepL _ _ $$ hsaved
+    rw [show touched_registers = RZero :: (r2a_tmp_registers ++ LR :: PC :: saved_registers) from rfl,
+      bigSepL_cons.to_eq,bigSepL_append.to_eq,bigSepL_cons.to_eq,bigSepL_cons.to_eq]
+    isplitl [h0]
+    · iexists retZ; iexact h0
+    isplitl [htmp]
+    · iapply forget_regs regs _ $$ htmp
+    isplitl [hlr]
+    · iexists r30; iexact hlr
+    isplitl [hpc]
+    · iexists r30; iexact hpc
+    iapply forget_regs rs _ $$ hsaved
   iintro %x' hc
-  iapply hs $$ %x' %h %() [ha ht hc h0 htmp hlr hpc hsaved] hh
+  iapply hs $$ %x' %h %() [ha ht hc hr] hh
   unfold r2a_closed
-  iframe ha ht hc
-  iapply (touched regs).mpr
-  rw [hpc,hr0,hlr]
   iframe
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.r2a_waiting_tgt_intro_Call]
@@ -904,8 +949,13 @@ theorem r2a_waiting_tgt_intro_Call {π : Target} (s : RecToAsmState) (x : UPred 
   iapply hs $$ %x' %h %() [ha ht hc h0 htmp hlr hpc hsaved] hh
   unfold r2a_closed
   iframe ha ht hc
-  iapply (touched regs).mpr
-  iframe
+  rw [show touched_registers = RZero :: (r2a_tmp_registers ++ LR :: PC :: saved_registers) from rfl,
+    (reg_col_cons _ _ _).to_eq,(reg_col_app _ _ _).to_eq,(reg_col_cons _ _ _).to_eq,
+    (reg_col_cons _ _ _).to_eq]
+  iframe h0 hlr hpc hsaved
+  ihave htmp := reg_col_big_sepL regs r2a_tmp_registers $$ htmp
+  unfold reg_col
+  iexact htmp
 
 private theorem arguments_of_call (vs : List RecVal) (avs : List Int) (regs : GMap Ident Int)
     (hargs : r2a_args_pure 0 avs regs) :
@@ -949,7 +999,7 @@ theorem r2a_tgt_out_Call {π : Target} (s : RecToAsmState) (x : UPred rec_to_asm
   iintro !> _ !>
   ieval (simp only [weak_embed_id,weak_embed_id_embed,id_eq]) at hm
   ihave hex := r2a_exchange_open γs $$ hbr hi hγ ht
-  icases (touched regs).mp $$ hr with ⟨h0,htmp,hlr,hpc,hsaved⟩
+  icases split_touched regs $$ hr with ⟨h0,htmp,hlr,hpc,hsaved⟩
   iapply hk $$ %regs %mem %ssz %x' %hpc %hlr hpc h0 hlr hm ha htmp hsaved hstk hex [hv] hf hx
   iapply weak_embed_mono (sat γs) (arguments_of_call vs avs regs hargs) $$ hv
 
@@ -984,7 +1034,7 @@ theorem r2a_tgt_out_Return {π : Target} (regs' old_regs : GMap Ident Int) (r30 
   iintro !> _ !>
   ieval (simp only [weak_embed_id,weak_embed_id_embed,id_eq]) at hm
   ihave hex := r2a_exchange_open γs $$ hbr hi hγ ht
-  icases (touched regs).mp $$ hr with ⟨h0,htmp,hlr,hpc,hsaved⟩
+  icases split_touched regs $$ hr with ⟨h0,htmp,hlr,hpc,hsaved⟩
   icases weak_embed_mono (sat γs) bigSepL2_cons_inv_left.mp $$ hv with ⟨%av,%as',%he,hv,-⟩
   subst avs
   simp only [List.getElem?_cons_zero,Option.getD_some] at hr0
@@ -1112,7 +1162,16 @@ theorem asm_mem_stack_alloc (n sp : Int) (ssz : Nat) (mem : GMap Int (Option Int
     icases hl with ⟨hl,ha⟩
     iframe
     ipureintro; exact h
-  ihave %he' := asm_guard_page_lookup (sp - n) sp ssz mem (by omega) $$ hm hs
+  iunfold asm_mem_stack at hs
+  icases hs with ⟨hg,-⟩
+  iunfold asm_stack_guard at hg
+  have hl : (FiniteMap.map_seqZ (sp - ssz - GUARD_PAGE_SIZE)
+      (List.replicate (locked Int.toNat GUARD_PAGE_SIZE) none) : GMap Int (Option Int)) !!
+        (sp - n) = some none := by
+    rw [lookup_map_seqZ_Some,List.getElem?_replicate,← lock Int.toNat]
+    exact ⟨by omega,ite_eq_left (by omega)⟩
+  icases (bigSepM_lookup_acc hl).mp $$ hg with ⟨ha,-⟩
+  ihave %he' := memUR_lookup asm_mem_own _ _ _ _ $$ hm ha
   simp [he] at he'
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.asm_mem_stack_delete]

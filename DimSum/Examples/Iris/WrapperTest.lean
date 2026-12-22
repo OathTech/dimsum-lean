@@ -483,8 +483,10 @@ private theorem print_entry : print_addr ∈ Bodies := by
 
 private theorem code_disjoint : incr_asm ##ₘ print_asm := by
   rintro a ⟨hi,hp⟩
-  rw [incr_asm,deep_to_asm_instrs_is_Some] at hi
-  rw [print_asm,deep_to_asm_instrs_is_Some] at hp
+  obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp hi
+  obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp hp
+  have hi := deep_to_asm_instrs_Some _ _ _ x hx
+  have hp := deep_to_asm_instrs_Some _ _ _ y hy
   simp only [incr_addr,print_addr,List.length_cons,List.length_nil] at hi hp
   omega
 

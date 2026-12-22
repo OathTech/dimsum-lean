@@ -83,8 +83,8 @@ theorem open_cell (l : Loc) (hl : l.2 = 0) :
   icases zero_block_array l 1 hl $$ hb with ⟨hd,hl⟩
   rw [show List.replicate (Int.toNat 1) (ValNum 0) = [ValNum 0] from rfl]
   iframe hd
-  iapply (single_cell l (ValNum 0)).mp
-  iexact hl
+  icases (big_sepM_array_cons l (ValNum 0) [] _).mp $$ hl with ⟨hv,-⟩
+  iexact hv
 
 omit [DimsumGS GF] in
 theorem close_cell (l : Loc) (v : RecVal) (hl : l.2 = 0) :

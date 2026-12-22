@@ -3425,15 +3425,22 @@ and do not count toward the 79 sources.
   `AHalted` and the next step is impossible. The register rules then
   implement the two PC increments and stack adjustment on the live
   path. The three code segments are submaps of the same `asm_fn`.
+  `deep_to_asm_instrs_Some` bounds the addresses in the disjointness
+  proofs. `asm_fn_lookup_None` negates `in_dom_asm_fn`.
 * 437–605. Both incoming rules use `prepost_waiting_tgt_intro` and
-  `close_exchange`. `reg_col_preserved` recovers preservation of the
-  saved registers. Both outgoing rules use `sim_tgt_prepost_out` with
-  `asm_reg_auth_scramble_update`. `touched` splits the fixed register
-  list by its defining concatenation. The outgoing call checks each
+  `close_exchange`. On return `reg_col_lookup` recovers SP and
+  `learn_regs_elim` applies `learn_regs_reg_col` to the saved registers.
+  `reg_col_construct` then reconstructs the touched register collection
+  from its individual points and the authority. Both outgoing rules
+  use `sim_tgt_prepost_out` with `asm_reg_auth_scramble_update`.
+  `split_touched` applies `reg_col_app` and `reg_col_split` to separate
+  R0, R30 and PC from the temporaries. The outgoing call checks each
   argument lookup against `r2a_args_pure`, including the register
   index. See `iris/wrapper_test.v` 362, 422, 496.
 * 607–776. Stack conversion trades the guard map and the live sequence
-  separately. `asm_mem_stack_store_below_sp` uses the same halted branch
+  separately. A failed bound in `asm_mem_stack_alloc` opens the guard
+  entry via `bigSepM_lookup_acc` and contradicts `memUR_lookup`.
+  `asm_mem_stack_store_below_sp` uses the same halted branch
   as the probe and `sim_gen_asm_WriteMem` on the live branch. See
   `iris/buffer.v` 381, 400 and 437.
 * The extra `initialize_stack` client allocates Rec and Asm with
@@ -3910,6 +3917,7 @@ and do not count toward the 79 sources.
   contract and loads each before printing. Both blocks are
   returned to the allocation rule. `EchoProofs.bind_let`,
   `open_cell` and `close_cell` share the echo proof steps.
+  The opening direction takes the head with `big_sepM_array_cons`.
 * 268–357. `test_refines_spec` starts the linked target with
   `sim_gen_asm_link_init` and activates the source with
   `sim_test_spec`. `WrapperProofs` is a private import shared
