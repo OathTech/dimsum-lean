@@ -7,6 +7,7 @@ module
 public import Iris.ProofMode
 public import DimSum.Iris.Adapter.FUpd
 public import DimSum.Iris.Adapter.GhostVar
+public import DimSum.Binders
 public import DimSum.Module
 public import DimSum.TRefines
 public import DimSum.Iris.OrdLater
@@ -114,9 +115,9 @@ def mstate_var (γ : MName S) (σ : S) : IProp GF :=
 def mstate_var_full (γ : MName S) : IProp GF :=
   iprop(∃ σ : S, γ.mname_gname ↪VAR (MStateVarType.mk S σ))
 
-scoped notation:40 γ:41 " ⤳ " σ:41 => mstate_var γ σ
-scoped notation:40 γ:41 " ⤳ " "-" => mstate_var_full γ
-scoped notation:40 γ:41 " ⤳@{" S "} " "-" => mstate_var_full (S := S) γ
+scoped notation:72 γ:73 " ⤳ " σ:73 => mstate_var γ σ
+scoped notation:72 γ:73 " ⤳ " "-" => mstate_var_full γ
+scoped notation:72 γ:73 " ⤳@{" S "} " "-" => mstate_var_full (S := S) γ
 
 variable (S) in
 @[rocq_alias dimsum.core.iris.sim.mstate_var_alloc]
@@ -366,7 +367,7 @@ abbrev ts_ord_later (ts : TgtSrc) (P : IProp GF) : IProp GF :=
   | Tgt => ord_later P
   | Src => P
 
-scoped syntax:max "▷ₒ? " term:max ppSpace term:40 : term
+scoped syntax:72 "▷ₒ? " term:max ppSpace term:72 : term
 macro_rules
   | `(▷ₒ? $ts $P) => `(ts_ord_later $ts iprop($P))
 
@@ -443,33 +444,34 @@ def ts_false_true (ts : TgtSrc) : IProp GF :=
   | Src => iprop(True)
 
 section
-open Lean.Parser.Term
-scoped syntax:lead "∃/∀{" term "} " funBinder+ ", " term:0 : term
-scoped syntax:lead "∃/∀{" term "} " ident " : " term ", " term:0 : term
+open Lean
 
-macro_rules
-  | `(∃/∀{$ts} $x:funBinder, $P) => `(ts_ex_all $ts (fun $x:funBinder => iprop($P)))
-  | `(∃/∀{$ts} $x:funBinder $y:funBinder $xs:funBinder*, $P) =>
-    `(∃/∀{$ts} $x:funBinder, ∃/∀{$ts} $y:funBinder $xs:funBinder*, $P)
-  | `(∃/∀{$ts} $x:ident : $A, $P) =>
-    `(ts_ex_all $ts (fun ($x:ident : $A) => iprop($P)))
+/-- The side belongs to the whole binder list. In particular a new
+binder named like the side must not switch the inner quantifier. -/
+meta def withChoiceSide (f side : Term) (k : Term → MacroM Term) : MacroM Term := do
+  let body ← k (← `($f chosen))
+  `(let chosen : TgtSrc := $side; $body)
 
-scoped syntax:lead "∀/∃{" term "} " funBinder+ ", " term:0 : term
-scoped syntax:lead "∀/∃{" term "} " ident " : " term ", " term:0 : term
+scoped macro:lead "∃/∀{" ts:term "} " xs:choiceBinder+ ", " P:term:0 : term => do
+  withChoiceSide (← `(ts_ex_all)) ts fun f => do
+    expandChoices f xs (← `(iprop($P)))
+scoped macro:lead "∀/∃{" ts:term "} " xs:choiceBinder+ ", " P:term:0 : term => do
+  withChoiceSide (← `(ts_all_ex)) ts fun f => do
+    expandChoices f xs (← `(iprop($P)))
 
-macro_rules
-  | `(∀/∃{$ts} $x:funBinder, $P) => `(ts_all_ex $ts (fun $x:funBinder => iprop($P)))
-  | `(∀/∃{$ts} $x:funBinder $y:funBinder $xs:funBinder*, $P) =>
-    `(∀/∃{$ts} $x:funBinder, ∀/∃{$ts} $y:funBinder $xs:funBinder*, $P)
-  | `(∀/∃{$ts} $x:ident : $A, $P) =>
-    `(ts_all_ex $ts (fun ($x:ident : $A) => iprop($P)))
+scoped macro:lead "∃/∀{" ts:term "} " xs:Lean.binderIdent+ " : " A:term ", " P:term:0 : term => do
+  withChoiceSide (← `(ts_ex_all)) ts fun f => do
+    return ⟨← expandExplicitBindersAux f (xs.map (·.raw)) (some A) (← `(iprop($P)))⟩
+scoped macro:lead "∀/∃{" ts:term "} " xs:Lean.binderIdent+ " : " A:term ", " P:term:0 : term => do
+  withChoiceSide (← `(ts_all_ex)) ts fun f => do
+    return ⟨← expandExplicitBindersAux f (xs.map (·.raw)) (some A) (← `(iprop($P)))⟩
 
 end
 
-scoped syntax:30 term:31 " ∗/-∗{" term "} " term:30 : term
-scoped syntax:30 term:31 " -∗/∗{" term "} " term:30 : term
-scoped syntax:30 term:31 " ∨/∧{" term "} " term:30 : term
-scoped syntax:30 term:31 " ∧/∨{" term "} " term:30 : term
+scoped syntax:35 term:36 " ∗/-∗{" term "} " term:35 : term
+scoped syntax:35 term:36 " -∗/∗{" term "} " term:35 : term
+scoped syntax:35 term:36 " ∨/∧{" term "} " term:35 : term
+scoped syntax:35 term:36 " ∧/∨{" term "} " term:35 : term
 scoped notation "False/True{" ts "}" => ts_false_true ts
 
 macro_rules
@@ -1040,7 +1042,7 @@ end simGen
 
 open DimSum (sim_gen_unseal)
 
-scoped notation:40 σ:41 " ≈≈> " π:41 => sim_gen π σ
+scoped notation:50 σ:51 " ≈≈> " π:51 => sim_gen π σ
 
 section handlerRules
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
@@ -1052,7 +1054,7 @@ def sim_gen_mapsto (m : ModTrans.{v,e} EV) (σ : m.m_state)
     (H : DSHandler (GF := GF) b ts m → IProp GF) : IProp GF :=
   iprop(∀ π, H π -∗ σ ≈≈> π)
 
-scoped notation:40 σ:41 " ⤇ " H:41 => sim_gen_mapsto _ σ H
+scoped notation:72 σ:73 " ⤇ " H:73 => sim_gen_mapsto _ σ H
 
 @[rocq_alias dimsum.core.iris.sim.ds_handler_continue]
 theorem ds_handler_continue {ts : TgtSrc} (π : DSHandler (GF := GF) true ts m) (σ : m.m_state) :
@@ -1075,10 +1077,10 @@ def DsHandler (b : Bool) (ts : TgtSrc) (name : MName m.m_state)
     · simp only [sim_gen_unseal,sim_gen_def,ds_handler_lift] at h
       exact h⟩
 
-scoped notation:max "⇑{" ts "} " π:41 => ds_handler_lift ts π
-scoped notation:max "⇑ₜ " π:41 => ds_handler_lift Tgt π
-scoped notation:max "⇑ₛ " π:41 => ds_handler_lift Src π
-scoped notation:max "⇑{" ts ", " trans "} " π:41 => ds_handler_lift (m := trans) ts π
+scoped notation:51 "⇑{" ts "} " π:51 => ds_handler_lift ts π
+scoped notation:51 "⇑ₜ " π:51 => ds_handler_lift Tgt π
+scoped notation:51 "⇑ₛ " π:51 => ds_handler_lift Src π
+scoped notation:51 "⇑{" ts ", " trans "} " π:51 => ds_handler_lift (m := trans) ts π
 
 private theorem ds_lift_apply (f : Option EV → m.m_state → IProp GF) :
     (ds_handler_lift (m := m) ts f).ds_handle = f := rfl
@@ -1508,7 +1510,7 @@ end definition
 
 attribute [local instance] sim_pre_monotone
 
-scoped notation:40 x:41 " ⪯{" mt ", " ms "} " y:41 => Hotpot.sim mt ms x y
+scoped notation:50 x:51 " ⪯{" mt ", " ms "} " y:51 => Hotpot.sim mt ms x y
 
 variable [DimsumGS GF] {EV : Type e} {mt : ModTrans.{u,e} EV} {ms : ModTrans.{v,e} EV}
 
@@ -1656,7 +1658,7 @@ attribute [rocq_alias dimsum.core.iris.sim.mnSio] SimMNames.mnSio
 export SimMNames (mnSσt mnSσs mnSκ mnSio)
 
 -- The two small payloads have to inhabit the same universe as module states.
-local notation:40 γ:41 " ⤳↑ " σ:41 => mstate_var γ (ULift.up σ)
+local notation:72 γ:73 " ⤳↑ " σ:73 => mstate_var γ (ULift.up σ)
 
 section handlers
 variable {GF : BundledGFunctors.{max s e+1,max s e+1,max s e+1}} [DimsumGS GF]
@@ -1854,8 +1856,8 @@ local bi (IProp GF)
 def sim_suspended (P : IProp GF) : IProp GF :=
   iprop(∀ σ, π.ds_handler_name ⤳ σ -∗ P -∗ σ ≈≈> π)
 
-scoped notation:40 π:41 " ⤆ " P:41 => sim_suspended π iprop(P)
-scoped notation:40 π:41 " ⤆ " "⫪" =>
+scoped notation:72 π:73 " ⤆ " P:73 => sim_suspended π iprop(P)
+scoped notation:72 π:73 " ⤆ " "⫪" =>
   sim_suspended π iprop(∀ σ, ds_handler_name π ⤳ σ -∗ σ ≈≈> π)
 
 @[rocq_alias dimsum.core.iris.sim.sim_suspended_mono]
@@ -1917,21 +1919,21 @@ def switch_mod (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF :=
     (P : IProp GF) : IProp GF :=
   iprop(∀ σ, π.ds_handler_name ⤳ σ -∗ ψ ⤆ P -∗ π κ σ)
 
-scoped notation:lead "|~[" κ:max " @ " π:41 " ⤳ " ψ:41 "]~> " P:0 =>
+scoped notation:lead "|~[" κ:max " @ " π:73 " ⤳ " ψ:73 "]~> " P:0 =>
   switch_mod π ψ κ iprop(P)
-scoped notation:25 Q:26 " ~[" κ:max " @ " π:41 " ⤳ " ψ:41 "]~> " P:0 =>
+scoped notation:25 Q:26 " ~[" κ:max " @ " π:73 " ⤳ " ψ:73 "]~> " P:0 =>
   iprop(Q -∗ switch_mod π ψ κ iprop(P))
-scoped notation:lead "|~[" " - " " @ " π:41 " ⤳ " ψ:41 "]~> " P:0 =>
+scoped notation:lead "|~[" " - " " @ " π:73 " ⤳ " ψ:73 "]~> " P:0 =>
   switch_mod π ψ none iprop(P)
-scoped notation:25 Q:26 " ~[" " - " " @ " π:41 " ⤳ " ψ:41 "]~> " P:0 =>
+scoped notation:25 Q:26 " ~[" " - " " @ " π:73 " ⤳ " ψ:73 "]~> " P:0 =>
   iprop(Q -∗ switch_mod π ψ none iprop(P))
-scoped notation:lead "|~[" κ:max " @ " π:41 "]~> " P:0 =>
+scoped notation:lead "|~[" κ:max " @ " π:73 "]~> " P:0 =>
   switch_mod π π κ iprop(P)
-scoped notation:25 Q:26 " ~[" κ:max " @ " π:41 "]~> " P:0 =>
+scoped notation:25 Q:26 " ~[" κ:max " @ " π:73 "]~> " P:0 =>
   iprop(Q -∗ switch_mod π π κ iprop(P))
-scoped notation:lead "|~[" " - " " @ " π:41 "]~> " P:0 =>
+scoped notation:lead "|~[" " - " " @ " π:73 "]~> " P:0 =>
   switch_mod π π none iprop(P)
-scoped notation:25 Q:26 " ~[" " - " " @ " π:41 "]~> " P:0 =>
+scoped notation:25 Q:26 " ~[" " - " " @ " π:73 "]~> " P:0 =>
   iprop(Q -∗ switch_mod π π none iprop(P))
 
 @[rocq_alias dimsum.core.iris.sim.elim_modal_switch]
@@ -2102,8 +2104,8 @@ def switch_recv (π : DSHandler (GF := GF) b₁ t₁ m₁) (ψ : DSHandler (GF :
   | Tgt => iprop(∀ e', |~[(¿e') @ π ⤳ ψ]~> ⌜e' = e⌝ ∗ P)
   | Src => |~[(¿e) @ π ⤳ ψ]~> P
 
-scoped notation:lead "¿[" e:max " @ " π:41 " ⤳ " ψ:41 "]~> " P:0 => switch_recv π ψ e iprop(P)
-scoped notation:lead "¿[" e:max " @ " π:41 "]~> " P:0 => switch_recv π π e iprop(P)
+scoped notation:lead "¿[" e:max " @ " π:73 " ⤳ " ψ:73 "]~> " P:0 => switch_recv π ψ e iprop(P)
+scoped notation:lead "¿[" e:max " @ " π:73 "]~> " P:0 => switch_recv π π e iprop(P)
 
 end definition
 
@@ -2176,7 +2178,7 @@ local bi (IProp GF)
 def switch_end (π : DSHandler (GF := GF) b ts m) (κ : Option EV) : IProp GF :=
   iprop(∀ σ, π.ds_handler_name ⤳ σ -∗ π κ σ)
 
-scoped notation:40 "|~[" κ:max " @ " π:41 "]" => switch_end π κ
+scoped notation:40 "|~[" κ:max " @ " π:73 "]" => switch_end π κ
 
 variable {π : DSHandler (GF := GF) b ts m}
 
@@ -2399,7 +2401,7 @@ def sim_io {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
     (mt : Module.{u,e} (io_event EV)) (ms : Module.{v,e} (io_event EV)) : IProp GF :=
   (IOOutside,mt.m_init) ⪯{io_trans mt.m_trans,ms.m_trans} ms.m_init
 
-scoped notation:40 mt:41 " ⪯¿¡ " ms:41 => sim_io mt ms
+scoped notation:50 mt:51 " ⪯¿¡ " ms:51 => sim_io mt ms
 
 section ioSimulation
 variable {GF : BundledGFunctors.{max s e+1,max s e+1,max s e+1}} [DimsumGS GF]

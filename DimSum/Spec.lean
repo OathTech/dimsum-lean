@@ -5,6 +5,7 @@ Copyright: developers and contributors. See LICENSE.
 module
 
 public import DimSum.ProofTechniques
+public import DimSum.Binders
 public import DimSum.ITree.Upstream
 public import DimSum.ITree.Adapter.Shallow
 import DimSum.Axioms
@@ -439,8 +440,21 @@ def TReceive {X : Type} (e : X → EV) : spec EV S X :=
   Spec.bind (TExist X) (fun x => Spec.bind (TVis (e x)) (fun _ => TRet x))
 
 namespace SpecNotations
-scoped macro "∀ₛ " x:ident " : " X:term ", " t:term : term => `(Spec.bind (TAll $X) (fun $x => $t))
-scoped macro "∃ₛ " x:ident " : " X:term ", " t:term : term => `(Spec.bind (TExist $X) (fun $x => $t))
+-- At the pin, ≫= takes its continuation first in each language.
+scoped notation:55 k:56 " ≫= " t:55 => Spec.bind t k
+scoped notation:15 t:16 " ;; " u:0 => Spec.bind t (fun _ => u)
+
+open Lean
+
+scoped macro "∀ₛ " xs:choiceBinder+ ", " t:term : term => do
+  expandChoices (← `(Spec.bind (TAll _))) xs t
+scoped macro "∃ₛ " xs:choiceBinder+ ", " t:term : term => do
+  expandChoices (← `(Spec.bind (TExist _))) xs t
+
+scoped macro "∀ₛ " xs:binderIdent+ " : " X:term ", " t:term : term => do
+  return ⟨← expandExplicitBindersAux (← `(Spec.bind (TAll _))) (xs.map (·.raw)) (some X) t⟩
+scoped macro "∃ₛ " xs:binderIdent+ " : " X:term ", " t:term : term => do
+  return ⟨← expandExplicitBindersAux (← `(Spec.bind (TExist _))) (xs.map (·.raw)) (some X) t⟩
 end SpecNotations
 
 open SpecNotations
@@ -451,7 +465,7 @@ def test1 : spec Nat Nat Nat := do
   let x ← TRet 3
   let _ ← TRet (3+x)
   TVis x
-  ∀ₛ x : Bool, ∀ₛ y : Nat, ∃ₛ z : Nat, do
+  ∀ₛ (x : Bool) y, ∃ₛ z, do
     if x then
       let x ← TRet 3
       TAssert (x = 2)
@@ -465,7 +479,7 @@ def test1 : spec Nat Nat Nat := do
       let _ ← TAssertOpt (some x)
       let s ← TGet
       TPut (s + z + 1)
-      let _ ← (SRet 3 >>= fun _ => SRet 3)
+      let _ ← (SRet 3 ;; SRet 3)
       SRet (a - y + b)
 
 @[rocq_alias dimsum.core.spec.sobserving]

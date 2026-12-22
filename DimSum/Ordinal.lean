@@ -105,7 +105,7 @@ theorem o_le_choice_inv (n : Ordinal.{s}) (T : Type s) (f : T → Ordinal.{s}) :
 @[rocq_alias dimsum.core.ordinal.oS_maybe]
 def oS_maybe (b : Bool) (n : Ordinal) := if b then oS n else n
 
-scoped notation:70 "oS? " b:max n:70 => oS_maybe b n
+scoped notation:72 "oS? " b:max n:72 => oS_maybe b n
 
 @[rocq_alias dimsum.core.ordinal.nat_to_ord]
 def nat_to_ord : Nat → Ordinal

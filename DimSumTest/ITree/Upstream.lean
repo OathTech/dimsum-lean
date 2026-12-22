@@ -10,6 +10,24 @@ open DimSum DimSum.ITree
 inductive Reply : Type → Type where
   | read : Reply Bool
 
+section
+open scoped ITreeStdppNotations
+variable (t : itree Reply Nat) (f g : Nat → itree Reply Nat)
+
+example : f ≫= g ≫= t = ITree.bind (ITree.bind t g) f := rfl
+example : (t ;; t ;; t) = ITree.bind t (fun _ => ITree.bind t (fun _ => t)) := rfl
+example : Tau? false Tau? true t = Tau_maybe false (Tau_maybe true t) := rfl
+
+/-- info: f ≫= g ≫= t : itree Reply Nat -/
+#guard_msgs in
+#check f ≫= g ≫= t
+
+/-- info: Tau? false Tau? true t : itree Reply Nat -/
+#guard_msgs in
+#check Tau? false Tau? true t
+
+end
+
 def repeatCall : Nat → itree (callE Nat Nat +' Reply) Nat := fun n => call (n+1)
 
 theorem repeat_call_guard (i : Nat) : rec' repeatCall i =

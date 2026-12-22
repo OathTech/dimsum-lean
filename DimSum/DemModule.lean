@@ -52,7 +52,7 @@ attribute [rocq_alias dimsum.core.dem_module.DTraceStep] dem_has_trace.DTraceSte
 attribute [rocq_alias dimsum.core.dem_module.DTraceUb] dem_has_trace.DTraceUb
 export dem_has_trace (DTraceEnd DTraceStep DTraceUb)
 
-scoped notation:40 x:41 " ~{" m ", " xs "}~>ₘ " P:41 => dem_has_trace m x xs P
+scoped notation:70 x:71 " ~{" m ", " xs "}~>ₘ " P:71 => dem_has_trace m x xs P
 
 @[rocq_alias dimsum.core.dem_module.dem_has_trace_proper]
 theorem dem_has_trace_proper (m : DemModTrans EV)

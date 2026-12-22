@@ -300,8 +300,8 @@ attribute [rocq_alias dimsum.core.trefines.TTraceStep] thas_trace.TTraceStep
 attribute [rocq_alias dimsum.core.trefines.TTraceAll] thas_trace.TTraceAll
 export thas_trace (TTraceEnd TTraceStep TTraceAll)
 
-scoped notation:40 σ:41 " ~{" m ", " xs "}~>ₜ " P:41 => thas_trace m σ xs P
-scoped notation:40 σ:41 " ~{" m ", " xs "}~>ₜ " "-" => thas_trace m σ xs (fun _ => True)
+scoped notation:70 σ:71 " ~{" m ", " xs "}~>ₜ " P:71 => thas_trace m σ xs P
+scoped notation:70 σ:71 " ~{" m ", " xs "}~>ₜ " "-" => thas_trace m σ xs (fun _ => True)
 
 @[rocq_alias dimsum.core.trefines.thas_trace_simple]
 inductive thas_trace_simple (m : ModTrans.{s,e} EV) :
@@ -317,8 +317,8 @@ attribute [rocq_alias dimsum.core.trefines.TSTraceEnd] thas_trace_simple.TSTrace
 attribute [rocq_alias dimsum.core.trefines.TSTraceStep] thas_trace_simple.TSTraceStep
 export thas_trace_simple (TSTraceEnd TSTraceStep)
 
-scoped notation:40 σ:41 " ~{" m ", " xs "}~>ₜₛ " P:41 => thas_trace_simple m σ xs P
-scoped notation:40 σ:41 " ~{" m ", " xs "}~>ₜₛ " "-" => thas_trace_simple m σ xs (fun _ => True)
+scoped notation:70 σ:71 " ~{" m ", " xs "}~>ₜₛ " P:71 => thas_trace_simple m σ xs P
+scoped notation:70 σ:71 " ~{" m ", " xs "}~>ₜₛ " "-" => thas_trace_simple m σ xs (fun _ => True)
 
 @[rocq_alias dimsum.core.trefines.tnhas_trace]
 inductive tnhas_trace (m : ModTrans.{s,e} EV) :
@@ -339,8 +339,8 @@ attribute [rocq_alias dimsum.core.trefines.TNTraceStep] tnhas_trace.TNTraceStep
 attribute [rocq_alias dimsum.core.trefines.TNTraceAll] tnhas_trace.TNTraceAll
 export tnhas_trace (TNTraceEnd TNTraceStep TNTraceAll)
 
-scoped notation:40 σ:41 " ~{" m ", " xs ", " n "}~>ₜ " P:41 => tnhas_trace m σ xs n P
-scoped notation:40 σ:41 " ~{" m ", " xs ", " n "}~>ₜ " "-" => tnhas_trace m σ xs n (fun _ => True)
+scoped notation:70 σ:71 " ~{" m ", " xs ", " n "}~>ₜ " P:71 => tnhas_trace m σ xs n P
+scoped notation:70 σ:71 " ~{" m ", " xs ", " n "}~>ₜ " "-" => tnhas_trace m σ xs n (fun _ => True)
 
 @[rocq_alias dimsum.core.trefines.TTraceStepNone]
 theorem TTraceStepNone (m : ModTrans EV) (σ₁ : m.m_state) (Pσ₂ Pσ₃ : m.m_state → Prop)
@@ -731,7 +731,7 @@ instance steps_spec_rec_mono (m : ModTrans EV) (κ : Option EV) (Pσ : m.m_state
 def steps_spec (m : ModTrans EV) (σ : m.m_state) (κ : Option EV) (Pσ : m.m_state → Prop) :=
   prop_least_fixpoint (steps_spec_rec m κ Pσ) σ
 
-scoped notation:40 σ:41 " -{" m ", " κ "}->ₛ " P:41 => steps_spec m σ κ P
+scoped notation:70 σ:71 " -{" m ", " κ "}->ₛ " P:71 => steps_spec m σ κ P
 
 @[rocq_alias dimsum.core.trefines.steps_spec_unfold]
 theorem steps_spec_unfold (m : ModTrans EV) (σ : m.m_state) (Pσ : m.m_state → Prop)
@@ -908,7 +908,7 @@ def steps_impl (m : ModTrans EV) (σ : m.m_state)
     (Pσ : Bool → Option EV → (m.m_state → Prop) → Prop) :=
   prop_least_fixpoint (steps_impl_rec m) (σ,Pσ)
 
-scoped notation:40 σ:41 " -{" m "}-> " P:41 => steps_impl m σ P
+scoped notation:70 σ:71 " -{" m "}-> " P:71 => steps_impl m σ P
 
 @[rocq_alias dimsum.core.trefines.steps_impl_unfold]
 theorem steps_impl_unfold (m : ModTrans EV) (σ : m.m_state)

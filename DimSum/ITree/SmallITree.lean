@@ -209,5 +209,7 @@ end SmallITree
 
 scoped prefix:90 "↓ᵢ" => SmallITree.from_itree
 scoped prefix:90 "↑ᵢ" => SmallITree.to_itree
+scoped notation "(" "↓ᵢ" ")" => SmallITree.from_itree
+scoped notation "(" "↑ᵢ" ")" => SmallITree.to_itree
 
 end DimSum

@@ -191,6 +191,30 @@ including the projected seal equations, rewrite witnesses,
 of the same proposition definitionally. Unfolding a proof body is
 unavailable, while its full statement can be used for rewriting.
 
+### Scoped notation
+
+Use `open DimSum` for the names and symbols, or `open scoped DimSum`
+for notation and scoped instances. [Notation.v](review/Notation.v)
+and [Notation.lean](review/Notation.lean) check the parsed terms
+by reflexivity. The Lean precedence numbers run in the opposite
+direction to Rocq's. These are the important relative precedences (2).
+
+* `ordinal.v` 63–64, `itree/upstream.v` 30–31, `iris/ord_later.v` 124
+  and `iris/sim.v` 92–97, 263, 704–705 and 1250–1257 use level 20.
+  In Lean `oS?`, `Tau?`, `▷ₒ`, `▷ₒ?`, `⤳`, `⤇` and `⤆` bind at 72.
+  Application fits in the operand and equality stays outside it.
+* `trefines.v` 277–278, 291–292, 311–312, 652 and 777, `lrefines.v`
+  56–57, `srefines.v` 32 and `dem_module.v` 32 use level 40. Lean
+  uses 70 for these steps and trace judgments. The simulations in
+  `proof_techniques.v` 286–289 and `iris/sim.v` 697–698, 1008–1009
+  and 1690–1691 have comparison precedence. Handler lifting at
+  730–737 binds one level more tightly.
+* `iris/sim.v` 303–311. All four side-dependent connectives associate
+  to the right at the precedence of `∗` and `∧`, above `∨`. E.g.
+  `P ∗ Q ∗/-∗{ts} R` contains `ts_star_wand ts Q R`.
+* `itree/small_itree.v` 162–163. The conversion functions are available
+  as prefixes and as `(↓ᵢ)` and `(↑ᵢ)`, for example in `List.map`.
+
 ## dimsum/base.v
 
 * Lines 14–32 and 50–52. `inv_all_tac` repeatedly applies
@@ -1859,6 +1883,17 @@ the correspondence claims for `refines_meta.v`.
 
 ### Encoding differences
 
+* (1) Lines 296–301. In `∀/∃{ts} (ts : tgt_src) y, F ts y`, Rocq
+  captures the side argument of the second quantifier. It becomes
+  `ts_all_ex ts (fun x => ts_all_ex x (fun y => F x y))`. Renaming
+  the bound variable changes the proposition. The same issue affects
+  `∃/∀`. See `inner_side`, `inner_ex_side` and the rejected
+  `fixed_side` in [Notation.v](review/Notation.v). Lean's
+  `withChoiceSide` binds the given side once outside the list, so
+  both quantifiers use that side. The body still sees the bound
+  variable. [The Lean client](review/Notation.lean) rejects the
+  captured reading. The two binders of `ts_step` at 473–475 do
+  not collide with the side.
 * (2) Lines 278–649 and 965–1067. Scoped Lean syntax selects the
   indexed BI operations. `SimGenRaw.functional` and `Hotpot.functional`
   name the uncurried predicates for Iris-Lean's fixed point library.
@@ -3751,8 +3786,11 @@ and do not count toward the 79 sources.
 
 ### Encoding differences
 
-* (2) 4–14 and 57–86. Use Lean `do` and explicit universe-polymorphic
-  `ITree.bind`. `send` denotes the subevent version of `trigger`.
+* (2) 4–14 and 57–86. `open scoped ITreeStdppNotations` gives
+  `k ≫= t` for `ITree.bind t k` and `t ;; u` for sequencing. `≫=`
+  takes the continuation first and associates to the right, as on
+  line 5. Lean `t >>= k` keeps its usual order. Lean `do` supplies
+  single and pattern binds. `send` denotes the subevent version of `trigger`.
   `≈ᵢ` distinguishes the weak relation from Lean's setoid notation.
   `eqit_rewrite` transports through a supplied compatible predicate
   and `euttge_cong_eq` applies it. There is no global Rocq setoid
@@ -3806,7 +3844,12 @@ and do not count toward the 79 sources.
   assumption that equality of lifted types implies equality of their
   parameters. `DimSumTest.Spec` checks the small and large universes.
 * (2) 143–188 and 288–308. A proposition used as a choice is carried
-  in `PLift`. Lean `do` and `∀ₛ` / `∃ₛ` cover the program syntax.
+  in `PLift`. Use `open scoped SpecNotations` for `k ≫= t` and
+  `t ;; u` with the same argument order as in `itree/upstream.v`.
+  Lean `do` supplies the pattern bind in `test1`. `∀ₛ` and `∃ₛ`
+  distinguish program choices from logical quantifiers. They accept
+  mixed typed and inferred binders as at 179–180. [Binders.lean](DimSum/Binders.lean)
+  expands a group into nested applications, also used in `iris/sim.v`.
   `HasEquiv` supplies `≈`. Explicit relation congruences, `Trans` and
   `spec_equiv_rewrite` take the place of setoid rewriting.
 

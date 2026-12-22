@@ -28,8 +28,8 @@ attribute [rocq_alias dimsum.core.lrefines.LTraceEnd] lhas_trace.LTraceEnd
 attribute [rocq_alias dimsum.core.lrefines.LTraceStep] lhas_trace.LTraceStep
 export lhas_trace (LTraceEnd LTraceStep)
 
-scoped notation:40 σ:41 " ~{" m ", " xs "}~>ₗ " P:41 => lhas_trace m σ xs P
-scoped notation:40 σ:41 " ~{" m ", " xs "}~>ₗ " "-" => lhas_trace m σ xs (fun _ => True)
+scoped notation:70 σ:71 " ~{" m ", " xs "}~>ₗ " P:71 => lhas_trace m σ xs P
+scoped notation:70 σ:71 " ~{" m ", " xs "}~>ₗ " "-" => lhas_trace m σ xs (fun _ => True)
 
 @[rocq_alias dimsum.core.lrefines.lrefines]
 structure lrefines (mimpl mspec : Module EV) : Prop where

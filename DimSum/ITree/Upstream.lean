@@ -21,6 +21,11 @@ abbrev void := Empty
 universe u v r w s t d
 variable {D : Type u → Type d} {E : Type u → Type v}
 
+namespace ITreeStdppNotations
+scoped notation:55 k:56 " ≫= " t:55 => ITree.bind t k
+scoped notation:15 t:16 " ;; " u:0 => ITree.bind t (fun _ => u)
+end ITreeStdppNotations
+
 @[rocq_alias dimsum.core.itree.upstream.ITree.flat_map]
 def ITree.flat_map {A : Type s} {E : Type u → Type v} {R : Type r} (f : A → itree E R) : List A → itree E (List R)
   | [] => Ret []
@@ -32,7 +37,7 @@ variable {R : Type r} {S : Type s} {F : Type u → Type w} {G : Type u → Type 
 @[rocq_alias dimsum.core.itree.upstream.Tau_maybe]
 def Tau_maybe (b : Bool) (t : itree E R) : itree E R := if b then Tau t else t
 
-scoped notation "Tau? " b:arg t:arg => Tau_maybe b t
+scoped notation:72 "Tau? " b:max t:72 => Tau_maybe b t
 
 @[rocq_alias dimsum.core.itree.upstream.eqit_rewrite]
 theorem eqit_rewrite (a b : Bool) (RR : R → R → Prop) {x y : itree E R}

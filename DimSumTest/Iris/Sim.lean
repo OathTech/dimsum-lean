@@ -17,6 +17,27 @@ example : ({{ (x : Nat) y z _ _, x + y + z }}) 1 2 3 true false = 6 := rfl
 
 example : DimsumPreG (toBundled «dimsumΣ».{1}) := inferInstance
 
+section notationChecks
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF]
+    (P Q R : IProp GF) (ts : TgtSrc)
+local bi (IProp GF)
+
+example {S : Type s} (a : MName S) (x : S) : a ⤳ x = mstate_var (GF := GF) a x := rfl
+example : ▷ₒ? ts ▷ₒ P = ts_ord_later ts (ord_later P) := rfl
+example : iprop(P ∗ Q ∗/-∗{ts} R) = iprop(P ∗ (ts_star_wand ts Q R)) := rfl
+example : iprop(P ∧ Q ∨/∧{ts} R) = iprop(P ∧ ts_or_and ts Q R) := rfl
+
+-- Even a binder with the same name and type must leave the side unchanged.
+example (F : TgtSrc → Nat → IProp GF) :
+    (∀/∃{ts} (ts : TgtSrc) y, F ts y) =
+    ts_all_ex ts (fun x => ts_all_ex ts (fun y => F x y)) := by
+  fail_if_success
+    have : (∀/∃{ts} (ts : TgtSrc) y, F ts y) =
+      ts_all_ex ts (fun x => ts_all_ex x (fun y => F x y)) := rfl
+  rfl
+
+end notationChecks
+
 -- Each judgment uses the signature fixed by its handler even when both are in scope.
 section twoSignatures
 variable {GF₁ GF₂ : BundledGFunctors.{s+1,s+1,s+1}} [g₁ : DimsumGS GF₁] [g₂ : DimsumGS GF₂]

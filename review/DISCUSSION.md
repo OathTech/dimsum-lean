@@ -7,6 +7,24 @@ proof steps, downstream uses and remaining differences. Agreement on these
 clients and on the names used inside proofs cannot establish equivalence
 of the libraries.
 
+## Parsing and binding
+
+The type checker accepts both groupings of `P ∗ Q ∗/-∗{ts} R`.
+[Notation.v](Notation.v) and [Notation.lean](Notation.lean)
+check that the connective controlled by `ts` takes `Q` and `R`.
+The earlier Lean precedence gave it `P ∗ Q` and `R`. The clients
+also check nesting of traces, delays, continuations and grouped
+binders. In both Spec and interaction trees, `f ≫= t` binds the
+result of `t` to `f`. Both clients reject the other order.
+
+For the side quantifiers the test deliberately distinguishes the
+two languages. With `ts` also used as a bound name, Rocq's
+`∀/∃{ts} (ts : tgt_src) y, F ts y` lets the bound value decide
+which quantifier to use for `y`. Changing the bound type to `nat`
+makes the expression ill typed. In Lean both binders take the
+side specified before the list. See the discrepancy for
+`dimsum/iris/sim.v` lines 296–301 in [PORTING.md](../PORTING.md).
+
 ## Generality of the witness lemmas
 
 `forall_to_ex1` and `forall_to_ex2` in `dimsum/proof_techniques.v`

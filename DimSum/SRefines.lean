@@ -41,7 +41,7 @@ attribute [rocq_alias dimsum.core.srefines.STraceEnd] shas_trace.STraceEnd
 attribute [rocq_alias dimsum.core.srefines.STraceStep] shas_trace.STraceStep
 export shas_trace (STraceEnd STraceStep)
 
-scoped notation:40 σ:41 " ~{" m ", " K "}~>ₛ " P:41 => shas_trace m σ K P
+scoped notation:70 σ:71 " ~{" m ", " K "}~>ₛ " P:71 => shas_trace m σ K P
 
 @[rocq_alias dimsum.core.srefines.shas_trace_proper]
 theorem shas_trace_proper (m : ModTrans EV) (σ σ' : m.m_state) (hσ : σ = σ')

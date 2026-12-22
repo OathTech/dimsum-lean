@@ -9,6 +9,9 @@ namespace DimSumTest.ProofTechniques
 
 open DimSum DimSumTest.TRefines
 
+example (m : ModTrans Nat) (x : m.m_state) (P : m.m_state → Prop) (xs : Trace Nat) :
+    x ~{m,xs}~>ₜ P = thas_trace m x xs P := rfl
+
 -- Work directly with the greatest fixed point, including arbitrary branching.
 theorem self (m : ModTrans Nat) (i : m.m_state) : sim m m i i := by
   refine sim.coinduct m m Eq ?_ i i rfl

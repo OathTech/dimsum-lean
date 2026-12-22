@@ -117,7 +117,7 @@ theorem ord_later_eq : ord_later (GF := GF) = ord_later_def (GF := GF) :=
 
 end definitions
 
-scoped syntax:max "▷ₒ " term:40 : term
+scoped syntax:72 "▷ₒ " term:72 : term
 
 macro_rules
   | `(▷ₒ $P) => `(ord_later iprop($P))

@@ -383,9 +383,9 @@ def tsim (n : Ordinal.{s}) (b : Bool) (mi ms : ModTrans.{s,e} EV)
     (i : mi.m_state) (pending : Trace.{s,e} EV) (t : ms.m_state) : Prop :=
   ∀ xs n', oS? b n' ⊆ n → i ~{mi, xs, n'}~>ₜ - → t ~{ms, tapp pending xs}~>ₜ -
 
-scoped notation:40 i:41 " ⪯{" mi ", " ms ", " n ", " b ", " pending "} " t:41 =>
+scoped notation:50 i:51 " ⪯{" mi ", " ms ", " n ", " b ", " pending "} " t:51 =>
   tsim n b mi ms i pending t
-scoped notation:40 i:41 " ⪯{" mi ", " ms ", " n ", " b "} " t:41 =>
+scoped notation:50 i:51 " ⪯{" mi ", " ms ", " n ", " b "} " t:51 =>
   tsim n b mi ms i tnil t
 
 @[rocq_alias dimsum.core.proof_techniques.tsim_implies_trefines]

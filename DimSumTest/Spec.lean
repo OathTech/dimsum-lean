@@ -10,6 +10,21 @@ open DimSum
 example : Type 1 := spec Nat Nat Nat
 example : Type 2 := ITree.itree (specE.{0,0,0} Nat Nat) Nat
 
+section
+open scoped SpecNotations
+variable (t : spec Nat Bool Nat) (f g : Nat → spec Nat Bool Nat)
+
+example : f ≫= g ≫= t = Spec.bind (Spec.bind t g) f := by
+  fail_if_success have _ : spec Nat Bool Nat := t ≫= f
+  rfl
+example : (∀ₛ (x : Bool) y, ∃ₛ z, (TRet ((x,y),z) : spec Nat Bool ((Bool × Nat) × Nat))) =
+    Spec.bind (TAll Bool) (fun x => Spec.bind (TAll Nat) (fun y =>
+      Spec.bind (TExist Nat) (fun z => TRet ((x,y),z)))) := rfl
+example : (∀ₛ (x y : Nat), ∃ₛ z, (TRet (x+y+z) : spec Nat Bool Nat)) =
+    Spec.bind (TAll Nat) (fun x => Spec.bind (TAll Nat) (fun y =>
+      Spec.bind (TExist Nat) (fun z => TRet (x+y+z)))) := rfl
+end
+
 theorem choices_distinct : ¬ ((TUb : spec Nat Nat void) ≈ TNb) := by
   intro h
   have h' := spec_equiv_inv _ _ h
