@@ -386,4 +386,1230 @@ instance from_modal_ord_later_ts (ts : TgtSrc) io (P : IProp GF) :
 
 end side
 
+/-! ## Side-dependent connectives (278–473) -/
+
+section connectives
+variable {GF : BundledGFunctors.{u,u,u}}
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.sim.ts_ex_all]
+def ts_ex_all {A : Type v} (ts : TgtSrc) (P : A → IProp GF) : IProp GF :=
+  match ts with
+  | Tgt => iprop(∃ x, P x)
+  | Src => iprop(∀ x, P x)
+
+@[rocq_alias dimsum.core.iris.sim.ts_all_ex]
+def ts_all_ex {A : Type v} (ts : TgtSrc) (P : A → IProp GF) : IProp GF :=
+  match ts with
+  | Tgt => iprop(∀ x, P x)
+  | Src => iprop(∃ x, P x)
+
+@[rocq_alias dimsum.core.iris.sim.ts_star_wand]
+def ts_star_wand (ts : TgtSrc) (P₁ P₂ : IProp GF) : IProp GF :=
+  match ts with
+  | Tgt => iprop(P₁ ∗ P₂)
+  | Src => iprop(P₁ -∗ P₂)
+
+@[rocq_alias dimsum.core.iris.sim.ts_wand_star]
+def ts_wand_star (ts : TgtSrc) (P₁ P₂ : IProp GF) : IProp GF :=
+  match ts with
+  | Tgt => iprop(P₁ -∗ P₂)
+  | Src => iprop(P₁ ∗ P₂)
+
+@[rocq_alias dimsum.core.iris.sim.ts_or_and]
+def ts_or_and (ts : TgtSrc) (P₁ P₂ : IProp GF) : IProp GF :=
+  match ts with
+  | Tgt => iprop(P₁ ∨ P₂)
+  | Src => iprop(P₁ ∧ P₂)
+
+@[rocq_alias dimsum.core.iris.sim.ts_and_or]
+def ts_and_or (ts : TgtSrc) (P₁ P₂ : IProp GF) : IProp GF :=
+  match ts with
+  | Tgt => iprop(P₁ ∧ P₂)
+  | Src => iprop(P₁ ∨ P₂)
+
+@[rocq_alias dimsum.core.iris.sim.ts_false_true]
+def ts_false_true (ts : TgtSrc) : IProp GF :=
+  match ts with
+  | Tgt => iprop(False)
+  | Src => iprop(True)
+
+section
+open Lean.Parser.Term
+scoped syntax:lead "∃/∀{" term "} " funBinder+ ", " term:0 : term
+scoped syntax:lead "∃/∀{" term "} " ident " : " term ", " term:0 : term
+
+macro_rules
+  | `(∃/∀{$ts} $x:funBinder, $P) => `(ts_ex_all $ts (fun $x:funBinder => iprop($P)))
+  | `(∃/∀{$ts} $x:funBinder $y:funBinder $xs:funBinder*, $P) =>
+    `(∃/∀{$ts} $x:funBinder, ∃/∀{$ts} $y:funBinder $xs:funBinder*, $P)
+  | `(∃/∀{$ts} $x:ident : $A, $P) =>
+    `(ts_ex_all $ts (fun ($x:ident : $A) => iprop($P)))
+
+scoped syntax:lead "∀/∃{" term "} " funBinder+ ", " term:0 : term
+scoped syntax:lead "∀/∃{" term "} " ident " : " term ", " term:0 : term
+
+macro_rules
+  | `(∀/∃{$ts} $x:funBinder, $P) => `(ts_all_ex $ts (fun $x:funBinder => iprop($P)))
+  | `(∀/∃{$ts} $x:funBinder $y:funBinder $xs:funBinder*, $P) =>
+    `(∀/∃{$ts} $x:funBinder, ∀/∃{$ts} $y:funBinder $xs:funBinder*, $P)
+  | `(∀/∃{$ts} $x:ident : $A, $P) =>
+    `(ts_all_ex $ts (fun ($x:ident : $A) => iprop($P)))
+
+end
+
+scoped syntax:30 term:31 " ∗/-∗{" term "} " term:30 : term
+scoped syntax:30 term:31 " -∗/∗{" term "} " term:30 : term
+scoped syntax:30 term:31 " ∨/∧{" term "} " term:30 : term
+scoped syntax:30 term:31 " ∧/∨{" term "} " term:30 : term
+scoped notation "False/True{" ts "}" => ts_false_true ts
+
+macro_rules
+  | `($P ∗/-∗{$ts} $Q) => `(ts_star_wand $ts iprop($P) iprop($Q))
+  | `($P -∗/∗{$ts} $Q) => `(ts_wand_star $ts iprop($P) iprop($Q))
+  | `($P ∨/∧{$ts} $Q) => `(ts_or_and $ts iprop($P) iprop($Q))
+  | `($P ∧/∨{$ts} $Q) => `(ts_and_or $ts iprop($P) iprop($Q))
+
+@[rocq_alias dimsum.core.iris.sim.ts_all_ex_wand]
+theorem ts_all_ex_wand {A : Type v} (ts : TgtSrc) (P Q : A → IProp GF) :
+    ⊢ (∀/∃{ts} x : A, P x) -∗ (∀ x, P x -∗ Q x) -∗ (∀/∃{ts} x, Q x) := by
+  cases ts <;> simp only [ts_all_ex]
+  · iintro hp hw %x
+    iapply hw $$ %x
+    iapply hp $$ %x
+  · iintro ⟨%x,hp⟩ hw
+    iexists x
+    iapply hw $$ %x hp
+
+@[rocq_alias dimsum.core.iris.sim.ts_ex_all_wand]
+theorem ts_ex_all_wand {A : Type v} (ts : TgtSrc) (P Q : A → IProp GF) :
+    ⊢ (∃/∀{ts} x : A, P x) -∗ (∀ x, P x -∗ Q x) -∗ (∃/∀{ts} x, Q x) := by
+  cases ts <;> simp only [ts_ex_all]
+  · iintro ⟨%x,hp⟩ hw
+    iexists x
+    iapply hw $$ %x hp
+  · iintro hp hw %x
+    iapply hw $$ %x
+    iapply hp $$ %x
+
+@[rocq_alias dimsum.core.iris.sim.ts_star_wand_wand]
+theorem ts_star_wand_wand (ts : TgtSrc) (P₁ P Q : IProp GF) :
+    ⊢ (P₁ ∗/-∗{ts} P) -∗ (P -∗ Q) -∗ (P₁ ∗/-∗{ts} Q) := by
+  cases ts <;> simp only [ts_star_wand]
+  · iintro ⟨h₁,hp⟩ hw
+    iframe h₁
+    iapply hw $$ hp
+  · iintro hp hw h₁
+    iapply hw
+    iapply hp $$ h₁
+
+@[rocq_alias dimsum.core.iris.sim.ts_wand_star_wand]
+theorem ts_wand_star_wand (ts : TgtSrc) (P₁ P Q : IProp GF) :
+    ⊢ (P₁ -∗/∗{ts} P) -∗ (P -∗ Q) -∗ (P₁ -∗/∗{ts} Q) := by
+  cases ts <;> simp only [ts_wand_star]
+  · iintro hp hw h₁
+    iapply hw
+    iapply hp $$ h₁
+  · iintro ⟨h₁,hp⟩ hw
+    iframe h₁
+    iapply hw $$ hp
+
+@[rocq_alias dimsum.core.iris.sim.ts_wand_star_wand_iff]
+theorem ts_wand_star_wand_iff (ts : TgtSrc) (P₁ P₂ P Q : IProp GF) :
+    ⊢ (P₁ ∗-∗ P₂) -∗ (P₁ -∗/∗{ts} P) -∗ (P -∗ Q) -∗ (P₂ -∗/∗{ts} Q) := by
+  iintro he h hw
+  iapply ts_wand_star_wand ts P₂ P Q $$ [he h] hw
+  cases ts <;> simp only [ts_wand_star]
+  · iintro h₂
+    iapply h
+    icases he with ⟨-,he⟩
+    iapply he $$ h₂
+  · icases h with ⟨h₁,hp⟩
+    icases he with ⟨he,-⟩
+    iframe hp
+    iapply he $$ h₁
+
+@[rocq_alias dimsum.core.iris.sim.ts_or_and_wand]
+theorem ts_or_and_wand (ts : TgtSrc) (P₁ P₂ Q₁ Q₂ : IProp GF) :
+    ⊢ (P₁ ∨/∧{ts} P₂) -∗ ((P₁ -∗ Q₁) ∧ (P₂ -∗ Q₂)) -∗ (Q₁ ∨/∧{ts} Q₂) := by
+  cases ts <;> simp only [ts_or_and]
+  · iintro (h|h) hw
+    · ileft
+      icases hw with ⟨hw,-⟩
+      iapply hw $$ h
+    · iright
+      icases hw with ⟨-,hw⟩
+      iapply hw $$ h
+  · exact and_parallel
+
+@[rocq_alias dimsum.core.iris.sim.ts_or_and_left]
+theorem ts_or_and_left (ts : TgtSrc) (Q₁ Q₂ : IProp GF) :
+    ⊢ ((⌜ts = Src⌝ -∗ Q₂) ∧ Q₁) -∗ (Q₁ ∨/∧{ts} Q₂) := by
+  cases ts <;> simp only [ts_or_and]
+  · iintro ⟨-,h⟩
+    ileft
+    iexact h
+  · iintro h
+    isplit
+    · icases h with ⟨-,h⟩
+      iexact h
+    · icases h with ⟨h,-⟩
+      iapply h $$ %True.intro
+
+@[rocq_alias dimsum.core.iris.sim.ts_or_and_right]
+theorem ts_or_and_right (ts : TgtSrc) (Q₁ Q₂ : IProp GF) :
+    ⊢ ((⌜ts = Src⌝ -∗ Q₁) ∧ Q₂) -∗ (Q₁ ∨/∧{ts} Q₂) := by
+  cases ts <;> simp only [ts_or_and]
+  · iintro ⟨-,h⟩
+    iright
+    iexact h
+  · iintro h
+    isplit
+    · icases h with ⟨h,-⟩
+      iapply h $$ %True.intro
+    · icases h with ⟨-,h⟩
+      iexact h
+
+@[rocq_alias dimsum.core.iris.sim.ts_and_or_wand]
+theorem ts_and_or_wand (ts : TgtSrc) (P₁ P₂ Q₁ Q₂ : IProp GF) :
+    ⊢ (P₁ ∧/∨{ts} P₂) -∗ ((P₁ -∗ Q₁) ∧ (P₂ -∗ Q₂)) -∗ (Q₁ ∧/∨{ts} Q₂) := by
+  cases ts <;> simp only [ts_and_or]
+  · exact and_parallel
+  · iintro (h|h) hw
+    · ileft
+      icases hw with ⟨hw,-⟩
+      iapply hw $$ h
+    · iright
+      icases hw with ⟨-,hw⟩
+      iapply hw $$ h
+
+@[rocq_alias dimsum.core.iris.sim.ts_ex_all_bool]
+theorem ts_ex_all_bool (ts : TgtSrc) (P : Bool → IProp GF) :
+    (∃/∀{ts} x, P x) ⊣⊢ (P true ∨/∧{ts} P false) := by
+  cases ts <;> simp only [ts_ex_all,ts_or_and] <;> constructor
+  · iintro ⟨%b,h⟩
+    cases b
+    · iright
+      iexact h
+    · ileft
+      iexact h
+  · iintro (h|h)
+    · iexists true
+      iexact h
+    · iexists false
+      iexact h
+  · iintro h
+    isplit
+    · iapply h $$ %true
+    · iapply h $$ %false
+  · iintro h %b
+    cases b
+    · icases h with ⟨-,h⟩
+      iexact h
+    · icases h with ⟨h,-⟩
+      iexact h
+
+@[rocq_alias dimsum.core.iris.sim.ts_ex_all_to_all]
+theorem ts_ex_all_to_all {A : Type v} [Inhabited A] (ts : TgtSrc) (P : A → IProp GF) :
+    (∀ x, P x) ⊢ (∃/∀{ts} x, P x) := by
+  cases ts <;> simp only [ts_ex_all]
+  · iintro h
+    iexists default
+    iapply h $$ %default
+  · exact .rfl
+
+@[rocq_alias dimsum.core.iris.sim.elim_modal_ts_wand_star_persistent]
+instance elim_modal_ts_wand_star_persistent (ts : TgtSrc) io (P Q R : IProp GF) :
+    ElimModal (Persistent P) false io false (P -∗/∗{ts} Q) iprop(P ∗ Q) (P -∗/∗{ts} R) R where
+  elim_modal hpers := by
+    cases ts <;> simp only [ts_wand_star,intuitionisticallyIf_false']
+    · iintro ⟨h,ht⟩ #hp
+      iapply ht
+      iframe hp
+      iapply h $$ hp
+    · iintro ⟨⟨#hp,h⟩,ht⟩
+      iframe hp
+      iapply ht $$ [$hp $h]
+
+@[rocq_alias dimsum.core.iris.sim.elim_modal_ts_wand_star]
+instance (priority := low) elim_modal_ts_wand_star (ts : TgtSrc) io (P Q R : IProp GF) :
+    ElimModal True false io false (P -∗/∗{ts} Q) Q (P -∗/∗{ts} R) R where
+  elim_modal _ := by
+    iintro ⟨hp,ht⟩
+    iapply ts_wand_star_wand $$ hp ht
+
+@[rocq_alias dimsum.core.iris.sim.elim_modal_ts_star_wand_persistent]
+instance elim_modal_ts_star_wand_persistent (ts : TgtSrc) io (P Q R : IProp GF) :
+    ElimModal (Persistent P) false io false (P ∗/-∗{ts} Q) iprop(P ∗ Q) (P ∗/-∗{ts} R) R where
+  elim_modal hpers := by
+    cases ts <;> simp only [ts_star_wand,intuitionisticallyIf_false']
+    · iintro ⟨⟨#hp,h⟩,ht⟩
+      iframe hp
+      iapply ht $$ [$hp $h]
+    · iintro ⟨h,ht⟩ #hp
+      iapply ht
+      iframe hp
+      iapply h $$ hp
+
+@[rocq_alias dimsum.core.iris.sim.elim_modal_ts_star_wand]
+instance (priority := low) elim_modal_ts_star_wand (ts : TgtSrc) io (P Q R : IProp GF) :
+    ElimModal True false io false (P ∗/-∗{ts} Q) Q (P ∗/-∗{ts} R) R where
+  elim_modal _ := by
+    iintro ⟨hp,ht⟩
+    iapply ts_star_wand_wand $$ hp ht
+
+end connectives
+
+/-! ## One target or source step (474–527) -/
+
+section step
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.sim.ts_step]
+def ts_step (ts : TgtSrc) (m : ModTrans.{v,e} EV) (σ : m.m_state)
+    (Φ : Option EV → m.m_state → IProp GF) : IProp GF :=
+  iprop(∀/∃{ts} κ Pσ, ⌜m.m_step σ κ Pσ⌝ -∗/∗{ts}
+    |={∅}=> (∃/∀{ts} σ', ⌜Pσ σ'⌝ ∗/-∗{ts} Φ κ σ'))
+
+@[rocq_alias dimsum.core.iris.sim.ts_step_ne]
+instance ts_step_ne (ts : TgtSrc) (m : ModTrans.{v,e} EV) (σ : m.m_state) :
+    NonExpansive (ts_step (GF := GF) ts m σ) where
+  ne n Φ Ψ h := by
+    cases ts <;> simp only [ts_step,ts_all_ex,ts_wand_star,ts_ex_all,ts_star_wand]
+    · exact BI.forall_ne fun κ => BI.forall_ne fun _ => BI.wand_ne.ne .rfl
+        (BIFUpdate.ne.ne (BI.exists_ne fun x => BI.sep_ne.ne .rfl (h κ x)))
+    · exact BI.exists_ne fun κ => BI.exists_ne fun _ => BI.sep_ne.ne .rfl
+        (BIFUpdate.ne.ne (BI.forall_ne fun x => BI.wand_ne.ne .rfl (h κ x)))
+
+@[rocq_alias dimsum.core.iris.sim.ts_step_wand_strong]
+theorem ts_step_wand_strong (ts : TgtSrc) (m : ModTrans.{v,e} EV) (σ : m.m_state)
+    (Φ Ψ : Option EV → m.m_state → IProp GF) :
+    ⊢ ts_step ts m σ Φ -∗ (∀ κ σ', Φ κ σ' -∗ Ψ κ σ') -∗ ts_step ts m σ Ψ := by
+  cases ts <;> simp only [ts_step,ts_all_ex,ts_wand_star,ts_ex_all,ts_star_wand]
+  · iintro hd h %κ %p ha
+    imod hd $$ %κ %p ha with ⟨%x,hx,hΦ⟩
+    ihave hΨ := h $$ %κ %x hΦ
+    imodintro
+    iexists x
+    iframe
+  · iintro ⟨%κ,%p,hs,hb⟩ h
+    iexists κ,p
+    iframe hs
+    imod hb with hb
+    imodintro
+    iintro %x ha
+    ihave hΦ := hb $$ %x ha
+    iapply h $$ %κ %x hΦ
+
+@[rocq_alias dimsum.core.iris.sim.ts_step_wand]
+theorem ts_step_wand (ts : TgtSrc) (m : ModTrans.{v,e} EV) (σ : m.m_state)
+    (Φ Ψ : Option EV → m.m_state → IProp GF) :
+    ⊢ ts_step ts m σ Φ -∗ (∀ κ σ', Φ κ σ' -∗ Ψ κ σ') -∗ ts_step ts m σ Ψ := by
+  iintro h hw
+  iapply ts_step_wand_strong $$ h
+  iintro %κ %x h
+  iapply hw $$ %κ %x h
+
+@[rocq_alias dimsum.core.iris.sim.ts_step_det]
+theorem ts_step_det (ts : TgtSrc) (m : ModTrans.{v,e} EV) (σ : m.m_state)
+    (κ : Option EV) (σ' : m.m_state) (Pσ : m.m_state → Prop)
+    (Φ : Option EV → m.m_state → IProp GF) (hstep : m.m_step σ κ Pσ)
+    (hs : ∀ x, Pσ x → x = σ')
+    (ht : ∀ κ' Pσ', m.m_step σ κ' Pσ' → κ' = κ ∧ Pσ' σ') :
+    ⊢ Φ κ σ' -∗ ts_step ts m σ Φ := by
+  cases ts <;> simp only [ts_step,ts_all_ex,ts_wand_star,ts_ex_all,ts_star_wand]
+  · iintro hΦ %κ' %p %h
+    obtain ⟨rfl,hp⟩ := ht _ _ h
+    imodintro
+    iexists σ'
+    iframe hΦ
+    ipureintro
+    exact hp
+  · iintro hΦ
+    iexists κ,Pσ
+    isplit
+    · ipureintro
+      exact hstep
+    iintro !> %x %hx
+    cases hs x hx
+    iexact hΦ
+
+@[rocq_alias dimsum.core.iris.sim.ts_step_dem]
+theorem ts_step_dem {m : ModTrans.{v,e} EV} (P : m.m_state → Prop) (ts : TgtSrc)
+    (σ : m.m_state) (κ : Option EV) (Pσ : m.m_state → Prop)
+    (Φ : Option EV → m.m_state → IProp GF) (hstep : m.m_step σ κ Pσ)
+    (hs : ∀ x, Pσ x → P x)
+    (ht : ∀ κ' Pσ', m.m_step σ κ' Pσ' → ∃ x, κ' = κ ∧ P x ∧ Pσ' x) :
+    ⊢ (∀ σ', ⌜P σ'⌝ -∗ Φ κ σ') -∗ ts_step ts m σ Φ := by
+  cases ts <;> simp only [ts_step,ts_all_ex,ts_wand_star,ts_ex_all,ts_star_wand]
+  · iintro hΦ %κ' %p %h
+    obtain ⟨x,rfl,hx,hp⟩ := ht _ _ h
+    imodintro
+    iexists x
+    isplit
+    · ipureintro
+      exact hp
+    iapply hΦ $$ %x %hx
+  · iintro hΦ
+    iexists κ,Pσ
+    isplit
+    · ipureintro
+      exact hstep
+    iintro !> %x %hx
+    iapply hΦ $$ %x %(hs x hx)
+
+end step
+
+/-! ## The raw unary simulation (530–649) -/
+
+section raw
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} {EV : Type e} [DimsumGS GF]
+  (ts : TgtSrc) (m : ModTrans.{v,e} EV)
+local bi (IProp GF)
+
+local instance : OFE m.m_state := OFE.ofDiscrete _
+
+local notation "Post" => Option EV → m.m_state → IProp GF
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_pre]
+def sim_gen_raw_pre (inner : m.m_state → (Post) → IProp GF) (σ : m.m_state)
+    (π : Post) : IProp GF :=
+  iprop(|={∅}=> (π none σ ∨ ts_step ts m σ (fun κ σ' =>
+    ▷ₒ? ts (|={∅}=> (match κ with | some _ => π κ σ' | none => inner σ' π)))))
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_pre_ne]
+theorem sim_gen_raw_pre_ne (n : Nat) {inner₁ inner₂ : m.m_state → (Post) → IProp GF}
+    (hr : ∀ x y, x = y → ∀ p q, p ≡{n}≡ q → inner₁ x p ≡{n}≡ inner₂ y q)
+    {σ₁ σ₂ : m.m_state} (he : σ₁ = σ₂) {π₁ π₂ : Post} (h : π₁ ≡{n}≡ π₂) :
+    sim_gen_raw_pre ts m inner₁ σ₁ π₁ ≡{n}≡ sim_gen_raw_pre ts m inner₂ σ₂ π₂ := by
+  subst σ₂
+  unfold sim_gen_raw_pre
+  refine BIFUpdate.ne.ne (BI.or_ne.ne (h none σ₁) ((ts_step_ne ts m σ₁).ne ?_))
+  intro κ x
+  have hn : NonExpansive (ts_ord_later (GF := GF) ts) := by
+    cases ts
+    · exact ord_later_ne
+    · exact id_ne
+  refine hn.ne (BIFUpdate.ne.ne ?_)
+  cases κ with
+  | some k => exact h (some k) x
+  | none => exact hr x x rfl π₁ π₂ h
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_pre_mono]
+theorem sim_gen_raw_pre_mono (inner₁ inner₂ : m.m_state → (Post) → IProp GF) :
+    ⊢ (□ (∀ σ π, inner₁ σ π -∗ inner₂ σ π) →
+      ∀ σ π, sim_gen_raw_pre ts m inner₁ σ π -∗ sim_gen_raw_pre ts m inner₂ σ π) := by
+  iintro #hi %σ %π hsim
+  unfold sim_gen_raw_pre
+  imod hsim with (hp|hs)
+  · imodintro
+    ileft
+    iexact hp
+  · imodintro
+    iright
+    iapply ts_step_wand $$ hs
+    iintro %κ %x hx
+    imod hx with hx
+    cases κ
+    · imod hx with hx
+      imodintro
+      iapply hi $$ %x %π hx
+    · iexact hx
+
+abbrev SimGenRaw.functional (r : m.m_state × (Post) → IProp GF) :=
+  Function.uncurry (sim_gen_raw_pre ts m (Function.curry r))
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_pre_monotone]
+local instance sim_gen_raw_pre_monotone :
+    BIMonoPred (SimGenRaw.functional (GF := GF) ts m) where
+  mono_pred {X Y} _ _ := by
+    iintro #hi %⟨σ,π⟩ hsim
+    simp only [SimGenRaw.functional, Function.uncurry]
+    iapply sim_gen_raw_pre_mono $$ [] %σ %π hsim
+    iintro !> %x %p h
+    simp only [Function.curry]
+    iapply hi $$ %(x,p) h
+  mono_pred_ne {X} hX := by
+    constructor
+    rintro n ⟨σ₁,π₁⟩ ⟨σ₂,π₂⟩ ⟨he,hp⟩
+    exact sim_gen_raw_pre_ne ts m n (fun _ _ e _ _ h => hX.ne ⟨e,h⟩) he hp
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw]
+def sim_gen_raw : m.m_state → (Post) → IProp GF :=
+  Function.curry (bi_least_fixpoint (SimGenRaw.functional ts m))
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_ne]
+instance sim_gen_raw_ne : NonExpansive₂ (sim_gen_raw (GF := GF) ts m) :=
+  NonExpansive.curry inferInstance
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_unfold]
+theorem sim_gen_raw_unfold (σ : m.m_state) (π : Post) :
+    sim_gen_raw ts m σ π ⊣⊢ sim_gen_raw_pre ts m (sim_gen_raw ts m) σ π :=
+  BiEntails.of_eq (least_fixpoint_unfold (SimGenRaw.functional ts m) (x := (σ,π)))
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_ind]
+theorem sim_gen_raw_ind (R : m.m_state → (Post) → IProp GF) (hne : NonExpansive₂ R) :
+    ⊢ (□ ∀ σ π, sim_gen_raw_pre ts m R σ π -∗ R σ π) -∗
+      ∀ σ π, sim_gen_raw ts m σ π -∗ R σ π := by
+  letI : NonExpansive (fun x : m.m_state × (Post) => R x.1 x.2) := hne.uncurry
+  iintro #hpre %σ %π hsim
+  simp only [sim_gen_raw, Function.curry]
+  iapply least_fixpoint_ind (SimGenRaw.functional ts m) (fun x => R x.1 x.2) $$ [] %(σ,π) hsim
+  iintro !> %⟨x,p⟩ h
+  simp only [SimGenRaw.functional,Function.uncurry]
+  iapply hpre $$ %x %p
+  iapply sim_gen_raw_pre_mono $$ [] %x %p h
+  iintro !> %y %q
+  simp only [Function.curry]
+  iintro ⟨h,-⟩
+  iexact h
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_bind]
+theorem sim_gen_raw_bind (σ : m.m_state) (π : Post) :
+    ⊢ sim_gen_raw ts m σ (fun κ x => iprop(π κ x ∨ ⌜κ = none⌝ ∗ sim_gen_raw ts m x π)) -∗
+      sim_gen_raw ts m σ π := by
+  let F (x : m.m_state) (Ψ : Post) :=
+    iprop(∀ p : (Post), (∀ κ y, Ψ κ y -∗ p κ y ∨ ⌜κ = none⌝ ∗ sim_gen_raw ts m y p) -∗
+      sim_gen_raw ts m x p)
+  have hn : NonExpansive₂ F := by
+    constructor
+    intro n x y he Ψ Ψ' hd
+    obtain rfl := show x = y from he
+    exact BI.forall_ne fun _ => BI.wand_ne.ne
+      (BI.forall_ne fun k => BI.forall_ne fun z => BI.wand_ne.ne (hd k z) .rfl) .rfl
+  iintro hπ
+  ihave hgen : (∀ p, sim_gen_raw ts m σ p -∗ F σ p) $$ []
+  · iintro %p hsim
+    iapply sim_gen_raw_ind ts m F hn $$ [] %σ %p hsim
+    iintro !> %x %Ψ hsim
+    unfold F
+    iintro %q hc
+    iapply (sim_gen_raw_unfold ts m x q).mpr
+    unfold sim_gen_raw_pre
+    imod hsim with (h|hs)
+    · icases hc $$ %none %x h with (hp|⟨-,hc⟩)
+      · imodintro
+        ileft
+        iexact hp
+      · ihave hc := (sim_gen_raw_unfold ts m x q).mp $$ hc
+        unfold sim_gen_raw_pre
+        iexact hc
+    · imodintro
+      iright
+      iapply ts_step_wand $$ hs
+      iintro %κ %y h
+      imod h with h
+      imod h with h
+      cases κ with
+      | some k =>
+        icases hc $$ %(some k) %y h with (h|⟨%he,-⟩)
+        · imodintro
+          iexact h
+        · cases he
+      | none =>
+        imodintro
+        iapply h $$ %q hc
+  unfold F
+  iapply hgen $$ %_ hπ %π
+  iintro %κ %y h
+  iexact h
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_wand_strong]
+theorem sim_gen_raw_wand_strong (σ : m.m_state) (π Ψ : Post) :
+    ⊢ sim_gen_raw ts m σ π -∗ (∀ κ x, π κ x ={∅}=∗ Ψ κ x) -∗ sim_gen_raw ts m σ Ψ := by
+  let F (x : m.m_state) (p : Post) :=
+    iprop(∀ q : (Post), (∀ κ y, p κ y ={∅}=∗ q κ y) -∗ sim_gen_raw ts m x q)
+  have hn : NonExpansive₂ F := by
+    constructor
+    intro n x y he p p' hd
+    obtain rfl := show x = y from he
+    exact BI.forall_ne fun _ => BI.wand_ne.ne
+      (BI.forall_ne fun k => BI.forall_ne fun z => BI.wand_ne.ne (hd k z) .rfl) .rfl
+  iintro hπ hw
+  ihave hgen : (∀ p, sim_gen_raw ts m σ p -∗ F σ p) $$ []
+  · iintro %p hsim
+    iapply sim_gen_raw_ind ts m F hn $$ [] %σ %p hsim
+    iintro !> %x %p' hsim
+    unfold F
+    iintro %q hc
+    iapply (sim_gen_raw_unfold ts m x q).mpr
+    unfold sim_gen_raw_pre
+    imod hsim with (h|hs)
+    · imod hc $$ %none %x h with h
+      imodintro
+      ileft
+      iexact h
+    · imodintro
+      iright
+      iapply ts_step_wand $$ hs
+      iintro %κ %y h
+      imod h with h
+      imod h with h
+      cases κ with
+      | some k => iapply hc $$ %(some k) %y h
+      | none =>
+        imodintro
+        iapply h $$ %q hc
+  unfold F
+  iapply hgen $$ %π hπ %Ψ hw
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_raw_stop]
+theorem sim_gen_raw_stop (σ : m.m_state) (π : Post) :
+    ⊢ π none σ -∗ sim_gen_raw ts m σ π := by
+  iintro hp
+  iapply (sim_gen_raw_unfold ts m σ π).mpr
+  unfold sim_gen_raw_pre
+  imodintro
+  ileft
+  iexact hp
+
+end raw
+
+/-! ## Named handlers and sealing the unary judgment (651–739) -/
+
+@[rocq_alias dimsum.core.iris.sim.ds_handler]
+structure DSHandler (GF : BundledGFunctors.{s+1,s+1,s+1}) [DimsumGS GF]
+    {EV : Type e} (cont : Bool) (ts : TgtSrc) (m : ModTrans.{v,e} EV) where
+  ds_handler_name : MName m.m_state
+  ds_handle : Option EV → m.m_state → IProp GF
+  ds_handler_None : if cont then ∀ σ, ⊢ sim_gen_raw ts m σ ds_handle -∗ ds_handle none σ else True
+
+attribute [rocq_alias dimsum.core.iris.sim.DsHandlerRaw] DSHandler.mk
+attribute [rocq_alias dimsum.core.iris.sim.ds_handler_name] DSHandler.ds_handler_name
+attribute [rocq_alias dimsum.core.iris.sim.ds_handle] DSHandler.ds_handle
+attribute [rocq_alias dimsum.core.iris.sim.ds_handler_None] DSHandler.ds_handler_None
+export DSHandler (ds_handler_name ds_handle ds_handler_None)
+
+section handler
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
+  {b : Bool} {ts : TgtSrc} {m : ModTrans.{v,e} EV}
+local bi (IProp GF)
+
+instance : CoeFun (DSHandler GF b ts m) (fun _ => Option EV → m.m_state → IProp GF) where
+  coe := ds_handle
+
+@[rocq_alias dimsum.core.iris.sim.ds_handler_handle_rel]
+def ds_handler_handle_rel (n : Nat) (h₁ h₂ : DSHandler GF b ts m) : Prop :=
+  h₁.ds_handle ≡{n}≡ h₂.ds_handle ∧ h₁.ds_handler_name = h₂.ds_handler_name
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_def]
+def sim_gen_def (π : DSHandler GF b ts m) (σ : m.m_state) : IProp GF :=
+  sim_gen_raw ts m σ π.ds_handle
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_aux]
+opaque sim_gen_aux :
+    {f : DSHandler GF b ts m → m.m_state → IProp GF // f = sim_gen_def} := ⟨_,rfl⟩
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen]
+def sim_gen : DSHandler GF b ts m → m.m_state → IProp GF := sim_gen_aux.val
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_unseal]
+private theorem sim_gen_unseal :
+    sim_gen (GF := GF) (b := b) (ts := ts) (m := m) = sim_gen_def :=
+  sim_gen_aux.property
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_ne]
+theorem sim_gen_ne (n : Nat) {π₁ π₂ : DSHandler GF b ts m} (h : ds_handler_handle_rel n π₁ π₂)
+    {σ₁ σ₂ : m.m_state} (e : σ₁ = σ₂) : sim_gen π₁ σ₁ ≡{n}≡ sim_gen π₂ σ₂ := by
+  rw [sim_gen_unseal]
+  exact (sim_gen_raw_ne ts m).ne e h.1
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_pre]
+def sim_gen_pre (pre : (Option EV → m.m_state → IProp GF) → m.m_state → IProp GF)
+    (π : DSHandler GF b ts m) (σ : m.m_state) : IProp GF :=
+  iprop(|={∅}=> (π none σ ∨ ts_step ts m σ (fun κ σ' =>
+    ▷ₒ? ts (|={∅}=> (match κ with | some _ => π κ σ' | none => pre π σ')))))
+
+scoped notation:40 σ:41 " ≈≈> " π:41 => sim_gen π σ
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_mapsto]
+def sim_gen_mapsto (m : ModTrans.{v,e} EV) (σ : m.m_state)
+    (H : DSHandler GF b ts m → IProp GF) : IProp GF :=
+  iprop(∀ π, H π -∗ σ ≈≈> π)
+
+scoped notation:40 σ:41 " ⤇ " H:41 => sim_gen_mapsto _ σ H
+
+@[rocq_alias dimsum.core.iris.sim.ds_handler_continue]
+theorem ds_handler_continue (π : DSHandler GF true ts m) (σ : m.m_state) :
+    ⊢ σ ≈≈> π -∗ π none σ := by
+  rw [sim_gen_unseal]
+  exact (show ∀ x, ⊢ sim_gen_raw ts m x π.ds_handle -∗ π none x from π.ds_handler_None) σ
+
+@[rocq_alias dimsum.core.iris.sim.ds_handler_lift]
+def ds_handler_lift (ts : TgtSrc) (π : Option EV → m.m_state → IProp GF) :
+    DSHandler GF false ts m := ⟨default,π,trivial⟩
+
+@[rocq_alias dimsum.core.iris.sim.DsHandler]
+def DsHandler (b : Bool) (ts : TgtSrc) (name : MName m.m_state)
+    (handle : Option EV → m.m_state → IProp GF)
+    (h : if b then ∀ σ, ⊢ sim_gen (ds_handler_lift (m := m) ts handle) σ -∗ handle none σ
+      else True) : DSHandler GF b ts m :=
+  ⟨name,handle,by
+    cases b
+    · exact trivial
+    · simp only [sim_gen_unseal,sim_gen_def,ds_handler_lift] at h
+      exact h⟩
+
+scoped notation:max "⇑{" ts "} " π:41 => ds_handler_lift ts π
+scoped notation:max "⇑ₜ " π:41 => ds_handler_lift Tgt π
+scoped notation:max "⇑ₛ " π:41 => ds_handler_lift Src π
+scoped notation:max "⇑{" ts ", " trans "} " π:41 => ds_handler_lift (m := trans) ts π
+
+end handler
+
+/-! ## Unary proof rules (740–871) -/
+
+section unary
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} {EV : Type e} [DimsumGS GF]
+  (b : Bool) (ts : TgtSrc) (m : ModTrans.{v,e} EV)
+local bi (IProp GF)
+local instance : OFE m.m_state := OFE.ofDiscrete _
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_ind_weak]
+theorem sim_gen_ind_weak (R : (Option EV → m.m_state → IProp GF) → m.m_state → IProp GF)
+    (hne : NonExpansive₂ R) :
+    ⊢ (□ ∀ b (π : DSHandler GF b ts m) σ, sim_gen_pre R π σ -∗ R π.ds_handle σ) -∗
+      ∀ (π : DSHandler GF b ts m) σ, σ ≈≈> π -∗ R π.ds_handle σ := by
+  iintro #hpre %π %σ hs
+  simp only [sim_gen_unseal,sim_gen_def]
+  have hn : NonExpansive₂ (fun x p => R p x) :=
+    ⟨fun _ _ _ h _ _ hp => hne.ne hp h⟩
+  iapply sim_gen_raw_ind ts m _ hn $$ [] %σ %_ hs
+  iintro !> %x %p h
+  ihave hl := hpre $$ %false %(⇑{ts,m} p) %x
+  simp only [sim_gen_pre, sim_gen_raw_pre, ds_handler_lift]
+  iapply hl $$ h
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_wand_strong]
+theorem sim_gen_wand_strong (σ : m.m_state) (π : DSHandler GF b ts m)
+    (b' : Bool) (Ψ : DSHandler GF b' ts m) :
+    ⊢ σ ≈≈> Ψ -∗ (∀ κ x, Ψ κ x ={∅}=∗ π κ x) -∗ σ ≈≈> π := by
+  simp only [sim_gen_unseal,sim_gen_def]
+  exact sim_gen_raw_wand_strong ts m σ Ψ.ds_handle π.ds_handle
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_wand]
+theorem sim_gen_wand (σ : m.m_state) (π : DSHandler GF b ts m)
+    (b' : Bool) (Ψ : DSHandler GF b' ts m) :
+    ⊢ σ ≈≈> Ψ -∗ (∀ κ x, Ψ κ x -∗ π κ x) -∗ σ ≈≈> π := by
+  iintro h hw
+  iapply sim_gen_wand_strong $$ h
+  iintro %κ %x hx
+  imodintro
+  iapply hw $$ %κ %x hx
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_bind]
+theorem sim_gen_bind (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ⊢ (σ ≈≈> ⇑{ts,m} (fun κ x => iprop(π κ x ∨ ⌜κ = none⌝ ∗ x ≈≈> π))) -∗
+      σ ≈≈> π := by
+  simp only [sim_gen_unseal,sim_gen_def,ds_handler_lift]
+  exact sim_gen_raw_bind ts m σ π.ds_handle
+
+@[rocq_alias dimsum.core.iris.sim.fupd_sim_gen]
+theorem fupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ⊢ (|={∅}=> σ ≈≈> π) -∗ σ ≈≈> π := by
+  simp only [sim_gen_unseal,sim_gen_def]
+  rw [(sim_gen_raw_unfold ts m σ π.ds_handle).to_eq]
+  unfold sim_gen_raw_pre
+  iintro hsim
+  imod hsim with hsim
+  iexact hsim
+
+@[rocq_alias dimsum.core.iris.sim.bupd_sim_gen]
+theorem bupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ⊢ (|==> σ ≈≈> π) -∗ σ ≈≈> π := by
+  iintro hsim
+  iapply fupd_sim_gen
+  imod hsim with hsim
+  imodintro
+  iexact hsim
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_fupd]
+theorem sim_gen_fupd (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ⊢ (σ ≈≈> ⇑{ts,m} ({{ κ x, iprop(|={∅}=> π κ x) }})) -∗ σ ≈≈> π := by
+  iintro h
+  iapply sim_gen_wand_strong $$ h
+  simp only [ds_handler_lift,curly_lambda2]
+  iintro %κ %x hx
+  iexact hx
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_bupd]
+theorem sim_gen_bupd (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ⊢ (σ ≈≈> ⇑{ts,m} ({{ κ x, iprop(|==> π κ x) }})) -∗ σ ≈≈> π := by
+  iintro h
+  iapply sim_gen_wand_strong $$ h
+  simp only [ds_handler_lift,curly_lambda2]
+  iintro %κ %x hx
+  imod hx with hx
+  imodintro
+  iexact hx
+
+@[rocq_alias dimsum.core.iris.sim.elim_modal_fupd_sim_gen]
+instance elim_modal_fupd_sim_gen p io (P : IProp GF) (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ElimModal True p io false iprop(|={∅}=> P) P (σ ≈≈> π) (σ ≈≈> π) where
+  elim_modal _ := by
+    refine (sep_mono_left intuitionisticallyIf_elim).trans ?_
+    iintro ⟨hp,ht⟩
+    iapply fupd_sim_gen
+    imod hp with hp
+    imodintro
+    iapply ht $$ hp
+
+@[rocq_alias dimsum.core.iris.sim.elim_modal_bupd_sim_gen]
+instance elim_modal_bupd_sim_gen p io (P : IProp GF) (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ElimModal True p io false iprop(|==> P) P (σ ≈≈> π) (σ ≈≈> π) where
+  elim_modal _ := by
+    refine (sep_mono_left intuitionisticallyIf_elim).trans ?_
+    iintro ⟨hp,ht⟩
+    iapply fupd_sim_gen
+    imod hp with hp
+    imodintro
+    iapply ht $$ hp
+
+@[rocq_alias dimsum.core.iris.sim.is_except_0_fupd_sim_gen]
+instance is_except_0_fupd_sim_gen (σ : m.m_state) (π : DSHandler GF b ts m) :
+    IsExcept0 (σ ≈≈> π) where
+  is_except0 := by
+    iintro h
+    iapply fupd_sim_gen
+    iapply BIFUpdate.except0
+    iapply except0_mono fupd_intro $$ h
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_ctx]
+theorem sim_gen_ctx (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ⊢ (ord_later_ctx -∗ σ ≈≈> π) -∗ σ ≈≈> π := by
+  iintro h
+  iapply fupd_sim_gen
+  imod ord_later_ctx_intro with hc
+  imodintro
+  iapply h $$ hc
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_stop]
+theorem sim_gen_stop (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ⊢ π none σ -∗ σ ≈≈> π := by
+  rw [sim_gen_unseal]
+  unfold sim_gen_def
+  rw [(sim_gen_raw_unfold ts m σ π.ds_handle).to_eq]
+  unfold sim_gen_raw_pre
+  iintro h
+  imodintro
+  ileft
+  iexact h
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_step]
+theorem sim_gen_step (π : DSHandler GF b ts m) (σ : m.m_state) :
+    ⊢ ts_step ts m σ (fun κ x =>
+        ▷ₒ? ts (|={∅}=> (π κ x ∨ ⌜κ = none⌝ ∗ x ≈≈> π))) -∗ σ ≈≈> π := by
+  iintro h
+  simp only [sim_gen_unseal,sim_gen_def]
+  iapply (sim_gen_raw_unfold ts m σ π.ds_handle).mpr
+  unfold sim_gen_raw_pre
+  imodintro
+  iright
+  iapply ts_step_wand $$ h
+  iintro %κ %y h
+  imod h with h
+  imod h with h
+  imodintro
+  icases h with (h|⟨%he,h⟩)
+  · cases κ with
+    | some _ => iexact h
+    | none => iapply sim_gen_raw_stop $$ h
+  · subst κ
+    iexact h
+
+@[rocq_alias dimsum.core.iris.sim.sim_gen_step_end]
+theorem sim_gen_step_end (σ : m.m_state) (π : DSHandler GF b ts m) :
+    ⊢ ts_step ts m σ (fun κ x => ▷ₒ? ts (|={∅}=> π κ x)) -∗ σ ≈≈> π := by
+  iintro h
+  iapply sim_gen_step
+  iapply ts_step_wand $$ h
+  iintro %κ %y h
+  imod h with h
+  imod h with h
+  imodintro
+  ileft
+  iexact h
+
+variable {b ts m} in
+@[rocq_alias dimsum.core.iris.sim.sim_gen_include]
+theorem sim_gen_include {EV' : Type _} {b' : Bool} (m' : ModTrans EV')
+    (f : m.m_state → m'.m_state) (σ : m.m_state) (π : DSHandler GF b ts m)
+    (Γ : DSHandler GF b' ts m') :
+    let F := fun x (p : Option EV → m.m_state → IProp GF) =>
+      iprop((∀ κ y, p κ y -∗ π κ y) -∗ (f x) ≈≈> Γ);
+    ⊢ σ ≈≈> π -∗ (□ ∀ x Φ, sim_gen_raw_pre ts m F x Φ -∗ F x Φ) -∗ (f σ) ≈≈> Γ := by
+  intro F
+  iintro hsim #hrec
+  ihave hgen : (∀ p : DSHandler GF b ts m, σ ≈≈> p -∗ F σ p.ds_handle) $$ []
+  · iintro %p h
+    rw [sim_gen_unseal]
+    unfold sim_gen_def
+    have hn : NonExpansive₂ F := by
+      constructor
+      intro n x y e p p' hp
+      obtain rfl := show x = y from e
+      exact BI.wand_ne.ne (BI.forall_ne fun k =>
+        BI.forall_ne fun z => BI.wand_ne.ne (hp k z) .rfl) .rfl
+    iapply sim_gen_raw_ind ts m F hn $$ [] %σ %_ h
+    imodintro
+    iexact hrec
+  unfold F
+  iapply hgen $$ %π hsim
+  iintro %κ %x h
+  iexact h
+
+end unary
+
+/-! ## Target and source eliminations (874–964) -/
+
+section elimination
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} {EV : Type e} [DimsumGS GF]
+local bi (IProp GF)
+open Iris.Std.LawfulSet
+
+@[rocq_alias dimsum.core.iris.sim.sim_tgt_step_end]
+theorem sim_tgt_step_end {m : ModTrans.{v,e} EV} {b : Bool} (σ : m.m_state)
+    (π : DSHandler GF b Tgt m) :
+    ⊢ (∀ κ Pσ, ⌜m.m_step σ κ Pσ⌝ ={∅}=∗ ∃ x, ⌜Pσ x⌝ ∗ ▷ₒ (|={∅}=> π κ x)) -∗ σ ≈≈> π :=
+  sim_gen_step_end b Tgt m σ π
+
+local instance {m : ModTrans.{s,e} EV} : OFE m.m_state := OFE.ofDiscrete _
+
+@[rocq_alias dimsum.core.iris.sim.sim_tgt_elim]
+theorem sim_tgt_elim (m : ModTrans.{s,e} EV) (E : CoPset) (σ : m.m_state)
+    (π : Option EV → m.m_state → IProp GF) (xs : Trace EV) (n : Ordinal)
+    (ms : ModTrans.{s,e} EV) (t : ms.m_state) (ht : σ ~{m, xs, n}~>ₜ -) :
+    ⊢ sim_gen_raw Tgt m σ π -∗ ord_later_auth (OrdMax n) -∗
+      (∀ κ x n' ys, π κ x -∗ ⌜x ~{m, ys, n'}~>ₜ -⌝ -∗ ord_later_auth (OrdMax n') -∗
+        |={E|}=> ⌜t ~{ms, tapp (option_trace κ) ys}~>ₜ -⌝) -∗
+      |={E|}=> ⌜t ~{ms, xs}~>ₜ -⌝ := by
+  let F (x : m.m_state) (p : Option EV → m.m_state → IProp GF) :=
+    iprop(∀ i zs, ⌜x ~{m, zs, i}~>ₜ -⌝ -∗ ord_later_auth (OrdMax i) -∗
+      (∀ κ y j ys, p κ y -∗ ⌜y ~{m, ys, j}~>ₜ -⌝ -∗ ord_later_auth (OrdMax j) -∗
+        |={E|}=> ⌜t ~{ms, tapp (option_trace κ) ys}~>ₜ -⌝) -∗
+      |={E|}=> ⌜t ~{ms, zs}~>ₜ -⌝)
+  have hn : NonExpansive₂ F := by
+    constructor
+    intro k x y e p p' hp
+    obtain rfl := show x = y from e
+    refine BI.forall_ne fun _ => BI.forall_ne fun _ => BI.wand_ne.ne .rfl (BI.wand_ne.ne .rfl
+      (BI.wand_ne.ne ?_ .rfl))
+    exact BI.forall_ne fun κ => BI.forall_ne fun z => BI.forall_ne fun _ =>
+      BI.forall_ne fun _ => BI.wand_ne.ne (hp κ z) .rfl
+  iintro hsim ha hc
+  ihave hgen : (∀ p, sim_gen_raw Tgt m σ p -∗ F σ p) $$ []
+  · iintro %p h
+    iapply sim_gen_raw_ind Tgt m F hn $$ [] %σ %p h
+    iintro !> %x %q hs
+    unfold F
+    iintro %i %zs %htrace ha hc
+    imod fupd_mask_subseteq (E1 := E) (E2 := ∅) empty_subset with he
+    unfold sim_gen_raw_pre
+    imod hs with (hq|hs)
+    · imod he with -
+      ihave h := hc $$ %none %x %i %zs hq %htrace ha
+      simp only [option_trace,tapp]
+      iexact h
+    imod he with -
+    have hi := tnhas_trace_inv m zs _ x i htrace
+    iapply fupd_finally_mono (pure_mono (thas_trace_under_tall ms zs zs _ (fun _ => True)
+      t hi (subtrace.refl zs)))
+    iintro %ys %hy
+    rcases hy with ⟨he,_⟩ | ⟨κ,ws,P,fn,hstep,hnext,hsub,hlt⟩
+    · ipureintro
+      exact TTraceEnd trivial he
+    imod fupd_mask_subseteq (E1 := E) (E2 := ∅) empty_subset with he
+    simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+    imod hs $$ %κ %P %hstep with ⟨%y,%hy,hl⟩
+    let j := oChoice _ fn
+    have hj : y ~{m, ws, j}~>ₜ - :=
+      tnhas_trace_mono _ _ _ _ _ _ _ (hnext y hy) (subtrace.refl _)
+        (.choice_r ⟨y,hy⟩ (o_le.refl _)) (fun _ => id)
+    imod ord_later_elim _ iprop(|={∅|}=> ⌜t ~{ms,ys}~>ₜ -⌝) (OrdMax i) $$ hl ha [he hc] with hr
+    · iintro ha
+      imod ord_later_update (OrdMax i) (OrdMax j) (o_le.trans (o_le_S j) hlt) $$ ha with ha
+      imodintro
+      iexists OrdMax j
+      iframe ha
+      isplit
+      · ipureintro
+        exact hlt
+      iintro ha hs
+      imodintro
+      imod hs with hs
+      imod he with -
+      cases κ with
+      | some k =>
+        iapply fupd_finally_mono (pure_mono (fun ht' =>
+          thas_trace_mono' _ _ _ _ ht' hsub))
+        iapply hc $$ %(some k) %y %j %ws hs %hj ha
+      | none =>
+        have hy' := tnhas_trace_mono _ _ _ _ _ _ _ hj hsub (o_le.refl j) (fun _ => id)
+        iapply hs $$ %j %ys %hy' ha hc
+    · iexact hr
+  unfold F
+  iapply hgen $$ %π hsim %n %xs %ht ha hc
+
+@[rocq_alias dimsum.core.iris.sim.sim_src_elim]
+theorem sim_src_elim (m : ModTrans.{v,e} EV) (E : CoPset) (Pσ : m.m_state → Prop)
+    (σ : m.m_state) (π : Option EV → m.m_state → IProp GF) (xs : Trace EV) [VisNoAng m] :
+    ⊢ sim_gen_raw Src m σ π -∗
+      (∀ κ y, π κ y -∗ ∃ ys, ⌜xs = tapp (option_trace κ) ys⌝ ∗ |={E|}=> ⌜y ~{m, ys}~>ₜ Pσ⌝) -∗
+      |={E|}=> ⌜σ ~{m, xs}~>ₜ Pσ⌝ := by
+  let F (x : m.m_state) (p : Option EV → m.m_state → IProp GF) :=
+    iprop((∀ κ y, p κ y -∗ ∃ ys, ⌜xs = tapp (option_trace κ) ys⌝ ∗ |={E|}=> ⌜y ~{m, ys}~>ₜ Pσ⌝) -∗
+      |={E|}=> ⌜x ~{m, xs}~>ₜ Pσ⌝)
+  have hn : NonExpansive₂ F := by
+    constructor
+    intro n x y e p p' hp
+    obtain rfl := show x = y from e
+    exact BI.wand_ne.ne (BI.forall_ne fun κ =>
+      BI.forall_ne fun z => BI.wand_ne.ne (hp κ z) .rfl) .rfl
+  iintro hsim hπ
+  ihave hgen : (∀ p, sim_gen_raw Src m σ p -∗ F σ p) $$ []
+  · iintro %p h
+    iapply sim_gen_raw_ind Src m F hn $$ [] %σ %p h
+    iintro !> %x %q hs
+    unfold F
+    iintro hc
+    imod fupd_mask_subseteq (E1 := E) (E2 := ∅) empty_subset with he
+    simp only [sim_gen_raw_pre,ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+    imod hs with (hq|⟨%κ,%P,%hstep,hs⟩)
+    · imod he with -
+      icases hc $$ %none %x hq with ⟨%ys,%hy,h⟩
+      change xs = ys at hy
+      subst ys
+      iexact h
+    imod he with -
+    cases κ with
+    | none =>
+      iapply fupd_finally_mono (pure_mono (TTraceStepNone m x P Pσ xs hstep))
+      iintro %y %hy
+      imod fupd_mask_subseteq (E1 := E) (E2 := ∅) empty_subset with he
+      imod hs with hs
+      imod hs $$ %y %hy with hs
+      imod he with -
+      iapply hs $$ hc
+    | some k =>
+      obtain ⟨y,hy⟩ := vis_no_all (m := m) x k P hstep
+      imod fupd_mask_subseteq (E1 := E) (E2 := ∅) empty_subset with he
+      imod hs with hs
+      imod hs $$ %y %((hy y).mpr rfl) with hs
+      imod he with -
+      icases hc $$ %(some k) %y hs with ⟨%ys,%hx,hc⟩
+      subst xs
+      iapply fupd_finally_mono (pure_mono (fun htrace =>
+        TTraceStep hstep (fun z hz => (hy z).mp hz ▸ htrace) (subtrace.refl _))) $$ hc
+  unfold F
+  iapply hgen $$ %π hsim hπ
+
+end elimination
+
+/-! ## Binary simulation by alternating unary simulations (965–1067) -/
+
+section binary
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type e}
+local bi (IProp GF)
+local instance {m : ModTrans.{v,e} EV} : OFE m.m_state := OFE.ofDiscrete _
+
+section definition
+variable (mt : ModTrans.{u,e} EV) (ms : ModTrans.{v,e} EV)
+
+@[rocq_alias dimsum.core.iris.sim.sim_pre]
+def sim_pre (R : mt.m_state → ms.m_state → IProp GF) (x : mt.m_state) (y : ms.m_state) :
+    IProp GF :=
+  x ≈≈> ⇑{Tgt,mt} (fun κ x' =>
+    y ≈≈> ⇑{Src,ms} (fun κ' y' => iprop(⌜κ = κ'⌝ ∗ R x' y')))
+
+@[rocq_alias dimsum.core.iris.sim.sim_pre_ne]
+instance sim_pre_ne : NonExpansive (sim_pre (GF := GF) mt ms) where
+  ne n R R' h x y := by
+    unfold sim_pre
+    refine sim_gen_ne (GF := GF) (m := mt) (b := false) (ts := Tgt) n ?_ rfl
+    refine ⟨?_,rfl⟩
+    intro κ x'
+    simp only [ds_handler_lift]
+    refine sim_gen_ne (GF := GF) (m := ms) (b := false) (ts := Src) n ?_ rfl
+    refine ⟨?_,rfl⟩
+    intro κ' y'
+    exact BI.sep_ne.ne .rfl (h x' y')
+
+@[rocq_alias dimsum.core.iris.sim.sim_pre_mono]
+theorem sim_pre_mono (R R' : mt.m_state → ms.m_state → IProp GF) :
+    ⊢ (□ (∀ x y, R x y -∗ R' x y) → ∀ x y, sim_pre mt ms R x y -∗ sim_pre mt ms R' x y) := by
+  iintro #hi %x %y h
+  unfold sim_pre
+  iapply sim_gen_wand $$ h
+  iintro %κ %x' h
+  simp only [ds_handler_lift]
+  iapply sim_gen_wand $$ h
+  iintro %κ' %y'
+  simp only
+  iintro ⟨%he,h⟩
+  iframe %he
+  iapply hi $$ %x' %y' h
+
+abbrev Hotpot.functional (r : mt.m_state × ms.m_state → IProp GF) :=
+  Function.uncurry (sim_pre mt ms (Function.curry r))
+
+@[rocq_alias dimsum.core.iris.sim.sim_pre_monotone]
+local instance sim_pre_monotone : BIMonoPred (Hotpot.functional (GF := GF) mt ms) where
+  mono_pred {_ _} _ _ := by
+    iintro #hi %⟨x,y⟩ h
+    simp only [Hotpot.functional,Function.uncurry]
+    iapply sim_pre_mono $$ [] %x %y h
+    iintro !> %x' %y' h
+    simp only [Function.curry]
+    iapply hi $$ %(x',y') h
+  mono_pred_ne {R} hR := by
+    constructor
+    rintro n ⟨x,y⟩ ⟨x',y'⟩ ⟨hx,hy⟩
+    obtain rfl := show x = x' from hx
+    obtain rfl := show y = y' from hy
+    exact (sim_pre_ne mt ms).ne (fun a b => hR.ne (x₁ := (a,b)) .rfl) x y
+
+@[rocq_alias dimsum.core.iris.sim.sim]
+def Hotpot.sim : mt.m_state → ms.m_state → IProp GF :=
+  Function.curry (bi_least_fixpoint (Hotpot.functional mt ms))
+
+@[rocq_alias dimsum.core.iris.sim.sim_ne]
+instance sim_ne : NonExpansive₂ (Hotpot.sim (GF := GF) mt ms) :=
+  NonExpansive.curry inferInstance
+
+end definition
+
+attribute [local instance] sim_pre_monotone
+
+scoped notation:40 x:41 " ⪯{" mt ", " ms "} " y:41 => Hotpot.sim mt ms x y
+
+variable {mt : ModTrans.{u,e} EV} {ms : ModTrans.{v,e} EV}
+
+@[rocq_alias dimsum.core.iris.sim.sim_unfold]
+theorem sim_unfold (x : mt.m_state) (y : ms.m_state) :
+    x ⪯{mt,ms} y ⊣⊢ sim_pre mt ms (Hotpot.sim (GF := GF) mt ms) x y :=
+  BiEntails.of_eq (least_fixpoint_unfold (Hotpot.functional mt ms) (x := (x,y)))
+
+@[rocq_alias dimsum.core.iris.sim.sim_strong_ind]
+theorem sim_strong_ind (R : mt.m_state → ms.m_state → IProp GF) (hne : NonExpansive₂ R) :
+    ⊢ (□ ∀ x y, sim_pre mt ms (fun a b => iprop(R a b ∧ a ⪯{mt,ms} b)) x y -∗ R x y) -∗
+      ∀ x y, x ⪯{mt,ms} y -∗ R x y := by
+  letI : NonExpansive (fun z : mt.m_state × ms.m_state => R z.1 z.2) := hne.uncurry
+  iintro #hpre %x %y hsim
+  simp only [Hotpot.sim,Function.curry]
+  iapply least_fixpoint_ind (Hotpot.functional mt ms) (fun z => R z.1 z.2) $$ [] %(x,y) hsim
+  iintro !> %⟨a,b⟩ h
+  have eta (f : mt.m_state × ms.m_state → IProp GF) :
+      Function.curry f = fun x y => f (x,y) := rfl
+  simp only [Hotpot.functional,Function.uncurry,eta]
+  iapply hpre $$ %a %b h
+
+@[rocq_alias dimsum.core.iris.sim.sim_ind]
+theorem sim_ind (R : mt.m_state → ms.m_state → IProp GF) (hne : NonExpansive₂ R) :
+    ⊢ (□ ∀ x y, sim_pre mt ms R x y -∗ R x y) -∗ ∀ x y, x ⪯{mt,ms} y -∗ R x y := by
+  iintro #hpre
+  iapply sim_strong_ind R hne
+  iintro !> %x %y h
+  iapply hpre $$ %x %y
+  iapply sim_pre_mono $$ [] %x %y h
+  iintro !> %a %b ⟨h,-⟩
+  iexact h
+
+@[rocq_alias dimsum.core.iris.sim.fupd_sim]
+theorem fupd_sim (x : mt.m_state) (y : ms.m_state) :
+    ⊢ (|={∅}=> x ⪯{mt,ms} y) -∗ x ⪯{mt,ms} y := by
+  rw [(sim_unfold (mt := mt) (ms := ms) x y).to_eq]
+  unfold sim_pre
+  iintro h
+  imod h with h
+  iexact h
+
+@[rocq_alias dimsum.core.iris.sim.elim_modal_fupd_sim]
+instance elim_modal_fupd_sim p io (P : IProp GF) (x : mt.m_state) (y : ms.m_state) :
+    ElimModal True p io false iprop(|={∅}=> P) P (x ⪯{mt,ms} y) (x ⪯{mt,ms} y) where
+  elim_modal _ := by
+    refine (sep_mono_left intuitionisticallyIf_elim).trans ?_
+    iintro ⟨hp,ht⟩
+    iapply fupd_sim
+    imod hp with hp
+    imodintro
+    iapply ht $$ hp
+
+@[rocq_alias dimsum.core.iris.sim.elim_modal_bupd_sim]
+instance elim_modal_bupd_sim p io (P : IProp GF) (x : mt.m_state) (y : ms.m_state) :
+    ElimModal True p io false iprop(|==> P) P (x ⪯{mt,ms} y) (x ⪯{mt,ms} y) where
+  elim_modal _ := by
+    refine (sep_mono_left intuitionisticallyIf_elim).trans ?_
+    iintro ⟨hp,ht⟩
+    iapply fupd_sim
+    imod hp with hp
+    imodintro
+    iapply ht $$ hp
+
+@[rocq_alias dimsum.core.iris.sim.is_except_0_fupd_sim]
+instance is_except_0_fupd_sim (x : mt.m_state) (y : ms.m_state) :
+    IsExcept0 (Hotpot.sim (GF := GF) mt ms x y) where
+  is_except0 := by
+    iintro h
+    iapply fupd_sim
+    iapply BIFUpdate.except0
+    iapply except0_mono fupd_intro $$ h
+
+@[rocq_alias dimsum.core.iris.sim.sim_ctx]
+theorem sim_ctx (x : mt.m_state) (y : ms.m_state) :
+    ⊢ (ord_later_ctx -∗ x ⪯{mt,ms} y) -∗ x ⪯{mt,ms} y := by
+  rw [(sim_unfold (mt := mt) (ms := ms) x y).to_eq]
+  unfold sim_pre
+  iintro h
+  iapply sim_gen_ctx $$ h
+
+end binary
+
+/-! ## Adequacy (1069–1102) -/
+
+@[rocq_alias dimsum.core.iris.sim.sim_adequacy]
+theorem sim_adequacy (GF : BundledGFunctors.{s+1,s+1,s+1}) (EV : Type e)
+    (mt ms : Module.{s,e} EV) (E : CoPset) [pre : DimsumPreG GF] [VisNoAng ms.m_trans]
+    (hsim : ∀ [inv : InvGS GF] [ord : OrdLaterGS GF],
+      letI : DimsumGS GF := ⟨inv,ord,pre.dimsum_pre_mstateG⟩;
+      ⊢@{IProp GF} |={⊤,E}=> mt.m_init ⪯{mt.m_trans,ms.m_trans} ms.m_init) :
+    trefines mt ms := by
+  constructor
+  intro xs ht
+  obtain ⟨n,htrace⟩ := (thas_trace_n mt.m_trans mt.m_init xs _).mp ht
+  apply pure_soundness (PROP := IProp GF)
+  apply fupd_finally_soundness .hasLC 0 ⊤
+  iintro %inv -
+  imod ord_later_alloc (OrdMax n) with ⟨%ord,ha⟩
+  iapply fupd_fupd_finally ⊤ E
+  imod hsim with hs
+  clear hsim
+  letI X : DimsumGS GF := ⟨inv,ord,pre.dimsum_pre_mstateG⟩
+  let F (x : mt.m_trans.m_state) (y : ms.m_trans.m_state) : IProp GF :=
+    iprop(∀ i ys, ⌜x ~{mt.m_trans,ys,i}~>ₜ -⌝ -∗ ord_later_auth (OrdMax i) -∗
+      |={E|}=> ⌜y ~{ms.m_trans,ys}~>ₜ -⌝)
+  ihave hgen : (∀ x y, x ⪯{mt.m_trans,ms.m_trans} y -∗ F x y) $$ []
+  · clear ht htrace n xs
+    iintro %x %y hs
+    letI : OFE mt.m_trans.m_state := OFE.ofDiscrete _
+    letI : OFE ms.m_trans.m_state := OFE.ofDiscrete _
+    iapply sim_ind (mt := mt.m_trans) (ms := ms.m_trans) F
+      ⟨fun _ _ _ hx _ _ hy => .of_eq (congr (congrArg F hx) hy)⟩ $$ [] %x %y hs
+    iintro !> %a %b h
+    unfold F
+    iintro %i %ys %htrace ha
+    simp only [sim_pre,sim_gen_unseal,sim_gen_def,ds_handler_lift]
+    iapply sim_tgt_elim mt.m_trans E a _ ys i ms.m_trans b htrace $$ h ha
+    iintro %κ %a' %j %zs hs %hnext ha'
+    iapply sim_src_elim ms.m_trans E _ b _ _ $$ hs
+    iintro %κ' %b' ⟨%he,h⟩
+    subst κ'
+    iexists zs
+    isplit
+    · ipureintro
+      rfl
+    iapply h $$ %j %zs %hnext ha'
+  unfold F
+  iapply hgen $$ %mt.m_init %ms.m_init hs %n %xs %htrace ha
+
 end DimSum

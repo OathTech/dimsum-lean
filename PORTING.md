@@ -40,8 +40,8 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/ord_later.v | Iris.OrdLater | from_modal_ord_later |
 
 25 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. The partial `Iris.Sim` currently reaches `from_modal_ord_later_ts`.
-Next is `ts_ex_all` at `dimsum/iris/sim.v` line 278.
+are complete. The partial `Iris.Sim` currently reaches `sim_adequacy`.
+Next is `sim_mnames` at `dimsum/iris/sim.v` line 1104.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1273,6 +1273,7 @@ the correspondence claims for `refines_meta.v`.
   As in `iris/weak_embed.v` the mixin also proves the conjunction
   law even though Iris-Lean's `Modality` omits that field. The local
   upper-bound helper factors out the identical uses of `iOwn_op`.
+
 ## dimsum/iris/sim.v
 
 * Lines 10–47. `curly_lambda1` through `curly_lambda5` are transparent
@@ -1343,3 +1344,70 @@ the correspondence claims for `refines_meta.v`.
   `SubG.get` provides a chosen `ElemG`. The projections determining
   ownership and fancy updates are instance-reducible as required by
   Iris-Lean. The Rocq opacity of `dimsum_invGS` is absent.
+### Unary and binary simulation
+
+* Lines 278–473. The paired connectives choose the left operator
+  for `Tgt` and the right operator for `Src`. Their wand, choice
+  and modality laws are used by `ts_step` and the expression rules.
+* Lines 474–527. A target must handle every enabled step and can
+  select a successor after the empty-mask update. A source chooses
+  a step and must then handle every successor. `ts_step_wand_strong`
+  passes through this update. The deterministic and demonic rules
+  retain their step and successor hypotheses.
+* Lines 530–649. `sim_gen_raw_pre` first updates at the empty mask.
+  It can stop immediately or take a step under the side-dependent
+  ordinal later, update again, and pass visible events to the
+  continuation. Only a silent step recurs. The order of choices
+  is unchanged, including the limitation noted at line 534.
+  `sim_gen_raw_pre_mono` uses `ts_step_wand`. The least fixed point
+  is over a state and a pointwise continuation. The induction rule
+  drops the extra recursive fact using monotonicity. Both bind and
+  strong wand generalize the continuation and eliminate the two
+  modalities in the inductive step.
+* Lines 651–739. `DSHandler` includes the module-state name, the
+  function and, for a continuing handler, the obligation at `none`.
+  The relation at distance `n` also requires equality of names.
+  `DsHandler` translates the obligation on the lifted handler back
+  to the raw judgment. `sim_gen_aux` seals the judgment with a
+  private unsealing equality.
+* Lines 740–871. `sim_gen_ind_weak` flips the predicate and applies
+  raw induction. Bind and wand pass through the seal. `sim_gen_step`
+  uses the raw stop law for a silent step that finishes immediately.
+  `sim_gen_include` generalizes over handlers and inducts on the
+  raw judgment to change the module along a state function. See the
+  uses at `map_trans` and `seq_product_trans` in `iris/combinators.v`.
+* Lines 874–964. `sim_tgt_elim` uses raw induction, `tnhas_trace_inv`
+  and `thas_trace_under_tall`. It bounds the selected successor by
+  `oChoice`, then spends the strict decrease using `ord_later_elim`
+  and `ord_later_update`. Silent steps weaken the tail and recurse.
+  Visible steps invoke the continuation and weaken the result.
+  `sim_src_elim` builds the trace by raw induction. Silent steps
+  handle all successors. The visible case uses `vis_no_all`.
+* Lines 965–1067. `sim_pre` runs the target then the source and
+  separates event equality from the next binary predicate. Its
+  monotonicity applies the unary wand twice. `Hotpot.sim` is its
+  least fixed point. `sim_ind` uses strong induction and monotonicity.
+* Lines 1069–1102. `sim_adequacy` obtains an indexed target trace
+  from `thas_trace_n`. It applies `fupd_finally_soundness` with
+  credits enabled and zero credits, allocates the ordinal with
+  `ord_later_alloc` and opens the simulation at the chosen mask.
+  `sim_ind` passes each target trace and authoritative bound to
+  `sim_tgt_elim`. `sim_src_elim` uses `VisNoAng` on the specification.
+  Event equality lets the induction hypothesis supply the rest
+  of that trace. The [one-step client](DimSumTest/Iris/Sim.lean)
+  constructs the two simulations and uses this theorem at different
+  state and event levels.
+
+### Encoding differences
+
+* (2) Lines 278–649 and 965–1067. Scoped Lean syntax selects the
+  indexed BI operations. `SimGenRaw.functional` and `Hotpot.functional`
+  name the uncurried predicates for Iris-Lean's fixed point library.
+  States have local discrete OFEs. Custom relatedness assumptions
+  from Rocq `Proper` are explicit in `sim_gen_raw_pre_ne` and
+  `sim_gen_ne`. The ordinary `NonExpansive` instances remain available.
+  `Hotpot.sim` avoids a collision with the trace-level `sim`.
+* (2) Lines 651–871 and 874–1102. `DSHandler` takes the signature
+  explicitly. Since distinct transition systems can have the same
+  state type, `⇑{ts,m}` supplies the module when `⇑{ts}` cannot infer
+  it. The final update uses the pinned Iris-Lean syntax `|={E|}=>`.

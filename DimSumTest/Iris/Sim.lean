@@ -72,4 +72,81 @@ end combined
 #print axioms changeHalf_iff
 #print axioms cannot_replace_empty
 
+/-! A target and source take one visible step, then both stop.
+The state level is strictly larger than the event level. -/
+
+inductive Phase : Type 1 where
+  | ready
+  | done
+
+open Phase
+
+abbrev oneStep : ModTrans.{1,0} Unit :=
+  ⟨fun (x : Phase) κ p => x = ready ∧ κ = some () ∧ p = (· = done)⟩
+
+instance : VisNoAng oneStep where
+  vis_no_all _ _ _ h := by
+    obtain ⟨_,_,rfl⟩ := h
+    exact ⟨done,fun _ => .rfl⟩
+
+section
+variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
+local bi (IProp GF)
+
+theorem stop : ⊢ done ⪯{oneStep,oneStep} done := by
+  iapply (sim_unfold (mt := oneStep) (ms := oneStep) done done).mpr
+  unfold sim_pre
+  iapply sim_tgt_step_end
+  iintro %κ %p %h
+  cases h.1
+
+theorem visible : ⊢ ready ⪯{oneStep,oneStep} ready := by
+  iapply (sim_unfold (mt := oneStep) (ms := oneStep) ready ready).mpr
+  unfold sim_pre
+  iapply sim_tgt_step_end
+  iintro %κ %p %h
+  obtain ⟨_,rfl,rfl⟩ := h
+  imodintro
+  iexists done
+  isplit
+  · ipureintro
+    rfl
+  iapply ord_later_intro
+  imodintro
+  simp only [ds_handler_lift]
+  iapply sim_gen_step_end false Src oneStep
+  simp only [ts_step,ts_all_ex,ts_ex_all,ts_wand_star,ts_star_wand,ts_ord_later]
+  iexists (some ()), (fun x => x = done)
+  isplit
+  · ipureintro
+    simp
+  iintro !> %x %hx
+  subst x
+  imodintro
+  isplit
+  · ipureintro
+    rfl
+  iapply stop
+
+end
+
+abbrev once : Module Unit := ⟨oneStep,ready⟩
+
+theorem adequate : trefines once once := by
+  apply sim_adequacy (toBundled «dimsumΣ».{1}) Unit once once ⊤
+  intro inv ord
+  letI : DimsumGS (toBundled «dimsumΣ».{1}) := ⟨inv,ord,inferInstance⟩
+  imodintro
+  exact visible
+
+#print axioms DimSum.ts_step_dem
+#print axioms DimSum.sim_gen_raw_ind
+#print axioms DimSum.sim_gen_raw_bind
+#print axioms DimSum.sim_gen_include
+#print axioms DimSum.sim_tgt_elim
+#print axioms DimSum.sim_src_elim
+#print axioms DimSum.sim_ind
+#print axioms DimSum.sim_adequacy
+#print axioms adequate
+
 end DimSumTest.Sim
