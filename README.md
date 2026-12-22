@@ -37,6 +37,8 @@ The Rec module covers provenance and heaps, the operational and static
 languages, the two call and return proof principles, closing, both
 directions of linking and contextual refinement. A Lean client proves
 contextual correctness of a constant fold and checks the wrapper rule.
+The heap module supplies ownership, lookup, allocation, updates
+and deallocation at both cell and block granularity.
 The package has no dependency on the parent project.
 
 ```lean

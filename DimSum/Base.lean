@@ -4,7 +4,7 @@ Copyright: developers and contributors. See LICENSE.
 -/
 module
 
-public import DimSum.Stdpp
+public import DimSum.Stdpp.Dom
 public import Iris.BI.BigOp
 public import Iris.BI.Updates
 import Iris.ProofMode
@@ -1628,7 +1628,8 @@ theorem big_sepM_map_seq_0 {N} [LawfulFiniteMap N Nat] (xs : List A) (Φ : Nat �
 section Kmap
 variable {B N} [LawfulFiniteMap N B]
 
-private theorem lookup_kmap_at (f : K → B) [Inj Eq Eq f] (m : M A) (k : K) :
+@[rocq_alias stdpp.fin_maps.lookup_kmap]
+theorem lookup_kmap_at (f : K → B) [Inj Eq Eq f] (m : M A) (k : K) :
     (FiniteMap.kmap f m : N A) !! f k = m !! k := by
   apply Option.ext
   intro y
@@ -1638,7 +1639,8 @@ private theorem lookup_kmap_at (f : K → B) [Inj Eq Eq f] (m : M A) (k : K) :
     exact (Inj.inj (f := f) (R := Eq) k i he).symm ▸ hi
   · exact fun h => ⟨k,rfl,h⟩
 
-private theorem kmap_insert (f : K → B) [Inj Eq Eq f] (m : M A) (k : K) (x : A) :
+@[rocq_alias stdpp.fin_maps.kmap_insert]
+theorem kmap_insert (f : K → B) [Inj Eq Eq f] (m : M A) (k : K) (x : A) :
     (FiniteMap.kmap f (<[k := x]> m) : N A) = <[f k := x]> (FiniteMap.kmap f m) := by
   apply equiv_iff_eq.mp
   intro j
@@ -1951,22 +1953,6 @@ end SepMap₂
 section SepSet
 variable {A S} [LawfulFiniteSet S A]
 
-private theorem dom_set_empty {V M} [LawfulFiniteMap M A] :
-    (FiniteMap.dom_set (∅ : M V) : S) = ∅ := by
-  apply LawfulSet.ext
-  intro i
-  rw [mem_dom_set,get?_empty]
-  simp [mem_empty]
-
-private theorem dom_set_insert {V M} [LawfulFiniteMap M A] (m : M V) (k : A) (v : V) :
-    (FiniteMap.dom_set (<[k := v]> m) : S) = {k} ∪ FiniteMap.dom_set m := by
-  apply LawfulSet.ext
-  intro i
-  rw [mem_union,mem_singleton,mem_dom_set,mem_dom_set]
-  by_cases he : k = i
-  · rw [get?_insert_eq he]; simp [he]
-  · rw [get?_insert_ne he]; simp [Ne.symm he]
-
 @[rocq_alias dimsum.core.base.big_sepS_exist]
 theorem big_sepS_exist {V M} [LawfulFiniteMap M A] (Φ : A → V → PROP) (s : S) :
     ([∗set] k ∈ s, ∃ v, Φ k v) ⊢
@@ -1976,7 +1962,7 @@ theorem big_sepS_exist {V M} [LawfulFiniteMap M A] (Φ : A → V → PROP) (s : 
     iintro H
     iexists (∅ : M V)
     isplitr
-    · ipureintro; exact dom_set_empty.symm
+    · ipureintro; exact dom_empty_L.symm
     · iapply bigSepM_empty.mpr
       iapply bigSepS_empty.mp $$ H
   | hadd k s hk ih =>
@@ -1989,7 +1975,7 @@ theorem big_sepS_exist {V M} [LawfulFiniteMap M A] (Φ : A → V → PROP) (s : 
     have hn := Option.not_isSome_iff_eq_none.mp (mt mem_dom_set.mpr hk)
     iexists (<[k := v]> m)
     isplitr
-    · ipureintro; rw [dom_set_insert,LawfulSet.insert_union]
+    · ipureintro; rw [dom_insert_L,LawfulSet.insert_union]
     · iapply (bigSepM_insert hn).mpr
       iframe
 
@@ -2069,10 +2055,10 @@ theorem big_sepS_dom {B M} [LawfulFiniteMap M A] (Φ : A → PROP) (m : M B) :
   classical
   induction m using LawfulFiniteMap.induction_on with
   | hemp =>
-    rw [dom_set_empty]
+    rw [dom_empty_L]
     exact bigSepS_empty.trans bigSepM_empty.symm
   | hins i x m hi ih =>
-    rw [dom_set_insert]
+    rw [dom_insert_L]
     have hd : {i} ## (FiniteMap.dom_set m : S) := by
       rw [LawfulSet.disjoint_singleton_left,mem_dom_set,hi]; simp
     refine (bigSepS_union hd).trans (BiEntails.trans ?_ (bigSepM_insert hi).symm)

@@ -49,7 +49,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/rec.v | Examples.Rec | label_state_alloc_zip_with_fmap |
 
 34 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `valO` in `dimsum_examples/heapUR.v` line 14.
+are complete. Next is `heapUR_ptsto_trader` in `dimsum_examples/heapUR.v` line 677.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2053,3 +2053,64 @@ the correspondence claims for `refines_meta.v`.
   with the qualified Rec alias. The labelled allocation predicate is
   left out of simplification by default. Clients opt into unit
   labels with `attribute [local instance] default_rec_label_params`.
+
+## dimsum_examples/heapUR.v
+
+* Lines 10–81. `Examples.HeapUR` uses the pinned `HeapView` twice.
+  The first stores `Agree RecVal` by location. The second stores
+  `Agree (GSet Int)` by provenance. Both have full authoritative
+  fractions, and the point and domain fragments take a `DFrac`.
+  The domain entry can describe an empty live block. `heapUR_inv`
+  combines both authorities with the domain projected from each entry
+  of `h_blocks`. The Shrink instances use the actual small carriers.
+  [Heap tests](DimSumTest/Examples/HeapUR.lean) instantiate the exact
+  product of two heaps and the shared location view in
+  `rec_heap_bij2.v` lines 18–27. For this larger product the test gives
+  `UCMRA.ofIsInc` explicitly. Plain `inferInstance` fails for that goal
+  even though both components of the instance resolve.
+* Lines 83–237. Projection of `bi_own_valid` followed by
+  `HeapView.auth_op_frag_valid_total_discrete_iff` and
+  `Agree.toAgree_included` gives exact lookup at any fraction.
+  `Update.prod` lifts allocation, replacement and deletion on one side,
+  leaving the other intact. Map induction consumes these single-cell
+  rules. `heapUR_ptsto_auth_update_big` deletes the current key from
+  the replacement map, preserves domain equality for the recursive
+  call and uses the known old lookup to reconstruct `map_union_weak`.
+* Lines 238–454. `heapUR_uninit_block_eq` chooses a map with the given
+  domain by `big_sepS_exist`. The opposite direction hides each value.
+  Full fragments are exclusive by validity of the corresponding view.
+  Allocation uses fresh provenance for disjointness and updates the
+  domain view by `h_blocks_heap_alloc` or `h_blocks_heap_merge_block`.
+  Block lookup uses both point inclusion and domain equality, including
+  absence at all other offsets. See `iris/rec.v` lines 230–252 and
+  434–484 for loads, stores and list allocation.
+* Lines 455–661. `heapUR_update` uses the old lookup to replace an
+  alteration by insertion. The bulk case applies `h_block_dom_eq` and
+  `map_union_weak_dom_eq`. `heapUR_update_in_block` opens and restores
+  the map with `bigSepM_insert_acc`. Replacing the whole block instead
+  frees the old entries and allocates the new ones, allowing its domain
+  to change. `heapUR_free_list` produces a witness heap and
+  `heapUR_free_heap_free_list` consumes the given heap transition,
+  as required at `iris/rec.v` lines 500 and 648. The tests instantiate
+  the interface at `UPred heapUR`, derive ownership from `heapUR_init`,
+  free a block and remove the resulting empty entry. Only removal drops
+  the provenance.
+
+### Encoding differences
+
+* (2) Lines 14–28 and 59–66. `valO` and `locO` are discrete OFE
+  instances on the original types. Set equality is Leibniz equality
+  on the finite tree set. The four ownership notations accept an
+  explicit `{dq}` or default to full ownership. At lines 658–661
+  the three opaque predicates become irreducible after the proofs.
+  The block definitions have no simplifier attributes.
+* (2) Lines 238–261, 443–453 and 528–550. The set/list conversion
+  factors through `big_sepS_dom` and Rec's `big_sepM_zero_block`,
+  which already uses `zero_block_list` and the no-duplicates proof.
+  Pinned `BI/DerivedLaws.lean` lines 859–873 prove `pure_forall`
+  for every BI, so `heapUR_lookup_block_big` uses that law with
+  no separate class argument. The free proof uses Rec's
+  `h_heap_difference_block` for the same lookup calculation as
+  removal. `Stdpp.Dom` supplies the finite-domain, insertion and
+  difference laws from std++. The key-map insertion and lookup
+  lemmas in `Base` are now public for the heap clients.

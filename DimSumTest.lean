@@ -34,5 +34,6 @@ import DimSumTest.Iris.BiOwn
 import DimSumTest.Iris.Iris
 import DimSumTest.Examples.Asm
 import DimSumTest.Examples.Rec
+import DimSumTest.Examples.HeapUR
 
 /-! Additional Lean clients of the translated modules. -/
