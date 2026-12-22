@@ -307,9 +307,9 @@ local notation "Handler" => DSHandler (GF := GF) true ts (mtrans RecLang)
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.echo_hoare]
 def echo_hoare (π : Handler) : IProp GF :=
   {{[es _, ⌜es = []⌝ ∗
-    bi_loop (fun (loop : Unit → IProp GF) _ =>
+    bi_loop ({{ (loop : Unit → IProp GF) _,
       {{[es ret, ⌜es = []⌝ ∗ ret ()]}} ι"getc" @ π
-      {{[_ v, {{[es ret, ⌜es = [Val v]⌝ ∗ ret ()]}} ι"putc" @ π {{[_ _, loop ()]}}]}}) ()]}}
+      {{[_ v, {{[es ret, ⌜es = [Val v]⌝ ∗ ret ()]}} ι"putc" @ π {{[_ _, loop ()]}}]}} }}) ()]}}
     ι"echo" @ π {{[(_ : Unit) _, emp]}}
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.read_hoare]
@@ -834,7 +834,7 @@ local macro "spec_ret " π:ident : tactic =>
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.putc_loop]
 def putc_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Tgt (spec_trans rec_event Unit)) : Unit → IProp GF :=
-  bi_loop (fun loop _ =>
+  bi_loop ({{ loop _,
     iprop(∀ f es h, |~[(¿ ERCall f es h ()) @ π]~>
       ∃ v, ⌜f = ι"putc"⌝ ∗ ⌜es = [ValNum v]⌝ ∗ heapUR_inv γ h ∗
       ∀ l h', heapUR_inv γ h' -∗ l ↦[γ] (ValNum v) -∗
@@ -842,7 +842,7 @@ def putc_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Tgt (spec_trans rec
       ∀ e, |~[(¿ e) @ π]~>
       ∃ v' h'', ⌜e = ERReturn v' h'' ()⌝ ∗ heapUR_inv γ h'' ∗ l ↦[γ] (ValNum v) ∗
       (∀ h₃, heapUR_inv γ h₃ -∗ |~[(¡ ERReturn (ValNum 0) h₃ ()) @ π]~>
-        loop ())))
+        loop ())) }})
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_putc_spec_prog]
 theorem sim_putc_spec_prog (γ : HeapOwn) (sGS : SpecGS Unit) (π : Target Unit) (Φ : Post Unit) :
@@ -899,7 +899,7 @@ theorem sim_putc_spec_prog (γ : HeapOwn) (sGS : SpecGS Unit) (π : Target Unit)
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.putc_buf_loop]
 def putc_buf_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Tgt (spec_trans rec_event (List Int))) :
     List Int → IProp GF :=
-  bi_loop (fun loop buf =>
+  bi_loop ({{ loop buf,
     iprop(∀ f es h, |~[(¿ ERCall f es h ()) @ π]~>
       ∃ v, ⌜f = ι"putc"⌝ ∗ ⌜es = [ValNum v]⌝ ∗
       ∀ b : Bool, if b then
@@ -910,7 +910,7 @@ def putc_buf_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Tgt (spec_trans
           ∀ e, |~[(¿ e) @ π]~>
           ∃ v' h'', ⌜e = ERReturn v' h'' ()⌝ ∗ heapUR_inv γ h'' ∗
           (∀ h₃, heapUR_inv γ h₃ -∗ |~[(¡ ERReturn (ValNum 0) h₃ ()) @ π]~> loop []))
-      else iprop(|~[(¡ ERReturn (ValNum 0) h ()) @ π]~> loop (v :: buf))))
+      else iprop(|~[(¡ ERReturn (ValNum 0) h ()) @ π]~> loop (v :: buf))) }})
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_putc_buf_spec_prog]
 theorem sim_putc_buf_spec_prog (sGS : SpecGS (List Int)) (π : Target (List Int))
@@ -1010,7 +1010,7 @@ theorem sim_echo_rw_spec_prog (γ : HeapOwn) [SpecGS Unit] (π : Source Unit) (�
     ⊢ spec_state.{0,1} () -∗
       (∃ f es h, |~[(¿ ERCall f es h ()) @ π]~>
        ⌜f = ι"echo"⌝ -∗ ⌜es = []⌝ -∗
-       |~[- @ π]~> bi_loop (fun (loop : Unit → IProp GF) _ =>
+       |~[- @ π]~> bi_loop ({{ (loop : Unit → IProp GF) _,
         iprop(∃ l, ∃ n : Nat, ∃ h vs,
           heapUR_inv γ h ∗ ([∗map] k ↦ v ∈ array l vs, k ↦[γ] v) ∗ ⌜n = vs.length⌝ ∗
           |~[(¡ ERCall ι"read" [ValNum 0,ValLoc l (),ValNum n] h ()) @ π]~>
@@ -1023,7 +1023,7 @@ theorem sim_echo_rw_spec_prog (γ : HeapOwn) [SpecGS Unit] (π : Source Unit) (�
           ∃ e, |~[(¿ e) @ π]~>
           ∀ v h', ⌜e = ERReturn v h' ()⌝ -∗
           heapUR_inv γ h' -∗ ([∗map] k ↦ v ∈ array l (vs'.map ValNum), k ↦[γ] v) -∗
-          |~[- @ π]~> loop ())) ()) -∗
+          |~[- @ π]~> loop ()) }}) ()) -∗
       SRC echo_rw_spec_prog @ π {{ Φ }} := by
   iintro - ⟨%f,%es,%h,hs⟩
   unfold echo_rw_spec_prog TReceive
@@ -1102,7 +1102,7 @@ local notation "Bufs" => List Int × List Int
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.echo_rw_buf_loop]
 def echo_rw_buf_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Src (spec_trans rec_event Bufs)) :
     Bufs → IProp GF :=
-  bi_loop (fun loop bufs =>
+  bi_loop ({{ loop bufs,
     let (rb,wb) := bufs
     iprop(∃ b : Bool, if b then
       iprop(∃ l h, ∃ n : Nat, ∃ vs,
@@ -1120,7 +1120,7 @@ def echo_rw_buf_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Src (spec_tr
         ∃ e, |~[(¿ e) @ π]~>
         ∀ v h', ⌜e = ERReturn v h' ()⌝ -∗
         heapUR_inv γ h' -∗ ([∗map] k ↦ v ∈ array l (zs.map ValNum), k ↦[γ] v) -∗
-        |~[- @ π]~> loop (rb,zs ++ wb))))
+        |~[- @ π]~> loop (rb,zs ++ wb))) }})
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_rw_buf_spec_prog]
 theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs) (Φ : Post Bufs) :
@@ -1148,7 +1148,7 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
     iprop(spec_state.{0,1} b -∗ SRC _ @ π {{ Φ }})) _ $$ [] %(([],[]) : Bufs) hs hσ
   iintro !> %loop %buf #ih hs hσ
   rcases buf with ⟨rb,wb⟩
-  dsimp only
+  dsimp only [curly_lambda2]
   icases hs with ⟨%b,hs⟩
   cases b with
   | true =>
@@ -1265,16 +1265,17 @@ abbrev echo_syscall_write (γ : BiOwn (IProp GF) memUR)
     |~[- @ π]~> K)
 
 abbrev echo_syscall_body (γ : BiOwn (IProp GF) memUR)
-    (π : DSHandler (GF := GF) true Src (spec_trans asm_event Unit))
-    (loop : Unit → IProp GF) (_ : Unit) : IProp GF :=
-  iprop(∃ ar mr l₁, ∃ n : Int, ∃ vs : List Int,
-    ⌜read_args ar⌝ ∗ ⌜ar[1]? = some l₁ ∧ ar[2]? = some n⌝ ∗ ⌜n = vs.length⌝ ∗
-    memUR_inv γ mr ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (vs.map some) : Mem), a ↦[γ]ₘ v) ∗
-    |~[(¡ EASyscallCall ar mr) @ π]~>
-    ∃ ret mr', |~[(¿ EASyscallRet ret mr') @ π]~>
-    ∀ zs : List Int, ⌜n = zs.length⌝ -∗ memUR_inv γ mr' -∗
-    ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (zs.map some) : Mem), a ↦[γ]ₘ v) -∗
-    |~[- @ π]~> echo_syscall_write γ π n zs (loop ()))
+    (π : DSHandler (GF := GF) true Src (spec_trans asm_event Unit)) :
+    (Unit → IProp GF) → Unit → IProp GF :=
+  ({{ loop _,
+    iprop(∃ ar mr l₁, ∃ n : Int, ∃ vs : List Int,
+      ⌜read_args ar⌝ ∗ ⌜ar[1]? = some l₁ ∧ ar[2]? = some n⌝ ∗ ⌜n = vs.length⌝ ∗
+      memUR_inv γ mr ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (vs.map some) : Mem), a ↦[γ]ₘ v) ∗
+      |~[(¡ EASyscallCall ar mr) @ π]~>
+      ∃ ret mr', |~[(¿ EASyscallRet ret mr') @ π]~>
+      ∀ zs : List Int, ⌜n = zs.length⌝ -∗ memUR_inv γ mr' -∗
+      ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (zs.map some) : Mem), a ↦[γ]ₘ v) -∗
+      |~[- @ π]~> echo_syscall_write γ π n zs (loop ())) }})
 
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_syscall_spec_prog]
 theorem sim_echo_syscall_spec_prog (γ : BiOwn (IProp GF) memUR) (addrs : GSet Int) [SpecGS Unit]
@@ -1402,7 +1403,7 @@ theorem sim_echo_rw_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
     (π : Handler heapI Src) (Φ : itree (pseudoE RecEvent S) RecVal → IProp GF) (vs : List RecVal) (h : HeapState)
     (_hr : rc.pseudorec_fns !! ι"read" = none) (_hw : rc.pseudorec_fns !! ι"write" = none) :
     ⊢ Tok heapI h -∗
-      (⌜vs = []⌝ -∗ |~[- @ π]~> bi_loop (fun (loop : Unit → IProp GF) _ =>
+      (⌜vs = []⌝ -∗ |~[- @ π]~> bi_loop ({{ (loop : Unit → IProp GF) _,
         iprop(∃ l h, Inv heapI h ∗ (∃ v, l ↦[Own heapI] v) ∗
           (HeapAt heapI h -∗ (∃ v, l ↦[Own heapI] v) -∗
             WP (rec_call heapI false (read_into_heap l) ι"read" [ValNum 0,ValLoc l (),ValNum 1]) @ π
@@ -1411,7 +1412,7 @@ theorem sim_echo_rw_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
                 |~[- @ π]~> ∃ l h, Inv heapI h ∗ l ↦[Own heapI] v ∗
                 (HeapAt heapI h -∗ WP (rec_call heapI false Eq ι"write" [ValNum 0,ValLoc l (),ValNum 1]) @ π
                 {{ t, ∃ r h', ⌜t = Ret r⌝ ∗ HeapAt heapI h' ∗
-                  (Inv heapI h' -∗ l ↦[Own heapI] v -∗ |~[- @ π]~> loop ()) }})) }}))) ()) -∗
+                  (Inv heapI h' -∗ l ↦[Own heapI] v -∗ |~[- @ π]~> loop ()) }})) }})) }}) ()) -∗
       SRC (echo_rw_pseudo heapI true vs) @ π {{ Φ }} := by
   unfold echo_rw_pseudo ins_inv_t
   simp only [ite_true]

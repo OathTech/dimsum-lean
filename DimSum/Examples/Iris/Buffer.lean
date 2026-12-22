@@ -152,13 +152,15 @@ abbrev buffer_result (π : DSHandler (GF := GF) true Src (spec_trans asm_event U
   iprop(∃ rs m, |~[(¡ EAJump rs m) @ π]~> ⌜rs !!! PC = ret⌝ ∗ ⌜rs !!! RZero = sum_listZ bs⌝)
 
 abbrev buffer_read_body (π : DSHandler (GF := GF) true Src (spec_trans asm_event Unit))
-    (ret : Int) (loop : List Int → IProp GF) (bs : List Int) : IProp GF :=
-  iprop(∃ args mem a old, ⌜read_args args⌝ ∗ ⌜args[1]? = some a⌝ ∗ ⌜args[2]? = some 1⌝ ∗
-    asm_mem_inv mem ∗ a ↦ₐ old ∗
-    |~[(¡ EASyscallCall args mem) @ π]~>
-    ∃ r mem', |~[(¿ EASyscallRet r mem') @ π]~>
-      asm_mem_inv mem' -∗ ∀ b, a ↦ₐ b -∗ |~[- @ π]~>
-        if b = 0 then buffer_result π ret (bs ++ [b]) else loop (bs ++ [b]))
+    (ret : Int) :
+    (List Int → IProp GF) → List Int → IProp GF :=
+  ({{ loop bs,
+    iprop(∃ args mem a old, ⌜read_args args⌝ ∗ ⌜args[1]? = some a⌝ ∗ ⌜args[2]? = some 1⌝ ∗
+      asm_mem_inv mem ∗ a ↦ₐ old ∗
+      |~[(¡ EASyscallCall args mem) @ π]~>
+      ∃ r mem', |~[(¿ EASyscallRet r mem') @ π]~>
+        asm_mem_inv mem' -∗ ∀ b, a ↦ₐ b -∗ |~[- @ π]~>
+          if b = 0 then buffer_result π ret (bs ++ [b]) else loop (bs ++ [b])) }})
 
 @[rocq_alias dimsum.examples.iris.buffer.sim_buffer_main_asm_pseudo]
 theorem sim_buffer_main_asm_pseudo (addrs : GSet Int) [SpecGS Unit]
@@ -479,14 +481,15 @@ abbrev buffer_call (π : Target) (sp z30 zfn : Int) (k : Res → IProp GF)
       SP ↦ᵣ sp' ∗ asm_mem_stack sp' ssz ∗
       ([∗list] i ↦ v ∈ bs, (a - i) ↦ₐ v) ∗ k ((sp,z30),r0) }})
 
-abbrev buffer_body (π : Target) (sp z30 zfn : Int) (k : Res → IProp GF)
-    (loop : List Int → IProp GF) (bs : List Int) : IProp GF :=
-  iprop(∀ args mem a old, ⌜read_args args⌝ -∗ ⌜args[1]? = some a⌝ -∗ ⌜args[2]? = some 1⌝ -∗
-    asm_mem_inv mem -∗ a ↦ₐ old -∗
-    |~[(¡ EASyscallCall args mem) @ π]~>
-    ∀ r mem', |~[(¿ EASyscallRet r mem') @ π]~>
-      ∃ b, asm_mem_inv mem' ∗ a ↦ₐ b ∗
-        if b = 0 then buffer_call π sp z30 zfn k (bs ++ [b]) else ▷ₒ loop (bs ++ [b]))
+abbrev buffer_body (π : Target) (sp z30 zfn : Int) (k : Res → IProp GF) :
+    (List Int → IProp GF) → List Int → IProp GF :=
+  ({{ loop bs,
+    iprop(∀ args mem a old, ⌜read_args args⌝ -∗ ⌜args[1]? = some a⌝ -∗ ⌜args[2]? = some 1⌝ -∗
+      asm_mem_inv mem -∗ a ↦ₐ old -∗
+      |~[(¡ EASyscallCall args mem) @ π]~>
+      ∀ r mem', |~[(¿ EASyscallRet r mem') @ π]~>
+        ∃ b, asm_mem_inv mem' ∗ a ↦ₐ b ∗
+          if b = 0 then buffer_call π sp z30 zfn k (bs ++ [b]) else ▷ₒ loop (bs ++ [b])) }})
 
 abbrev buffer_post (x : Res) : IProp GF :=
   iprop(∃ ssz, asm_mem_stack x.1.1 ssz ∗

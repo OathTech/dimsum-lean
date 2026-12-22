@@ -1472,14 +1472,17 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 135–150 and 285–330. Nonexpansiveness quantifies over
   the index in the instance. The equivalence law uses equality.
   As in `iris/weak_embed.v` the mixin also proves the conjunction
-  law even though Iris-Lean's `Modality` omits that field. The local
-  upper-bound helper factors out the identical uses of `iOwn_op`.
+  law even though Iris-Lean's `Modality` omits that field.
 
 ## dimsum/iris/sim.v
 
 * Lines 10–47. `curly_lambda1` through `curly_lambda5` are transparent
   dependent identities. The scoped `({{ x y, v }})` binder syntax
-  selects by arity. See the two-argument uses at lines 791 and 800.
+  selects by arity. See the two-argument uses at lines 791 and 800,
+  the seven `bi_loop` bodies in `iris/echo/echo_progs.v` at 333,
+  605, 647, 717, 775, 868 and 934, and `iris/buffer.v` at 158
+  and 353. The buffered Echo proof reduces `curly_lambda2` after
+  separating the read and write lists.
 * Lines 60–135. `MStateVarType` stores a type **and** a value. A
   single `MStateG` supplies the ghost algebra. Half ownership fixes
   the state, full ownership existentially hides it. Agreement applies
