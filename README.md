@@ -25,7 +25,9 @@ and fancy-update soundness. The simulation module includes the
 impredicative loop, unary handlers, alternating binary simulation,
 suspension, switching and both trace and I/O adequacy. Expression
 rules include evaluation contexts, binding, switching and elimination
-back to module simulations.
+back to module simulations. The Hotpot combinators cover mapping,
+sequential products, state transformation, wrapper filters, named
+link handlers and functional routing.
 The package has no dependency on the parent project.
 
 ```lean

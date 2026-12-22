@@ -40,10 +40,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/ord_later.v | Iris.OrdLater | from_modal_ord_later |
 | dimsum/iris/sim.v | Iris.Sim | sim_io_adequacy and final opacity declarations |
 | dimsum/iris/expr.v | Iris.Expr | elim_modal_switch_mod_all_None_sim_gen_expr and opacity of sim_gen_expr |
+| dimsum/iris/combinators.v | Iris.Combinators | simple_link_right_to_env |
 
-27 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. The partial `Iris.Combinators` reaches `sim_src_prepost_out`.
-Next is `linking_mnames` at `dimsum/iris/combinators.v` line 801.
+28 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `dimsum/filter_srefines.v`.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1610,6 +1610,31 @@ the correspondence claims for `refines_meta.v`.
   and the embedded heap, register and call resources. The Lean
   client `sourceIdentity` checks the opposite direction on
   `prepost_id` with a small resource and a `Type 1` program state.
+* Lines 801–997. Each component gets a state name. `Γ_link_in`
+  forgets the active side, while `Γ_link_recv` retains the side and
+  message. The environment uses the inactive sequential product
+  rule. The four run and receive proofs bind a continuation, then
+  use state transformation, mapping, left or right sequential
+  product and `sim_gen_wand`. They invert `link_filter` on target
+  steps and construct it on source steps. Only an accepted transfer
+  to the environment emits an outgoing event.
+* Lines 999–1132. Each handler uses both its component's run and
+  receive proofs in its continuation. The surrounding rules split
+  the composite state and use the other component's half. The four
+  introduction rules recover the stored mode and routing state by
+  agreement. Both handlers become opaque here.
+* Lines 1134–1349. `simpleLinking_filter_ts` selects a unique
+  successful route using `linkFunctionalRel`. `link_waiting_intro`
+  passes through five `ts_all_ex_wand` applications, switches twice,
+  then dispatches to the suspended receiver. The silent rules
+  switch back to a running handler. Each of the four final rules
+  uses the functional filter and `ts_wand_star_wand`. The internal
+  routes resume the other program. The external ones re-establish
+  `link_waiting`. See the jump and syscall proofs in
+  `dimsum_examples/iris/asm.v` lines 803–889 and the call and
+  return proofs in `dimsum_examples/iris/rec.v` lines 745–930.
+  The extra Lean clients `request`, `handoff` and `reply` reuse
+  the routing relation of `DimSumTest.Link.twoPulses`.
 
 ### Encoding differences
 
@@ -1627,3 +1652,11 @@ the correspondence claims for `refines_meta.v`.
   The filter theorems and `sim_prepost_init` spell out class
   arguments retained by Rocq section generalization even where
   unused, checked with `About` at the pin.
+* (2) Lines 801–1349. The early component rules allow unequal state
+  levels. The named handlers use one state level covering messages
+  and routing state, so all three halves use the same packaged
+  state algebra. `link_resume` and `link_bind_resume` collect the
+  tuple projections. `link_run_resume` shares the case split on
+  destination and success, including `ds_handler_continue` for
+  a rejected target transfer to the environment. `[irreducible]`
+  enforces the handler unfolding convention during elaboration.

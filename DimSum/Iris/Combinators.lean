@@ -1637,4 +1637,1028 @@ theorem sim_src_prepost_out (e : EV₁) (π : DSHandler GF true Src (prepost_tra
 
 end waiting
 
+/-! ## Link names and component rules (801–997) -/
+
+@[rocq_alias dimsum.core.iris.combinators.linking_mnames]
+structure LinkingMNames {EV : Type e} (ml mr : ModTrans (io_event EV)) where
+  mnLσl : MName ml.m_state
+  mnLσr : MName mr.m_state
+
+attribute [rocq_alias dimsum.core.iris.combinators.LinkingMNames] LinkingMNames.mk
+attribute [rocq_alias dimsum.core.iris.combinators.mnLσl] LinkingMNames.mnLσl
+attribute [rocq_alias dimsum.core.iris.combinators.mnLσr] LinkingMNames.mnLσr
+export LinkingMNames (mnLσl mnLσr)
+
+section linkNames
+variable {GF : BundledGFunctors.{max s v t e+1,max s v t e+1,max s v t e+1}} [DimsumGS GF]
+  {EV : Type e} {S : Type t}
+  {ml : ModTrans.{s,e} (io_event EV)} {mr : ModTrans.{v,e} (io_event EV)} {R : LinkRel EV S}
+  {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+  [Inhabited ml.m_state] [Inhabited mr.m_state]
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.combinators.Γ_link_in]
+def Γ_link_in (a : S) : IProp GF :=
+  iprop(∃ p, π.ds_handler_name ⤳ (((MLFRun p,a),default),default))
+
+@[rocq_alias dimsum.core.iris.combinators.Γ_link_recv]
+def Γ_link_recv (p : SeqProductSide) (e : EV) (a : S) : IProp GF :=
+  π.ds_handler_name ⤳ (((MLFRecv p e,a),default),default)
+
+end linkNames
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_alloc_state]
+theorem sim_gen_link_alloc_state {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF]
+    {EV : Type e} (ml mr : ModTrans.{s,e} (io_event EV))
+    [Inhabited ml.m_state] [Inhabited mr.m_state] :
+    ⊢@{IProp GF} |==> ∃ γ : LinkingMNames ml mr, γ.mnLσl ⤳ - ∗ γ.mnLσr ⤳ - := by
+  imod mstate_var_alloc ml.m_state with ⟨%l,hl⟩
+  imod mstate_var_alloc mr.m_state with ⟨%r,hr⟩
+  imodintro
+  iexists LinkingMNames.mk (ml := ml) (mr := mr) l r
+  iframe
+
+section linkRules
+variable {GF : BundledGFunctors.{u+1,u+1,u+1}} [DimsumGS GF]
+  {EV : Type e} {S : Type t}
+  {ml : ModTrans.{s,e} (io_event EV)} {mr : ModTrans.{v,e} (io_event EV)} {R : LinkRel EV S}
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.combinators.link_run_leftP]
+def link_run_leftP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+    (a : S) (σr : mr.m_state) : Option (io_event EV) → ml.m_state → IProp GF :=
+  fun κ σl' => match κ with
+    | none => π none (((MLFRun (some SPLeft),a),σl'),σr)
+    | some e => iprop(∀/∃{ts} p' a' e' ok, ⌜R (some SPLeft) a e.2 p' a' e' ok⌝ -∗/∗{ts}
+        ⌜e.1 = Outgoing⌝ -∗/∗{ts}
+        match p',ok with
+        | none,true => iprop(|==> π (¡e') (((link_to_case ok p' e',a'),σl'),σr))
+        | _,_ => (((link_to_case ok p' e',a'),σl'),σr) ≈≈> π)
+
+@[rocq_alias dimsum.core.iris.combinators.link_recv_leftP]
+def link_recv_leftP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+    (a : S) (σr : mr.m_state) (e : EV) : Option (io_event EV) → ml.m_state → IProp GF :=
+  fun κ σl' => match κ with
+    | none => π none (((MLFRecv SPLeft e,a),σl'),σr)
+    | some e' => iprop(⌜e' = (Incoming,e)⌝ -∗/∗{ts}
+        (((MLFRun (some SPLeft),a),σl'),σr) ≈≈> π)
+
+@[rocq_alias dimsum.core.iris.combinators.link_run_rightP]
+def link_run_rightP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+    (a : S) (σl : ml.m_state) : Option (io_event EV) → mr.m_state → IProp GF :=
+  fun κ σr' => match κ with
+    | none => π none (((MLFRun (some SPRight),a),σl),σr')
+    | some e => iprop(∀/∃{ts} p' a' e' ok, ⌜R (some SPRight) a e.2 p' a' e' ok⌝ -∗/∗{ts}
+        ⌜e.1 = Outgoing⌝ -∗/∗{ts}
+        match p',ok with
+        | none,true => iprop(|==> π (¡e') (((link_to_case ok p' e',a'),σl),σr'))
+        | _,_ => (((link_to_case ok p' e',a'),σl),σr') ≈≈> π)
+
+@[rocq_alias dimsum.core.iris.combinators.link_recv_rightP]
+def link_recv_rightP {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+    (a : S) (σl : ml.m_state) (e : EV) : Option (io_event EV) → mr.m_state → IProp GF :=
+  fun κ σr' => match κ with
+    | none => π none (((MLFRecv SPRight e,a),σl),σr')
+    | some e' => iprop(⌜e' = (Incoming,e)⌝ -∗/∗{ts}
+        (((MLFRun (some SPRight),a),σl),σr') ≈≈> π)
+
+private theorem link_resume {ts : TgtSrc} {hb : Bool} (π : DSHandler GF hb ts (link_trans R ml mr))
+    (κ : Option (io_event EV)) (p : SeqProductCase) (c : LinkCase.{max s v,e} EV) (a : S)
+    (x : ml.m_state) (y : mr.m_state) (ok : Bool) :
+    ⊢ (|==> π κ (((c,a),x),y)) -∗
+      ∀ z, ⌜(((p,x),y),((c,a),ok)) = link_state_trans R ml mr z⌝ ==∗ π κ z := by
+  iintro h %z %hz
+  obtain ⟨⟨⟨d,a'⟩,x'⟩,y'⟩ := z
+  obtain ⟨hxy,hd⟩ := Prod.mk.inj hz
+  obtain ⟨hx,rfl⟩ := Prod.mk.inj hxy
+  obtain ⟨_,rfl⟩ := Prod.mk.inj hx
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Prod.mk.inj hd).1
+  iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_None]
+theorem sim_gen_link_None [Inhabited ml.m_state] [Inhabited mr.m_state]
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    (a : S) (σl : ml.m_state) (σr : mr.m_state) :
+    ⊢ (▷ₒ? ts (∀/∃{ts} e p' a' e' ok,
+        ⌜R none a e (some p') a' e' ok⌝ -∗/∗{ts}
+        |==> π (¿e') (((link_to_case ok (some p') e',a'),σl),σr))) -∗
+      (((MLFRun none,a),σl),σr) ≈≈> π := by
+  iintro h
+  unfold link_trans
+  iapply sim_gen_state_transform
+    (map_trans (seq_product_trans ml mr) (link_filter.{max s v,e,t} R))
+    (((none,σl),σr),((MLFRun none,a),true))
+    (fun x y => y = link_state_trans R ml mr x) _ π rfl
+  iapply sim_gen_map false (seq_product_trans ml mr) (link_filter.{max s v,e,t} R) _ (MLFRun none,a)
+  iapply sim_gen_seq_product_None ml mr σl σr
+  cases ts <;> simp only [ds_handler_lift,sim_mapP,ts_all_ex,ts_wand_star,ts_ord_later]
+  · iintro %p
+    imod h with h
+    iintro %k %y %ok %hy
+    cases hy with
+    | @MLFNoneS _ e p' a' e' _ hr =>
+      ihave h := h $$ %e %p' %a' %e' %ok %hr
+      iapply link_resume π (¿e') (some p') (link_to_case ok (some p') e') a' σl σr ok $$ h
+  · icases h with ⟨%e,%p,%a',%e',%ok,%hr,h⟩
+    iexists (some p),(¿e'),(link_to_case ok (some p) e',a'),ok
+    isplit
+    · ipureintro
+      exact MLFNoneS hr
+    iapply link_resume π (¿e') (some p) (link_to_case ok (some p) e') a' σl σr ok $$ h
+
+private theorem link_bind_resume {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+    (κ : Option (io_event EV)) (p : SeqProductCase) (c : LinkCase.{max s v,e} EV) (a : S)
+    (x : ml.m_state) (y : mr.m_state) (ok : Bool) :
+    ⊢ (|==> (π κ (((c,a),x),y) ∨ ⌜κ = none⌝ ∗ (((c,a),x),y) ≈≈> π)) -∗
+      ∀ z, ⌜(((p,x),y),((c,a),ok)) = link_state_trans R ml mr z⌝ ==∗
+        (π κ z ∨ ⌜κ = none⌝ ∗ z ≈≈> π) :=
+  link_resume (⇑{ts,link_trans R ml mr} (fun k z => iprop(π k z ∨ ⌜k = none⌝ ∗ z ≈≈> π)))
+    κ p c a x y ok
+
+-- The choice of destination determines whether the mapped event is external.
+private theorem link_run_resume {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+    (p : SeqProductCase) (a : S) (e : EV) (ok : Bool) (x : ml.m_state) (y : mr.m_state) :
+    ⊢ (match p,ok with
+       | none,true => iprop(|==> π (¡e) (((link_to_case ok p e,a),x),y))
+       | _,_ => (((link_to_case ok p e,a),x),y) ≈≈> π) -∗
+      |==> (π (match p,ok with | none,true => ¡e | _,_ => none)
+        (((link_to_case ok p e,a),x),y) ∨
+        ⌜(match p,ok with | none,true => ¡e | _,_ => none) = none⌝ ∗
+          (((link_to_case ok p e,a),x),y) ≈≈> π) := by
+  iintro h
+  cases p with
+  | some p =>
+    imodintro
+    iright
+    isplit
+    · ipureintro
+      rfl
+    iexact h
+  | none =>
+    cases ok
+    · imodintro
+      cases ts
+      · ileft
+        iapply ds_handler_continue $$ h
+      · iright
+        isplit
+        · ipureintro
+          rfl
+        iexact h
+    · imod h with h
+      imodintro
+      ileft
+      iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_run_left]
+theorem sim_gen_link_run_left [Inhabited ml.m_state] [Inhabited mr.m_state]
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    (a : S) (σl : ml.m_state) (σr : mr.m_state) :
+    ⊢ σl ≈≈> ⇑{ts,ml} link_run_leftP π a σr -∗
+      (((MLFRun (some SPLeft),a),σl),σr) ≈≈> π := by
+  iintro h
+  iapply sim_gen_bind
+  unfold link_trans
+  iapply sim_gen_state_transform
+    (map_trans (seq_product_trans ml mr) (link_filter.{max s v,e,t} R))
+    (((some SPLeft,σl),σr),((MLFRun (some SPLeft),a),true))
+    (fun x y => y = link_state_trans R ml mr x) _ _ rfl
+  iapply sim_gen_map false (seq_product_trans ml mr) (link_filter.{max s v,e,t} R) _ (MLFRun (some SPLeft),a)
+  iapply sim_gen_seq_product_left ml mr σl σr
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  cases ts <;> cases κ <;>
+    simp only [ds_handler_lift,link_run_leftP,sim_seq_product_left,sim_mapP,
+      ts_all_ex,ts_wand_star,Option.map_none,Option.map_some]
+  · iintro %p %hp %k %b %ok %hstep
+    obtain rfl := hp
+    obtain ⟨rfl,rfl,rfl⟩ := hstep
+    iapply link_bind_resume π none (some SPLeft) (MLFRun (some SPLeft)) a z σr true
+    imodintro
+    ileft
+    iexact h
+  · rename_i w
+    iintro %p %ht %k %b %ok %hstep
+    cases hstep with
+    | @MLFLeftS _ ev _ a' e' _ hr =>
+      ihave h := h $$ %p %a' %e' %ok %hr %rfl
+      iapply link_bind_resume π _
+        p (link_to_case ok p e') a' z σr ok
+      ihave g := link_run_resume π p a' e' ok z σr
+      cases p <;> cases ok <;> simp only <;> iapply g $$ h
+  · iexists (some SPLeft)
+    isplit
+    · ipureintro
+      rfl
+    iexists none,(MLFRun (some SPLeft),a),true
+    isplit
+    · ipureintro
+      exact ⟨rfl,rfl,rfl⟩
+    iapply link_bind_resume π none (some SPLeft) (MLFRun (some SPLeft)) a z σr true
+    imodintro
+    ileft
+    iexact h
+  · rename_i w
+    obtain ⟨dir,ev⟩ := w
+    icases h with ⟨%p,%a',%e',%ok,%hr,%hd,h⟩
+    change dir = Outgoing at hd
+    subst dir
+    iexists p
+    isplit
+    · ipureintro
+      trivial
+    iexists (match (generalizing := false) p,ok with | none,true => ¡e' | _,_ => none),(link_to_case ok p e',a'),ok
+    isplit
+    · ipureintro
+      exact MLFLeftS hr
+    iapply link_bind_resume π _
+      p (link_to_case ok p e') a' z σr ok
+    ihave g := link_run_resume π p a' e' ok z σr
+    cases p <;> cases ok <;> simp only <;> iapply g $$ h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_recv_left]
+theorem sim_gen_link_recv_left [Inhabited ml.m_state] [Inhabited mr.m_state]
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    (a : S) (σl : ml.m_state) (σr : mr.m_state) (e : EV) :
+    ⊢ σl ≈≈> ⇑{ts,ml} link_recv_leftP π a σr e -∗
+      (((MLFRecv SPLeft e,a),σl),σr) ≈≈> π := by
+  iintro h
+  iapply sim_gen_bind
+  unfold link_trans
+  iapply sim_gen_state_transform
+    (map_trans (seq_product_trans ml mr) (link_filter.{max s v,e,t} R))
+    (((some SPLeft,σl),σr),((MLFRecv SPLeft e,a),true))
+    (fun x y => y = link_state_trans R ml mr x) _ _ rfl
+  iapply sim_gen_map false (seq_product_trans ml mr) (link_filter.{max s v,e,t} R) _ (MLFRecv SPLeft e,a)
+  iapply sim_gen_seq_product_left ml mr σl σr
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  cases ts <;> cases κ <;>
+    simp only [ds_handler_lift,link_recv_leftP,sim_seq_product_left,sim_mapP,
+      ts_all_ex,ts_wand_star,Option.map_none,Option.map_some]
+  · iintro %p %hp %k %b %ok %hstep
+    obtain rfl := hp
+    obtain ⟨rfl,rfl,rfl⟩ := hstep
+    iapply link_bind_resume π none (some SPLeft) (MLFRecv SPLeft e) a z σr true
+    imodintro
+    ileft
+    iexact h
+  · rename_i w
+    iintro %p %ht %k %b %ok %hstep
+    cases hstep with
+    | MLFLeftRecvS =>
+      ihave h := h $$ %rfl
+      iapply link_bind_resume π none (some SPLeft) (MLFRun (some SPLeft)) a z σr true
+      imodintro
+      iright
+      isplit
+      · ipureintro
+        rfl
+      iexact h
+  · iexists (some SPLeft)
+    isplit
+    · ipureintro
+      rfl
+    iexists none,(MLFRecv SPLeft e,a),true
+    isplit
+    · ipureintro
+      exact ⟨rfl,rfl,rfl⟩
+    iapply link_bind_resume π none (some SPLeft) (MLFRecv SPLeft e) a z σr true
+    imodintro
+    ileft
+    iexact h
+  · rename_i w
+    icases h with ⟨%he,h⟩
+    subst w
+    iexists (some SPLeft)
+    isplit
+    · ipureintro
+      trivial
+    iexists none,(MLFRun (some SPLeft),a),true
+    isplit
+    · ipureintro
+      exact MLFLeftRecvS
+    iapply link_bind_resume π none (some SPLeft) (MLFRun (some SPLeft)) a z σr true
+    imodintro
+    iright
+    isplit
+    · ipureintro
+      rfl
+    iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_run_right]
+theorem sim_gen_link_run_right [Inhabited ml.m_state] [Inhabited mr.m_state]
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    (a : S) (σl : ml.m_state) (σr : mr.m_state) :
+    ⊢ σr ≈≈> ⇑{ts,mr} link_run_rightP π a σl -∗
+      (((MLFRun (some SPRight),a),σl),σr) ≈≈> π := by
+  iintro h
+  iapply sim_gen_bind
+  unfold link_trans
+  iapply sim_gen_state_transform
+    (map_trans (seq_product_trans ml mr) (link_filter.{max s v,e,t} R))
+    (((some SPRight,σl),σr),((MLFRun (some SPRight),a),true))
+    (fun x y => y = link_state_trans R ml mr x) _ _ rfl
+  iapply sim_gen_map false (seq_product_trans ml mr) (link_filter.{max s v,e,t} R) _ (MLFRun (some SPRight),a)
+  iapply sim_gen_seq_product_right ml mr σl σr
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  cases ts <;> cases κ <;>
+    simp only [ds_handler_lift,link_run_rightP,sim_seq_product_right,sim_mapP,
+      ts_all_ex,ts_wand_star,Option.map_none,Option.map_some]
+  · iintro %p %hp %k %b %ok %hstep
+    obtain rfl := hp
+    obtain ⟨rfl,rfl,rfl⟩ := hstep
+    iapply link_bind_resume π none (some SPRight) (MLFRun (some SPRight)) a σl z true
+    imodintro
+    ileft
+    iexact h
+  · rename_i w
+    iintro %p %ht %k %b %ok %hstep
+    cases hstep with
+    | @MLFRightS _ ev _ a' e' _ hr =>
+      ihave h := h $$ %p %a' %e' %ok %hr %rfl
+      iapply link_bind_resume π _
+        p (link_to_case ok p e') a' σl z ok
+      ihave g := link_run_resume π p a' e' ok σl z
+      cases p <;> cases ok <;> simp only <;> iapply g $$ h
+  · iexists (some SPRight)
+    isplit
+    · ipureintro
+      rfl
+    iexists none,(MLFRun (some SPRight),a),true
+    isplit
+    · ipureintro
+      exact ⟨rfl,rfl,rfl⟩
+    iapply link_bind_resume π none (some SPRight) (MLFRun (some SPRight)) a σl z true
+    imodintro
+    ileft
+    iexact h
+  · rename_i w
+    obtain ⟨dir,ev⟩ := w
+    icases h with ⟨%p,%a',%e',%ok,%hr,%hd,h⟩
+    change dir = Outgoing at hd
+    subst dir
+    iexists p
+    isplit
+    · ipureintro
+      trivial
+    iexists (match (generalizing := false) p,ok with | none,true => ¡e' | _,_ => none),(link_to_case ok p e',a'),ok
+    isplit
+    · ipureintro
+      exact MLFRightS hr
+    iapply link_bind_resume π _
+      p (link_to_case ok p e') a' σl z ok
+    ihave g := link_run_resume π p a' e' ok σl z
+    cases p <;> cases ok <;> simp only <;> iapply g $$ h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_recv_right]
+theorem sim_gen_link_recv_right [Inhabited ml.m_state] [Inhabited mr.m_state]
+    [VisNoAng ml] [VisNoAng mr] {ts : TgtSrc} {π : DSHandler GF true ts (link_trans R ml mr)}
+    (a : S) (σl : ml.m_state) (σr : mr.m_state) (e : EV) :
+    ⊢ σr ≈≈> ⇑{ts,mr} link_recv_rightP π a σl e -∗
+      (((MLFRecv SPRight e,a),σl),σr) ≈≈> π := by
+  iintro h
+  iapply sim_gen_bind
+  unfold link_trans
+  iapply sim_gen_state_transform
+    (map_trans (seq_product_trans ml mr) (link_filter.{max s v,e,t} R))
+    (((some SPRight,σl),σr),((MLFRecv SPRight e,a),true))
+    (fun x y => y = link_state_trans R ml mr x) _ _ rfl
+  iapply sim_gen_map false (seq_product_trans ml mr) (link_filter.{max s v,e,t} R) _ (MLFRecv SPRight e,a)
+  iapply sim_gen_seq_product_right ml mr σl σr
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  cases ts <;> cases κ <;>
+    simp only [ds_handler_lift,link_recv_rightP,sim_seq_product_right,sim_mapP,
+      ts_all_ex,ts_wand_star,Option.map_none,Option.map_some]
+  · iintro %p %hp %k %b %ok %hstep
+    obtain rfl := hp
+    obtain ⟨rfl,rfl,rfl⟩ := hstep
+    iapply link_bind_resume π none (some SPRight) (MLFRecv SPRight e) a σl z true
+    imodintro
+    ileft
+    iexact h
+  · rename_i w
+    iintro %p %ht %k %b %ok %hstep
+    cases hstep with
+    | MLFRightRecvS =>
+      ihave h := h $$ %rfl
+      iapply link_bind_resume π none (some SPRight) (MLFRun (some SPRight)) a σl z true
+      imodintro
+      iright
+      isplit
+      · ipureintro
+        rfl
+      iexact h
+  · iexists (some SPRight)
+    isplit
+    · ipureintro
+      rfl
+    iexists none,(MLFRecv SPRight e,a),true
+    isplit
+    · ipureintro
+      exact ⟨rfl,rfl,rfl⟩
+    iapply link_bind_resume π none (some SPRight) (MLFRecv SPRight e) a σl z true
+    imodintro
+    ileft
+    iexact h
+  · rename_i w
+    icases h with ⟨%he,h⟩
+    subst w
+    iexists (some SPRight)
+    isplit
+    · ipureintro
+      trivial
+    iexists none,(MLFRun (some SPRight),a),true
+    isplit
+    · ipureintro
+      exact MLFRightRecvS
+    iapply link_bind_resume π none (some SPRight) (MLFRun (some SPRight)) a σl z true
+    imodintro
+    iright
+    isplit
+    · ipureintro
+      rfl
+    iexact h
+
+end linkRules
+
+/-! ## Link handlers (999–1132) -/
+
+section linkHandlers
+variable {GF : BundledGFunctors.{max s t e+1,max s t e+1,max s t e+1}} [DimsumGS GF]
+  {EV : Type e} {S : Type t}
+  {ml mr : ModTrans.{max s t e,e} (io_event EV)} {R : LinkRel EV S}
+  [Inhabited ml.m_state] [Inhabited mr.m_state] [VisNoAng ml] [VisNoAng mr]
+local bi (IProp GF)
+variable {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+
+@[rocq_alias dimsum.core.iris.combinators.link_left_handler]
+def link_left_handler (γ : LinkingMNames ml mr) : DSHandler GF true ts ml :=
+  DsHandler true ts γ.mnLσl (fun κ σl =>
+    iprop(∀ oe a σr,
+      π.ds_handler_name ⤳ ((((match oe with
+        | some e => MLFRecv SPLeft e | none => MLFRun (some SPLeft)),a),default),default) -∗
+      γ.mnLσr ⤳ σr -∗
+      match oe with
+      | some e => link_recv_leftP π a σr e κ σl
+      | none => link_run_leftP π a σr κ σl)) (by
+    simp only [ite_true]
+    intro σl
+    iintro h %oe %a %σr hp hv
+    cases oe with
+    | some e =>
+      ieval (simp only [link_recv_leftP])
+      iapply ds_handler_continue
+      iapply sim_gen_link_recv_left
+      iapply sim_gen_wand $$ h
+      iintro %k %z h
+      simp only [ds_handler_lift]
+      ihave h := h $$ %(some e) %a %σr hp hv
+      simp only
+      iexact h
+    | none =>
+      ieval (simp only [link_run_leftP])
+      iapply ds_handler_continue
+      iapply sim_gen_link_run_left
+      iapply sim_gen_wand $$ h
+      iintro %k %z h
+      simp only [ds_handler_lift]
+      ihave h := h $$ %none %a %σr hp hv
+      simp only
+      iexact h)
+
+@[rocq_alias dimsum.core.iris.combinators.link_right_handler]
+def link_right_handler (γ : LinkingMNames ml mr) : DSHandler GF true ts mr :=
+  DsHandler true ts γ.mnLσr (fun κ σr =>
+    iprop(∀ oe a σl,
+      π.ds_handler_name ⤳ ((((match oe with
+        | some e => MLFRecv SPRight e | none => MLFRun (some SPRight)),a),default),default) -∗
+      γ.mnLσl ⤳ σl -∗
+      match oe with
+      | some e => link_recv_rightP π a σl e κ σr
+      | none => link_run_rightP π a σl κ σr)) (by
+    simp only [ite_true]
+    intro σr
+    iintro h %oe %a %σl hp hv
+    cases oe with
+    | some e =>
+      ieval (simp only [link_recv_rightP])
+      iapply ds_handler_continue
+      iapply sim_gen_link_recv_right
+      iapply sim_gen_wand $$ h
+      iintro %k %z h
+      simp only [ds_handler_lift]
+      ihave h := h $$ %(some e) %a %σl hp hv
+      simp only
+      iexact h
+    | none =>
+      ieval (simp only [link_run_rightP])
+      iapply ds_handler_continue
+      iapply sim_gen_link_run_right
+      iapply sim_gen_wand $$ h
+      iintro %k %z h
+      simp only [ds_handler_lift]
+      ihave h := h $$ %none %a %σl hp hv
+      simp only
+      iexact h)
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_left_handler_run]
+theorem sim_gen_link_left_handler_run (a : S) (σl : ml.m_state) (σr : mr.m_state)
+    (γ : LinkingMNames ml mr) :
+    ⊢ (link_right_handler.{s,t,e} π γ).ds_handler_name ⤳ σr -∗ π.ds_handler_name ⤳ - -∗
+      (Γ_link_in π a -∗ σl ≈≈> link_left_handler.{s,t,e} π γ) -∗
+      (((MLFRun (some SPLeft),a),σl),σr) ≈≈> π := by
+  iintro hv hp h
+  imod mstate_var_split π.ds_handler_name (((MLFRun (some SPLeft),a),default),default)
+    $$ hp with ⟨hp,hp'⟩
+  iapply sim_gen_link_run_left
+  ihave h := h $$ [hp]
+  · unfold Γ_link_in
+    iexists (some SPLeft)
+    iexact hp
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  simp only [link_left_handler,link_right_handler,DsHandler,ds_handler_lift]
+  ihave h := h $$ %none %a %σr hp' hv
+  simp only
+  iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_left_handler_recv]
+theorem sim_gen_link_left_handler_recv (a : S) (σl : ml.m_state) (σr : mr.m_state) (e : EV)
+    (γ : LinkingMNames ml mr) :
+    ⊢ (link_right_handler.{s,t,e} π γ).ds_handler_name ⤳ σr -∗ π.ds_handler_name ⤳ - -∗
+      (Γ_link_recv π SPLeft e a -∗ σl ≈≈> link_left_handler.{s,t,e} π γ) -∗
+      (((MLFRecv SPLeft e,a),σl),σr) ≈≈> π := by
+  iintro hv hp h
+  imod mstate_var_split π.ds_handler_name (((MLFRecv SPLeft e,a),default),default)
+    $$ hp with ⟨hp,hp'⟩
+  iapply sim_gen_link_recv_left
+  ihave h := h $$ [hp]
+  · unfold Γ_link_recv
+    iexact hp
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  simp only [link_left_handler,link_right_handler,DsHandler,ds_handler_lift]
+  ihave h := h $$ %(some e) %a %σr hp' hv
+  simp only
+  iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.link_left_handler_intro_run]
+theorem link_left_handler_intro_run (a : S) (σl : ml.m_state) (κ : Option (io_event EV))
+    (γ : LinkingMNames ml mr) :
+    ⊢ Γ_link_in π a -∗
+      (∀ σr, (link_right_handler.{s,t,e} π γ).ds_handler_name ⤳ σr -∗ π.ds_handler_name ⤳ - -∗
+        link_run_leftP π a σr κ σl) -∗
+      link_left_handler.{s,t,e} π γ κ σl := by
+  simp only [link_left_handler,link_right_handler,DsHandler,Γ_link_in]
+  iintro ⟨%p,hp⟩ h %oe %a' %σr hp' hv
+  icases mstate_var_merge _ $$ hp hp' with ⟨%he,hp⟩
+  cases oe <;> cases he
+  simp only
+  iapply h $$ %σr hv hp
+
+@[rocq_alias dimsum.core.iris.combinators.link_left_handler_intro_recv]
+theorem link_left_handler_intro_recv (a : S) (σl : ml.m_state) (κ : Option (io_event EV))
+    (γ : LinkingMNames ml mr) (e : EV) :
+    ⊢ Γ_link_recv π SPLeft e a -∗
+      (∀ σr, (link_right_handler.{s,t,e} π γ).ds_handler_name ⤳ σr -∗ π.ds_handler_name ⤳ - -∗
+        link_recv_leftP π a σr e κ σl) -∗
+      link_left_handler.{s,t,e} π γ κ σl := by
+  simp only [link_left_handler,link_right_handler,DsHandler,Γ_link_recv]
+  iintro hp h %oe %a' %σr hp' hv
+  icases mstate_var_merge _ $$ hp hp' with ⟨%he,hp⟩
+  cases oe <;> cases he
+  simp only
+  iapply h $$ %σr hv hp
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_right_handler_recv]
+theorem sim_gen_link_right_handler_recv (a : S) (σl : ml.m_state) (σr : mr.m_state) (e : EV)
+    (γ : LinkingMNames ml mr) :
+    ⊢ (link_left_handler.{s,t,e} π γ).ds_handler_name ⤳ σl -∗ π.ds_handler_name ⤳ - -∗
+      (Γ_link_recv π SPRight e a -∗ σr ≈≈> link_right_handler.{s,t,e} π γ) -∗
+      (((MLFRecv SPRight e,a),σl),σr) ≈≈> π := by
+  iintro hv hp h
+  imod mstate_var_split π.ds_handler_name (((MLFRecv SPRight e,a),default),default)
+    $$ hp with ⟨hp,hp'⟩
+  iapply sim_gen_link_recv_right
+  ihave h := h $$ [hp]
+  · unfold Γ_link_recv
+    iexact hp
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  simp only [link_left_handler,link_right_handler,DsHandler,ds_handler_lift]
+  ihave h := h $$ %(some e) %a %σl hp' hv
+  simp only
+  iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_right_handler_run]
+theorem sim_gen_link_right_handler_run (a : S) (σl : ml.m_state) (σr : mr.m_state)
+    (γ : LinkingMNames ml mr) :
+    ⊢ (link_left_handler.{s,t,e} π γ).ds_handler_name ⤳ σl -∗ π.ds_handler_name ⤳ - -∗
+      (Γ_link_in π a -∗ σr ≈≈> link_right_handler.{s,t,e} π γ) -∗
+      (((MLFRun (some SPRight),a),σl),σr) ≈≈> π := by
+  iintro hv hp h
+  imod mstate_var_split π.ds_handler_name (((MLFRun (some SPRight),a),default),default)
+    $$ hp with ⟨hp,hp'⟩
+  iapply sim_gen_link_run_right
+  ihave h := h $$ [hp]
+  · unfold Γ_link_in
+    iexists (some SPRight)
+    iexact hp
+  iapply sim_gen_wand $$ h
+  iintro %κ %z h
+  simp only [link_left_handler,link_right_handler,DsHandler,ds_handler_lift]
+  ihave h := h $$ %none %a %σl hp' hv
+  simp only
+  iexact h
+
+@[rocq_alias dimsum.core.iris.combinators.link_right_handler_intro_run]
+theorem link_right_handler_intro_run (a : S) (σr : mr.m_state) (κ : Option (io_event EV))
+    (γ : LinkingMNames ml mr) :
+    ⊢ Γ_link_in π a -∗
+      (∀ σl, (link_left_handler.{s,t,e} π γ).ds_handler_name ⤳ σl -∗ π.ds_handler_name ⤳ - -∗
+        link_run_rightP π a σl κ σr) -∗
+      link_right_handler.{s,t,e} π γ κ σr := by
+  simp only [link_left_handler,link_right_handler,DsHandler,Γ_link_in]
+  iintro ⟨%p,hp⟩ h %oe %a' %σl hp' hv
+  icases mstate_var_merge _ $$ hp hp' with ⟨%he,hp⟩
+  cases oe <;> cases he
+  simp only
+  iapply h $$ %σl hv hp
+
+@[rocq_alias dimsum.core.iris.combinators.link_right_handler_intro_recv]
+theorem link_right_handler_intro_recv (a : S) (σr : mr.m_state) (κ : Option (io_event EV))
+    (γ : LinkingMNames ml mr) (e : EV) :
+    ⊢ Γ_link_recv π SPRight e a -∗
+      (∀ σl, (link_left_handler.{s,t,e} π γ).ds_handler_name ⤳ σl -∗ π.ds_handler_name ⤳ - -∗
+        link_recv_rightP π a σl e κ σr) -∗
+      link_right_handler.{s,t,e} π γ κ σr := by
+  simp only [link_left_handler,link_right_handler,DsHandler,Γ_link_recv]
+  iintro hp h %oe %a' %σl hp' hv
+  icases mstate_var_merge _ $$ hp hp' with ⟨%he,hp⟩
+  cases oe <;> cases he
+  simp only
+  iapply h $$ %σl hv hp
+
+end linkHandlers
+
+attribute [irreducible] link_left_handler link_right_handler
+
+/-! ## Functional links (1134–1349) -/
+
+section simpleLinking
+variable {GF : BundledGFunctors.{max s t e+1,max s t e+1,max s t e+1}} [DimsumGS GF]
+  {EV : Type e} {S : Type t}
+  {ml mr : ModTrans.{max s t e,e} (io_event EV)} {R : LinkRel EV S}
+local bi (IProp GF)
+
+@[rocq_alias dimsum.core.iris.combinators.simpleLinking_filter_ts]
+theorem simpleLinking_filter_ts [Inhabited ml.m_state] [Inhabited mr.m_state]
+    [VisNoAng ml] [VisNoAng mr] [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (_γ : LinkingMNames ml mr)
+    (p : SeqProductCase) (a : S) (e : EV) (p' : SeqProductCase) (a' : S) (e' : EV)
+    (Q : SeqProductCase → S → EV → Bool → IProp GF)
+    (hl : linkFunctionalF R p a e = some ((p',a'),e')) :
+    ⊢ (⌜R p a e p' a' e' true⌝ -∗ Q p' a' e' true) -∗
+      ∀/∃{ts} p'' a'' e'' ok, ⌜R p a e p'' a'' e'' ok⌝ -∗/∗{ts} Q p'' a'' e'' ok := by
+  iintro h
+  have hr := (linkFunctionalRel R p a e p' a' e' true).mpr ⟨rfl,hl⟩
+  cases ts <;> simp only [ts_all_ex,ts_wand_star]
+  · iintro %p'' %a'' %e'' %ok %h'
+    obtain ⟨rfl,he⟩ := (linkFunctionalRel R _ _ _ _ _ _ _).mp h'
+    obtain ⟨hpa,rfl⟩ := Prod.mk.inj (Option.some.inj (hl.symm.trans he))
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj hpa
+    iapply h $$ %hr
+  · iexists p',a',e',true
+    isplit
+    · ipureintro
+      exact hr
+    iapply h $$ %hr
+
+variable [Inhabited ml.m_state] [Inhabited mr.m_state] [VisNoAng ml] [VisNoAng mr]
+
+@[rocq_alias dimsum.core.iris.combinators.link_left_switch_recv_intro]
+theorem link_left_switch_recv_intro [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (e : EV) (a : S) :
+    ⊢ Γ_link_recv π SPLeft e a -∗ ¿[e @ link_left_handler.{s,t,e} π γ]~> Γ_link_in π a := by
+  iintro h
+  cases ts
+  · iapply switch_recv_intro_tgt
+    iintro %e'
+    iapply switch_mod_intro
+    iintro %σl hv hs
+    iapply link_left_handler_intro_recv.{s,t,e} π a σl (¿e') γ e $$ h
+    simp only [link_recv_leftP,ts_wand_star]
+    iintro %σr hw hp %he
+    obtain rfl := (Prod.mk.inj he).2
+    iapply sim_gen_link_left_handler_run.{s,t,e} π a σl σr γ $$ hw hp
+    iintro h
+    iapply sim_suspended_elim $$ hv hs
+    isplit
+    · ipureintro
+      rfl
+    iexact h
+  · iapply switch_recv_intro_src
+    iapply switch_mod_intro
+    iintro %σl hv hs
+    iapply link_left_handler_intro_recv.{s,t,e} π a σl (¿e) γ e $$ h
+    simp only [link_recv_leftP,ts_wand_star]
+    iintro %σr hw hp
+    isplit
+    · ipureintro
+      trivial
+    iapply sim_gen_link_left_handler_run.{s,t,e} π a σl σr γ $$ hw hp
+    iintro h
+    iapply sim_suspended_elim $$ hv hs h
+
+@[rocq_alias dimsum.core.iris.combinators.link_right_switch_recv_intro]
+theorem link_right_switch_recv_intro [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (e : EV) (a : S) :
+    ⊢ Γ_link_recv π SPRight e a -∗ ¿[e @ link_right_handler.{s,t,e} π γ]~> Γ_link_in π a := by
+  iintro h
+  cases ts
+  · iapply switch_recv_intro_tgt
+    iintro %e'
+    iapply switch_mod_intro
+    iintro %σr hv hs
+    iapply link_right_handler_intro_recv.{s,t,e} π a σr (¿e') γ e $$ h
+    simp only [link_recv_rightP,ts_wand_star]
+    iintro %σl hw hp %he
+    obtain rfl := (Prod.mk.inj he).2
+    iapply sim_gen_link_right_handler_run.{s,t,e} π a σl σr γ $$ hw hp
+    iintro h
+    iapply sim_suspended_elim $$ hv hs
+    isplit
+    · ipureintro
+      rfl
+    iexact h
+  · iapply switch_recv_intro_src
+    iapply switch_mod_intro
+    iintro %σr hv hs
+    iapply link_right_handler_intro_recv.{s,t,e} π a σr (¿e) γ e $$ h
+    simp only [link_recv_rightP,ts_wand_star]
+    iintro %σl hw hp
+    isplit
+    · ipureintro
+      trivial
+    iapply sim_gen_link_right_handler_run.{s,t,e} π a σl σr γ $$ hw hp
+    iintro h
+    iapply sim_suspended_elim $$ hv hs h
+
+@[rocq_alias dimsum.core.iris.combinators.link_waiting]
+def link_waiting {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+    (γ : LinkingMNames ml mr) (a : S) : IProp GF :=
+  iprop(∀ σl σr, (link_left_handler.{s,t,e} π γ).ds_handler_name ⤳ σl -∗
+    (link_right_handler.{s,t,e} π γ).ds_handler_name ⤳ σr -∗ π.ds_handler_name ⤳ - -∗
+    (((MLFRun none,a),σl),σr) ≈≈> π)
+
+@[rocq_alias dimsum.core.iris.combinators.sim_gen_link_init_waiting]
+theorem sim_gen_link_init_waiting [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (σl : ml.m_state) (σr : mr.m_state) (a : S) :
+    ⊢ (link_left_handler.{s,t,e} π γ).ds_handler_name ⤳ σl -∗
+      (link_right_handler.{s,t,e} π γ).ds_handler_name ⤳ σr -∗ π.ds_handler_name ⤳ - -∗
+      link_waiting.{s,t,e} π γ a -∗ (((MLFRun none,a),σl),σr) ≈≈> π := by
+  unfold link_waiting
+  iintro hl hr hp h
+  iapply h $$ %σl %σr hl hr hp
+
+@[rocq_alias dimsum.core.iris.combinators.link_recv_switch]
+def link_recv_switch {ts : TgtSrc} (π : DSHandler GF true ts (link_trans R ml mr))
+    (γ : LinkingMNames ml mr) (p : SeqProductSide) (a : S) (e : EV) : IProp GF :=
+  match p with
+  | SPLeft => iprop(∃ P, link_left_handler.{s,t,e} π γ ⤆ P ∗
+      ((¿[e @ link_left_handler.{s,t,e} π γ]~> Γ_link_in π a) -∗ P))
+  | SPRight => iprop(∃ P, link_right_handler.{s,t,e} π γ ⤆ P ∗
+      ((¿[e @ link_right_handler.{s,t,e} π γ]~> Γ_link_in π a) -∗ P))
+
+@[rocq_alias dimsum.core.iris.combinators.link_waiting_intro]
+theorem link_waiting_intro [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr) (a : S) :
+    ⊢ (∀/∃{ts} e p a' e' ok, ⌜R none a e (some p) a' e' ok⌝ -∗/∗{ts}
+        |==> (|~[(¿e') @ π]~> |~[- @ π]~> link_recv_switch.{s,t,e} π γ p a' e')) -∗
+      link_waiting.{s,t,e} π γ a := by
+  unfold link_waiting
+  iintro h %σl %σr hl hr hp
+  iapply sim_gen_link_None
+  imodintro
+  iapply ts_all_ex_wand $$ h
+  iintro %e h
+  iapply ts_all_ex_wand $$ h
+  iintro %p h
+  iapply ts_all_ex_wand $$ h
+  iintro %a' h
+  iapply ts_all_ex_wand $$ h
+  iintro %e' h
+  iapply ts_all_ex_wand $$ h
+  iintro %ok h
+  imod h with ⟨%hR,h⟩
+  imod mstate_var_split π.ds_handler_name (((link_to_case ok (some p) e',a'),σl),σr)
+    $$ hp with ⟨hp,hp'⟩
+  imod h with h
+  imodintro
+  iapply switch_mod_elim $$ hp h
+  iintro %z hz h
+  iapply sim_gen_stop
+  iapply switch_mod_elim $$ hz h
+  iintro %w hw h
+  icases mstate_var_merge _ $$ hw hp' with ⟨%hw,hp⟩
+  subst w
+  obtain ⟨rfl,_⟩ := (linkFunctionalRel R _ _ _ _ _ _ _).mp hR
+  cases p <;> simp only [link_to_case,ite_true,link_recv_switch]
+  · icases h with ⟨%P,hs,h⟩
+    iapply sim_gen_link_left_handler_recv.{s,t,e} π a' σl σr e' γ $$ hr hp
+    iintro hΓ
+    iapply sim_suspended_elim $$ hl hs
+    iapply h
+    iapply link_left_switch_recv_intro.{s,t,e} π γ e' a' $$ hΓ
+  · icases h with ⟨%P,hs,h⟩
+    iapply sim_gen_link_right_handler_recv.{s,t,e} π a' σl σr e' γ $$ hl hp
+    iintro hΓ
+    iapply sim_suspended_elim $$ hr hs
+    iapply h
+    iapply link_right_switch_recv_intro.{s,t,e} π γ e' a' $$ hΓ
+
+@[rocq_alias dimsum.core.iris.combinators.link_left_handler_None]
+theorem link_left_handler_None [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (P : IProp GF) (a : S) :
+    ⊢ Γ_link_in π a -∗ (|~[- @ π]~> (Γ_link_in π a -∗ P)) -∗
+      |~[- @ link_left_handler.{s,t,e} π γ]~> P := by
+  iintro hΓ h
+  iapply switch_mod_intro
+  iintro %σl hv hs
+  iapply link_left_handler_intro_run.{s,t,e} π a σl none γ $$ hΓ
+  simp only [link_run_leftP]
+  iintro %σr hw hp
+  iapply ds_handler_continue
+  imod mstate_var_split π.ds_handler_name (((MLFRun (some SPLeft),a),σl),σr)
+    $$ hp with ⟨hp,hp'⟩
+  iapply sim_gen_stop
+  iapply switch_mod_elim $$ hp h
+  iintro %w hw' h
+  icases mstate_var_merge _ $$ hw' hp' with ⟨%hw',hp⟩
+  subst w
+  iapply sim_gen_link_left_handler_run.{s,t,e} π a σl σr γ $$ hw hp
+  iintro hΓ
+  iapply sim_suspended_elim $$ hv hs
+  iapply h $$ hΓ
+
+@[rocq_alias dimsum.core.iris.combinators.link_right_handler_None]
+theorem link_right_handler_None [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (P : IProp GF) (a : S) :
+    ⊢ Γ_link_in π a -∗ (|~[- @ π]~> (Γ_link_in π a -∗ P)) -∗
+      |~[- @ link_right_handler.{s,t,e} π γ]~> P := by
+  iintro hΓ h
+  iapply switch_mod_intro
+  iintro %σr hv hs
+  iapply link_right_handler_intro_run.{s,t,e} π a σr none γ $$ hΓ
+  simp only [link_run_rightP]
+  iintro %σl hw hp
+  iapply ds_handler_continue
+  imod mstate_var_split π.ds_handler_name (((MLFRun (some SPRight),a),σl),σr)
+    $$ hp with ⟨hp,hp'⟩
+  iapply sim_gen_stop
+  iapply switch_mod_elim $$ hp h
+  iintro %w hw' h
+  icases mstate_var_merge _ $$ hw' hp' with ⟨%hw',hp⟩
+  subst w
+  iapply sim_gen_link_right_handler_run.{s,t,e} π a σl σr γ $$ hw hp
+  iintro hΓ
+  iapply sim_suspended_elim $$ hv hs
+  iapply h $$ hΓ
+
+@[rocq_alias dimsum.core.iris.combinators.simple_link_left_to_right]
+theorem simple_link_left_to_right [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (P : IProp GF) (a : S) (e : EV) (a' : S) (e' : EV)
+    (hl : linkFunctionalF R (some SPLeft) a e = some (((some SPRight),a'),e')) :
+    ⊢ Γ_link_in π a -∗
+      ((¿[e' @ link_right_handler.{s,t,e} π γ]~> Γ_link_in π a') -∗ P) -∗
+      |~[(¡e) @ link_left_handler.{s,t,e} π γ ⤳ link_right_handler.{s,t,e} π γ]~> P := by
+  iintro hΓ h
+  iapply switch_mod_intro
+  iintro %σl hv hs
+  iapply link_left_handler_intro_run.{s,t,e} π a σl (¡e) γ $$ hΓ
+  iintro %σr hw hp
+  simp only [link_run_leftP]
+  iapply simpleLinking_filter_ts.{s,t,e} π γ (some SPLeft) a e (some SPRight) a' e' _ hl
+  iintro %hR
+  iapply ts_wand_star_wand ts _ iprop(True) _ $$ []
+  · cases ts <;> simp only [ts_wand_star]
+    · iintro _
+      ipureintro
+      trivial
+    · isplit <;> ipureintro <;> trivial
+  iintro _
+  simp only [link_to_case,ite_true]
+  iapply sim_gen_link_right_handler_recv.{s,t,e} π a' σl σr e' γ $$ hv hp
+  iintro hΓ
+  iapply sim_suspended_elim $$ hw hs
+  iapply h
+  iapply link_right_switch_recv_intro.{s,t,e} π γ e' a' $$ hΓ
+
+@[rocq_alias dimsum.core.iris.combinators.simple_link_left_to_env]
+theorem simple_link_left_to_env [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (a : S) (e : EV) (a' : S) (e' : EV)
+    (hl : linkFunctionalF R (some SPLeft) a e = some ((none,a'),e')) :
+    ⊢ Γ_link_in π a -∗
+      (|~[(¡e') @ π]~> link_waiting.{s,t,e} π γ a') -∗ |~[(¡e) @ link_left_handler.{s,t,e} π γ] := by
+  iintro hΓ h
+  iapply switch_end_intro
+  iintro %σl hv
+  iapply link_left_handler_intro_run.{s,t,e} π a σl (¡e) γ $$ hΓ
+  iintro %σr hw hp
+  simp only [link_run_leftP]
+  iapply simpleLinking_filter_ts.{s,t,e} π γ (some SPLeft) a e none a' e' _ hl
+  iintro %hR
+  iapply ts_wand_star_wand ts _ iprop(True) _ $$ []
+  · cases ts <;> simp only [ts_wand_star]
+    · iintro _
+      ipureintro
+      trivial
+    · isplit <;> ipureintro <;> trivial
+  iintro _
+  simp only [link_to_case,ite_true]
+  imod mstate_var_split π.ds_handler_name (((MLFRun none,a'),σl),σr)
+    $$ hp with ⟨hp,hp'⟩
+  imodintro
+  iapply switch_mod_elim $$ hp h
+  iintro %w hw' h
+  icases mstate_var_merge _ $$ hw' hp' with ⟨%hw',hp⟩
+  subst w
+  unfold link_waiting
+  iapply h $$ %σl %σr hv hw hp
+
+@[rocq_alias dimsum.core.iris.combinators.simple_link_right_to_left]
+theorem simple_link_right_to_left [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (P : IProp GF) (a : S) (e : EV) (a' : S) (e' : EV)
+    (hl : linkFunctionalF R (some SPRight) a e = some (((some SPLeft),a'),e')) :
+    ⊢ Γ_link_in π a -∗
+      ((¿[e' @ link_left_handler.{s,t,e} π γ]~> Γ_link_in π a') -∗ P) -∗
+      |~[(¡e) @ link_right_handler.{s,t,e} π γ ⤳ link_left_handler.{s,t,e} π γ]~> P := by
+  iintro hΓ h
+  iapply switch_mod_intro
+  iintro %σr hv hs
+  iapply link_right_handler_intro_run.{s,t,e} π a σr (¡e) γ $$ hΓ
+  iintro %σl hw hp
+  simp only [link_run_rightP]
+  iapply simpleLinking_filter_ts.{s,t,e} π γ (some SPRight) a e (some SPLeft) a' e' _ hl
+  iintro %hR
+  iapply ts_wand_star_wand ts _ iprop(True) _ $$ []
+  · cases ts <;> simp only [ts_wand_star]
+    · iintro _
+      ipureintro
+      trivial
+    · isplit <;> ipureintro <;> trivial
+  iintro _
+  simp only [link_to_case,ite_true]
+  iapply sim_gen_link_left_handler_recv.{s,t,e} π a' σl σr e' γ $$ hv hp
+  iintro hΓ
+  iapply sim_suspended_elim $$ hw hs
+  iapply h
+  iapply link_left_switch_recv_intro.{s,t,e} π γ e' a' $$ hΓ
+
+@[rocq_alias dimsum.core.iris.combinators.simple_link_right_to_env]
+theorem simple_link_right_to_env [LinkingFunctional R] {ts : TgtSrc}
+    (π : DSHandler GF true ts (link_trans R ml mr)) (γ : LinkingMNames ml mr)
+    (a : S) (e : EV) (a' : S) (e' : EV)
+    (hl : linkFunctionalF R (some SPRight) a e = some ((none,a'),e')) :
+    ⊢ Γ_link_in π a -∗
+      (|~[(¡e') @ π]~> link_waiting.{s,t,e} π γ a') -∗ |~[(¡e) @ link_right_handler.{s,t,e} π γ] := by
+  iintro hΓ h
+  iapply switch_end_intro
+  iintro %σr hv
+  iapply link_right_handler_intro_run.{s,t,e} π a σr (¡e) γ $$ hΓ
+  iintro %σl hw hp
+  simp only [link_run_rightP]
+  iapply simpleLinking_filter_ts.{s,t,e} π γ (some SPRight) a e none a' e' _ hl
+  iintro %hR
+  iapply ts_wand_star_wand ts _ iprop(True) _ $$ []
+  · cases ts <;> simp only [ts_wand_star]
+    · iintro _
+      ipureintro
+      trivial
+    · isplit <;> ipureintro <;> trivial
+  iintro _
+  simp only [link_to_case,ite_true]
+  imod mstate_var_split π.ds_handler_name (((MLFRun none,a'),σl),σr)
+    $$ hp with ⟨hp,hp'⟩
+  imodintro
+  iapply switch_mod_elim $$ hp h
+  iintro %w hw' h
+  icases mstate_var_merge _ $$ hw' hp' with ⟨%hw',hp⟩
+  subst w
+  unfold link_waiting
+  iapply h $$ %σl %σr hw hv hp
+
+end simpleLinking
+
 end DimSum

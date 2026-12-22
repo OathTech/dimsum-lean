@@ -1,6 +1,7 @@
 import DimSum.Iris.Combinators
+import DimSumTest.Link
 
-/-! Additional clients of the mapped and sequential simulation rules. -/
+/-! Additional clients of the mapping, wrapper and link simulation rules. -/
 
 noncomputable section
 namespace DimSumTest.Combinators
@@ -83,5 +84,86 @@ end wrapper
 #print axioms DimSum.sim_prepost_None
 #print axioms DimSum.prepost_waiting_src_intro
 #print axioms DimSum.sim_src_prepost_out
+
+section link
+open DimSumTest.Link DimSumTest.IOMod
+variable {GF : BundledGFunctors.{1,1,1}} [DimsumGS GF]
+local bi (IProp GF)
+
+local instance : Inhabited pulse.m_state := ⟨true⟩
+
+local instance : VisNoAng pulse where
+  vis_no_all σ _ _ h := by
+    obtain ⟨_,rfl⟩ := h
+    exact ⟨!σ,fun _ => Iff.rfl⟩
+
+local instance : LinkingFunctional route where
+  linkFunctionalF p _ e := match p,e with
+    | none,4 => some ((some SPLeft,()),0)
+    | some SPLeft,1 => some ((some SPRight,()),0)
+    | some SPRight,1 => some ((none,()),9)
+    | _,_ => none
+  linkFunctionalRel p a e q b e' ok := by
+    constructor
+    · intro h
+      cases h <;> exact ⟨rfl,rfl⟩
+    · rintro ⟨rfl,h⟩
+      split at h <;> cases h
+      · exact route.request
+      · exact route.handoff
+      · exact route.reply
+
+variable {ts : TgtSrc} (π : DSHandler GF true ts (link_trans route pulse pulse))
+  (γ : LinkingMNames pulse pulse)
+
+-- Use the route of twoPulses with the same internal and external event numbers.
+theorem handoff :
+    ⊢ Γ_link_in π () -∗
+      |~[(¡1) @ link_left_handler π γ ⤳ link_right_handler π γ]~>
+        ¿[0 @ link_right_handler π γ]~> Γ_link_in π () := by
+  iintro h
+  iapply simple_link_left_to_right π γ _ () 1 () 0 rfl $$ h
+  iintro h
+  iexact h
+
+theorem reply :
+    ⊢ Γ_link_in π () -∗ (|~[(¡9) @ π]~> link_waiting π γ ()) -∗
+      |~[(¡1) @ link_right_handler π γ] :=
+  simple_link_right_to_env π γ () 1 () 9 rfl
+
+theorem request (π : DSHandler GF true Src (link_trans route pulse pulse)) :
+    ⊢ (|~[(¿0) @ π]~> |~[- @ π]~> link_recv_switch π γ SPLeft () 0) -∗
+      link_waiting π γ () := by
+  iintro h
+  iapply link_waiting_intro π γ ()
+  simp only [ts_all_ex,ts_wand_star]
+  iexists 4,SPLeft,(),0,true
+  isplit
+  · ipureintro
+    exact route.request
+  imodintro
+  iexact h
+
+end link
+
+#print axioms handoff
+#print axioms reply
+#print axioms request
+#print axioms DimSum.sim_gen_link_alloc_state
+#print axioms DimSum.sim_gen_link_None
+#print axioms DimSum.sim_gen_link_run_left
+#print axioms DimSum.sim_gen_link_run_right
+#print axioms DimSum.sim_gen_link_recv_left
+#print axioms DimSum.sim_gen_link_recv_right
+#print axioms DimSum.link_left_handler
+#print axioms DimSum.link_right_handler
+#print axioms DimSum.sim_gen_link_init_waiting
+#print axioms DimSum.link_waiting_intro
+#print axioms DimSum.link_left_handler_None
+#print axioms DimSum.link_right_handler_None
+#print axioms DimSum.simple_link_left_to_right
+#print axioms DimSum.simple_link_right_to_left
+#print axioms DimSum.simple_link_left_to_env
+#print axioms DimSum.simple_link_right_to_env
 
 end DimSumTest.Combinators
