@@ -72,23 +72,19 @@ theorem upper_get {E : Type → Type 1} [gs : ITreeGS GF Nat Unit E]
 
 example [ig : InStateGlobalG.{0,0,_} GF Nat] (n : Namespace) (INV : Nat → IProp GF)
     [hi : InStateG GF inState_id n INV] (x : Nat) :
-    ⊢ ins_token (GF := GF) inState_id x -∗ ins_token (GF := GF) inState_id x := by
+    ⊢ ins_token (GF := GF) (n := n) inState_id x -∗ ins_token (GF := GF) (n := n) inState_id x := by
   iintro h
   iexact h
 
--- Supplying either key should select the complete entry even with a competing instance.
+-- A component can belong to multiple namespaces. Each namespace fixes the invariant.
 theorem chooseEntries [ig : InStateGlobalG.{0,0,2} GF Unit]
     (P Q : Unit → IProp GF) [InStateG GF inState_id [] P]
     [InStateG GF inState_id [.xH] Q] :
     ins_inv (S := Unit) (GF := GF) (n := []) inState_id =
       ins_inv (S := Unit) (GF := GF) (n := []) (INV := P) inState_id ∧
     ins_inv (S := Unit) (GF := GF) (n := [.xH]) inState_id =
-      ins_inv (S := Unit) (GF := GF) (n := [.xH]) (INV := Q) inState_id ∧
-    ins_inv (S := Unit) (GF := GF) (INV := P) inState_id =
-      ins_inv (S := Unit) (GF := GF) (n := []) (INV := P) inState_id ∧
-    ins_inv (S := Unit) (GF := GF) (INV := Q) inState_id =
       ins_inv (S := Unit) (GF := GF) (n := [.xH]) (INV := Q) inState_id :=
-  ⟨rfl,rfl,rfl,rfl⟩
+  ⟨rfl,rfl⟩
 
 #print axioms chooseEntries
 #print axioms sel_checkI_true

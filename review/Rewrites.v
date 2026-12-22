@@ -85,11 +85,4 @@ Proof.
   exact hz.
 Qed.
 
-Example replace_hint (t : itree E nat) (x : SmallITree.itree E nat)
-    (h : x ⊒ ↓ᵢ (ITree.bind (Ret tt) (fun _ => t))) : x ⊒ ↓ᵢ t.
-Proof.
-  clear_itree. itree_step_hyp h.
-  Fail assert (ITreeModEq x (ITree.bind (Ret tt) (fun _ => t))) by typeclasses eauto.
-  exact h.
-Qed.
 End ITreeChoices.

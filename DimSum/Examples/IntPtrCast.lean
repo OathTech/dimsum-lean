@@ -122,15 +122,15 @@ theorem int_to_ptr_asm_refines_spec :
   unfold int_to_ptr_spec at ht
   haveI : ITreeModEq t _ := ⟨ht⟩
   tstep_s
-  clear_itree
+  intro_itree
   tstep_s
-  clear_itree
+  intro_itree
   tstep_s
   refine ⟨((f,vs),h),?_⟩
-  clear_itree
+  intro_itree
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_itree
+  intro_itree
 
   have hf : int_to_ptr_f2i !! f = some (rs !!! PC) := by
     iSatStart hs
@@ -150,19 +150,19 @@ theorem int_to_ptr_asm_refines_spec :
     simp (config := { decide := true }) only [ite_true] at *
     tstep_s
     intro z
-    clear_itree
+    intro_itree
     tstep_s
     intro hv
     subst vs
-    clear_itree
+    intro_itree
     tstep_s
     intro l
-    clear_itree
+    intro_itree
     tstep_s
-    clear_itree
+    intro_itree
     tstep_s
     intro hp
-    clear_itree
+    intro_itree
 
     iSatStart hs
     iintro ⟨hr,⟨⟨hm,hh,hv⟩,-⟩,he⟩
@@ -177,7 +177,7 @@ theorem int_to_ptr_asm_refines_spec :
     subst a
     rw [lookup_total_insert_eq,hlr]
     tstep_s
-    clear_itree
+    intro_itree
     tstep_s
 
     refine ⟨<[PC := rs !!! LR]>rs,m,sz,[z],rs,[],?_,?_,?_,inv_res ps,?_,rfl,rfl,?_⟩
@@ -207,11 +207,11 @@ theorem int_to_ptr_asm_refines_spec :
     simp (config := { decide := true }) only [ite_true,ite_false] at *
     tstep_s
     intro l
-    clear_itree
+    intro_itree
     tstep_s
     intro hv
     subst vs
-    clear_itree
+    intro_itree
     iSatStart hs
     iintro ⟨hr,⟨⟨hm,hh,hv⟩,-⟩,he⟩
     ihave ⟨ht,#hps⟩ := hP $$ hr
@@ -229,13 +229,13 @@ theorem int_to_ptr_asm_refines_spec :
     iSatStop hs'
     tstep_s
     refine ⟨z,?_⟩
-    clear_itree
+    intro_itree
     tstep_s
-    clear_itree
+    intro_itree
     tstep_s
-    clear_itree
+    intro_itree
     tstep_s
-    clear_itree
+    intro_itree
     tstep_i
     intro a he
     subst a
@@ -312,7 +312,7 @@ local macro "cast_return" : tactic =>
     rintro p s e ok ⟨he,hk,hp,_⟩ _
     subst e ok
     cases hp
-    clear_itree
+    intro_itree
     simp only [link_to_case,ite_true,lookup_total_insert_eq,get?_empty,Option.getD_none]
     simpl_rec
     tstep_i
@@ -343,16 +343,16 @@ theorem main_int_to_ptr_refines_spec :
     obtain ⟨hd,rfl,_⟩ := hr
     tstep_s
     refine ⟨((f,vs),h),?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     intro hf
-    clear_itree
+    intro_itree
     tstep_s
     intro hv
-    clear_itree
+    intro_itree
     change f = MAIN at hf
     change vs = [] at hv
     subst f vs
@@ -388,28 +388,28 @@ theorem main_int_to_ptr_refines_spec :
     external_call
     unfold int_to_ptr_spec
     tstep_i
-    clear_itree
+    intro_itree
     tstep_i
     rintro ⟨⟨f,vs⟩,h'⟩
-    clear_itree
+    intro_itree
     tstep_i
     intro he
     cases he
-    clear_itree
+    intro_itree
     simp (config := { decide := true }) only [ite_true,ite_false] at *
     tstep_i
     refine ⟨l,?_⟩
-    clear_itree
+    intro_itree
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_itree
+    intro_itree
     tstep_i
     intro z
-    clear_itree
+    intro_itree
     tstep_i
-    clear_itree
+    intro_itree
     tstep_i
-    clear_itree
+    intro_itree
     tstep_i
 
     cast_return
@@ -422,33 +422,33 @@ theorem main_int_to_ptr_refines_spec :
     rw [show [Val (ValNum (z + l.2))] = [ValNum (z + l.2)].map Val from rfl]
     external_call
     tstep_i
-    clear_itree
+    intro_itree
     tstep_i
-    clear_itree
+    intro_itree
     tstep_i
     rintro ⟨⟨f,vs⟩,h'⟩
-    clear_itree
+    intro_itree
     tstep_i
     intro he
     cases he
-    clear_itree
+    intro_itree
     simp (config := { decide := true }) only [ite_true] at *
     tstep_i
     refine ⟨z + l.2,?_⟩
-    clear_itree
+    intro_itree
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_itree
+    intro_itree
     tstep_i
     refine ⟨l,?_⟩
-    clear_itree
+    intro_itree
     tstep_i
-    clear_itree
+    intro_itree
     tstep_i
     refine ⟨?_,?_⟩
     · rw [get?_insert_eq rfl]
       simp
-    clear_itree
+    intro_itree
     tstep_i
     cast_return
     tstep_i
@@ -461,10 +461,10 @@ theorem main_int_to_ptr_refines_spec :
     external_call
     tstep_s
     refine ⟨heap_update (heap_alloc h l 1) l (ValNum 1),?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_itree
+    intro_itree
     tstep_s
 
 @[rocq_alias dimsum.examples.int_ptr_cast.main_f2i]
@@ -553,16 +553,16 @@ theorem exit_asm_refines_spec :
   rintro pc i rs m rfl hi
   tstep_s
   refine ⟨(rs,m),?_⟩
-  clear_itree
+  intro_itree
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_itree
+  intro_itree
   tstep_i
   rintro pc rfl
   rw [hi]
   tstep_s
   intro hp
-  clear_itree
+  intro_itree
   change rs !!! PC = 100 at hp
   rw [exit_asm,hp,get?_insert_eq rfl] at hi
   cases hi
@@ -575,31 +575,31 @@ theorem exit_asm_refines_spec :
   tstep_i
   tstep_s
   refine ⟨extract_syscall_args (<[PC := 101]>(<[R8 := NR_EXIT]>rs)),?_⟩
-  clear_itree
+  intro_itree
   tstep_s
   refine ⟨List.length_map ..,?_⟩
-  clear_itree
+  intro_itree
   tstep_s
   refine ⟨?_,?_⟩
   · change some ((<[PC := 101]>(<[R8 := NR_EXIT]>rs)) !!! R0) = _
     simp (disch := decide) only [lookup_total_insert_ne]
-  clear_itree
+  intro_itree
   tstep_s
   refine ⟨?_,?_⟩
   · change some ((<[PC := 101]>(<[R8 := NR_EXIT]>rs)) !!! R8) = _
     simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq]
-  clear_itree
+  intro_itree
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_itree
+  intro_itree
   tstep_i
   intro ret m'
   tstep_s
   refine ⟨(ret,m'),?_⟩
-  clear_itree
+  intro_itree
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_itree
+  intro_itree
   tstep_i
   refine tsim_remember spin _ _ _ _ ?_ (fun _ _ _ _ _ h => h) ?_
   · refine ⟨rfl,?_,rfl⟩
@@ -669,19 +669,19 @@ theorem top_level_refines_spec :
     obtain ⟨_,rfl,he,_⟩ := hs
     tstep_s
     refine ⟨(rs,m),?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     intro hp
-    clear_itree
+    intro_itree
     tstep_s
     intro hl
-    clear_itree
+    intro_itree
     tstep_s
     rintro ⟨sz,hmem⟩
-    clear_itree
+    intro_itree
     change rs !!! PC = 200 at hp
     have hpc : rs !!! PC ∈ Ins := hp.symm ▸ in_main
     rw [ite_eq_left hpc] at he
@@ -707,22 +707,22 @@ theorem top_level_refines_spec :
       iframe hc hi ht
     tstep_i
     rintro ⟨⟨f,vs⟩,h⟩
-    clear_itree
+    intro_itree
     tstep_i
     intro he
     cases he
-    clear_itree
+    intro_itree
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_itree
+    intro_itree
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_itree
+    intro_itree
     tstep_i
     intro h'
-    clear_itree
+    intro_itree
     tstep_i
-    clear_itree
+    intro_itree
     tstep_i
     intro _ rs' m' sz' avs ha hi _ _ rest hs
     iSatStart hs
@@ -739,39 +739,39 @@ theorem top_level_refines_spec :
     tstep_i
 
     rintro ⟨x,y⟩
-    clear_itree
+    intro_itree
     tstep_i
     intro he
     cases he
-    clear_itree
+    intro_itree
     tstep_i
     refine ⟨hpc,?_⟩
-    clear_itree
+    intro_itree
     tstep_i
     intro args
-    clear_itree
+    intro_itree
     tstep_i
     intro hlen
-    clear_itree
+    intro_itree
     tstep_i
     intro hzero
-    clear_itree
+    intro_itree
     tstep_i
     intro heighth
-    clear_itree
+    intro_itree
     tstep_i
     rintro side s e ok ⟨he,rfl,_,rfl,rfl,_⟩ _
     subst e
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨args,?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨m',?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨hlen,?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨?_,?_⟩
     · iSatStart hs
@@ -780,13 +780,13 @@ theorem top_level_refines_spec :
       icases hv with ⟨%hv,-⟩
       iSatStop
       exact hv ▸ hzero
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨heighth,?_⟩
-    clear_itree
+    intro_itree
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_itree
+    intro_itree
     simp only [link_to_case,ite_true]
     tstep_i
     rintro e side s e' ok ⟨he,rfl,hs'⟩
@@ -800,17 +800,17 @@ theorem top_level_refines_spec :
       simp only [link_to_case,ite_true]
       tstep_s
       refine ⟨(ret,mem),?_⟩
-      clear_itree
+      intro_itree
       tstep_s
       refine ⟨rfl,?_⟩
-      clear_itree
+      intro_itree
       tstep_i
       rintro ⟨x,y⟩
-      clear_itree
+      intro_itree
       tstep_i
       intro he
       cases he
-      clear_itree
+      intro_itree
       tstep_i
 
 private theorem cast_range (a : Int) : (int_to_ptr_asm !! a).isSome ↔ a = 400 ∨ a = 401 := by

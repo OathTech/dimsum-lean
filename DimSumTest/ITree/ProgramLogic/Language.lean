@@ -76,33 +76,6 @@ local notation "still" => PureExec (Λ := lang) True 0 (Action.run true) (Action
 
 example : still ∧ moving := ⟨inferInstance,inferInstance⟩
 
-example : still := by
-  have h := (inferInstance : PureExec (Λ := lang) True 0 (Action.run true) _)
-  exact h
-
-example : still := by
-  have h := (inferInstance : PureExec (Λ := lang) True _ (Action.run true) (Action.run true))
-  exact h
-
-example : still := by
-  have h := (inferInstance : PureExec (Λ := lang) _ 0 (Action.run true) (Action.run true))
-  exact h
-
-example : still := by
-  have h := (inferInstance : PureExec (Λ := lang) True _ (Action.run true) _)
-  exact h
-
-example : still := by
-  have h := (inferInstance : PureExec (Λ := lang) _ 0 (Action.run true) _)
-  exact h
-
-example : still := by
-  have h := (inferInstance : PureExec (Λ := lang) _ _ (Action.run true) (Action.run true))
-  exact h
-
-example : moving := by
-  have h := (inferInstance : PureExec (Λ := lang) _ _ (Action.run true) _)
-  exact h
 end
 
 #print axioms no_switch

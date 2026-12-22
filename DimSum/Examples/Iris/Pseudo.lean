@@ -649,92 +649,92 @@ theorem echo_pseudo_refines_echo_itree :
     dsimp only [echo_fn,pseudo_rec_fn,setInS,getInS]
   haveI : ITreeModEq p _ := ⟨hp⟩
   haveI : ITreeModEq i _ := ⟨hi⟩
-  tstep_i; clear_itree
-  tstep_i; intro e; clear_itree
-  tstep_i; clear_itree
-  tstep_s; clear_itree
-  tstep_s; refine ⟨e,?_⟩; clear_itree
-  tstep_s; refine ⟨rfl,?_⟩; clear_itree
+  tstep_i; intro_itree
+  tstep_i; intro e; intro_itree
+  tstep_i; intro_itree
+  tstep_s; intro_itree
+  tstep_s; refine ⟨e,?_⟩; intro_itree
+  tstep_s; refine ⟨rfl,?_⟩; intro_itree
 
   cases e with
   | ERReturn => tstep_s
   | ERCall f vs h ς =>
-    tstep_s; intro hf; clear_itree
-    tstep_s; intro hvs; clear_itree
+    tstep_s; intro hf; intro_itree
+    tstep_s; intro hvs; intro_itree
     subst f vs
     cases ς
     tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
-    tstep_i; refine ⟨rfl,?_⟩; clear_itree
-    tstep_i; refine ⟨((ι"echo",[]),h),?_⟩; clear_itree
+    tstep_i; refine ⟨rfl,?_⟩; intro_itree
+    tstep_i; refine ⟨((ι"echo",[]),h),?_⟩; intro_itree
     tstep_i
     refine ⟨⟨rfl,?_⟩,?_⟩
     · rw [get?_insert_eq rfl]
       rfl
-    clear_itree
+    intro_itree
     tstep_i
-    refine ⟨_,get?_insert_eq rfl,?_⟩; clear_itree
+    refine ⟨_,get?_insert_eq rfl,?_⟩; intro_itree
     tstep_i; echo_modify
-    tstep_i; clear_itree
+    tstep_i; intro_itree
     tstep_i; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS]
-    tstep_i; refine ⟨rfl,?_⟩; clear_itree
-    tstep_i; clear_itree
-    tstep_i; clear_itree
-    tstep_i; clear_itree
+    tstep_i; refine ⟨rfl,?_⟩; intro_itree
+    tstep_i; intro_itree
+    tstep_i; intro_itree
+    tstep_i; intro_itree
     tstep_i; echo_clear [pseudo_sem,sel_select,sel_check]
     tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
-    tstep_i; refine ⟨echo_external (by decide) [] h,?_⟩; clear_itree
+    tstep_i; refine ⟨echo_external (by decide) [] h,?_⟩; intro_itree
     tstep_i; echo_clear [pseudo_wait,pseudo_wait_body]
-    tstep_s; refine ⟨rfl,?_⟩; clear_itree
-    tstep_i; clear_itree
-    tstep_i; intro e; clear_itree
-    tstep_i; clear_itree
-    tstep_s; refine ⟨e,?_⟩; clear_itree
-    tstep_s; refine ⟨rfl,?_⟩; clear_itree
+    tstep_s; refine ⟨rfl,?_⟩; intro_itree
+    tstep_i; intro_itree
+    tstep_i; intro e; intro_itree
+    tstep_i; intro_itree
+    tstep_s; refine ⟨e,?_⟩; intro_itree
+    tstep_s; refine ⟨rfl,?_⟩; intro_itree
     cases e with
     | ERCall => tstep_s
     | ERReturn v h₁ ς =>
-      tstep_s; intro he; clear_itree
-      tstep_s; intro _; clear_itree
+      tstep_s; intro he; intro_itree
+      tstep_s; intro _; intro_itree
       subst h₁
       cases ς
       tstep_i; refine ⟨⟨true⟩,?_⟩; echo_clear
-      tstep_i; refine ⟨(v,h),?_⟩; clear_itree
-      tstep_i; refine ⟨rfl,?_⟩; clear_itree
-      tstep_i; refine ⟨rfl,?_⟩; clear_itree
+      tstep_i; refine ⟨(v,h),?_⟩; intro_itree
+      tstep_i; refine ⟨rfl,?_⟩; intro_itree
+      tstep_i; refine ⟨rfl,?_⟩; intro_itree
       tstep_i; echo_modify
-      tstep_i; clear_itree
-      tstep_i; clear_itree
-      tstep_i; clear_itree
-      tstep_i; clear_itree
-      tstep_i; clear_itree
+      tstep_i; intro_itree
+      tstep_i; intro_itree
+      tstep_i; intro_itree
+      tstep_i; intro_itree
+      tstep_i; intro_itree
       tstep_i; echo_clear [pseudo_sem,sel_select,sel_check]
       tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
-      tstep_i; refine ⟨echo_external (by decide) [v] h,?_⟩; clear_itree
+      tstep_i; refine ⟨echo_external (by decide) [v] h,?_⟩; intro_itree
       tstep_i; echo_clear [pseudo_wait,pseudo_wait_body]
-      tstep_s; refine ⟨rfl,?_⟩; clear_itree
-      tstep_i; clear_itree
-      tstep_i; intro e; clear_itree
-      tstep_i; clear_itree
-      tstep_s; refine ⟨e,?_⟩; clear_itree
-      tstep_s; refine ⟨rfl,?_⟩; clear_itree
+      tstep_s; refine ⟨rfl,?_⟩; intro_itree
+      tstep_i; intro_itree
+      tstep_i; intro e; intro_itree
+      tstep_i; intro_itree
+      tstep_s; refine ⟨e,?_⟩; intro_itree
+      tstep_s; refine ⟨rfl,?_⟩; intro_itree
 
       cases e with
       | ERCall => tstep_s
       | ERReturn w h₂ ς =>
-        tstep_s; intro he; clear_itree
-        tstep_s; intro _; clear_itree
+        tstep_s; intro he; intro_itree
+        tstep_s; intro _; intro_itree
         subst h₂
         cases ς
         tstep_i; refine ⟨⟨true⟩,?_⟩; echo_clear
-        tstep_i; refine ⟨(w,h),?_⟩; clear_itree
-        tstep_i; refine ⟨rfl,?_⟩; clear_itree
-        tstep_i; refine ⟨rfl,?_⟩; clear_itree
+        tstep_i; refine ⟨(w,h),?_⟩; intro_itree
+        tstep_i; refine ⟨rfl,?_⟩; intro_itree
+        tstep_i; refine ⟨rfl,?_⟩; intro_itree
         tstep_i; echo_modify
-        tstep_i; clear_itree
-        tstep_i; clear_itree
-        tstep_i; clear_itree
-        tstep_i; clear_itree
-        tstep_s; refine ⟨rfl,?_⟩; clear_itree
+        tstep_i; intro_itree
+        tstep_i; intro_itree
+        tstep_i; intro_itree
+        tstep_i; intro_itree
+        tstep_s; refine ⟨rfl,?_⟩; intro_itree
         tstep_s; unfold itree_mod_rel; intro _ hi'
         tstep_i; unfold itree_mod_rel; intro _ hp'
         exact ih m _ _ (o_le.refl _) ⟨hp',hi'⟩
@@ -758,92 +758,92 @@ theorem echo_itree_refines_echo_pseudo :
     dsimp only [echo_fn,pseudo_rec_fn,setInS,getInS]
   haveI : ITreeModEq p _ := ⟨hp⟩
   haveI : ITreeModEq i _ := ⟨hi⟩
-  tstep_i; clear_itree
-  tstep_i; intro e; clear_itree
-  tstep_i; clear_itree
-  tstep_s; clear_itree
-  tstep_s; refine ⟨e,?_⟩; clear_itree
-  tstep_s; refine ⟨rfl,?_⟩; clear_itree
+  tstep_i; intro_itree
+  tstep_i; intro e; intro_itree
+  tstep_i; intro_itree
+  tstep_s; intro_itree
+  tstep_s; refine ⟨e,?_⟩; intro_itree
+  tstep_s; refine ⟨rfl,?_⟩; intro_itree
   tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
-  · tstep_s; intro _; clear_itree
-    tstep_s; rintro ⟨⟨f,vs⟩,h⟩; clear_itree
-    tstep_s; rintro ⟨rfl,hf⟩; clear_itree
+  · tstep_s; intro _; intro_itree
+    tstep_s; rintro ⟨⟨f,vs⟩,h⟩; intro_itree
+    tstep_s; rintro ⟨rfl,hf⟩; intro_itree
     obtain rfl : ι"echo" = f := by
       apply Classical.byContradiction
       intro hne
       simp only [get?_insert_ne hne,get?_empty] at hf
       contradiction
-    tstep_s; intro fn hfn; clear_itree
+    tstep_s; intro fn hfn; intro_itree
     rw [get?_insert_eq rfl] at hfn
     obtain rfl := Option.some.inj hfn
     tstep_s; echo_modify
-    tstep_s; clear_itree
+    tstep_s; intro_itree
     tstep_s; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS]
-    tstep_s; intro he; clear_itree
+    tstep_s; intro he; intro_itree
     subst vs
-    tstep_i; refine ⟨rfl,?_⟩; clear_itree
-    tstep_i; refine ⟨rfl,?_⟩; clear_itree
-    tstep_i; clear_itree
-    tstep_s; clear_itree
-    tstep_s; clear_itree
-    tstep_s; clear_itree
+    tstep_i; refine ⟨rfl,?_⟩; intro_itree
+    tstep_i; refine ⟨rfl,?_⟩; intro_itree
+    tstep_i; intro_itree
+    tstep_s; intro_itree
+    tstep_s; intro_itree
+    tstep_s; intro_itree
     tstep_s; echo_clear [pseudo_sem,sel_select,sel_check]
     tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
-    · tstep_s; intro _; clear_itree
+    · tstep_s; intro _; intro_itree
       tstep_s; refine ⟨rfl,?_⟩; echo_clear [pseudo_wait,pseudo_wait_body]
-      tstep_i; intro e; clear_itree
-      tstep_i; clear_itree
-      tstep_s; clear_itree
-      tstep_s; refine ⟨e,?_⟩; clear_itree
-      tstep_s; refine ⟨rfl,?_⟩; clear_itree
+      tstep_i; intro e; intro_itree
+      tstep_i; intro_itree
+      tstep_s; intro_itree
+      tstep_s; refine ⟨e,?_⟩; intro_itree
+      tstep_s; refine ⟨rfl,?_⟩; intro_itree
       tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
       · tstep_s; intro hf; contradiction
-      tstep_s; rintro ⟨v,g⟩; clear_itree
-      tstep_s; intro he; clear_itree
+      tstep_s; rintro ⟨v,g⟩; intro_itree
+      tstep_s; intro he; intro_itree
       change e = ERReturn v g () at he
       subst e
-      tstep_s; intro he; clear_itree
+      tstep_s; intro he; intro_itree
       subst g
-      tstep_i; refine ⟨rfl,?_⟩; clear_itree
-      tstep_i; refine ⟨rfl,?_⟩; clear_itree
-      tstep_i; clear_itree
+      tstep_i; refine ⟨rfl,?_⟩; intro_itree
+      tstep_i; refine ⟨rfl,?_⟩; intro_itree
+      tstep_i; intro_itree
       tstep_s; echo_modify
-      tstep_s; clear_itree
-      tstep_s; clear_itree
-      tstep_s; clear_itree
-      tstep_s; clear_itree
-      tstep_s; clear_itree
+      tstep_s; intro_itree
+      tstep_s; intro_itree
+      tstep_s; intro_itree
+      tstep_s; intro_itree
+      tstep_s; intro_itree
       tstep_s; echo_clear [pseudo_sem,sel_select,sel_check]
       tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
-      · tstep_s; intro _; clear_itree
+      · tstep_s; intro _; intro_itree
         tstep_s; refine ⟨rfl,?_⟩; echo_clear [pseudo_wait,pseudo_wait_body]
-        tstep_i; intro e; clear_itree
-        tstep_i; clear_itree
-        tstep_s; clear_itree
-        tstep_s; refine ⟨e,?_⟩; clear_itree
-        tstep_s; refine ⟨rfl,?_⟩; clear_itree
+        tstep_i; intro e; intro_itree
+        tstep_i; intro_itree
+        tstep_s; intro_itree
+        tstep_s; refine ⟨e,?_⟩; intro_itree
+        tstep_s; refine ⟨rfl,?_⟩; intro_itree
         tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
         · tstep_s; intro hf; contradiction
-        tstep_s; rintro ⟨w,g⟩; clear_itree
-        tstep_s; intro he; clear_itree
+        tstep_s; rintro ⟨w,g⟩; intro_itree
+        tstep_s; intro he; intro_itree
         change e = ERReturn w g () at he
         subst e
-        tstep_s; intro he; clear_itree
+        tstep_s; intro he; intro_itree
         subst g
-        tstep_i; refine ⟨rfl,?_⟩; clear_itree
-        tstep_i; refine ⟨rfl,?_⟩; clear_itree
-        tstep_i; clear_itree
+        tstep_i; refine ⟨rfl,?_⟩; intro_itree
+        tstep_i; refine ⟨rfl,?_⟩; intro_itree
+        tstep_i; intro_itree
         tstep_s; echo_modify
-        tstep_s; clear_itree
-        tstep_s; clear_itree
-        tstep_s; clear_itree
-        tstep_s; refine ⟨rfl,?_⟩; clear_itree
+        tstep_s; intro_itree
+        tstep_s; intro_itree
+        tstep_s; intro_itree
+        tstep_s; refine ⟨rfl,?_⟩; intro_itree
         tstep_s; unfold itree_mod_rel; intro _ hp'
         tstep_i; unfold itree_mod_rel; intro _ hi'
         exact ih m _ _ (o_le.refl _) ⟨hp',hi'⟩
-      · tstep_s; intro x; clear_itree
+      · tstep_s; intro x; intro_itree
         tstep_s; intro hx; exact (echo_external (by decide) [v] h x hx).elim
-    · tstep_s; intro x; clear_itree
+    · tstep_s; intro x; intro_itree
       tstep_s; intro hx; exact (echo_external (by decide) [] h x hx).elim
   · tstep_s
 

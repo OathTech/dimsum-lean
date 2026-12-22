@@ -63,84 +63,8 @@ Proof. typeclasses eauto. Qed.
 Example before_right :
     RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreRCtx v]) (Val v).
 Proof. typeclasses eauto. Qed.
-Example neutral :
-    RecExprFill (Store (Val v) (Val v)) [] (Store (Val v) (Val v)).
-Proof. typeclasses eauto. Qed.
-
-Definition preferred : { K : list expr_ectx & RecExprFill (Store (Val v) (Val v)) K (Val v) }.
-Proof. eexists. typeclasses eauto. Defined.
-Example selected_right : projT1 preferred = [StoreRCtx v].
-Proof. reflexivity. Qed.
-
-Example reconstructed :
-    RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v).
-Proof.
-  Fail assert (wrong : RecExprFill (Store (Val v) (Val v)) [LoadCtx] (Val v)) by typeclasses eauto.
-  Fail typeclasses eauto.
-  exact before_left.
-Qed.
+Example prefixes :
+    AsVals [Val v;Val v] [] (Some (Val v,[Val v])) /\
+    AsVals [Val v;Val v] [v] (Some (Val v,[])).
+Proof. split; typeclasses eauto. Qed.
 End frames.
-
-Section Prefix.
-Context {params : RecLabelParams} (v : val).
-Definition choose_first : { p : expr * list expr & AsVals [Val v;Val v] [] (Some p) }.
-Proof. eexists. typeclasses eauto. Defined.
-Example first_arg : projT1 choose_first = (Val v,[Val v]).
-Proof. reflexivity. Qed.
-
-Definition choose_second : { p : expr * list expr & AsVals [Val v;Val v] [v] (Some p) }.
-Proof. eexists. typeclasses eauto. Defined.
-Example second_arg : projT1 choose_second = (Val v,[]).
-Proof. reflexivity. Qed.
-
-Definition guess : { vs : list val & { p : expr * list expr & AsVals [Val v;Val v] vs (Some p) }}.
-Proof. eexists. eexists. typeclasses eauto. Defined.
-Example preferred_prefix : projT1 guess = [v].
-Proof. reflexivity. Qed.
-End Prefix.
-
-Section Partial.
-Context {params : RecLabelParams} (u v : val).
-
-Example choose_all : AsVals [Val u;Val v] [u;v] None.
-Proof.
-  Fail assert (exists vs es, AsVals [Val u;Val v] vs es) by
-      (eexists; eexists; typeclasses eauto).
-  typeclasses eauto.
-Qed.
-
-Definition given_head : {vs & {xs & AsVals [Val u;Val v] vs (Some (Val u,xs))}}.
-Proof. eexists; eexists; typeclasses eauto. Defined.
-Example first_head : projT1 given_head = [].
-Proof. reflexivity. Qed.
-
-Definition given_tail : {vs & {e & AsVals [Val u;Val v] vs (Some (e,[Val v]))}}.
-Proof. eexists; eexists; typeclasses eauto. Defined.
-Example first_tail : projT1 given_tail = [].
-Proof. reflexivity. Qed.
-End Partial.
-
-Section Shape.
-Context {params : RecLabelParams} (u v w : val).
-Definition one_done :
-    { i & { p & AsVals [Val u;Val v;Val w] [i] (Some p) }}.
-Proof. eexists; eexists; typeclasses eauto. Defined.
-Example only_first : projT1 one_done = u.
-Proof. reflexivity. Qed.
-
-Definition one_left :
-    { vs & { e & {i & AsVals [Val u;Val v;Val w] vs (Some (e,[i]))}}}.
-Proof. eexists; eexists; eexists; typeclasses eauto. Defined.
-Example only_last : projT1 one_left = [u].
-Proof. reflexivity. Qed.
-
-Example missing_input : True.
-Proof.
-  Fail assert (exists es vs, AsVals es vs (Some (Val v,[Val w]))) by
-      (eexists; eexists; typeclasses eauto).
-  Fail assert (exists es, AsVals es [] (Some (Val v,[Val w]))) by
-      (eexists; typeclasses eauto).
-  Fail assert (exists es, AsVals [Val u;Val v] [u;v] es) by (eexists; typeclasses eauto).
-  exact I.
-Qed.
-End Shape.

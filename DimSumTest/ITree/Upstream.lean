@@ -70,15 +70,10 @@ theorem sendTag (tag : Bool) :
     ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask tag)) :=
   ITreeToTranslate_trigger Bool Ask Ask Ask (.ask tag) dropTag ReSum_id dropTag rfl
 
-local instance tagTrue :
-    ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask true)) := sendTag true
-local instance tagFalse :
-    ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask false)) := sendTag false
-
 example :
     ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask true)) ∧
     ITreeToTranslate (trigger (Ask.ask false)) dropTag (trigger (Ask.ask false)) :=
-  ⟨inferInstance,inferInstance⟩
+  ⟨sendTag true,sendTag false⟩
 
 #print axioms sendTag
 #print axioms interp_id_h

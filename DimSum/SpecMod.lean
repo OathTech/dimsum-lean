@@ -7,7 +7,6 @@ module
 public import DimSum.ProofTechniques
 public import DimSum.Spec
 import DimSum.Axioms
-public meta import DimSum.RelationHints
 
 /-! Module semantics, congruence and step rules for specifications. -/
 
@@ -100,9 +99,7 @@ theorem steps_impl_spec_equiv_mono (t' : spec EV S void) (σ : SpecState EV S)
     exact ⟨_,he,rfl⟩
   apply steps_impl_step
   intro κ P' hs
-  exploit h
-  · exact spec_step_mono _ _ _ _ hs (spec_equiv_equiv.symm he) rfl
-  rintro (h₁|⟨y,hy,hk,hr⟩)
+  rcases h κ P' (spec_step_mono _ _ _ _ hs (spec_equiv_equiv.symm he) rfl) with h₁|⟨y,hy,hk,hr⟩
   · exact .inl (hp _ _ _ _ _ (fun t s h => ⟨_,spec_equiv_equiv.refl _,h⟩) id h₁)
   · refine .inr ⟨y,hy,hk,steps_impl_mono _ _ _ (fun _ => P true) hr ?_⟩
     exact fun _ k G => hp _ _ k G G (fun _ _ h => ⟨_,spec_equiv_equiv.refl _,h⟩) id
@@ -287,7 +284,7 @@ theorem tsim_spec_r_proper (EV : Type e) (S : Type b)
     exact (spec_trans_proper EV S he rfl (fun _ _ _ => Iff.rfl)).mpr (h xs n' hn ht)
 
 @[rocq_alias dimsum.core.spec_mod.SpecEq]
-class SpecEq (t : spec EV S R) (t' : semiOutParam (spec EV S R)) : Prop where
+class SpecEq (t : spec EV S R) (t' : outParam (spec EV S R)) : Prop where
   spec_eq_proof : t ≈ t'
 
 attribute [rocq_alias dimsum.core.spec_mod.Build_SpecEq] SpecEq.mk
@@ -299,7 +296,7 @@ instance (priority := 50) SpecEq_refl (t : spec EV S R) : SpecEq t t :=
   ⟨spec_equiv_equiv.refl _⟩
 
 @[rocq_alias dimsum.core.spec_mod.SpecTStep]
-class SpecTStep (cont : Bool) (t : spec EV S void) (t' : semiOutParam (spec EV S void)) : Prop where
+class SpecTStep (cont : Bool) (t : spec EV S void) (t' : outParam (spec EV S void)) : Prop where
   spec_tstep_proof : t ≈ t'
 
 attribute [rocq_alias dimsum.core.spec_mod.Build_SpecTStep] SpecTStep.mk
@@ -307,8 +304,8 @@ attribute [rocq_alias dimsum.core.spec_mod.spec_tstep_proof] SpecTStep.spec_tste
 export SpecTStep (spec_tstep_proof)
 
 @[rocq_alias dimsum.core.spec_mod.SpecTStepS]
-class SpecTStepS (t : spec EV S void) (s : S) (κ : semiOutParam (Option EV))
-    (P : semiOutParam ((spec EV S void → S → Prop) → Prop)) : Prop where
+class SpecTStepS (t : spec EV S void) (s : S) (κ : outParam (Option EV))
+    (P : outParam ((spec EV S void → S → Prop) → Prop)) : Prop where
   spec_tsteps_proof (G : SpecState EV S → Prop) :
     P (fun t' s' => spec_rel G (t',s')) → (t,s) -{spec_trans EV S, κ}->ₛ spec_rel G
 
@@ -347,7 +344,7 @@ instance (priority := 980) spec_tstep_s (s : S) (t t' : spec EV S void) (κ : Op
 
 @[rocq_alias dimsum.core.spec_mod.SpecTStepI]
 class SpecTStepI (t : spec EV S void) (s : S)
-    (P : semiOutParam ((Bool → Option EV → ((spec EV S void → S → Prop) → Prop) → Prop) → Prop)) :
+    (P : outParam ((Bool → Option EV → ((spec EV S void → S → Prop) → Prop) → Prop) → Prop)) :
     Prop where
   spec_tstepi_proof (G : Bool → Option EV → ((spec EV S void → S → Prop) → Prop) → Prop) :
     P G → (t,s) -{spec_trans EV S}-> (fun b κ Q => ∃ (b' : Bool), ∃ P',
@@ -396,43 +393,6 @@ instance (priority := 980) spec_tstep_i (s : S) (t t' : spec EV S void)
     obtain ⟨u,v,a,hu,he,hv'⟩ := hv _ h'
     obtain ⟨w,hw,hq'⟩ := hq u a hu
     exact ⟨(w,a),hq',hv' w (spec_equiv_equiv.trans (spec_equiv_equiv.symm hw) he)⟩
-
-section Inference
-
-instance {t : spec EV S R} {t'} [h : SpecEq t t'] :
-    RuleResult (SpecEq t) t' := ⟨h⟩
-
-@[default_instance] theorem SpecEq.select {t : spec EV S R} {t'}
-    [h : RuleResult (SpecEq t) t'] : SpecEq t t' := h.selected
-
-instance {cont : Bool} {t : spec EV S void} {t'} [h : SpecTStep cont t t'] :
-    RuleResult (SpecTStep cont t) t' := ⟨h⟩
-
-@[default_instance] theorem SpecTStep.select {cont : Bool} {t : spec EV S void} {t'}
-    [h : RuleResult (SpecTStep cont t) t'] : SpecTStep cont t t' := h.selected
-
-instance {t : spec EV S void} {s : S} {P} [h : SpecTStepI t s P] :
-    RuleResult (SpecTStepI t s) P := ⟨h⟩
-
-@[default_instance] theorem SpecTStepI.select {t : spec EV S void} {s : S} {P}
-    [h : RuleResult (SpecTStepI t s) P] : SpecTStepI t s P := h.selected
-
-variable {t : spec EV S void} {s : S} {κ : Option EV}
-  {P : (spec EV S void → S → Prop) → Prop}
-
-instance {K : Type _} {key : Option EV → ((spec EV S void → S → Prop) → Prop) → K}
-    [h : SpecTStepS t s κ P] : RuleResults (SpecTStepS t s) key (key κ P) κ P := ⟨h⟩
-
-@[default_instance] theorem SpecTStepS.byEvent
-    [h : RuleResults (SpecTStepS t s) (fun k _ => k) κ κ P] : SpecTStepS t s κ P := h.selected
-
-@[default_instance] theorem SpecTStepS.byPost
-    [h : RuleResults (SpecTStepS t s) (fun _ p => p) P κ P] : SpecTStepS t s κ P := h.selected
-
-@[default_instance low] theorem SpecTStepS.select
-    [h : RuleResults (SpecTStepS t s) (fun _ _ => ()) () κ P] : SpecTStepS t s κ P := h.selected
-
-end Inference
 
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_bind]
 instance spec_tstep_bind (A : Type t) (B : Type u) (h : B → spec EV S void)
@@ -819,19 +779,12 @@ theorem spec_rel_tsim_r {m : ModTrans EV} {n : Ordinal} {b : Bool} {p : Trace EV
   intro t he
   exact (tsim_spec_r_proper EV S m n b rfl rfl (σ := (t,σ.2)) (τ := σ) ⟨he,rfl⟩).mpr h
 
-theorem chainSpec {x y z : spec EV S R}
-    (h : x ≈ y) (k : y ≈ z) : x ≈ z := spec_equiv_equiv.trans h k
-
-open Lean Elab Tactic in
-scoped elab "clear_spec" : tactic => focus do
-  if (← getMainTarget).headBeta.isAppOf ``spec_rel then
-    evalTactic (← `(tactic| first
-      | apply spec_rel_tsim_l
-      | apply spec_rel_tsim_r
-      | intro t ht))
-  liftMetaTactic fun g => do
-    return [← RelationHints.refresh g
-      ⟨``HasEquiv.Equiv, ``spec_equiv, ``chainSpec, ``SpecEq.mk, none⟩ true]
+scoped macro "clear_spec" : tactic =>
+  `(tactic| (
+    first
+    | apply spec_rel_tsim_l
+    | apply spec_rel_tsim_r
+    | (unfold spec_rel; intro t ht; haveI : SpecEq t _ := ⟨ht⟩)))
 
 namespace spec_test
 

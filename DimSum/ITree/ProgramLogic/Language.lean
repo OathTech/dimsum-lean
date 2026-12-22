@@ -11,7 +11,6 @@ public import Iris.Std.Relation
 public import Iris.Std.List
 public import Iris.Std.TC
 public import DimSum.Stdpp
-public import DimSum.HintMode
 
 /-! Thread-indexed steps, yielding and contexts for the interaction-tree program logic. -/
 
@@ -309,47 +308,11 @@ export PureStep (pure_step_safe pure_step_det)
 abbrev pure_steps_tp := List.Forall₂ (Relation.ReflTransGen (PureStep (Λ := Λ)))
 
 @[rocq_alias dimsum.core.itree.program_logic.language.PureExec]
-class PureExec (φ : semiOutParam Prop) (n : semiOutParam Nat) (e₁ : Λ.expr) (e₂ : semiOutParam Λ.expr) : Prop where
+class PureExec (φ : Prop) (n : Nat) (e₁ : Λ.expr) (e₂ : Λ.expr) : Prop where
   pure_exec : φ → Relation.Iterate PureStep n e₁ e₂
 
 attribute [rocq_alias dimsum.core.itree.program_logic.language.pure_exec] PureExec.pure_exec
 export PureExec (pure_exec)
-
-section Search
-
--- The guard, count and result can each be given independently. The
--- default instances project the supplied fields before searching.
-class PureExec.Match {K : Type _} (key : Prop → Nat → Λ.expr → K) (k : K)
-    (e : Λ.expr) (φ : outParam Prop) (n : outParam Nat) (f : outParam Λ.expr) : Prop where
-  selected : PureExec φ n e f
-
-variable {e f : Λ.expr} {φ : Prop} {n : Nat}
-
-instance {K : Type _} {key : Prop → Nat → Λ.expr → K} [h : PureExec φ n e f] :
-    PureExec.Match key (key φ n f) e φ n f := ⟨h⟩
-
-@[default_instance high] theorem PureExec.byConditionCount
-    [h : PureExec.Match (fun p i _ => (p,i)) (φ,n) e φ n f] : PureExec φ n e f := h.selected
-
-@[default_instance high] theorem PureExec.byConditionResult
-    [h : PureExec.Match (fun p _ x => (p,x)) (φ,f) e φ n f] : PureExec φ n e f := h.selected
-
-@[default_instance high] theorem PureExec.byCountResult
-    [h : PureExec.Match (fun _ i x => (i,x)) (n,f) e φ n f] : PureExec φ n e f := h.selected
-
-@[default_instance] theorem PureExec.byCondition
-    [h : PureExec.Match (fun p _ _ => p) φ e φ n f] : PureExec φ n e f := h.selected
-
-@[default_instance] theorem PureExec.byCount
-    [h : PureExec.Match (fun _ i _ => i) n e φ n f] : PureExec φ n e f := h.selected
-
-@[default_instance] theorem PureExec.byResult
-    [h : PureExec.Match (fun _ _ x => x) f e φ n f] : PureExec φ n e f := h.selected
-
-@[default_instance low] theorem PureExec.select
-    [h : PureExec.Match (fun _ _ _ => ()) () e φ n f] : PureExec φ n e f := h.selected
-
-end Search
 
 section Context
 variable (K : Λ.expr → Λ.expr) [ctx : LanguageCtx K]

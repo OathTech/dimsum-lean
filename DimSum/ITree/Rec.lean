@@ -160,9 +160,8 @@ def rec_expr_itree (e : RecExpr) : CT :=
 def rec_itree : Tree :=
   ITree.bind (rec' rec_expr_itree (Waiting false)) (fun _ => NB)
 
-local macro "go" : tactic => `(tactic| (clear_itree; repeat itree_step))
-local macro "go_i" : tactic => `(tactic| (tstep_i; go))
-local macro "go_s" : tactic => `(tactic| (tstep_s; go))
+local macro "go_i" : tactic => `(tactic| (tstep_i; intro_itree_norm))
+local macro "go_s" : tactic => `(tactic| (tstep_s; intro_itree_norm))
 
 /-! ## The expression invariant (136–193) -/
 
@@ -269,7 +268,7 @@ theorem rec_itree_refines_rec_call (t : Small) (e : RecExpr) (h : HeapState)
   induction args generalizing vs h ς e t with
   | nil =>
     rw [ITree.flat_map] at ht
-    go
+    repeat replace ht := tac_itree_step_auto ht
     simp only [List.append_nil] at ht ⊢
     exact hr _ _ _ _ vs ht
   | cons arg args ih =>
@@ -339,7 +338,7 @@ private theorem binop_i (loop : rec_i_loop fns n) (e₁ : RecExpr) (op : RecBinO
   intro v hv
   tstep_i
   refine ⟨v,hv,?_⟩
-  go
+  intro_itree_norm
   apply hr v
   assumption
 
@@ -360,11 +359,11 @@ private theorem load_i (loop : rec_i_loop fns n) (e₁ : RecExpr) :
   haveI : ITreeModEq t₁ _ := ⟨ht₁⟩
   tstep_i
   refine ⟨l,rfl,?_⟩
-  go
+  intro_itree_norm
   go_i
   tstep_i
   refine ⟨v,hv,?_⟩
-  go
+  intro_itree_norm
   apply hr v
   assumption
 
@@ -394,7 +393,7 @@ private theorem store_i (loop : rec_i_loop fns n) (e₁ e₂ : RecExpr) :
   go_i
   tstep_i
   refine ⟨halive,?_⟩
-  go
+  intro_itree_norm
   go_i
   go_i
   apply hr v₂
@@ -415,7 +414,7 @@ private theorem if_i (loop : rec_i_loop fns n) (e₁ e₂ e₃ : RecExpr) :
   tstep_s
   rintro b rfl
   simp only [val_to_bool,assume_option] at ht₁
-  go
+  repeat replace ht₁ := tac_itree_step_auto ht₁
   cases b <;> simp only [Bool.false_eq_true,ite_false,ite_true] at ht₁ ⊢ <;> haveI : ITreeModEq t₁ _ := ⟨ht₁⟩
   all_goals
     go_i
@@ -454,7 +453,7 @@ private theorem call_i (loop : rec_i_loop fns n) (e₁ : RecExpr) (args : List R
   apply loop n _ _ (o_le.refl _)
   refine ⟨CallLCtx args :: K,e₁,_,itree_mod_eq_proof,inferInstance,rfl,rfl,rfl,rfl,hi.1,?_⟩
   intro vf t₁ ei₁ h₁ ς₁ b₁ ht₁
-  go
+  repeat replace ht₁ := tac_itree_step_auto ht₁
   apply tsim_mono_b_false
   refine rec_itree_refines_rec_call t₁ ei₁ h₁ ς₁ fns _ K vf args false n ht₁ ?_ ?_
   · intro t' e' h' ς' K' a k' ha ht' hr'
@@ -471,12 +470,12 @@ private theorem call_i (loop : rec_i_loop fns n) (e₁ : RecExpr) (args : List R
   haveI : ITreeModEq t₂ _ := ⟨ht₂⟩
   tstep_i
   refine ⟨f,rfl,?_⟩
-  go
+  intro_itree_norm
   tstep_i
   unfold itree_mod_rel
   dsimp only
   intro t₃ ht₃
-  go
+  repeat replace ht₃ := tac_itree_step_auto ht₃
   cases hf : fns !! f with
   | some fn =>
     simp only [hf] at ht₃
@@ -484,10 +483,10 @@ private theorem call_i (loop : rec_i_loop fns n) (e₁ : RecExpr) (args : List R
     go_i
     tstep_i
     intro ς'
-    go
+    intro_itree_norm
     tstep_i
     intro hc
-    go
+    intro_itree_norm
     go_i
     go_i
     tstep_s
@@ -495,7 +494,7 @@ private theorem call_i (loop : rec_i_loop fns n) (e₁ : RecExpr) (args : List R
     intro hlen
     tstep_i
     refine ⟨hlen,?_⟩
-    go
+    intro_itree_norm
     go_i
     go_i
     apply loop n _ _ (o_le.refl _)
@@ -531,27 +530,27 @@ private theorem alloc_i (loop : rec_i_loop fns n) (xs : List (Ident × Int)) (e 
   haveI : ITreeModEq t _ := ⟨ht⟩
   tstep_i
   refine ⟨hp,?_⟩
-  go
+  intro_itree_norm
   go_i
   go_i
   tstep_i
   intro ls
-  go
+  intro_itree_norm
   tstep_i
   intro ιs
-  go
+  intro_itree_norm
   tstep_i
   intro h'
-  go
+  intro_itree_norm
   tstep_i
   intro ς'
-  go
+  intro_itree_norm
   tstep_i
   intro ha
-  go
+  intro_itree_norm
   tstep_i
   intro hl
-  go
+  intro_itree_norm
   go_i; go_i; go_i; go_i
   go_i; go_i
   tstep_s
@@ -568,17 +567,17 @@ private theorem alloc_i (loop : rec_i_loop fns n) (xs : List (Ident × Int)) (e 
   go_i
   tstep_i
   refine ⟨he,?_⟩
-  go
+  intro_itree_norm
   go_i
   tstep_i
   refine ⟨ςe,?_⟩
-  go
+  intro_itree_norm
   tstep_i
   refine ⟨hf,?_⟩
-  go
+  intro_itree_norm
   tstep_i
   refine ⟨hg,?_⟩
-  go
+  intro_itree_norm
   go_i; go_i; go_i; go_i
   apply hr v
   assumption
@@ -600,19 +599,19 @@ private theorem waiting_i (loop : rec_i_loop fns n) (b : Bool) :
     go_i
     tstep_i
     intro f
-    go
+    intro_itree_norm
     tstep_i
     intro vs
-    go
+    intro_itree_norm
     tstep_i
     intro h'
-    go
+    intro_itree_norm
     tstep_i
     intro ς'
-    go
+    intro_itree_norm
     tstep_i
     intro fn hf
-    go
+    intro_itree_norm
     go_i; go_i; go_i; go_i
     go_i
     tstep_s
@@ -639,16 +638,16 @@ private theorem waiting_i (loop : rec_i_loop fns n) (b : Bool) :
     haveI : ITreeModEq t₁ _ := ⟨ht₁⟩
     tstep_i
     intro hb
-    go
+    intro_itree_norm
     tstep_i
     intro v
-    go
+    intro_itree_norm
     tstep_i
     intro h'
-    go
+    intro_itree_norm
     tstep_i
     intro ς'
-    go
+    intro_itree_norm
     go_i; go_i; go_i; go_i
     go_i
     tstep_s
@@ -682,7 +681,7 @@ theorem rec_itree_refines_rec (fns : Fns) :
     | Val v =>
       intro K k t ei h ς ht _ hr
       simp only [rec_expr_itree] at ht
-      go
+      repeat replace ht := tac_itree_step_auto ht
       exact hr v _ _ _ _ _ ht
     | BinOp e₁ op e₂ => exact binop_i loop e₁ op e₂
     | Load e₁ => exact load_i loop e₁
@@ -723,7 +722,7 @@ theorem rec_refines_rec_itree_call (t : Small) (e : RecExpr) (h : HeapState)
   induction args generalizing vs h ς e t with
   | nil =>
     rw [ITree.flat_map] at ht
-    go
+    repeat replace ht := tac_itree_step_auto ht
     simp only [List.append_nil] at ht ⊢
     exact hr _ _ _ _ vs ht
   | cons arg args ih =>
@@ -801,7 +800,7 @@ private theorem binop_s (e₁ : RecExpr) (op : RecBinOp) (e₂ : RecExpr)
   haveI : ITreeModEq t₂ _ := ⟨ht₂⟩
   tstep_s
   intro v hv
-  go
+  intro_itree_norm
   simp only [expr_fill_cons,expr_fill_item]
   tstep_i
   refine ⟨v,hv,?_⟩
@@ -823,11 +822,11 @@ private theorem load_s (e₁ : RecExpr) (ih : rec_s_ind fns n (Load e₁)) :
   haveI : ITreeModEq t₁ _ := ⟨ht₁⟩
   tstep_s
   intro l hl
-  go
+  intro_itree_norm
   go_s
   tstep_s
   intro v hv
-  go
+  intro_itree_norm
   cases v₁ <;> simp only [val_to_loc,reduceCtorEq,Option.some.injEq] at hl
   subst l
   simp only [expr_fill_cons,expr_fill_item]
@@ -859,11 +858,11 @@ private theorem store_s (e₁ e₂ : RecExpr)
   haveI : ITreeModEq t₂ _ := ⟨ht₂⟩
   tstep_s
   intro l hl
-  go
+  intro_itree_norm
   go_s
   tstep_s
   intro halive
-  go
+  intro_itree_norm
   go_s
   go_s
   cases v₁ <;> simp only [val_to_loc,reduceCtorEq,Option.some.injEq] at hl
@@ -940,7 +939,7 @@ private theorem call_s (loop : rec_s_loop fns n) (e₁ : RecExpr) (args : List R
   refine ih e₁ (by rw [rec_expr_depth]; omega) (CallLCtx args :: K) _ _ _ es h ς
     itree_mod_eq_proof hi.1 ?_
   intro vf t₁ es₁ h₁ ς₁ b₁ ht₁
-  go
+  repeat replace ht₁ := tac_itree_step_auto ht₁
   apply tsim_mono_b_false
   refine rec_refines_rec_itree_call t₁ es₁ h₁ ς₁ fns _ K vf args false n ht₁ ?_ ?_
   · intro t' e' h' ς' K' a k' ha ht' hr'
@@ -959,7 +958,7 @@ private theorem call_s (loop : rec_s_loop fns n) (e₁ : RecExpr) (args : List R
   haveI : ITreeModEq t₂ _ := ⟨ht₂⟩
   tstep_s
   intro f hv
-  go
+  intro_itree_norm
   cases vf <;> simp only [val_to_fn,reduceCtorEq,Option.some.injEq] at hv
   subst f
   rename_i f
@@ -967,7 +966,7 @@ private theorem call_s (loop : rec_s_loop fns n) (e₁ : RecExpr) (args : List R
   unfold itree_mod_rel
   dsimp only
   intro t₃ ht₃
-  go
+  repeat replace ht₃ := tac_itree_step_auto ht₃
   tstep_both
   constructor
   · intro fn ς' hf hc
@@ -976,15 +975,15 @@ private theorem call_s (loop : rec_s_loop fns n) (e₁ : RecExpr) (args : List R
     go_s
     tstep_s
     refine ⟨ς',?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨hc,?_⟩
-    go
+    intro_itree_norm
     go_s
     go_s
     tstep_s
     intro hlen
-    go
+    intro_itree_norm
     tend
     refine ⟨hlen,?_⟩
     go_s
@@ -1002,7 +1001,7 @@ private theorem call_s (loop : rec_s_loop fns n) (e₁ : RecExpr) (args : List R
     go_s
     tstep_s
     refine ⟨tnil,.cons .nil,?_⟩
-    go
+    intro_itree_norm
     tend
     go_s
     go_s
@@ -1018,7 +1017,7 @@ private theorem alloc_s (loop : rec_s_loop fns n) (xs : List (Ident × Int)) (e 
   haveI : ITreeModEq u _ := ⟨hu⟩
   tstep_s
   intro hp
-  go
+  intro_itree_norm
   tstep_i
   intro ls ιs h' ς' ha hl
   refine ⟨hp,?_⟩
@@ -1026,22 +1025,22 @@ private theorem alloc_s (loop : rec_s_loop fns n) (xs : List (Ident × Int)) (e 
   go_s
   tstep_s
   refine ⟨ls,?_⟩
-  go
+  intro_itree_norm
   tstep_s
   refine ⟨ιs,?_⟩
-  go
+  intro_itree_norm
   tstep_s
   refine ⟨h',?_⟩
-  go
+  intro_itree_norm
   tstep_s
   refine ⟨ς',?_⟩
-  go
+  intro_itree_norm
   tstep_s
   refine ⟨ha,?_⟩
-  go
+  intro_itree_norm
   tstep_s
   refine ⟨hl,?_⟩
-  go
+  intro_itree_norm
   go_s; go_s; go_s; go_s
   go_s; go_s
   apply loop n _ _ (o_le.refl _)
@@ -1052,17 +1051,17 @@ private theorem alloc_s (loop : rec_s_loop fns n) (xs : List (Ident × Int)) (e 
   go_s
   tstep_s
   intro he
-  go
+  intro_itree_norm
   go_s
   tstep_s
   intro ςe
-  go
+  intro_itree_norm
   tstep_s
   intro hf
-  go
+  intro_itree_norm
   tstep_s
   intro hg
-  go
+  intro_itree_norm
   go_s; go_s; go_s; go_s
   simp only [expr_fill_cons,expr_fill_item]
   tstep_i
@@ -1089,23 +1088,23 @@ private theorem waiting_s (loop : rec_s_loop fns n) (b : Bool) :
     go_s
     tstep_s
     refine ⟨f,?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨vs,?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨h',?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨ς',?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨fn,hf,?_⟩
-    go
+    intro_itree_norm
     go_s; go_s; go_s; go_s
     tstep_s
     refine ⟨rfl,?_⟩
-    go
+    intro_itree_norm
     go_s
     go_s
     apply loop n _ _ (o_le.refl _)
@@ -1119,7 +1118,7 @@ private theorem waiting_s (loop : rec_s_loop fns n) (b : Bool) :
     go_s
     tstep_s
     refine ⟨rfl,?_⟩
-    go
+    intro_itree_norm
     go_s
     go_s
     apply loop n _ _ (o_le.refl _)
@@ -1137,20 +1136,20 @@ private theorem waiting_s (loop : rec_s_loop fns n) (b : Bool) :
     haveI : ITreeModEq t₁ _ := ⟨ht₁⟩
     tstep_s
     refine ⟨hb,?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨v,?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨h',?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨ς',?_⟩
-    go
+    intro_itree_norm
     go_s; go_s; go_s; go_s
     tstep_s
     refine ⟨rfl,?_⟩
-    go
+    intro_itree_norm
     apply hr v
     assumption
 
@@ -1184,7 +1183,7 @@ theorem rec_refines_rec_itree (fns : Fns) :
       rintro K k t ei es h ς ht ⟨rfl⟩ _ hr
       unfold_rec_s ht with u hu
       simp only [rec_expr_itree] at hu
-      go
+      repeat replace hu := tac_itree_step_auto hu
       exact hr v _ _ _ _ _ hu
     | BinOp e₁ op e₂ => exact binop_s e₁ op e₂ ih
     | Load e₁ => exact load_s e₁ ih

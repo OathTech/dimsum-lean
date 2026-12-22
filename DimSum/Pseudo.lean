@@ -294,36 +294,12 @@ export InStateGlobalG (ins_global_pre ins_global_names ins_global_dom)
 @[rocq_alias dimsum.core.pseudo.inStateG]
 class InStateG (GF : BundledGFunctors.{w,w,w}) {S : Type b} {T : Type u}
     [p : InStateGlobalPreG.{b,u,w} GF S]
-    (I : InState T S) (n : semiOutParam Namespace) (INV : semiOutParam (T → IProp GF)) : Prop where
+    (I : InState T S) (n : Namespace) (INV : outParam (T → IProp GF)) : Prop where
   insg_in : p.ins_global_invs !! n = some ⟨T,I,INV⟩
 
 attribute [rocq_alias dimsum.core.pseudo.Build_inStateG] InStateG.mk
 attribute [rocq_alias dimsum.core.pseudo.insg_in] InStateG.insg_in
 export InStateG (insg_in)
-
-section Inference
-
-variable {GF : BundledGFunctors.{w,w,w}} {S : Type b} {T : Type u}
-  [p : InStateGlobalPreG.{b,u,w} GF S] {I : InState T S}
-
-variable {n : Namespace} {INV : T → IProp GF}
-
-instance {K : Type _} {key : Namespace → (T → IProp GF) → K} [h : InStateG GF I n INV] :
-    RuleResults (InStateG GF I) key (key n INV) n INV := ⟨h⟩
-
-@[default_instance]
-theorem InStateG.byName [h : RuleResults (InStateG GF I) (fun a _ => a) n n INV] :
-    InStateG GF I n INV := h.selected
-
-@[default_instance]
-theorem InStateG.byInvariant [h : RuleResults (InStateG GF I) (fun _ f => f) INV n INV] :
-    InStateG GF I n INV := h.selected
-
-@[default_instance low]
-theorem InStateG.byComponent [h : RuleResults (InStateG GF I) (fun _ _ => ()) () n INV] :
-    InStateG GF I n INV := h.selected
-
-end Inference
 
 /-- Universe inclusion for state components. The two projections are inverse. -/
 class InStateLift.{i,j} where

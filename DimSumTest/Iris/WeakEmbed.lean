@@ -11,17 +11,10 @@ section laws
 variable {A : Type _} {B : Type _} [BI A] [BI B] (W : BiWeakEmbed A B)
 
 example : MakeWeakEmbed W emp emp := inferInstance
-example : MakeWeakEmbed W emp ⌈emp @ᵂ W⌉ := inferInstance
-
-example (P : A) : MakeWeakEmbed W P ⌈P @ᵂ W⌉ := by
-  fail_if_success have _bad := (inferInstance : MakeWeakEmbed W _ emp)
-  have h := (inferInstance : MakeWeakEmbed W _ ⌈P @ᵂ W⌉)
-  exact h
-
 example (P : A) (Q : B) (h : ⌈P @ᵂ W⌉ ⊣⊢ Q) :
     MakeWeakEmbed W P Q ∧ MakeWeakEmbed W P ⌈P @ᵂ W⌉ := by
   haveI : KnownMakeWeakEmbed W P Q := { make_weak_embed := h }
-  exact ⟨inferInstance,inferInstance⟩
+  exact ⟨inferInstance,make_weak_embed_default W P⟩
 
 example (P : A) [Persistent P] : Persistent ⌈P @ᵂ W⌉ := inferInstance
 

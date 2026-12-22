@@ -301,9 +301,9 @@ instance asm_step_Jump_i (rs : GMap Ident Int) (ins : GMap Int asm_instr) (mem :
   tstepi_proof _ hg := by
     apply steps_impl_step_end
     intro k Q hs
-    inv_all/= @m_step <;> specialize_hyps
-    all_goals
-      rename_i hi
+    cases hs with
+    | SJumpInternal he hi | SJumpExternal he hi =>
+      specialize hg _ he
       rw [hi] at hg
       exact ⟨true,_,hg,id,fun _ h => ⟨_,rfl,h⟩⟩
 
@@ -1329,25 +1329,4 @@ theorem deep_to_asm_instrs_lookup_nat (n : Nat) (a pc : Int) (dins : List DeepAs
   rw [deep_to_asm_instrs,lookup_map_seqZ,ite_eq_left (by omega : a ≤ a + n),
     show (a + n - a).toNat = n by omega,List.getElem?_map]
 
-meta section
-open DimSum.StepInput Lean Meta Elab Tactic
-
-/-- Only the current instruction selects the step. Leave the register
-function and the remainder of the instruction list intact. -/
-def exposeAsmStep (s : Expr) : MetaM Expr := do
-  let st ← constructorHead s
-  if !st.isAppOf ``AsmState.mk then return s
-  changeArg st 0 fun run => do
-    let c ← constructorHead run
-    if !c.isAppOf ``ARunning then return c
-    changeArg c 0 fun is => do
-      let xs ← constructorHead is
-      if !xs.isAppOf ``List.cons then return xs
-      changeArg xs 1 constructorHead
-
-elab_rules : tactic
-  | `(tactic| prepare_step $side:ident) =>
-    prepare side.getId.eraseMacroScopes ``asm_trans exposeAsmStep
-
-end
 end DimSum.Examples

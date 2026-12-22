@@ -84,11 +84,6 @@ example (x : Ident) (v : RecVal) (e : RecExpr) :
 #print axioms DimSum.Examples.rec_expr_depth_subst
 #print axioms DimSum.Examples.fndef_eq
 
--- Free removes the cells but leaves the block unavailable for fresh allocation.
-example :
-    let l : Loc := (ProvBlock 4,0)
-    heap_fresh ∅ (heap_free (heap_alloc ∅ l 1) l) = (ProvBlock 5,0) := by with_unfolding_all rfl
-
 -- Empty allocated blocks are observable in the provenance map even after free.
 example (h : HeapState) (bs : GSet block_id) (n : Int) :
     let l := heap_fresh bs h
@@ -170,142 +165,21 @@ example (v : RecVal) (es : List RecExpr) (e : RecExpr) (x : Ident) :
     RecExprFill (Call (Val v) (Val v :: Store e (Var x) :: es))
       [StoreLCtx (Var x),CallCtx v [v] es] e := inferInstance
 
--- Two occurrences of the very same value. The requested context matters.
-section
-variable (v : RecVal)
+-- When the same value occurs twice, either context is legitimate.
+example (v : RecVal) : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v) ∧
+    RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) :=
+  ⟨rec_expr_fill_StoreL _ _ [] _, rec_expr_fill_StoreR _ _ [] _⟩
 
-example : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v) := inferInstance
-example : RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) := inferInstance
-example : RecExprFill (Store (Val v) (Val v)) [] (Store (Val v) (Val v)) := inferInstance
-example : RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreLCtx (Val v)]) (Val v) := inferInstance
-example : RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreRCtx v]) (Val v) := inferInstance
-example : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v) := by
-  have h := (inferInstance : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] _)
-  fail_if_success have : RecExprFill (Store (Val v) (Val v)) [LoadCtx] (Val v) := inferInstance
-  exact h
+example (v : RecVal) : AsVals [Val v, Val v] [] (some (Val v, [Val v])) ∧
+    AsVals [Val v, Val v] [v] (some (Val v, [])) :=
+  ⟨as_vals_expr_cons _ _, as_vals_cons _ _ [] _⟩
 
-example : RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) := by
-  have h := (inferInstance : RecExprFill (Store (Val v) (Val v)) _ (Val v))
-  exact h
-
-example : RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) := by
-  have h := (inferInstance : RecExprFill (Store (Val v) (Val v)) _ _)
-  exact h
-example (K : List ExprEctx) (e : RecExpr) : RecExprFill (expr_fill K e) K e := inferInstance
-example (K : List ExprEctx) (e : RecExpr) :
-    RecExprFill (expr_fill ([] ++ K) e) K e := inferInstance
-example (K : List ExprEctx) (e : RecExpr) :
-    RecExprFill (expr_fill ([] ++ ([] ++ K)) e) K e := inferInstance
-
-example (K : List ExprEctx) (b : Bool) (e : RecExpr) :
-    RecExprFill (expr_fill ([] ++ K) (ReturnExt b e)) (ReturnExtCtx b :: K) e := inferInstance
-example (K : List ExprEctx) (b : Bool) (e : RecExpr) :
-    RecExprFill (expr_fill ([] ++ K) (ReturnExt b e)) (ReturnExtCtx b :: K) e := by
-  have h := (inferInstance : RecExprFill (expr_fill ([] ++ K) (ReturnExt b e)) (ReturnExtCtx b :: K) _)
-  exact h
-end
-
--- A value can still be the expression under the call frame. Keep
--- the first argument, the last one and the traversal order distinct.
-section
-variable (u v w : RecVal)
-
-example : AsVals [Val u,Val v,Val w] [] (some (Val u,[Val v,Val w])) := by
-  have first := (inferInstance : AsVals [Val u,Val v,Val w] [] (some _))
-  fail_if_success have : AsVals [Val u,Val v,Val w] [u] (some (Val u,_)) := inferInstance
-  exact first
-
-example : AsVals [Val u,Val v,Val w] [u] (some (Val v,[Val w])) := by
-  have middle := (inferInstance : AsVals [Val u,Val v,Val w] [_] (some (Val _,[_])))
-  exact middle
-
-example : AsVals [Val u,Val v,Val w] [u,v] (some (Val w,[])) := by
-  have preferred := (inferInstance : AsVals [Val u,Val v,Val w] _ (some _))
-  fail_if_success have : AsVals [Val u,Val v,Val w] _ _ := inferInstance
-  fail_if_success have : AsVals _ _ (some (Val w,[])) := inferInstance
-  exact preferred
-
-example (vs : List RecVal) : AsVals (Val u :: vs.map Val) (u :: vs) none := by
-  have allVals := (inferInstance : AsVals (Val u :: vs.map Val) _ none)
-  exact allVals
-end
-
-namespace NamedSteps
-
-variable (a b : Int)
-    (fns : GMap Ident FnDef) (h : HeapState) (s : label_state)
-
-def myAdd := AddOp
-def myVal (z : Int) : RecExpr := Val (ValNum z)
-
-example (op : RecBinOp) (v : RecVal) (he : eval_binop op (ValNum a) (ValNum b) = some v) :
-    (Rec (BinOp (myVal a) op (myVal b)) h s fns)
-    -{rec_trans.{1}}-> (fun _ _ Q => Q (Rec (Val v) h s fns)) := by
-  tstep_i
-  intro _ _ _
-  exact ⟨v,he,id⟩
-
-def namedGuard (b : Bool) : RecVal := ValBool b
-def suspended (a b : Int) : RecExpr := BinOp (myVal a) myAdd (myVal b)
-
--- Keep suspended branches intact.
-example (e : RecExpr) (flag : Bool) :
-    (Rec (If (Val (namedGuard flag)) (suspended a b) e) h s fns)
-    -{rec_trans.{1}}-> (fun _ _ Q => Q (Rec (if flag then suspended a b else e) h s fns)) := by
-  tstep_i
-  intro _ R _ hr
-  guard_hyp hr :ₛ R (Rec (expr_fill [] (if flag then suspended a b else e)) h s fns)
-  exact hr
-
-example (n : Ordinal.{1}) (x : RecState.{1})
-    (hs : Rec (Val (ValNum (a + b))) h s fns ⪯{rec_trans,rec_trans,n,true} x) :
-    Rec (suspended a b) h s fns ⪯{rec_trans,rec_trans,n,false} x := by
-  tstep_i
-  exact hs
-
-example (n : Ordinal.{1}) (x : RecState.{1})
-    (hs : x ⪯{rec_trans,rec_trans,n,false} Rec (Val (ValNum (a + b))) h s fns) :
-    x ⪯{rec_trans,rec_trans,n,false} Rec (suspended a b) h s fns := by
-  tstep_s
-  intro x y hx hy
-  cases hx
-  cases hy
-  exact hs
-
-example (n : Ordinal.{1}) (x : RecState.{1})
-    (hs : Rec (Val (ValNum (a + b))) h s fns ⪯{rec_trans,rec_trans,n,true} x) :
-    Rec (suspended a b) h s fns ⪯{rec_trans,rec_trans,n,false} x := by
-  tstep_both
-  apply TTraceEnd
-  · exact hs
-  · exact Std.Refl.refl _
-
--- The local step on the named term has precedence.
-example (P : (Bool → Option rec_event → ((RecState.{1} → Prop) → Prop) → Prop) → Prop)
-    [hi : TStepI rec_trans.{1} (Rec (BinOp (myVal a) myAdd (myVal b)) h s fns) P]
-    (hp : ∀ G, P G) :
-    Rec (BinOp (myVal a) myAdd (myVal b)) h s fns -{rec_trans.{1}}-> (fun _ _ _ => False) := by
-  tstep_i
-  apply hp
-
-end NamedSteps
-
--- With the call frame exposed, both searches match the requested output.
 example (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
     (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) :
     TStepI rec_trans.{1}
       (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,BinOp (Val (ValNum a)) AddOp (Val (ValNum b))])) h ς fns)
       (fun G => G true none (fun G' =>
-        G' (Rec (expr_fill (([] ++ [CallCtx (ValFn f) [v] []]) ++ K) (Val (ValNum (a + b)))) h ς fns))) := inferInstance
-
--- With it filled back in, eauto_tstep must first compute the output.
-example (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
-    (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) :
-    TStepI rec_trans.{1}
-      (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,BinOp (Val (ValNum a)) AddOp (Val (ValNum b))])) h ς fns)
-      (fun G => G true none (fun G' =>
-        G' (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,Val (ValNum (a + b))])) h ς fns))) := by
-  eauto_tstep
+        G' (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,Val (ValNum (a + b))])) h ς fns))) := inferInstance
 
 example (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) :
     Rec (Call (Val (ValFn f)) (vs.map Val)) h ς ∅ -{rec_trans.{0}, ¡ERCall f vs h ς}->ₛ

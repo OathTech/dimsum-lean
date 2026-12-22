@@ -4,7 +4,6 @@ Copyright: developers and contributors. See LICENSE.
 -/
 module
 
-public import DimSum.HintMode
 public import DimSum.Module
 public import DimSum.TRefines
 import DimSum.Axioms
@@ -620,7 +619,7 @@ end Step
 
 @[rocq_alias dimsum.core.proof_techniques.TStepI]
 class TStepI (mi : ModTrans EV) (i : mi.m_state)
-    (P : semiOutParam ((Bool → Option EV → ((mi.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
+    (P : outParam ((Bool → Option EV → ((mi.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
   tstepi_proof (G : Bool → Option EV → ((mi.m_state → Prop) → Prop) → Prop) :
     P G → i -{mi}-> (fun b κ Q => ∃ b' P', G b' κ P' ∧ (b' → b) ∧
       ∀ G', P' G' → ∃ x, Q x ∧ G' x)
@@ -666,7 +665,7 @@ theorem tsim_tstep_both (mi : ModTrans EV) (i : mi.m_state) (P) [h : TStepI mi i
 
 @[rocq_alias dimsum.core.proof_techniques.TStepS]
 class TStepS (ms : ModTrans EV) (t : ms.m_state)
-    (P : semiOutParam ((Option EV → ((ms.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
+    (P : outParam ((Option EV → ((ms.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
   tsteps_proof (G : Option EV → ((ms.m_state → Prop) → Prop) → Prop) :
     P G → ∃ κ P', G κ P' ∧ ∀ G', P' G' → t -{ms, κ}->ₛ G'
 
@@ -736,113 +735,20 @@ theorem steps_impl_tstep_i (m : ModTrans EV) (σ : m.m_state)
   obtain ⟨x,hx,hp'⟩ := hg _ (hq b R hb)
   exact hp' hx
 
--- A fixed postcondition participates in search, even when a higher-priority
--- step for this state would produce a different one. With no postcondition,
--- retry the same search with a fresh output (Rocq's final "-" mode).
--- Package m and σ together so the retry need not unfold m to match the
--- type of σ before looking for a specialised rule.
-def TStepI.atState (s : Σ m : ModTrans EV, m.m_state) := TStepI s.1 s.2
-
-instance {s : Σ m : ModTrans EV, m.m_state} {P} [h : TStepI s.1 s.2 P] :
-    RuleResult (TStepI.atState s) P := ⟨h⟩
-
-@[default_instance] theorem TStepI.select {mi : ModTrans EV} {i : mi.m_state} {P}
-    [h : RuleResult (TStepI.atState ⟨mi,i⟩) P] : TStepI mi i P := h.selected
-
-def TStepS.atState (s : Σ m : ModTrans EV, m.m_state) := TStepS s.1 s.2
-
-instance {s : Σ m : ModTrans EV, m.m_state} {P} [h : TStepS s.1 s.2 P] :
-    RuleResult (TStepS.atState s) P := ⟨h⟩
-
-@[default_instance] theorem TStepS.select {ms : ModTrans EV} {t : ms.m_state} {P}
-    [h : RuleResult (TStepS.atState ⟨ms,t⟩) P] : TStepS ms t P := h.selected
-
-namespace StepInput
-
-meta section
-open Lean Elab Tactic Meta
-
--- Languages can expose just the constructors that select a step. Rocq
--- conversion sees ordinary definitions during class search, Lean does not.
-scoped syntax "prepare_step " ident : tactic
-
-elab_rules : tactic
-  | `(tactic| prepare_step $_:ident) => pure ()
-
-def constructorHead (e : Expr) : MetaM Expr := do
-  let v ← whnf e
-  return if ← isConstructorApp v then v else e
-
-def changeArg (t : Expr) (i : Nat) (f : Expr → MetaM Expr) : MetaM Expr := do
-  let args := t.getAppArgs
-  let a := args[i]!
-  let b ← f a
-  if a == b then return t
-  return mkAppN t.getAppFn (args.set! i b)
-
-/-- Only expose the state being stepped. Keep the other state, the pending
-trace, local step hypotheses and suspended continuations as written. -/
-def prepare (side lang : Name) (f : Expr → MetaM Expr)
-    (other : Expr → MetaM Expr := pure) : TacticM Unit := withMainContext do
-  let goal ← getMainGoal
-  let t := (← instantiateMVars (← goal.getType)).consumeMData.headBeta
-  let isSpec := side == `spec || t.isAppOf ``TStepS
-  let args := t.getAppArgs
-  let state := fun (m i : Nat) => do
-    if !args[m]!.isAppOf lang then return t
-    let cls := if isSpec then ``TStepS else ``TStepI
-    for inst in ← getLocalInstances do
-      if inst.className != cls then continue
-      let ty := (← inferType inst.fvar).consumeMData
-      if ty.isAppOf cls && (← withoutModifyingState <| withReducibleAndInstances
-          (isDefEq ty.appFn!.appArg! args[i]!)) then return t
-    changeArg t i f
-  let t' ← if t.isAppOf ``tsim then
-      if isSpec then state 4 7 else state 3 5
-    else if [``TStepI, ``TStepS, ``steps_impl, ``steps_spec, ``thas_trace].any t.isAppOf then
-      state 1 2
-    else other t
-  if t == t' then throwUnsupportedSyntax
-  replaceMainGoal [← goal.replaceTargetDefEq t']
-
-end
-end StepInput
-
-section
-open scoped StepInput
-
--- If the caller has simplified the postcondition, infer the preferred
--- step first and compare its output at ordinary elaboration transparency.
-scoped macro "eauto_tstep" : tactic =>
-  `(tactic| focus
-    first
-    | exact inferInstance
-    | (prepare_step impl; first | exact inferInstance | exact TStepI.select | exact TStepS.select))
-
 scoped macro "tstep_s" : tactic =>
-  `(tactic| focus
-    prepare_step spec
+  `(tactic| (
     first
-      | refine tsim_tstep_s _ _ _ _ _ _ _ _ ?_
-      | refine thas_trace_tstep_s _ _ _ _ ?_
-      | refine steps_spec_tstep_s _ _ _ _ ?_
-    try dsimp only)
-
+      | apply tsim_tstep_s
+      | apply thas_trace_tstep_s
+      | apply steps_spec_tstep_s
+    try dsimp only))
 scoped macro "tstep_i" : tactic =>
-  `(tactic| focus
-    prepare_step impl
+  `(tactic| (
     first
-      | refine tsim_tstep_i _ _ _ _ _ _ _ ?_
-      | refine steps_impl_tstep_i _ _ _ ?_
-    try dsimp only)
-
-scoped macro "tstep_both" : tactic =>
-  `(tactic| focus
-    prepare_step impl
-    refine tsim_tstep_both _ _ _ _ _ _ _ ?_
-    try dsimp only)
-
-end
+      | apply tsim_tstep_i
+      | apply steps_impl_tstep_i
+    try dsimp only))
+scoped macro "tstep_both" : tactic => `(tactic| (apply tsim_tstep_both; try dsimp only))
 
 @[rocq_alias dimsum.core.proof_techniques.tstep_i_generic]
 theorem tstep_i_generic (EV : Type e) (m : ModTrans EV) (σ : m.m_state) :

@@ -9,7 +9,6 @@ public import DimSum.ITree.Events
 public import DimSum.ITree.SmallITree
 public import DimSum.ProofTechniques
 import DimSum.Axioms
-public meta import DimSum.RelationHints
 
 /-! Interaction-tree module semantics, trace transport and step rules. -/
 
@@ -66,8 +65,8 @@ def itree_trans (EV : Type e) (S : Type b) : ModTrans.{max (b+1) e,e} EV :=
 @[rocq_alias dimsum.core.itree_mod.itree_vis_no_all]
 instance itree_vis_no_all (EV : Type e) (S : Type b) : VisNoAng (itree_trans EV S) where
   vis_no_all _ _ _ hs := by
-    inv_all @m_step
-    exact ⟨_,fun _ => Iff.rfl⟩
+    cases hs with
+    | IVisS => exact ⟨_,fun _ => Iff.rfl⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_mod]
 abbrev itree_mod (t : itree (moduleE EV S) void) (s : S) : Module EV :=
@@ -368,7 +367,7 @@ variable {E : Type u → Type v} {R : Type r}
 
 @[rocq_alias dimsum.core.itree_mod.ITreeModEq]
 class ITreeModEq [ShrinkEvents.{u,v,b,w} E] (t : SmallITree.itree E R)
-    (t' : semiOutParam (itree E R)) : Prop where
+    (t' : outParam (itree E R)) : Prop where
   itree_mod_eq_proof : t ⊒ ↓ᵢt'
 
 attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeModEq] ITreeModEq.mk
@@ -379,22 +378,12 @@ export ITreeModEq (itree_mod_eq_proof)
 instance (priority := 50) ITreeModEq_refl [ShrinkEvents.{u,v,b,w} E] (t : itree E R) :
     ITreeModEq (↓ᵢt) t := ⟨Std.Refl.refl _⟩
 
-theorem chainSmallTree [ShrinkEvents.{u,v,b,w} E] {x y z : SmallITree.itree E R}
-    (h : x ⊒ y) (k : y ⊒ z) : x ⊒ z := Trans.trans h k
-
-meta def smallTreeHints : RelationHints.Rules :=
-  ⟨``sqsupseteq, ``SmallITree.SmallITree_supseteq, ``chainSmallTree,
-   ``ITreeModEq.mk, some ``SmallITree.from_itree⟩
-
-open Lean Elab Tactic in
-scoped elab "clear_itree" : tactic => focus do
-  if (← getMainTarget).headBeta.isAppOf ``itree_mod_rel then
-    evalTactic (← `(tactic| intro t ht))
-  liftMetaTactic fun g => do
-    return [← RelationHints.refresh g smallTreeHints true]
+/-- Introduce the related tree and use this witness for subsequent steps. -/
+scoped macro "intro_itree" : tactic =>
+  `(tactic| (unfold itree_mod_rel; intro t ht; haveI : ITreeModEq t _ := ⟨ht⟩))
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStep]
-class ITreeTStep (cont : Bool) (t : itree E R) (t' : semiOutParam (itree E R)) : Prop where
+class ITreeTStep (cont : Bool) (t : itree E R) (t' : outParam (itree E R)) : Prop where
   itree_tstep_proof : t ≳ t'
 
 attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeTStep] ITreeTStep.mk
@@ -402,7 +391,7 @@ attribute [rocq_alias dimsum.core.itree_mod.itree_tstep_proof] ITreeTStep.itree_
 export ITreeTStep (itree_tstep_proof)
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStepEq]
-class ITreeTStepEq (cont : Bool) (t : itree E R) (t' : semiOutParam (itree E R)) : Prop where
+class ITreeTStepEq (cont : Bool) (t : itree E R) (t' : outParam (itree E R)) : Prop where
   itree_tstep_eq_proof : t ≅ t'
 
 attribute [rocq_alias dimsum.core.itree_mod.Build_ITreeTStepEq] ITreeTStepEq.mk
@@ -414,8 +403,8 @@ local notation "Small" => SmallITree.itree (moduleE EV S) void
 local notation "M" => itree_trans EV S
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStepS]
-class ITreeTStepS (t : Tree) (s : S) (κ : semiOutParam (Option EV))
-    (P : semiOutParam ((Tree → S → Prop) → Prop)) : Prop where
+class ITreeTStepS (t : Tree) (s : S) (κ : outParam (Option EV))
+    (P : outParam ((Tree → S → Prop) → Prop)) : Prop where
   itree_tsteps_proof (G : ITreeState EV S → Prop) :
     P (fun t' s' => itree_mod_rel G (↓ᵢt',s')) → (↓ᵢt,s) -{M,κ}->ₛ itree_mod_rel G
 
@@ -454,7 +443,7 @@ instance (priority := 980) itree_tstep_s (s : S) (t : Small) (t' : Tree) (κ : O
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStepI]
 class ITreeTStepI (t : Tree) (s : S)
-    (P : semiOutParam ((Bool → Option EV → ((Tree → S → Prop) → Prop) → Prop) → Prop)) : Prop where
+    (P : outParam ((Bool → Option EV → ((Tree → S → Prop) → Prop) → Prop) → Prop)) : Prop where
   itree_tstepi_proof (G : Bool → Option EV → ((Tree → S → Prop) → Prop) → Prop) :
     P G → (↓ᵢt,s) -{M}-> (fun b κ Q => ∃ (b' : Bool), ∃ P',
       G b' κ P' ∧ (b' → b) ∧ ∀ G', P' G' → ∃ t t' s, Q (t,s) ∧ t ⊒ ↓ᵢt' ∧ G' t' s)
@@ -504,49 +493,6 @@ instance (priority := 980) itree_tstep_i (s : S) (t : Small) (t' : Tree)
     obtain ⟨u,v,a,hu,he,hv'⟩ := hv _ h'
     obtain ⟨w,hw,hq'⟩ := hq u a hu
     exact ⟨(w,a),hq',hv' w (Trans.trans hw he)⟩
-
-section Inference
-
-instance [ShrinkEvents.{u,v,b,w} E] {t : SmallITree.itree E R} {t'} [h : ITreeModEq t t'] :
-    RuleResult (ITreeModEq t) t' := ⟨h⟩
-
-@[default_instance] theorem ITreeModEq.select [ShrinkEvents.{u,v,b,w} E] {t : SmallITree.itree E R} {t'}
-    [h : RuleResult (ITreeModEq t) t'] : ITreeModEq t t' := h.selected
-
-instance {cont : Bool} {t : itree E R} {t'} [h : ITreeTStep cont t t'] :
-    RuleResult (ITreeTStep cont t) t' := ⟨h⟩
-
-@[default_instance] theorem ITreeTStep.select {cont : Bool} {t : itree E R} {t'}
-    [h : RuleResult (ITreeTStep cont t) t'] : ITreeTStep cont t t' := h.selected
-
-instance {cont : Bool} {t : itree E R} {t'} [h : ITreeTStepEq cont t t'] :
-    RuleResult (ITreeTStepEq cont t) t' := ⟨h⟩
-
-@[default_instance] theorem ITreeTStepEq.select {cont : Bool} {t : itree E R} {t'}
-    [h : RuleResult (ITreeTStepEq cont t) t'] : ITreeTStepEq cont t t' := h.selected
-
-instance {t : Tree} {s : S} {P} [h : ITreeTStepI t s P] :
-    RuleResult (ITreeTStepI t s) P := ⟨h⟩
-
-@[default_instance] theorem ITreeTStepI.select {t : Tree} {s : S} {P}
-    [h : RuleResult (ITreeTStepI t s) P] : ITreeTStepI t s P := h.selected
-
-variable {t : itree (moduleE EV S) void} {s : S} {κ : Option EV}
-  {P : (itree (moduleE EV S) void → S → Prop) → Prop}
-
-instance {K : Type _} {key : Option EV → ((Tree → S → Prop) → Prop) → K}
-    [h : ITreeTStepS t s κ P] : RuleResults (ITreeTStepS t s) key (key κ P) κ P := ⟨h⟩
-
-@[default_instance] theorem ITreeTStepS.byEvent
-    [h : RuleResults (ITreeTStepS t s) (fun k _ => k) κ κ P] : ITreeTStepS t s κ P := h.selected
-
-@[default_instance] theorem ITreeTStepS.byPost
-    [h : RuleResults (ITreeTStepS t s) (fun _ p => p) P κ P] : ITreeTStepS t s κ P := h.selected
-
-@[default_instance low] theorem ITreeTStepS.select
-    [h : RuleResults (ITreeTStepS t s) (fun _ _ => ()) () κ P] : ITreeTStepS t s κ P := h.selected
-
-end Inference
 
 @[rocq_alias dimsum.core.itree_mod.itree_tstep_bind]
 instance (priority := 650) itree_tstep_bind (A : Type s) (B : Type t) (R : Type r)
@@ -1029,34 +975,13 @@ theorem tac_itree_step_auto [ShrinkEvents.{u,v,b,w} E] {t t' : itree E R} {x : S
     (hx : x ⊒ ↓ᵢt) [ht : ITreeTStep true t t'] : x ⊒ ↓ᵢt' :=
   tac_itree_step t t' x hx ht
 
-meta section
-open Lean Meta Elab Tactic
-
-/-- Identify the hypothesis by its local declaration, even when a later
-binder shadows its name. A dependent use prevents the clear, so the
-caller can try the next candidate just as in the upstream match. -/
-def stepSmallTree (v : FVarId) : TacticM Unit := withoutRecover do
-  let decl ← v.getDecl
-  let name ← RelationHints.retainedName decl
-  let arg ← Term.exprToSyntax decl.toExpr
-  let proof ← elabTerm (← `(tac_itree_step_auto $arg)) none
-  let g ← getMainGoal
-  let (_,g) ← g.note name proof
-  let g ← g.clear v
-  replaceMainGoal [← RelationHints.refresh g smallTreeHints false]
-
-scoped elab "itree_step_hyp " h:ident : tactic => withMainContext do
-  stepSmallTree (← getFVarId h)
-
-scoped elab &"itree_step" : tactic => withMainContext do
-  for v in (← getLCtx).getFVarIds.reverse do
-    let decl ← v.getDecl
-    let type ← instantiateMVars decl.type
-    if !decl.isImplementationDetail && type.consumeMData.isAppOf ``sqsupseteq then
-      if ← tryTactic (stepSmallTree v) then return
-  throwError "no small tree hypothesis admits another silent rewrite"
-
-end
+/-- Simplify just the newly introduced tree before registering its witness. -/
+scoped macro "intro_itree_norm" : tactic =>
+  `(tactic| (
+    unfold itree_mod_rel
+    intro t ht
+    repeat replace ht := tac_itree_step_auto ht
+    haveI : ITreeModEq t _ := ⟨ht⟩))
 
 end StepClasses
 

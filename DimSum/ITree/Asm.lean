@@ -102,9 +102,8 @@ private def asm_loop (ins : Code) (_ : Ordinal.{1}) (x : ITreeState asm_event AS
     | AWaitingSyscall _ => False
     | _ => True
 
-local macro "go" : tactic => `(tactic| (clear_itree; repeat itree_step))
-local macro "go_i" : tactic => `(tactic| (tstep_i; go))
-local macro "go_s" : tactic => `(tactic| (tstep_s; go))
+local macro "go_i" : tactic => `(tactic| (tstep_i; intro_itree_norm))
+local macro "go_s" : tactic => `(tactic| (tstep_s; intro_itree_norm))
 
 local macro "again " lp:term:max : tactic => `(tactic| (
   apply $lp _ _ _ (o_le.refl _)
@@ -124,7 +123,7 @@ theorem asm_itree_refines_asm (ins : Code) :
   haveI : ITreeModEq t _ := ⟨ht⟩
   tstep_i
   rw [← asm_itree]
-  go
+  intro_itree_norm
   tstep_i
   unfold itree_mod_rel
   dsimp only [set_asm_run_state,set_asm_regs,set_asm_mem]
@@ -140,13 +139,13 @@ theorem asm_itree_refines_asm (ins : Code) :
     haveI : ITreeModEq u _ := ⟨hu⟩
     tstep_i
     intro regs'
-    go
+    intro_itree_norm
     tstep_i
     intro mem'
-    go
+    intro_itree_norm
     tstep_i
     intro i' hi
-    go
+    intro_itree_norm
     go_i
     tstep_s
     refine ⟨_,_,regs',mem',rfl,hi,rfl,?_⟩
@@ -184,10 +183,10 @@ theorem asm_itree_refines_asm (ins : Code) :
       intro mv hm
       tstep_i
       refine ⟨mv,hm,?_⟩
-      go
+      intro_itree_norm
       tstep_i
       rintro v rfl
-      go
+      intro_itree_norm
       go_i; go_i; go_i; go_i; go_i
       again loop
     case Syscall =>
@@ -196,10 +195,10 @@ theorem asm_itree_refines_asm (ins : Code) :
       refine ⟨rfl,?_⟩
       tstep_i
       intro ret
-      go
+      intro_itree_norm
       tstep_i
       intro mem'
-      go
+      intro_itree_norm
       go_i
       tstep_s
       refine ⟨ret,mem',rfl,?_⟩
@@ -221,7 +220,7 @@ theorem asm_refines_asm_itree (ins : Code) :
   haveI : ITreeModEq t _ := ⟨ht⟩
   tstep_s
   rw [← asm_itree]
-  go
+  intro_itree_norm
   tstep_s
   unfold itree_mod_rel
   dsimp only [set_asm_run_state,set_asm_regs,set_asm_mem]
@@ -237,16 +236,16 @@ theorem asm_refines_asm_itree (ins : Code) :
     rintro _ i' regs' mem' rfl hi
     tstep_s
     refine ⟨regs',?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨mem',?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨i',hi,?_⟩
-    go
+    intro_itree_norm
     tstep_s
     refine ⟨rfl,?_⟩
-    go
+    intro_itree_norm
     go_s; go_s; go_s; go_s; go_s; go_s; go_s
     again loop
   | ARunning is =>
@@ -265,7 +264,7 @@ theorem asm_refines_asm_itree (ins : Code) :
         haveI : ITreeModEq u _ := ⟨hu⟩
         tstep_s
         refine ⟨rfl,?_⟩
-        go
+        intro_itree_norm
         go_s; go_s; go_s
         again loop
     cases op <;> dsimp only at hu <;> haveI : ITreeModEq u _ := ⟨hu⟩
@@ -276,7 +275,7 @@ theorem asm_refines_asm_itree (ins : Code) :
     case ReadMem | WriteMem =>
       tstep_s
       intro mv hm
-      go
+      intro_itree_norm
       tstep_i
       refine ⟨mv,hm,?_⟩
       cases mv with
@@ -284,25 +283,25 @@ theorem asm_refines_asm_itree (ins : Code) :
       | some v =>
         tstep_s
         refine ⟨v,rfl,?_⟩
-        go
+        intro_itree_norm
         go_s; go_s; go_s; go_s; go_s
         again loop
     case Syscall =>
       tstep_i
       tstep_s
       refine ⟨rfl,?_⟩
-      go
+      intro_itree_norm
       tstep_i
       intro ret mem'
       tstep_s
       refine ⟨ret,?_⟩
-      go
+      intro_itree_norm
       tstep_s
       refine ⟨mem',?_⟩
-      go
+      intro_itree_norm
       tstep_s
       refine ⟨rfl,?_⟩
-      go
+      intro_itree_norm
       go_s; go_s; go_s; go_s; go_s; go_s; go_s
       again loop
 

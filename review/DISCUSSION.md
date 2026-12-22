@@ -133,141 +133,49 @@ build this table with the root namespace and the singleton list
 containing positive one, carrying arbitrary invariants `P` and `Q`.
 
 Rocq finds both entries and rejects a search pairing the root with
-`Q`. With the namespace and invariant marked `outParam`, Lean failed
-to find the root entry after the second was registered. The new
-[search rules](../DimSum/Pseudo.lean) use both supplied fields.
-[The tests](../DimSumTest/Pseudo.lean) also check that supplying
-either field alone produces the same invariant assertion as specifying
-both. A singleton still works with neither field specified.
+`Q`. When both fields were outputs in Lean, the later entry hid the
+earlier one. [InStateG](../DimSum/Pseudo.lean) now uses the namespace
+as the key, as the underlying map does. The [client](../DimSumTest/Pseudo.lean)
+selects the two invariants with `(n := [])` and `(n := [.xH])`.
 
-## Step rules with a given result
+## Choosing a step
 
-The [Rocq](Steps.v) and [Lean](Steps.lean) clients add local
-zero-step rules for both sides. With an unknown postcondition the
-tactics should choose these rules. With the generic postcondition
-specified, search should still find `tstep_i_generic` and
-`tstep_s_generic`. Initially Lean only found the local rules. Both
-clients also check that changing the event or claiming progress
-does not produce a rule.
+A client must be able to select a rule even when another rule also
+applies. The tests below check the proposition proved by each choice.
+They use ordinary Lean inference for the common case and name the
+rule or witness for alternatives.
 
-There is a second choice of when to compare results. For addition in
-the second argument of a call, both clients find `rec_step_BinopAdd_i`
-when its postcondition includes the inferred `CallCtx` frame.
-Writing the definitionally equal expression with the call already
-reconstructed makes `eauto_tstep` fail at the pin. Lean's
-`inferInstance` also fails on that statement. The Lean
-[`eauto_tstep`](../DimSum/ProofTechniques.lean) can infer the step
-before comparing the result, retaining this use of the nested rule.
-The Rocq client uses the first result directly to check conversion.
+* [Steps.v](Steps.v) and [Steps.lean](Steps.lean) use a local
+  zero-step rule and both generic steps at the same state. They
+  also reduce a nested call argument, choose the left and right
+  occurrences of a repeated operand in a store and stop at either
+  position in a list of two identical values.
+* [NamedSteps.v](NamedSteps.v) and [NamedSteps.lean](NamedSteps.lean)
+  reduce a named addition both directly and under a link. In Lean,
+  `unfold myAdd` exposes the operation before `tstep_i`. The same
+  approach works for a named write before `tstep_s`.
+* [Rewrites.v](Rewrites.v) and [Rewrites.lean](Rewrites.lean)
+  check stopping after an internal step and continuing to a visible
+  event, for both Spec and ITrees. At a nested bind one can
+  reassociate or perform the inner return. `tac_itree_step_auto h`
+  advances the selected hypothesis while retaining a dependent
+  proof about a different tree.
+* [Modalities.v](Modalities.v) and [Modalities.lean](Modalities.lean)
+  keep an embedding or simplify it. The same choice applies to the
+  ordinal later. In both cases the default lemma is usable directly.
 
-## Named operations
-
-The implementation rule for addition yields one result, the sum.
-The generic binary operation rule asks the caller to exhibit a
-result of `eval_binop`. With `def myAdd := AddOp`, only the
-generic rule fired in the first translation. The difference was
-invisible in tests with `AddOp` written directly.
-
-[NamedSteps.v](NamedSteps.v) packages the inferred postcondition
-on each side, then checks the projections by reflexivity.
-[NamedSteps.lean](NamedSteps.lean) checks the resulting goals of
-`tstep_i` and `tstep_s` and requests explicit postconditions.
-[The default tests](../DimSumTest/Examples/Rec.lean) also use
-a symbolic operator, a conditional with a named guard and a local
-step hypothesis. The suspended branch retains its original name.
-
-The assembly tests give a register write and its enclosing
-instruction list names. For a function `f` and register map `rs`,
-Rocq finds the rule with result `f rs`. When `f` is the constant
-function returning 5 and the result is already written as 5,
-unification fails. Applying the first proof works. Lean also
-accepts this second form through the postcondition fallback.
-
-## Prefixes of a call
-
-For a call on two values, `AsVals` can split before either one.
-The ordinary search with `Some` and no further information prefers
-the second. A supplied empty prefix forces the first. All the
-fully specified requests worked, but Lean got stuck when even
-one argument of `Some` was unknown. [Steps.v](Steps.v) and
-[Steps.lean](Steps.lean) vary the prefix, the focused value and
-the remaining list. They test the three-value case with just one
-position left after the focus.
-
-Rocq requires the head of the input list and the outer option
-constructor. An initial default instance could guess `none`.
-A recursive one could also keep trying longer input lists.
-[The new rules](../DimSum/Examples/Rec.lean) require the relevant
-constructor and recurse on the tail projection of a matched list.
-The negative tests leave the list or the option unknown.
-
-## Repeated operands
-
-In `Store (Val v) (Val v)` either occurrence of `Val v` can fill
-a hole. When only the redex is given, the rule for the right
-operand wins. With the left context given, an unconditional
-output parameter lost that choice. [Steps.v](Steps.v) and
-[Steps.lean](Steps.lean) check the two results, the default
-selection, the empty context and a rejected load context.
-At the pin the explicit left frame must be written with the
-append generated by the rule. The Lean client also uses a
-singleton list. [Rec.lean](../DimSumTest/Examples/Rec.lean)
-covers nested calls and nonconstant tails.
-
-## Choosing the end of a rewrite
-
-[Rewrites.v](Rewrites.v) and [Rewrites.lean](Rewrites.lean)
-give an explicit result for two different rewrites of a nested
-bind, under both strong equivalence and the directed relation `≳`.
-Both rewrites were registered, yet a request for reassociation
-could fail when Lean first simplified the inner return. Two
-equivalences from a common source caused the same problem.
-
-The clients also put a guard (Spec) or a bind of a return (ITree)
-before a visible event. The silent and visible results are both
-derivable on both sides. With the results marked `outParam`,
-only the preferred continuing step was available by direct search.
-The [Spec](../DimSumTest/SpecMod.lean) and
-[ITree](../DimSumTest/ITreeMod.lean) tests now check the two
-requests, search with just the event or just the postcondition,
-the default choice, and rejection of an inconsistent pair.
-The proof-mode consumers matter here. Changing search also
-required `sim_norm` to ask explicitly for an inferred result in
-[Hotpot](../DimSum/Iris/ITree.lean).
-
-## Keeping or simplifying a modality
-
-[Modalities.v](Modalities.v) and [Modalities.lean](Modalities.lean)
-test competing results at `MakeWeakEmbed` and `MaybeIntoOrdLater`.
-Both libraries can keep the embedding around `emp`, or simplify it
-to `emp`. They can recover the source from an explicit embedded
-target. A bare `emp` does not determine the source. One draft
-incorrectly accepted the latter case by running the simplifying
-rules backwards. The negative example checks that they still
-require a known source.
-
-For an ordinal later the default search strips one layer.
-Asking to retain the layer must also work. The Lean classes use
-`semiOutParamIPM .out` to let ordinary search check a supplied
-result while keeping the output mode used inside Iris tactics.
-See the [framing](../DimSumTest/Iris/WeakEmbed.lean) and
-[modality introduction](../DimSumTest/Iris/OrdLater.lean) examples.
-
-## When an output is not unique
+## Nonunique translations and pure steps
 
 [Translation.v](Translation.v) and [Translation.lean](Translation.lean)
-give two valid translations into the same event by forgetting a
-Boolean tag. Each uses the library's trigger lemma. Given the
-translated tree and the event map, either original tree must be
-selectable. The clients reject an event with the wrong tag.
+give two preimages of one event by forgetting a Boolean tag. The Lean
+client applies `ITreeToTranslate_trigger` at each tag. A preferred
+source for instance search does not imply injectivity.
 
-The same clients use a zero-step and a one-step `PureExec` rule
-for a common starting expression. Both examples failed in Lean
-when an earlier instance was hidden by the later one. The
+The same clients prove both a zero-step and a one-step `PureExec`
+at a common starting expression. The
 [concrete language](../DimSumTest/ITree/ProgramLogic/Language.lean)
-uses the yielding transition and identity iteration to check
-the inferred fields. Zero steps are allowed at line 245 of the
-pinned `language.v`.
+uses identity iteration and the yielding transition. Zero steps are
+allowed at line 245 of the pinned `language.v`.
 
 ## Splitting with a local rule
 
@@ -305,23 +213,6 @@ confirms that the body must stay intact. `sort_map_insert` in
 [Base](../DimSum/Base.lean) now rewrites a whole pair of updates
 in scope. Equal keys maintain their relative order. Besides the
 tests, see `print_asm_refines_spec` and `yield_asm_refines_spec`.
-
-## Clearing relations and choosing a hypothesis
-
-In `itree_mod.v` lines 969–981 the first candidate can itself
-admit a step and still be ineligible. If a proof depends on that
-hypothesis, `clear` fails. Rocq tries the next candidate. The
-original Lean `replace` could keep the old proof and stop. It also
-found the wrong hypothesis when two binders had the same name.
-
-The [Rocq](Rewrites.v) and [Lean](Rewrites.lean) tests require
-the explicit step to fail on the dependent proof and the automatic
-one to find the alternative. They also check composition through
-a removable variable on both kinds of tree. A negative search
-after a step checks that the old relation has left the context.
-[RelationHints](../DimSum/RelationHints.lean) uses local assertions.
-A first version using local definitions kept a dependency that
-blocked simplification of a conditional in [IntPtrCast](../DimSum/Examples/IntPtrCast.lean).
 
 ## The linearizer's error sort
 

@@ -96,9 +96,15 @@ the port. Only consumers in the coverage table have themselves been ported.
 79 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
 are complete.
 
+The correspondence covers mathematical meaning, design, theorem
+structure and use by clients. Proof scripts use Lean and Iris-Lean
+directly. A choice made by a Rocq hint may be an explicit theorem
+argument or a named instance in Lean. The review clients check the
+available results without requiring identical search behavior.
+
 Differences are recorded with each source file. The numbers identify
-(1) an upstream defect or design problem, (2) a Rocq-specific feature
-with a different Lean idiom, (3) a requirement of an actual client, or
+(1) an upstream defect or design problem, (2) an idiom expressed
+differently in Lean, (3) a requirement of an actual client, or
 (4) a limitation of the pinned Iris-Lean interface. A blocked consumer
 remains open. Comments and aborted proofs supply no results.
 
@@ -785,17 +791,11 @@ direction to Rocq's. These are the important relative precedences (2).
   `sim.unfold` identifies the generated body with `simF`. `sim.coinduct` supplies the post-fixed relation principle
   used for the guarded Rocq proof.
 * **Lean idiom (2), lines 395–405, 497–616 and 647–681.** `Trans`
-  carries the transitivity hypotheses. A specified `TStepI` or
-  `TStepS` postcondition constrains search via `semiOutParam`.
-  With it omitted, the default instance asks for an output and
-  tries specialized rules before `tstep_i_generic` or `tstep_s_generic`.
-  The scoped tactics use `refine` so Lean can fill this default.
-  Use `eauto_tstep` for a postcondition given up to simplification,
-  as in [the nested call](review/Steps.lean). Lean's `inferInstance`
-  alone uses narrower transparency than ordinary elaboration.
-  `StepInput.prepare` at 591–606 permits a language to expose the
-  relevant constructors before the step. It looks only at the
-  state selected by the rule and respects local step hypotheses.
+  carries the transitivity hypotheses. `TStepI` and `TStepS`
+  infer a postcondition with `outParam`. The step tactics apply
+  the corresponding trace or simulation lemmas. For a different
+  postcondition, supply the rule by name. [Steps.lean](review/Steps.lean)
+  uses local steps and both generic rules on the same state.
   The mirror tactic abstracts the chosen
   module and state with Lean's `kabstract` and leaves silent and
   visible cases, with Lean-generated local names.
@@ -1356,12 +1356,10 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 195–389. The pinned proof mode uses `CombineSepAs` without
   a progress flag (`ProofMode/Classes.lean` lines 345–352), obtains
   existential names from the pattern, and records input/output modes.
-  `semiOutParamIPM .out` lets ordinary search request the generic
-  embedding even if a simplifying instance applies. Proof mode still
-  asks for an output. When only the target is given, the default
-  instance can recover a source from `⌈P @ᵂ W⌉`. It cannot guess
-  one from `emp`. See [Modalities.v](review/Modalities.v) and
-  [Modalities.lean](review/Modalities.lean).
+  As in Iris-Lean's `MakeEmbed`, the conclusion is an `outParam`.
+  Use `make_weak_embed_default W P` to preserve the embedding
+  even if the proof mode can simplify it. See
+  [Modalities.v](review/Modalities.v) and [Modalities.lean](review/Modalities.lean).
   The `as_emp_valid_weak_embed` instance alone disables Lean's ordinary
   `synthInstance.checkSynthOrder`, as in `ProofMode/InstancesEmbedding.lean`
   lines 25–33. Otherwise Lean rejects the destination BI as an
@@ -1750,8 +1748,7 @@ the correspondence claims for `refines_meta.v`.
   As in `iris/weak_embed.v` the mixin also proves the conjunction
   law even though Iris-Lean's `Modality` omits that field.
   The paired modalities clients select the default `MaybeIntoOrdLater`
-  rule explicitly at `▷ₒ P` and check the higher priority rule
-  producing `P` when the output is omitted.
+  rule explicitly at `▷ₒ P` and the simplifying instance producing `P`.
 
 ## dimsum/iris/sim.v
 
@@ -2282,14 +2279,10 @@ the correspondence claims for `refines_meta.v`.
   `instance_reducible` like the other concrete transition systems.
   A plain abbreviation caused step search under `link_trans` to fall
   back to the generic rule.
-* (2) Lines 113–293. For a direct Asm step, `exposeAsmStep`
-  reveals the run state and the first instruction, leaving the
-  register function and subsequent instructions untouched. The
-  [Rocq client](review/NamedSteps.v) selects a named write using the
-  result `f rs`. With a constant function and a precomputed result,
-  the same rule applies by conversion but `eauto_tstep` fails in
-  Rocq. [Lean](review/NamedSteps.lean) also accepts the reduced
-  form through the postcondition fallback at `TStepI.select`.
+* (2) Lines 113–293. The Asm rules match instruction constructors.
+  [NamedSteps.lean](review/NamedSteps.lean) unfolds a named write
+  before using `tstep_s`. A Lean `abbrev` also works, as in
+  [the Asm client](DimSumTest/Examples/Asm.lean).
 * (4) Lines 330–335 and 705–760. The native tree-map union favors
   the right entry. The explicit `PartialMap.union` is left-biased,
   checked with a collision in the test. Iris has `FiniteMap.map_seqZ`
@@ -2470,43 +2463,24 @@ the correspondence claims for `refines_meta.v`.
 
 ### Encoding differences
 
-* (2) Lines 1966–1989. In `AsVals` the list head and the
-  `some` or `none` choice are inputs. With `some`, even a value
-  can be the current argument. `AsVals.knownRest` uses `RuleResult`
-  to infer a prefix given a known suffix. For partially specified
-  inputs `AsVals.next` and `AsVals.here` apply `as_vals_cons` and
-  `as_vals_expr_cons` in order. `AsVals.Head` checks each constructor
-  as an input. Recursing on `List.tail` prevents a new list from
-  being invented on an unconstrained input. The [Rocq](review/Steps.v)
-  and [Lean](review/Steps.lean) clients check inferred positions and
-  failure with an unknown input list or suffix constructor.
-* (2) Lines 1993–2395. Both the context and the redex participate
-  in `RecExprFill` search. Asking for the left operand of a store
-  with two identical values must override the preferred right operand.
-  `RuleResults` handles omitted arguments. Lean instance search cannot
-  unfold `List.append`, so the lower-priority `RecExprFill.Append`
-  rules prove the list equality when the caller supplies a flattened
-  context. This includes abstract tails like `[] ++ K` in
-  [SSA](DimSum/Examples/Compiler/SSA.lean) and two nested appends
-  in [the interpreter](DimSum/ITree/Rec.lean). See
-  [Steps.v](review/Steps.v) and [Steps.lean](review/Steps.lean).
+* (2) Lines 1966–2395. In `AsVals` the value prefix is an output,
+  and in `RecExprFill` the context is an output. The residual
+  argument list and redex are `semiOutParam` parameters. The
+  step instances use these rules to find a decomposition. Clients can
+  also choose one directly. In [Steps.lean](review/Steps.lean)
+  `rec_expr_fill_StoreL` and `rec_expr_fill_StoreR` select different
+  occurrences of the same value. `as_vals_expr_cons` and `as_vals_cons`
+  give different valid call prefixes. See [Steps.v](review/Steps.v).
   Numeric priorities are reversed in Lean. In particular a known
   function beats the undefined-call rule, and arithmetic special
   cases beat general binary operations. The implicit expression
   parameters of `rec_step_If_i` and `rec_step_If_s` occur after
   the branches as in Rocq's `About` output.
-* (2) Lines 1993–2066 and 2192–2252. `exposeRecStep` follows
-  evaluation contexts when the direct Rec tactics need to see a
-  named operation, value or argument. It stops at the first
-  unevaluated argument and leaves conditional branches alone.
-  [NamedSteps.v](review/NamedSteps.v) and
-  [NamedSteps.lean](review/NamedSteps.lean) exercise both sides
-  of addition, a pointer offset and a call after a value argument.
-  For standalone `RecExprFill` queries use `eauto_tstep`.
-  Plain `inferInstance` still requires an exposed constructor,
-  `abbrev` or `instance_reducible` at a discriminating field.
-  Under an arbitrary module combinator expose the named operation
-  before using the step tactic.
+* (2) Lines 1993–2066 and 2192–2252. Use `unfold` to expose
+  a named operation for instance search, or `abbrev` for a
+  transparent alias. The [Rocq](review/NamedSteps.v) and
+  [Lean](review/NamedSteps.lean) clients check addition directly
+  and inside the left branch of a link.
 
 ### Proof techniques for Rec
 
@@ -3781,9 +3755,9 @@ and do not count toward the 79 sources.
   `itree_mod.v` and `itree/rec.v`.
 * 239–258, `ITreeToTranslate` and its rules. The trigger rule requires
   equality of the two injections. Bind uses `translate_bind` and
-  pointwise translation of continuations. `semiOutParam` and
-  `RuleResult` support either a given or an inferred output,
-  including under a bind. `ReSum` itself does not enforce injectivity.
+  pointwise translation of continuations. The source tree is an
+  `outParam`. `ReSum` need not be injective. For a particular
+  preimage use `ITreeToTranslate_trigger` directly.
   [Translation.v](review/Translation.v) and
   [Translation.lean](review/Translation.lean) check the two preimages
   of a single event under an operation that forgets a tag. Arguments of the
@@ -3900,17 +3874,13 @@ and do not count toward the 79 sources.
   `specStateRel` and the pointwise iff `SpecPredRel`. For a simulation,
   `clear_spec` applies the appropriate `tsim` congruence at the point
   where an equivalent successor is introduced. Other continuations
-  retain the relation as a local `SpecEq` instance. At 205–210,
-  [RelationHints](DimSum/RelationHints.lean) clears unused variables,
-  composes `x ≈ y` and `y ≈ z` when `y` can be removed and registers
-  the remaining proofs for search. `chainSpec` uses `spec_equiv_equiv`.
-  See the paired [Rocq](review/Rewrites.v) and [Lean](review/Rewrites.lean)
-  clients for two goals sharing these hypotheses.
-* (2) 229–559. `semiOutParam` checks a supplied result during
-  search. `RuleResult` and `RuleResults` infer omitted results for
-  these classes, as for the trace rules. The first `SpecTStepS`
-  step may stop after a guard when the required event is `none`,
-  even if the preferred rule would continue. The fallback
+  retain the relation as a local `SpecEq` instance. Compose
+  equivalences with `spec_equiv_equiv.trans`.
+* (2) 229–559. `SpecTStepS` and `SpecTStepI` infer the preferred
+  step. Both choices remain available to a client at a guard.
+  [Rewrites.lean](review/Rewrites.lean) uses
+  `spec_step_s_spec_step_no_cont` to stop at `none` and obtains
+  the step with the visible event by inference. The fallback
   `SpecEq_refl` is below local instances. At a variable, Rocq
   looks for an equivalence hypothesis. Lean also has reflexivity
   there, which does not on its own yield a step. `spec_bind_sgo` uses `unfold_bind`, and the
@@ -4212,24 +4182,19 @@ and do not count toward the 79 sources.
   argument. Both recursive bind rules and `itree_tstep_interp_rec_inr`
   use that form, after the explicit result tree and flag. See
   `echo_effect` in `Examples/Iris/Pseudo.lean` for the non-call case.
-* (2) 498–585. As for `SpecTStepS`, the result can be supplied as
-  well as inferred. The [paired Rocq](review/Rewrites.v) and
-  [Lean](review/Rewrites.lean) clients choose between two
-  `ITreeModEq` hypotheses, between two outcomes at a nested bind,
-  and between continuing and stopping at a return. `sim_norm`
-  invokes `ITreeTStepEq.select` to infer the target in proof mode.
-* (2) 471–476, 498–520, 963–981. Local `ITreeModEq` instances
-  carry the directed hypothesis after `clear_itree` or `itree_step_hyp`.
-  Lean typeclass search cannot run a Rocq `eassumption` hint.
-  For a hand-introduced `h : x ⊒ ↓ᵢt` use `clear_itree` or
-  `haveI : ITreeModEq x t := ⟨h⟩`. As for `clear_spec`, the tactic
-  clears unused variables, uses `chainSmallTree` to compose through a
-  removable variable and refreshes the hints. Here their right endpoint
-  must have the form `↓ᵢt`. It keeps independent instances supplied by
-  the user. `itree_step` follows the most recent eligible hypothesis by
-  local declaration, including a shadowed binder. It backtracks on
-  failure to clear the old one. [Tests](DimSumTest/ITreeMod.lean)
-  include `step_pair`, a dependent proof and an obsolete hint.
+* (2) 498–585. [Rewrites.v](review/Rewrites.v) and
+  [Rewrites.lean](review/Rewrites.lean) check stopping at a return
+  and continuing to an event. To reassociate a nested bind, use
+  `itree_tstep_bind` or `itree_tstep_eq_bind` directly. Inference
+  simplifies the inner return first. `sim_norm` asks for an
+  `ITreeTStepEq` instance.
+* (2) 471–476, 498–520, 963–981. `intro_itree` introduces the
+  related successor and a local `ITreeModEq` witness.
+  `intro_itree_norm` first applies `tac_itree_step_auto` to the
+  new hypothesis until it has no further silent rewrites. For
+  an existing `h : x ⊒ ↓ᵢt`, use `haveI : ITreeModEq x t := ⟨h⟩`
+  or call `tac_itree_step_auto h` to advance this particular tree.
+  [Tests](DimSumTest/ITreeMod.lean) include two independent trees.
 
 ## dimsum/iris/itree.v → Iris.ITree
 
@@ -4326,14 +4291,12 @@ and do not count toward the 79 sources.
   and state-sized components against the same signature. Lean
   needed explicit universe arguments at `HasInsStateInterp` in the
   latter.
-* (2) 171–212. The namespace and invariant of `InStateG` may be
-  supplied or inferred. Treating them as unconditional outputs
-  could hide one of two entries for the same component. Both are
-  `semiOutParam` in ordinary search. If needed, `RuleResults`
-  chooses by namespace or by invariant, then by component when
-  neither field is available. See the concrete table in
-  [Clients.v](review/Clients.v) and [Clients.lean](review/Clients.lean)
-  and the partial applications in [Pseudo](DimSumTest/Pseudo.lean).
+* (2) 171–212. `InStateG` uses a namespace as input and infers
+  its invariant from the global table. A component alone cannot
+  identify a unique namespace. See the two legal entries in
+  [Clients.v](review/Clients.v) and [Clients.lean](review/Clients.lean).
+  [Pseudo](DimSumTest/Pseudo.lean) uses `(n := n)` to select an
+  entry and checks the resulting assertion.
 * (2) 433–449. The event and state types alone do not determine
   which `F` to interpret. With `F` as a plain input to `PseudoGS`,
   Lean rejects `pseudoGS_itreeGS` because `F` is still a metavariable
@@ -4397,7 +4360,7 @@ and do not count toward the 79 sources.
   interpreter. With the named program still folded, the first
   `tstep_i` on the Pseudo side in Lean selects the generic fallback.
   Both proofs unfold `pseudo_wait` in the tree while keeping
-  `pseudo_sem` in the recursive handler. Most steps use `clear_itree`.
+  `pseudo_sem` in the recursive handler. Most steps use `intro_itree`.
   The local `echo_clear` also unfolds a specified list of definitions
   and computes Boolean branches by `dsimp`. Rewriting propositions
   with `simp` here would change the next iteration's `assume (true =
@@ -5117,11 +5080,10 @@ for the same example.
   `Relation.Iterate`. The source defines `pure_steps_tp` twice in
   different scopes with the same expansion. The Lean abbreviation
   at the first occurrence (241) remains visible after the section
-  (347). For `PureExec` the side condition, count and result can
-  each be given or inferred. `PureExec.Match` selects by all the
-  supplied fields. The [yielding language](DimSumTest/ITree/ProgramLogic/Language.lean)
-  checks all eight combinations with a zero-step rule and a
-  one-step rule registered together. The ordinary
+  (347). `PureExec` takes the side condition, count and result
+  as inputs. The [yielding language](DimSumTest/ITree/ProgramLogic/Language.lean)
+  uses both a zero-step rule and a one-step rule at the same
+  initial expression. The ordinary
   `Iris.ProgramLogic.Language` has neither the yield argument of
   `prim_step` nor the configuration index at 109–117. DimSum's
   record and both step relations remain separate. The excluded

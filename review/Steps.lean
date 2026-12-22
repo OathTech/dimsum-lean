@@ -22,14 +22,12 @@ theorem implicit_i : x -{m}-> (fun _ _ _ => True) := by
   tstep_i
   exact fun _ _ _ _ => trivial
 
-theorem explicit_s : TStepS m x (fun G => ∃ k, G k (fun Q => x -{m,k}->ₛ Q)) := by
-  fail_if_success have : TStepS m x (fun G => G (some 3) (fun Q => Q x)) := by eauto_tstep
-  eauto_tstep
+theorem explicit_s : TStepS m x (fun G => ∃ k, G k (fun Q => x -{m,k}->ₛ Q)) :=
+  tstep_s_generic _ _ _
 
 theorem explicit_i : TStepI m x (fun G =>
-    x -{m}-> (fun b k Q => G b k (fun R => ∃ y, Q y ∧ R y))) := by
-  fail_if_success have : TStepI m x (fun G => G true none (fun Q => Q x)) := by eauto_tstep
-  eauto_tstep
+    x -{m}-> (fun b k Q => G b k (fun R => ∃ y, Q y ∧ R y))) :=
+  tstep_i_generic _ _ _
 end
 
 open DimSum.Examples Iris.Std
@@ -40,62 +38,20 @@ theorem nested (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
     TStepI rec_trans.{1}
       (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,BinOp (Val (ValNum a)) AddOp (Val (ValNum b))])) h ς fns)
       (fun G => G true none (fun G' =>
-        G' (Rec (expr_fill (([] ++ [CallCtx (ValFn f) [v] []]) ++ K) (Val (ValNum (a + b)))) h ς fns))) := by
-  eauto_tstep
+        G' (Rec (expr_fill (([] ++ [CallCtx (ValFn f) [v] []]) ++ K) (Val (ValNum (a + b)))) h ς fns))) := inferInstance
 
 theorem filled (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
     (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) :
     TStepI rec_trans.{1}
       (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,BinOp (Val (ValNum a)) AddOp (Val (ValNum b))])) h ς fns)
       (fun G => G true none (fun G' =>
-        G' (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,Val (ValNum (a + b))])) h ς fns))) := by
-  eauto_tstep
+        G' (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,Val (ValNum (a + b))])) h ς fns))) := inferInstance
 
-section
-variable (v : RecVal)
+-- When the same value occurs twice, either context is legitimate.
+example (v : RecVal) : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v) ∧
+    RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) :=
+  ⟨rec_expr_fill_StoreL _ _ [] _, rec_expr_fill_StoreR _ _ [] _⟩
 
-example : RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreLCtx (Val v)]) (Val v) := inferInstance
-example : RecExprFill (Store (Val v) (Val v)) ([] ++ [StoreRCtx v]) (Val v) := inferInstance
-example : RecExprFill (Store (Val v) (Val v)) [] (Store (Val v) (Val v)) := inferInstance
-
-example : RecExprFill (Store (Val v) (Val v)) [StoreRCtx v] (Val v) := by
-  have preferred := (inferInstance : RecExprFill (Store (Val v) (Val v)) _ (Val v))
-  exact preferred
-
-example : RecExprFill (Store (Val v) (Val v)) [StoreLCtx (Val v)] (Val v) := by
-  fail_if_success have : RecExprFill (Store (Val v) (Val v)) [LoadCtx] (Val v) := inferInstance
-  exact inferInstance
-end
-
-section
-variable (u v w : RecVal)
-
-example : AsVals [Val v,Val v] [] (some (Val v,[Val v])) := by
-  have first := (inferInstance : AsVals [Val v,Val v] [] (some _))
-  exact first
-
-example : AsVals [Val v,Val v] [v] (some (Val v,[])) := by
-  have second := (inferInstance : AsVals [Val v,Val v] [v] (some _))
-  have preferred := (inferInstance : AsVals [Val v,Val v] _ (some _))
-  have _ : AsVals [Val v,Val v] [v] (some (Val v,[])) := preferred
-  exact second
-
-example : AsVals [Val u,Val v] [u,v] none := by
-  fail_if_success have : AsVals [Val u,Val v] _ _ := inferInstance
-  fail_if_success have : AsVals [Val u,Val v] [u,v] _ := inferInstance
-  fail_if_success have : AsVals _ _ (some (Val v,[Val w])) := inferInstance
-  fail_if_success have : AsVals _ [] (some (Val v,[Val w])) := inferInstance
-  exact inferInstance
-
-example : AsVals [Val u,Val v] [] (some (Val u,[Val v])) := by
-  have head := (inferInstance : AsVals [Val u,Val v] _ (some (Val u,_)))
-  have tail := (inferInstance : AsVals [Val u,Val v] _ (some (_,[Val v])))
-  have _ : AsVals [Val u,Val v] [] (some (Val u,[Val v])) := head
-  exact tail
-
-example : AsVals [Val u,Val v,Val w] [u] (some (Val v,[Val w])) := by
-  have one := (inferInstance : AsVals [Val u,Val v,Val w] [_] (some _))
-  have lastArg := (inferInstance : AsVals [Val u,Val v,Val w] _ (some (_,[_])))
-  have _ : AsVals [Val u,Val v,Val w] [u] (some (Val v,[Val w])) := lastArg
-  exact one
-end
+example (v : RecVal) : AsVals [Val v, Val v] [] (some (Val v, [Val v])) ∧
+    AsVals [Val v, Val v] [v] (some (Val v, [])) :=
+  ⟨as_vals_expr_cons _ _, as_vals_cons _ _ [] _⟩

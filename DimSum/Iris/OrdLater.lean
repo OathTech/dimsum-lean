@@ -7,7 +7,6 @@ module
 public import DimSum.Iris.MonoOrd
 public import DimSum.Iris.Adapter
 public import Iris.ProofMode
-public import DimSum.HintMode
 
 /-! Ordinal later, its laws and the proof mode modality. -/
 
@@ -354,29 +353,18 @@ instance elim_modal_ord_later p io (P Q : IProp GF) :
     iapply ord_later_mono $$ hp hq
 
 @[ipm_class, rocq_alias dimsum.core.iris.ord_later.MaybeIntoOrdLater]
-class MaybeIntoOrdLater (P : IProp GF) (Q : semiOutParamIPM .out (IProp GF)) : Prop where
+class MaybeIntoOrdLater (P : IProp GF) (Q : outParam (IProp GF)) : Prop where
   maybe_into_ord_later : P ⊢ ▷ₒ Q
 
 attribute [rocq_alias dimsum.core.iris.ord_later.maybe_into_ord_later] MaybeIntoOrdLater.maybe_into_ord_later
 export MaybeIntoOrdLater (maybe_into_ord_later)
 
 @[ipm_class, rocq_alias dimsum.core.iris.ord_later.IntoOrdLater]
-class IntoOrdLater (P : IProp GF) (Q : semiOutParamIPM .out (IProp GF)) : Prop
+class IntoOrdLater (P : IProp GF) (Q : outParam (IProp GF)) : Prop
     extends into_ord_later : MaybeIntoOrdLater P Q
 
 attribute [ipm_backtrack, rocq_alias dimsum.core.iris.ord_later.into_ord_later] IntoOrdLater.into_ord_later
 export IntoOrdLater (into_ord_later)
-
-instance {P Q : IProp GF} [h : MaybeIntoOrdLater P Q] :
-    RuleResult (MaybeIntoOrdLater P) Q := ⟨h⟩
-
-@[default_instance] theorem MaybeIntoOrdLater.select {P Q : IProp GF}
-    [h : RuleResult (MaybeIntoOrdLater P) Q] : MaybeIntoOrdLater P Q := h.selected
-
-instance {P Q : IProp GF} [h : IntoOrdLater P Q] : RuleResult (IntoOrdLater P) Q := ⟨h⟩
-
-@[default_instance] theorem IntoOrdLater.select {P Q : IProp GF}
-    [h : RuleResult (IntoOrdLater P) Q] : IntoOrdLater P Q := h.selected
 
 @[rocq_alias dimsum.core.iris.ord_later.maybe_into_ord_later_default]
 instance (priority := low) maybe_into_ord_later_default (P : IProp GF) :

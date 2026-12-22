@@ -2584,7 +2584,7 @@ theorem static_fndef_to_fndef_to_static_fndef (fn : FnDef) :
 /-! ## Discovering value prefixes and expression contexts (1964–2066) -/
 
 @[rocq_alias dimsum.examples.rec.AsVals]
-class AsVals (es : List RecExpr) (vs : semiOutParam (List RecVal))
+class AsVals (es : List RecExpr) (vs : outParam (List RecVal))
     (es' : semiOutParam (Option (RecExpr × List RecExpr))) : Prop where
   as_vals : es = vs.map Val ++ es'.elim [] (fun p => p.1 :: p.2)
 
@@ -2608,93 +2608,13 @@ instance (priority := 950) as_vals_expr_cons (e : RecExpr) (es : List RecExpr) :
 instance as_vals_fmap (vs : List RecVal) : AsVals (vs.map Val) vs none :=
   ⟨(List.append_nil _).symm⟩
 
-section PrefixSearch
-variable {es : List RecExpr} {vs : List RecVal} {o : Option (RecExpr × List RecExpr)}
-
-instance [h : AsVals es vs o] : RuleResult (fun xs => AsVals es xs o) vs := ⟨h⟩
-
-@[default_instance] theorem AsVals.knownRest
-    [h : RuleResult (fun xs => AsVals es xs o) vs] : AsVals es vs o := h.selected
-
--- Rocq's ! - ! mode requires both input heads, while the tail, the
--- expression inside Some and the value prefix may each contain holes.
--- Keep the constructor as an input so a default cannot invent it.
-class AsVals.Head {α : Type} (f g : α) : Prop where
-  eq : f = g
-
-instance {α : Type} {f : α} : AsVals.Head f f := ⟨rfl⟩
-
-variable {cons : RecExpr → List RecExpr → List RecExpr}
-variable {some' : RecExpr × List RecExpr → Option (RecExpr × List RecExpr)}
-
--- Recurse on the tail of the matched cons. A free tail metavariable
--- here could itself be expanded by the default before cons is known.
-@[default_instance] theorem AsVals.next {v : RecVal} [c : AsVals.Head cons List.cons]
-    [h : AsVals (List.tail (cons (Val v) es)) vs o] : AsVals (cons (Val v) es) (v :: vs) o := by
-  rw [c.eq] at h ⊢
-  exact @as_vals_cons _ v es vs o h
-
-@[default_instance low] theorem AsVals.here {e : RecExpr} [c : AsVals.Head cons List.cons]
-    [s : AsVals.Head some' some] : AsVals (cons e es) [] (some' (e,es)) := by
-  rw [c.eq,s.eq]
-  exact as_vals_expr_cons _ _
-
-end PrefixSearch
-
 @[rocq_alias dimsum.examples.rec.RecExprFill]
-class RecExprFill (e : RecExpr) (K : semiOutParam (List ExprEctx)) (e' : semiOutParam RecExpr) : Prop where
+class RecExprFill (e : RecExpr) (K : outParam (List ExprEctx)) (e' : semiOutParam RecExpr) : Prop where
   rec_expr_fill_proof : e = expr_fill K e'
 
 attribute [rocq_alias dimsum.examples.rec.Build_RecExprFill] RecExprFill.mk
 attribute [rocq_alias dimsum.examples.rec.rec_expr_fill_proof] RecExprFill.rec_expr_fill_proof
 export RecExprFill (rec_expr_fill_proof)
-
-section FillSearch
-
-variable {e r : RecExpr} {K : List ExprEctx}
-
-instance {A : Type _} {key : List ExprEctx → RecExpr → A} [h : RecExprFill e K r] :
-    RuleResults (RecExprFill e) key (key K r) K r := ⟨h⟩
-
-@[default_instance] theorem RecExprFill.byContext
-    [h : RuleResults (RecExprFill e) (fun L _ => L) K K r] : RecExprFill e K r := h.selected
-
-@[default_instance] theorem RecExprFill.byRedex
-    [h : RuleResults (RecExprFill e) (fun _ a => a) r K r] : RecExprFill e K r := h.selected
-
-@[default_instance low] theorem RecExprFill.select
-    [h : RuleResults (RecExprFill e) (fun _ _ => ()) () K r] : RecExprFill e K r := h.selected
-
--- The rules below accumulate contexts with append. Instance search cannot
--- unfold List.append to compare a caller's already flattened context.
-class RecExprFill.Append (L R : List ExprEctx) (K : semiOutParam (List ExprEctx)) : Prop where
-  eq : L ++ R = K
-
-namespace RecExprFill
-
-variable {i : ExprEctx} {L R M : List ExprEctx}
-
-instance : Append [] K K := ⟨rfl⟩
-instance (priority := low) : Append K [] K := ⟨List.append_nil _⟩
-instance [h : Append L R K] : Append (i :: L) R (i :: K) :=
-  ⟨congrArg (i :: ·) h.eq⟩
-instance [h : Append M R K] {N} [h' : Append L K N] : Append (L ++ M) R N :=
-  ⟨by rw [List.append_assoc,h.eq,h'.eq]⟩
-
-instance (priority := 850) filled : RecExprFill (expr_fill K r) K r := ⟨rfl⟩
-
-instance (priority := 840) filledAppend [a : Append (L ++ R) [] K] :
-    RecExprFill (expr_fill (L ++ R) r) K r := ⟨by rw [show L ++ R = K by simpa using a.eq]⟩
-
--- Only the conclusion has a cons. Search for the unflattened context
--- must use a structural rule, even when the requested redex repeats.
-instance (priority := 800) cons [h : RecExprFill e (L ++ R) r] [a : Append (L ++ R) [] (i :: K)] :
-    RecExprFill e (i :: K) r := ⟨by
-      rw [← show L ++ R = i :: K by simpa using a.eq]
-      exact h.rec_expr_fill_proof⟩
-
-end RecExprFill
-end FillSearch
 
 @[rocq_alias dimsum.examples.rec.rec_expr_fill_end]
 instance (priority := 900) rec_expr_fill_end (e : RecExpr) : RecExprFill e [] e := ⟨rfl⟩
@@ -4834,65 +4754,4 @@ theorem label_state_alloc_zip_with_fmap (xs : List Int) (ls : List Loc) (ιs : L
 
 end DefaultRec
 
-meta section
-open DimSum.StepInput Lean Meta Elab Tactic
-
-/-- Follow the same evaluation contexts as RecExprFill, stopping at
-the first non-value argument of a call. -/
-def exposeRecStep (input : Expr) : MetaM Expr := do
-  let mut e := input
-  let mut rebuild : Expr → Expr := id
-  repeat
-    if e.isAppOf ``expr_fill then
-      rebuild := rebuild ∘ mkApp e.appFn!
-      e := e.appArg!
-      continue
-    let t ← constructorHead e
-    if t.isAppOf ``Val then return rebuild (← changeArg t 1 constructorHead)
-    let some c := t.getAppFn.constName? | return rebuild t
-    let args := t.getAppArgs
-    let i ← match c with
-      | ``RecExpr.BinOp | ``RecExpr.Store | ``RecExpr.Load | ``RecExpr.If | ``RecExpr.Call => pure 1
-      | ``RecExpr.LetE | ``RecExpr.FreeA | ``RecExpr.ReturnExt => pure 2
-      | _ => return rebuild t
-    let lhs ← if args[i]!.isAppOf ``expr_fill then pure args[i]! else constructorHead args[i]!
-    let rebuildArg := fun a j x => mkAppN t.getAppFn (Array.set! a j x)
-    if !lhs.isAppOf ``Val then
-      rebuild := rebuild ∘ rebuildArg args i
-      e := lhs
-      continue
-    let args := args.set! i (← changeArg lhs 1 constructorHead)
-    if c == ``RecExpr.Call then
-      rebuild := rebuild ∘ rebuildArg args 2
-      let mut xs := args[2]!
-      repeat
-        if xs.isAppOf ``List.map then return rebuild xs
-        let a ← constructorHead xs
-        if !a.isAppOf ``List.cons then return rebuild a
-        let head ← constructorHead a.appFn!.appArg!
-        if !head.isAppOf ``Val then
-          rebuild := rebuild ∘ fun x => mkApp2 a.appFn!.appFn! x a.appArg!
-          e := head
-          break
-        rebuild := rebuild ∘ mkApp (mkApp a.appFn!.appFn! head)
-        xs := a.appArg!
-      continue
-    if c == ``RecExpr.BinOp || c == ``RecExpr.Store then
-      let args ← if c == ``RecExpr.BinOp then
-          pure (args.set! 2 (← constructorHead args[2]!))
-        else pure args
-      rebuild := rebuild ∘ rebuildArg args (args.size - 1)
-      e := args.back!
-      continue
-    return rebuild (mkAppN t.getAppFn args)
-
-elab_rules : tactic
-  | `(tactic| prepare_step $side:ident) => do
-    let f := fun s => do
-      let st ← constructorHead s
-      if st.isAppOf ``Rec then changeArg st 1 exposeRecStep else pure s
-    prepare side.getId.eraseMacroScopes ``rec_trans f fun t => do
-      if t.isAppOf ``RecExprFill then changeArg t 1 exposeRecStep else pure t
-
-end
 end DimSum.Examples
