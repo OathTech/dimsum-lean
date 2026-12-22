@@ -371,11 +371,11 @@ theorem r2av_combine_val (inja : GMap Prov Int) (injb : GMap Prov Loc)
     ihave %hf := heap_bij_shared_lookup _ _ _ $$ hb hv
     have hg := (r2av_combine_lookup_Some inja injb ls.1 (a + b.2)).mpr ⟨b,a,hf,he,rfl⟩
     rw [(weak_embed_big_sepM _ _ _).to_eq]
+    ihave hg := bigSepM_lookup hg $$ hc
     iexists (a + b.2)
-    isplit
-    · ipureintro
-      exact (Int.add_assoc a b.2 ls.2).symm
-    iapply bigSepM_lookup hg $$ hc
+    iframe hg
+    ipureintro
+    exact (Int.add_assoc a b.2 ls.2).symm
   have he := scalarPair vm vs (fun l t m u hi hs => hp ⟨l,t,m,u,hi,hs⟩)
   simp only [he]
   icases hv with %hm

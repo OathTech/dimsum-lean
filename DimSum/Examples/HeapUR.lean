@@ -951,9 +951,8 @@ theorem heapUR_block_trader_in_1 [BIAffine PROP] (h₂ : HeapState) (p : Prov)
       ⌈p ↦∗[O₁] bs @ᵂ W₁⌉ ∗ ⌈heapUR_inv O₂ h₂ @ᵂ W₂⌉ := by
   unfold heapUR_block_trader heapUR_block
   iintro hh ⟨hd,hb⟩
-  ihave ⟨hd,hh⟩ := heapUR_dom_trader_in_1 W₁ W₂ O₁ O₂ h₂ p _ (.inl hp) $$ hh hd
-  rw [(weak_embed_sep W₁ _ _).to_eq,(weak_embed_big_sepM W₁ _ _).to_eq]
-  iframe hd
+  ihave ⟨$,hh⟩ := heapUR_dom_trader_in_1 W₁ W₂ O₁ O₂ h₂ p _ (.inl hp) $$ hh hd
+  rw [(weak_embed_big_sepM W₁ _ _).to_eq]
   iapply big_sepM_impl_frame (heapUR_ptsto_trader W₁ W₂ O₁ O₂)
     (fun l v => iprop(⌈l ↦[O₁] v @ᵂ W₁⌉)) _ _ $$ hb [] hh
   iintro !> %l %v %hl hh hv
@@ -963,8 +962,7 @@ theorem heapUR_block_trader_in_1 [BIAffine PROP] (h₂ : HeapState) (p : Prov)
     · assumption
     contradiction
   have hn := not_elem_of_h_provs_lookup_heap l h₂ (he ▸ hp)
-  ihave ⟨hv,hh⟩ := heapUR_ptsto_trader_in_1 W₁ W₂ O₁ O₂ h₂ l v hn $$ hh hv
-  iframe
+  ihave ⟨$,$⟩ := heapUR_ptsto_trader_in_1 W₁ W₂ O₁ O₂ h₂ l v hn $$ hh hv
 
 /-! ## The two nested map inductions of heapUR_heap_trader_equalize (746–829) -/
 

@@ -357,12 +357,12 @@ theorem rhbv_combine_val (inja injb : GMap Prov Loc) (γa γb γ : SatName heap_
     ihave %he := heap_bij_shared_lookup _ _ _ $$ ha hu
     ihave %hf := heap_bij_shared_lookup _ _ _ $$ hb hv
     have hg := (rhbv_combine_lookup_Some inja injb ls.1 (a +ₗ b.2)).mpr ⟨b,a,hf,he,rfl⟩
+    ihave hg := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) hg $$ hc
     iexists (a +ₗ b.2)
-    isplit
-    · ipureintro
-      rw [offset_loc_assoc]
-      rfl
-    iapply weak_embed_mono (sat γ) (bigSepM_lookup (Φ := heap_bij_shared) hg) $$ hc
+    iframe hg
+    ipureintro
+    rw [offset_loc_assoc]
+    rfl
   simp only [scalarPair vi vm (fun _ _ t v _ he => hm ⟨t,v,he⟩),
     scalarPair vm vs (fun l u _ _ he _ => hm ⟨l,u,he⟩)]
   icases hu with %hi
@@ -447,22 +447,20 @@ theorem rhbv_split_val (inja injb : GMap Prov Loc) (γa γb γ : SatName heap_bi
     ihave %hl := heap_bij_shared_lookup _ _ _ $$ hc hv
     obtain ⟨lm,a,hb',ha',rfl⟩ := (rhbv_combine_lookup_Some _ _ _ _).mp hl
     subst li
-    ihave hu := weak_embed_mono (sat γa) (bigSepM_lookup (Φ := heap_bij_shared) ha') $$ ha
-    ihave hw := weak_embed_mono (sat γb) (bigSepM_lookup (Φ := heap_bij_shared) hb') $$ hb
+    ihave hu := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) ha' $$ ha
+    ihave hw := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) hb' $$ hb
     iexists (ValLoc (lm +ₗ ls.2) ())
     isplitl [hu]
     · iexists a
-      isplit
-      · ipureintro
-        rw [offset_loc_assoc]
-        rfl
-      simp only [offset_loc]
-      iexact hu
-    iexists lm
-    isplit
-    · ipureintro
+      rw [show (lm +ₗ ls.2).1 = lm.1 from rfl]
+      iframe hu
+      ipureintro
+      rw [offset_loc_assoc]
       rfl
-    iexact hw
+    iexists lm
+    iframe hw
+    ipureintro
+    rfl
   have he := scalarPair vi vs (fun l t m u hi hs => hp ⟨l,t,m,u,hi,hs⟩)
   simp only [he]
   icases hv with %hi

@@ -954,15 +954,12 @@ theorem r2a_mem_uninit_trade (a len : Int) (mem : GMap Int (Option Int)) :
     (fun _ k => iprop(⌈∃ v, k ↦m (some v) @ᵂ W₂⌉))
     (fun _ k => iprop(⌈∃ v, k ↦m (some v) @ᵂ W₁⌉)) (seqZ a len)
     iprop(memUR_trader W₁ W₂ r2a_mem r2a_mem ∗ ⌈memUR_inv r2a_mem mem @ᵂ W₂⌉) $$
-    hl [] [$ht $hi] with ⟨hl,ht,hi⟩
+    hl [] [$ht $hi] with ⟨$,ht,hi⟩
   · iintro !> %k %i %_ ⟨ht,hi⟩ ⟨%v,hv⟩
-    imod memUR_trade_ptsto W₁ W₂ r2a_mem r2a_mem mem i (some v) $$ ht hi hv with ⟨ht,hi,hv⟩
-    imodintro
-    iframe ht hi
-    iexists v
-    iexact hv
-  imodintro
+    imod memUR_trade_ptsto W₁ W₂ r2a_mem r2a_mem mem i (some v) $$ ht hi hv with ⟨$,$,$⟩
+    itrivial
   iframe
+  itrivial
 
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_stack_trade]
 theorem r2a_mem_stack_trade (sp : Int) (ssz : Nat) (mem : GMap Int (Option Int)) :
@@ -972,10 +969,10 @@ theorem r2a_mem_stack_trade (sp : Int) (ssz : Nat) (mem : GMap Int (Option Int))
       ⌈r2a_mem_stack sp ssz @ᵂ W₁⌉ := by
   unfold r2a_mem_stack r2a_guard_page
   iintro ht hi ⟨hg,hs⟩
-  imod memUR_trade_ptsto_big W₁ W₂ r2a_mem r2a_mem mem _ $$ ht hi hg with ⟨ht,hi,hg⟩
-  imod r2a_mem_uninit_trade W₁ W₂ _ _ mem $$ ht hi hs with ⟨ht,hi,hs⟩
+  imod memUR_trade_ptsto_big W₁ W₂ r2a_mem r2a_mem mem _ $$ ht hi hg with ⟨ht,hi,$⟩
+  imod r2a_mem_uninit_trade W₁ W₂ _ _ mem $$ ht hi hs with h
   imodintro
-  iframe
+  iexact h
 
 end StackTrader
 

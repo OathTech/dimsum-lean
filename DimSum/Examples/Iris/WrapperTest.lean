@@ -909,7 +909,7 @@ theorem test_refines_spec [AsmPreGS GF] (rGS : RecGS GF) :
   · iapply r2a_mem_stack_init
     iapply weak_embed_mono (sat ω) (bigSepM_subseteq (PROP := UPred rec_to_asmUR) hst) $$ hmm
   isplit
-  · rw [bigSepL2_nil.to_eq,(weak_embed_emp (sat ω)).to_eq]
+  · rw [bigSepL2_nil.to_eq]
     itrivial
   isplit
   · rw [he]
@@ -917,7 +917,11 @@ theorem test_refines_spec [AsmPreGS GF] (rGS : RecGS GF) :
   imodintro
   isplitl []
   · unfold wrapClaim r2a_mem_map
-    rw [bigSepM_empty.to_eq,bigSepM_empty.to_eq,emp_sep.to_eq,emp_sep.to_eq]
+    rw [bigSepM_empty.to_eq,bigSepM_empty.to_eq]
+    isplit
+    · itrivial
+    isplit
+    · itrivial
     iapply r2a_f2i_incl_from_full test_f2i Entries Entry hsub hfull $$ hfull
   iintro %x %h %s hclosed hi
   cases s
