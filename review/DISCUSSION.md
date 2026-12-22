@@ -61,6 +61,23 @@ ordered search tree. The order affects `fresh_map`, `fds_init_heap`
 and the compiler's `s_stack_places` even if an application needs only
 a permutation to prove its result.
 
+## Two entries for one state component
+
+The disjointness condition on the table in `dimsum/pseudo.v`
+lines 171–197 permits the identity projection on the one-element
+type to occur twice. Modifying that state trivially preserves the
+other observation. [Clients.v](Clients.v) and [Clients.lean](Clients.lean)
+build this table with the root namespace and the singleton list
+containing positive one, carrying arbitrary invariants `P` and `Q`.
+
+Rocq finds both entries and rejects a search pairing the root with
+`Q`. With the namespace and invariant marked `outParam`, Lean failed
+to find the root entry after the second was registered. The new
+[search rules](../DimSum/Pseudo.lean) use both supplied fields.
+[The tests](../DimSumTest/Pseudo.lean) also check that supplying
+either field alone produces the same invariant assertion as specifying
+both. A singleton still works with neither field specified.
+
 ## The linearizer's error sort
 
 Rocq infers `Prop` for the empty inductive at

@@ -4087,9 +4087,15 @@ and do not count toward the 79 sources.
   `DimSumTest.Pseudo.single_update` and `upper_get` exercise smaller
   and state-sized components against the same signature. Lean
   needed explicit universe arguments at `HasInsStateInterp` in the
-  latter. The namespace and invariant are outputs of `InStateG`
-  search. With semi-output parameters even the singleton client
-  left both stuck. Particular entries can be passed explicitly.
+  latter.
+* (2) 171–212. The namespace and invariant of `InStateG` may be
+  supplied or inferred. Treating them as unconditional outputs
+  could hide one of two entries for the same component. Both are
+  `semiOutParam` in ordinary search. If needed, `InStateG.Match`
+  chooses by namespace or by invariant, then by component when
+  neither field is available. See the concrete table in
+  [Clients.v](review/Clients.v) and [Clients.lean](review/Clients.lean)
+  and the partial applications in [Pseudo](DimSumTest/Pseudo.lean).
 * (2) 433–449. The event and state types alone do not determine
   which `F` to interpret. With `F` as a plain input to `PseudoGS`,
   Lean rejects `pseudoGS_itreeGS` because `F` is still a metavariable

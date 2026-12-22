@@ -294,12 +294,42 @@ export InStateGlobalG (ins_global_pre ins_global_names ins_global_dom)
 @[rocq_alias dimsum.core.pseudo.inStateG]
 class InStateG (GF : BundledGFunctors.{w,w,w}) {S : Type b} {T : Type u}
     [p : InStateGlobalPreG.{b,u,w} GF S]
-    (I : InState T S) (n : outParam Namespace) (INV : outParam (T → IProp GF)) : Prop where
+    (I : InState T S) (n : semiOutParam Namespace) (INV : semiOutParam (T → IProp GF)) : Prop where
   insg_in : p.ins_global_invs !! n = some ⟨T,I,INV⟩
 
 attribute [rocq_alias dimsum.core.pseudo.Build_inStateG] InStateG.mk
 attribute [rocq_alias dimsum.core.pseudo.insg_in] InStateG.insg_in
 export InStateG (insg_in)
+
+section Inference
+
+variable {GF : BundledGFunctors.{w,w,w}} {S : Type b} {T : Type u}
+  [p : InStateGlobalPreG.{b,u,w} GF S] {I : InState T S}
+
+/-- When an entry is only partially specified, use its known field as a key.
+Keep both fields as search inputs on `InStateG` itself. -/
+class InStateG.Match {K : Type _} (key : Namespace → (T → IProp GF) → K) (k : K)
+    (I : InState T S) (n : outParam Namespace) (INV : outParam (T → IProp GF)) : Prop where
+  entry : InStateG GF (p := p) I n INV
+
+variable {n : Namespace} {INV : T → IProp GF}
+
+instance {K : Type _} {key : Namespace → (T → IProp GF) → K} [h : InStateG GF I n INV] :
+    InStateG.Match key (key n INV) I n INV := ⟨h⟩
+
+@[default_instance]
+theorem InStateG.byName [h : InStateG.Match (fun a _ => a) n I n INV] :
+    InStateG GF I n INV := h.entry
+
+@[default_instance]
+theorem InStateG.byInvariant [h : InStateG.Match (fun _ f => f) INV I n INV] :
+    InStateG GF I n INV := h.entry
+
+@[default_instance low]
+theorem InStateG.byComponent [h : InStateG.Match (fun _ _ => ()) () I n INV] :
+    InStateG GF I n INV := h.entry
+
+end Inference
 
 /-- Universe inclusion for state components. The two projections are inverse. -/
 class InStateLift.{i,j} where

@@ -76,6 +76,21 @@ example [ig : InStateGlobalG.{0,0,_} GF Nat] (n : Namespace) (INV : Nat → IPro
   iintro h
   iexact h
 
+-- Supplying either key should select the complete entry even with a competing instance.
+theorem chooseEntries [ig : InStateGlobalG.{0,0,2} GF Unit]
+    (P Q : Unit → IProp GF) [InStateG GF inState_id [] P]
+    [InStateG GF inState_id [.xH] Q] :
+    ins_inv (S := Unit) (GF := GF) (n := []) inState_id =
+      ins_inv (S := Unit) (GF := GF) (n := []) (INV := P) inState_id ∧
+    ins_inv (S := Unit) (GF := GF) (n := [.xH]) inState_id =
+      ins_inv (S := Unit) (GF := GF) (n := [.xH]) (INV := Q) inState_id ∧
+    ins_inv (S := Unit) (GF := GF) (INV := P) inState_id =
+      ins_inv (S := Unit) (GF := GF) (n := []) (INV := P) inState_id ∧
+    ins_inv (S := Unit) (GF := GF) (INV := Q) inState_id =
+      ins_inv (S := Unit) (GF := GF) (n := [.xH]) (INV := Q) inState_id :=
+  ⟨rfl,rfl,rfl,rfl⟩
+
+#print axioms chooseEntries
 #print axioms sel_checkI_true
 #print axioms sim_gen_sel_select_or
 #print axioms ins_names_alloc
