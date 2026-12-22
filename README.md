@@ -96,6 +96,8 @@ the original location from its recorded provenance and offset.
 The `memmove` example proves directional copying of an arbitrary
 list. Its compiled client moves two cells one cell to the right and
 prints 1 and 2 under the stated entry and syscall assumptions.
+The assembly interaction tree and the transition semantics refine one
+another for every instruction table.
 The package has no dependency on the parent project.
 
 ```lean

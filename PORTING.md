@@ -90,9 +90,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/rec_heap_bij.v | Examples.RecHeapBij | bij_alloc_ctx_refines (2083–2089) |
 | dimsum/irefines.v | IRefines | imports only (1–3) |
 | dimsum/itree/program_logic/language.v | ITree.ProgramLogic.Language | pure_steps_tp (347) |
+| dimsum/itree/asm.v | ITree.Asm | asm_refines_asm_itree (91–115) |
 
-77 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `set_asm_run_state` in `dimsum/itree/asm.v` line 8.
+78 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `get_rec_heap` in `dimsum/itree/rec.v` line 11.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -4314,3 +4315,38 @@ for the same example.
   record and both step relations remain separate. The excluded
   `itree_lang.v` lines 21–50 illustrate why the distinction matters
   for the silent and yielding cases.
+
+## Assembly as an interaction tree (`dimsum/itree/asm.v`)
+
+* 8–56. The three setters read the state before replacing one
+  field. `asm_itree` repeats the case split on the run state with
+  `ITree.forever`. Reads and writes use `assume_option` for the
+  outer map lookup and `assert_option` for the inner option.
+  The external jump sets `AWaiting`. A subsequent incoming jump
+  requires a valid instruction address.
+* 58–89. `asm_itree_refines_asm` uses `tsim_remember` with
+  `asm_loop`, relating the tree by `⊒`, equating the state fields
+  and fixing the original code. The invariant excludes
+  `AWaitingSyscall` at the head of the loop. The syscall branch
+  takes the call and return together, matching the two demonic
+  choices against `asm_step_Syscall_ret_s`. The memory cases take
+  the specification step first, then discharge the tree assumption
+  and invert the assertion.
+* 91–115. `asm_refines_asm_itree` reverses the state arguments.
+  The memory cases choose the entry for the implementation step.
+  An empty cell leaves `AHalted`, discharged by `asm_step_AHalted_i`.
+  A missing outer entry gives no obligation on the specification
+  side. Both proofs use the interaction-tree step instances through
+  `tstep_i`, `tstep_s` and the local `go` tactics.
+* The additional client `DimSumTest.ITree.Asm.asm_spec` transports
+  arbitrary specification refinements in either direction and
+  applies this to `print_asm_refines_spec`.
+
+### Encoding differences
+
+* (2) Lines 8–15 and 65–115. `moduleE` uses the small instance of
+  `AsmState` as a state-event payload. Its tree module and the
+  plain `asm_mod` argument to `trefines` have states in `Type 1`,
+  as required by `SmallITree`. The equalities in `asm_loop` compare
+  the four fields directly across the two instances. This uses the
+  same values, instruction tables and steps for both sides.
