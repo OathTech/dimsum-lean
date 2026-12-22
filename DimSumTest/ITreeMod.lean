@@ -26,6 +26,11 @@ theorem test_itree_self : trefines (itree_mod test_itree 0) (itree_mod test_itre
 
 abbrev E := moduleE Nat Nat
 
+-- Call the relation with the argument order used in both Rocq morphisms.
+example (P : SmallITree.itree E Nat × Bool → Prop) (x : SmallITree.itree E Nat × Bool)
+    (h : @itree_mod_rel E Nat Bool inferInstance P x) : P x :=
+  h _ (Std.Refl.refl _)
+
 theorem step_ret (t : itree E Nat) (x : SmallITree.itree E Nat)
     (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) : x ⊒ ↓ᵢt := by
   itree_step

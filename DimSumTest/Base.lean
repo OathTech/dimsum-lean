@@ -8,6 +8,11 @@ open DimSum Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap
 
 abbrev NatMap := Std.ExtTreeMap Nat
 
+example (l : List (Nat × Nat)) (k y : Nat) :
+    (ofList l : NatMap Nat) !! k = some y ↔
+      ∃ j, list_find (fun e => e.1 = k) l = some (j,(k,y)) :=
+  @list_to_map_list_find Nat NatMap Nat.decEq inferInstance Nat l k y
+
 -- Map construction is first-wins, including when the duplicate disagrees.
 example (x y : Nat) : (ofList [(1,x),(1,y)] : NatMap Nat) !! 1 = some x := by
   apply (list_to_map_lookup_Some _ _ _).mpr
@@ -61,7 +66,8 @@ example (m : NatMap Nat) (x : Nat) :
 
 -- Preservation uses total lookup. Neither map is required to contain the key.
 example (k : Nat) : map_preserved [k] (∅ : NatMap Nat) (<[k := 0]> ∅) := by
-  rw [map_preserved_insert_r_in _ _ _ _ _ (by simp)]
+  rw [@map_preserved_insert_r_in Nat NatMap Nat Nat.decEq inferInstance inferInstance
+    _ _ _ _ _ (by simp)]
   exact ⟨by rw [getD, get?_empty]; rfl,map_preserved_eq _ _⟩
 
 #print axioms DimSum.Submseteq.iff_subperm

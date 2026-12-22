@@ -300,14 +300,13 @@ theorem steps_spec_itree_proper_flip {σ τ : ITreeState EV S} (he : σ.1 ⊒ τ
     σ -{M,κ}->ₛ P :=
   steps_spec_itree_proper EV S ⟨he.1,he.2.symm⟩ hk.symm (fun x y h => hp y x ⟨h.1,h.2.symm⟩) ht
 
-section ModRel
-variable {E : Type u → Type v} [ShrinkEvents.{u,v,b,w} E] {R : Type r} {A : Type s}
-
 @[rocq_alias dimsum.core.itree_mod.itree_mod_rel]
-def itree_mod_rel (P : SmallITree.itree E R × A → Prop) (σ : SmallITree.itree E R × A) : Prop :=
-  ∀ t', t' ⊒ σ.1 → P (t',σ.2)
+def itree_mod_rel {E : Type u → Type v} {R : Type r} {S : Type s} [ShrinkEvents.{u,v,b,w} E]
+    (P : SmallITree.itree E R × S → Prop) (t : SmallITree.itree E R × S) : Prop :=
+  ∀ t', t' ⊒ t.1 → P (t',t.2)
 
-variable (E R A)
+section ModRel
+variable (E : Type u → Type v) [ShrinkEvents.{u,v,b,w} E] (R : Type r) (A : Type s)
 
 @[rocq_alias dimsum.core.itree_mod.itree_mod_rel_proper]
 theorem itree_mod_rel_proper (P : SmallITree.itree E R × A → Prop) :

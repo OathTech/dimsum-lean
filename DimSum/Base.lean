@@ -489,11 +489,9 @@ end Agree
 
 /-! ## Conversion between association lists and finite maps (632–714) -/
 
-section ListToMap
-variable {K M} [LawfulFiniteMap M K] {A}
-
 @[rocq_alias dimsum.core.base.list_to_map_list_find]
-theorem list_to_map_list_find [DecidableEq K] (l : List (K × A)) (i : K) (y : A) :
+theorem list_to_map_list_find {K M} [DecidableEq K] [LawfulFiniteMap M K] {A}
+    (l : List (K × A)) (i : K) (y : A) :
     (ofList l : M A) !! i = some y ↔
       ∃ j, list_find (fun e => e.1 = i) l = some (j, (i, y)) := by
   induction l generalizing i with
@@ -511,6 +509,9 @@ theorem list_to_map_list_find [DecidableEq K] (l : List (K × A)) (i : K) (y : A
       · rintro ⟨j, ⟨k,p⟩, h, he⟩
         obtain ⟨rfl,rfl⟩ := Prod.mk.inj he
         exact ⟨k,h⟩
+
+section ListToMap
+variable {K M} [LawfulFiniteMap M K] {A}
 
 @[rocq_alias dimsum.core.base.list_to_map_lookup_Some]
 theorem list_to_map_lookup_Some (l : List (K × A)) (i : K) (y : A) :
@@ -1320,8 +1321,10 @@ theorem map_preserved_insert_r_not_in (ns : List K) (m m' : M A) (i : K) (x : A)
   intro hj
   rw [get?_insert_ne (show i ≠ j from fun he => hi (he ▸ hj))]
 
+omit [LawfulFiniteMap M K] [Inhabited A] in
 @[rocq_alias dimsum.core.base.map_preserved_insert_r_in]
-theorem map_preserved_insert_r_in [DecidableEq K] (ns : List K) (m m' : M A) (i : K) (x : A) :
+theorem map_preserved_insert_r_in [DecidableEq K] [LawfulFiniteMap M K] [Inhabited A]
+    (ns : List K) (m m' : M A) (i : K) (x : A) :
     i ∈ ns → (map_preserved ns m (<[i := x]> m') ↔
       m !!! i = x ∧ map_preserved (ns.filter fun j => decide (i ≠ j)) m m') := by
   intro hi
@@ -1343,8 +1346,10 @@ theorem map_preserved_insert_l_not_in (ns : List K) (m m' : M A) (i : K) (x : A)
   intro h
   rw [map_preserved_sym,map_preserved_insert_r_not_in _ _ _ _ _ h,map_preserved_sym]
 
+omit [LawfulFiniteMap M K] [Inhabited A] in
 @[rocq_alias dimsum.core.base.map_preserved_insert_l_in]
-theorem map_preserved_insert_l_in [DecidableEq K] (ns : List K) (m m' : M A) (i : K) (x : A) :
+theorem map_preserved_insert_l_in [DecidableEq K] [LawfulFiniteMap M K] [Inhabited A]
+    (ns : List K) (m m' : M A) (i : K) (x : A) :
     i ∈ ns → (map_preserved ns (<[i := x]> m) m' ↔
       m' !!! i = x ∧ map_preserved (ns.filter fun j => decide (i ≠ j)) m m') := by
   intro h
