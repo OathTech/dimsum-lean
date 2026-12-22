@@ -31,6 +31,13 @@ inductive specF (EV : Type e) (S : Type b) (R : Type r) (A : Type v) where
   | SGetF (k : S → A)
   | SPutF (s : S) (t : A)
 
+attribute [rocq_alias dimsum.core.spec.SRetF] specF.SRetF
+attribute [rocq_alias dimsum.core.spec.STauF] specF.STauF
+attribute [rocq_alias dimsum.core.spec.SVisF] specF.SVisF
+attribute [rocq_alias dimsum.core.spec.SAllF] specF.SAllF
+attribute [rocq_alias dimsum.core.spec.SExistF] specF.SExistF
+attribute [rocq_alias dimsum.core.spec.SGetF] specF.SGetF
+attribute [rocq_alias dimsum.core.spec.SPutF] specF.SPutF
 export specF (SRetF STauF SVisF SAllF SExistF SGetF SPutF)
 
 namespace Spec
@@ -464,6 +471,8 @@ structure sobserving (rel : spec' EV S R → spec' EV S T → Prop)
   sobserving_intros ::
   sobserving_observe : rel (sobserve t₁) (sobserve t₂)
 
+attribute [rocq_alias dimsum.core.spec.sobserving_intros] sobserving.sobserving_intros
+attribute [rocq_alias dimsum.core.spec.sobserving_observe] sobserving.sobserving_observe
 export sobserving (sobserving_intros sobserving_observe)
 
 section observing_relations
@@ -501,6 +510,11 @@ inductive specE.{i,j,k} (EV : Type i) (S : Type j) : Type (max (j+1) k) → Type
   | EGet : specE EV S (ULift.{max (j+1) k} S)
   | EPut (s : S) : specE EV S PUnit
 
+attribute [rocq_alias dimsum.core.spec.EVis] specE.EVis
+attribute [rocq_alias dimsum.core.spec.EAll] specE.EAll
+attribute [rocq_alias dimsum.core.spec.EExist] specE.EExist
+attribute [rocq_alias dimsum.core.spec.EGet] specE.EGet
+attribute [rocq_alias dimsum.core.spec.EPut] specE.EPut
 export specE (EVis EAll EExist EGet EPut)
 
 def specTreeStep : spec' EV S R → ITree.ITreeF (specE.{e,b,0} EV S) R (spec EV S R)

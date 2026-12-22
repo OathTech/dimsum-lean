@@ -40,6 +40,7 @@ class RecPreGS (GF : BundledGFunctors.{v,v,v}) where
   [rec_heapUR_preG : ConstantG GF heapUR]
   [rec_fn_preG : ElemG GF (constantRF (Agree (ULift.{v} (GMap Ident FnDef))))]
 
+attribute [rocq_alias dimsum.examples.iris.rec_basic.RecPreGS] RecPreGS.mk
 attribute [rocq_alias dimsum.examples.iris.rec_basic.rec_heapUR_preG] RecPreGS.rec_heapUR_preG
 attribute [rocq_alias dimsum.examples.iris.rec_basic.rec_fn_preG] RecPreGS.rec_fn_preG
 export RecPreGS (rec_heapUR_preG rec_fn_preG)
@@ -51,6 +52,7 @@ class RecGS (GF : BundledGFunctors.{v,v,v}) where
   rec_heap_name : GName
   rec_fn_name : GName
 
+attribute [rocq_alias dimsum.examples.iris.rec_basic.RecGS] RecGS.mk
 attribute [rocq_alias dimsum.examples.iris.rec_basic.rec_heapUR_G] RecGS.rec_heapUR_G
 attribute [rocq_alias dimsum.examples.iris.rec_basic.rec_fnG] RecGS.rec_fnG
 attribute [rocq_alias dimsum.examples.iris.rec_basic.rec_heap_name] RecGS.rec_heap_name

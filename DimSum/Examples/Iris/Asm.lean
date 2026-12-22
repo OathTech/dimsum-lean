@@ -42,6 +42,7 @@ class AsmPreGS (GF : BundledGFunctors.{v,v,v}) where
   [asm_reg_mapsto_ghost_map_preG : GhostMap.GhostMapG GF Ident Int (GMap Ident)]
   [asm_instrs_preG : ElemG GF (constantRF (Agree (ULift.{v} (GMap Int asm_instr))))]
 
+attribute [rocq_alias dimsum.examples.iris.asm.AsmPreGS] AsmPreGS.mk
 attribute [rocq_alias dimsum.examples.iris.asm.asm_memUR_preG] AsmPreGS.asm_memUR_preG
 attribute [rocq_alias dimsum.examples.iris.asm.asm_reg_mapsto_ghost_map_preG] AsmPreGS.asm_reg_mapsto_ghost_map_preG
 attribute [rocq_alias dimsum.examples.iris.asm.asm_instrs_preG] AsmPreGS.asm_instrs_preG
@@ -56,6 +57,7 @@ class AsmGS (GF : BundledGFunctors.{v,v,v}) where
   asm_reg_mapsto_name : GName
   asm_instrs_name : GName
 
+attribute [rocq_alias dimsum.examples.iris.asm.AsmGS] AsmGS.mk
 attribute [rocq_alias dimsum.examples.iris.asm.asm_memURG] AsmGS.asm_memURG
 attribute [rocq_alias dimsum.examples.iris.asm.asm_reg_mapsto_ghost_mapG] AsmGS.asm_reg_mapsto_ghost_mapG
 attribute [rocq_alias dimsum.examples.iris.asm.asm_instrsG] AsmGS.asm_instrsG

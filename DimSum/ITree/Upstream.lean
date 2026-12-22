@@ -221,6 +221,7 @@ theorem interp_recursive'_call_eq (f : A → itree (callE A B +' E) B) (x : A) :
 class ITreeToTranslate (i : itree F R) (h : E -< F) (o : outParam (itree E R)) : Prop where
   itree_to_translate : i ≅ translate h.resum o
 
+attribute [rocq_alias dimsum.core.itree.upstream.itree_to_translate] ITreeToTranslate.itree_to_translate
 export ITreeToTranslate (itree_to_translate)
 
 @[rocq_alias dimsum.core.itree.upstream.ITreeToTranslate_trigger]
