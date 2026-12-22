@@ -33,6 +33,10 @@ the upstream Hotpot import set. `DimSum.Iris.BiOwn` provides resource
 ownership for the heap and memory developments. The assembly module
 includes the operational semantics, syscall interface, syntactic and
 semantic linking, contextual refinement and deeply embedded instructions.
+The Rec module covers provenance and heaps, the operational and static
+languages, the two call and return proof principles, closing, both
+directions of linking and contextual refinement. A Lean client proves
+contextual correctness of a constant fold and checks the wrapper rule.
 The package has no dependency on the parent project.
 
 ```lean

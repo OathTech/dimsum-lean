@@ -3430,6 +3430,1251 @@ theorem rec_prepost_proof (R : Bool → S × UPred M → S × UPred M → Prop)
 
 end RecPrepost
 
+/-! ## Closing (2628–2691) -/
+
+@[rocq_alias dimsum.examples.rec.rec_closed_event]
+inductive RecClosedEvent where
+  | ERCStart (f : Ident) (args : List Int)
+  | ERCCall (f : Ident) (args : List Int) (ret : Int)
+  | ERCEnd (ret : RecVal)
+
+attribute [rocq_alias dimsum.examples.rec.ERCStart] RecClosedEvent.ERCStart
+attribute [rocq_alias dimsum.examples.rec.ERCCall] RecClosedEvent.ERCCall
+attribute [rocq_alias dimsum.examples.rec.ERCEnd] RecClosedEvent.ERCEnd
+export RecClosedEvent (ERCStart ERCCall ERCEnd)
+
+@[rocq_alias dimsum.examples.rec.rec_closed_state]
+inductive RecClosedState : Type s where
+  | RCStart (h : HeapState)
+  | RCRecvStart (h : HeapState) (f : Ident) (vs : List Int)
+  | RCRunning
+  | RCRecvCall1 (f : Ident) (args : List RecVal) (h : HeapState)
+  | RCRecvCall2 (f : Ident) (args : List Int) (h : HeapState)
+  | RCRecvRet (v : Int) (h : HeapState)
+  | RCRecvEnd1 (v : RecVal)
+  | RCRecvEnd2 (v : Int)
+  | RCEnd
+
+attribute [rocq_alias dimsum.examples.rec.RCStart] RecClosedState.RCStart
+attribute [rocq_alias dimsum.examples.rec.RCRecvStart] RecClosedState.RCRecvStart
+attribute [rocq_alias dimsum.examples.rec.RCRunning] RecClosedState.RCRunning
+attribute [rocq_alias dimsum.examples.rec.RCRecvCall1] RecClosedState.RCRecvCall1
+attribute [rocq_alias dimsum.examples.rec.RCRecvCall2] RecClosedState.RCRecvCall2
+attribute [rocq_alias dimsum.examples.rec.RCRecvRet] RecClosedState.RCRecvRet
+attribute [rocq_alias dimsum.examples.rec.RCRecvEnd1] RecClosedState.RCRecvEnd1
+attribute [rocq_alias dimsum.examples.rec.RCRecvEnd2] RecClosedState.RCRecvEnd2
+attribute [rocq_alias dimsum.examples.rec.RCEnd] RecClosedState.RCEnd
+export RecClosedState (RCStart RCRecvStart RCRunning RCRecvCall1 RCRecvCall2 RCRecvRet RCRecvEnd1 RCRecvEnd2 RCEnd)
+
+@[rocq_alias dimsum.examples.rec.rec_closed_step]
+inductive RecClosedStep : RecClosedState.{s} → Option (SMEvent rec_event RecClosedEvent) →
+    (RecClosedState.{s} → Prop) → Prop where
+  | RCStartS {h f vs} :
+    RecClosedStep (RCStart h) (some (SMEEmit (ERCStart f vs))) (· = RCRecvStart h f vs)
+  | RCRecvStartS {h ς f vs} :
+    RecClosedStep (RCRecvStart h f vs) (some (SMEReturn (¿ERCall f (vs.map ValNum) h ς))) (· = RCRunning)
+  | RCRunningS {f vs h ς} :
+    RecClosedStep RCRunning (some (SMERecv (Outgoing,ERCall f vs h ς))) (· = RCRecvCall1 f vs h)
+  | RCRecvCall1S {f vs h} :
+    RecClosedStep (RCRecvCall1 f vs h) none (fun σ => ∃ vs' : List Int, vs = vs'.map ValNum ∧ σ = RCRecvCall2 f vs' h)
+  | RCRecvCall2S {f vs rv h} :
+    RecClosedStep (RCRecvCall2 f vs h) (some (SMEEmit (ERCCall f vs rv))) (· = RCRecvRet rv h)
+  | RCRecvRetS {v h ς} :
+    RecClosedStep (RCRecvRet v h) (some (SMEReturn (¿ERReturn (ValNum v) h ς))) (· = RCRunning)
+  | RCRunningEndS {v h ς} :
+    RecClosedStep RCRunning (some (SMERecv (Outgoing,ERReturn v h ς))) (· = RCRecvEnd1 v)
+  | RCRecvEnd1EndS {v} :
+    RecClosedStep (RCRecvEnd1 v) none (fun σ => ∃ v', v = ValNum v' ∧ σ = RCRecvEnd2 v')
+  | RCEndS {v} :
+    RecClosedStep (RCRecvEnd2 v) (some (SMEEmit (ERCEnd (ValNum v)))) (· = RCEnd)
+
+attribute [rocq_alias dimsum.examples.rec.RCStartS] RecClosedStep.RCStartS
+attribute [rocq_alias dimsum.examples.rec.RCRecvStartS] RecClosedStep.RCRecvStartS
+attribute [rocq_alias dimsum.examples.rec.RCRunningS] RecClosedStep.RCRunningS
+attribute [rocq_alias dimsum.examples.rec.RCRecvCall1S] RecClosedStep.RCRecvCall1S
+attribute [rocq_alias dimsum.examples.rec.RCRecvCall2S] RecClosedStep.RCRecvCall2S
+attribute [rocq_alias dimsum.examples.rec.RCRecvRetS] RecClosedStep.RCRecvRetS
+attribute [rocq_alias dimsum.examples.rec.RCRunningEndS] RecClosedStep.RCRunningEndS
+attribute [rocq_alias dimsum.examples.rec.RCRecvEnd1EndS] RecClosedStep.RCRecvEnd1EndS
+attribute [rocq_alias dimsum.examples.rec.RCEndS] RecClosedStep.RCEndS
+export RecClosedStep (RCStartS RCRecvStartS RCRunningS RCRecvCall1S RCRecvCall2S RCRecvRetS RCRunningEndS RCRecvEnd1EndS RCEndS)
+
+@[rocq_alias dimsum.examples.rec.rec_closed_filter_trans]
+def rec_closed_filter_trans : ModTrans.{s,0} (SMEvent rec_event RecClosedEvent) := ⟨RecClosedStep⟩
+
+@[rocq_alias dimsum.examples.rec.rec_closed_filter]
+abbrev rec_closed_filter (h : HeapState) : Module.{s,0} (SMEvent rec_event RecClosedEvent) :=
+  ⟨rec_closed_filter_trans,RCStart h⟩
+
+@[rocq_alias dimsum.examples.rec.rec_closed_filter_vis_no_all]
+instance rec_closed_filter_vis_no_all : VisNoAng rec_closed_filter_trans.{s} where
+  vis_no_all _ _ _ h := by cases h <;> exact ⟨_,fun _ => Iff.rfl⟩
+
+@[rocq_alias dimsum.examples.rec.rec_closed]
+abbrev rec_closed (h : HeapState) (m : Module.{s,0} rec_event) : Module.{s,0} RecClosedEvent :=
+  seq_map_mod m (rec_closed_filter.{s} h) SMFilter
+
+/-! ## Syntactic and semantic linking (2693–2753) -/
+
+@[rocq_alias dimsum.examples.rec.rec_syn_link]
+def rec_syn_link (fns₁ fns₂ : GMap Ident FnDef) : GMap Ident FnDef := fns₁ ∪ₘ fns₂
+
+@[rocq_alias dimsum.examples.rec.rec_ctx_refines]
+def rec_ctx_refines (fnsi fnss : GMap Ident FnDef) : Prop :=
+  ∀ C : GMap Ident FnDef, PartialMap.all (fun _ fn => ∀ z ∈ fn.fd_static_vars.map Prod.snd, 0 < z) C →
+    trefines
+      (rec_closed (heap_from_blocks (fds_init_heap (PartialMap.map fd_static_vars (fnsi ∪ₘ C))))
+        (rec_mod.{s} (rec_syn_link fnsi C)))
+      (rec_closed (heap_from_blocks (fds_init_heap (PartialMap.map fd_static_vars (fnss ∪ₘ C))))
+        (rec_mod.{s} (rec_syn_link fnss C)))
+
+@[rocq_alias dimsum.examples.rec.rec_link_filter]
+def rec_link_filter (fns₁ fns₂ : GSet Ident) : LinkRel RecEvent (List SeqProductCase) :=
+  fun p cs e p' cs' e' ok => e' = e ∧ ok = true ∧
+    match e with
+    | ERCall f _ _ _ =>
+      p' = (if f ∈ fns₁ then some SPLeft else if f ∈ fns₂ then some SPRight else none) ∧
+      cs' = p :: cs ∧ p ≠ p'
+    | ERReturn _ _ _ => cs = p' :: cs' ∧ p ≠ p'
+
+-- The second label parameter is present but unused at the pin (Check @rec_link_filterF).
+@[rocq_alias dimsum.examples.rec.rec_link_filterF]
+def rec_link_filterF (fns₁ fns₂ : GSet Ident) [_aux : RecLabelParams] (p : SeqProductCase)
+    (cs : List SeqProductCase) (e : @RecEvent params) :
+    Option ((SeqProductCase × List SeqProductCase) × @RecEvent params) :=
+  match e with
+  | @ERCall .(params) f _ _ _ => do
+    let p' := if f ∈ fns₁ then some SPLeft else if f ∈ fns₂ then some SPRight else none
+    guard (p' ≠ p)
+    return ((p',p::cs),e)
+  | @ERReturn .(params) _ _ _ => do
+    match cs with
+    | p' :: cs' =>
+      guard (p' ≠ p)
+      return ((p',cs'),e)
+    | [] => none
+
+@[rocq_alias dimsum.examples.rec.rec_linking_det]
+instance rec_linking_det [aux : RecLabelParams] (fs_l fs_r : GSet Ident) :
+    LinkingFunctional (@rec_link_filter params fs_l fs_r) where
+  linkFunctionalF := @rec_link_filterF params fs_l fs_r aux
+  linkFunctionalRel p cs e p' cs' e' ok := by
+    cases e <;> simp only [rec_link_filter,rec_link_filterF,guard]
+    all_goals (repeat' split) <;> simp_all [failure] <;> grind
+
+@[rocq_alias dimsum.examples.rec.rec_link_trans]
+abbrev rec_link_trans (fns₁ fns₂ : GSet Ident) (m₁ m₂ : ModTrans rec_event) : ModTrans rec_event :=
+  link_trans (rec_link_filter fns₁ fns₂) m₁ m₂
+
+@[rocq_alias dimsum.examples.rec.rec_link]
+abbrev rec_link (fns₁ fns₂ : GSet Ident) (m₁ m₂ : Module rec_event) : Module rec_event :=
+  ⟨rec_link_trans fns₁ fns₂ m₁.m_trans m₂.m_trans,(((MLFRun none,[]),m₁.m_init),m₂.m_init)⟩
+
+@[rocq_alias dimsum.examples.rec.rec_link_trefines]
+theorem rec_link_trefines (m₁ m₁' m₂ m₂' : Module.{s,0} rec_event) (fns₁ fns₂ : GSet Ident)
+    [VisNoAng m₁.m_trans] [VisNoAng m₂.m_trans] :
+    trefines m₁ m₁' → trefines m₂ m₂' →
+    trefines (rec_link fns₁ fns₂ m₁ m₂) (rec_link fns₁ fns₂ m₁' m₂') :=
+  link_mod_trefines (rec_link_filter fns₁ fns₂) m₁ m₂ m₁' m₂' []
+
+/-! ## Relating the linked stacks to the combined context (2755–2808) -/
+
+@[rocq_alias dimsum.examples.rec.rec_link_combine_ectx]
+inductive rec_link_combine_ectx : Nat → Bool → Bool → LinkCase.{s,0} RecEvent →
+    List SeqProductCase → List ExprEctx → List ExprEctx → List ExprEctx → Prop where
+  | RPCENil : rec_link_combine_ectx 0 false false (MLFRun none) [] [] [] []
+  | RPCENoneToLeft {n cs K Kl Kr bl br} :
+    rec_link_combine_ectx n bl br (MLFRun none) cs K Kl Kr →
+    rec_link_combine_ectx (n+1) bl br (MLFRun (some SPLeft)) (none :: cs)
+      (ReturnExtCtx (bl || br) :: K) (ReturnExtCtx bl :: Kl) Kr
+  | RPCENoneToRight {n cs K Kl Kr bl br} :
+    rec_link_combine_ectx n bl br (MLFRun none) cs K Kl Kr →
+    rec_link_combine_ectx (n+1) bl br (MLFRun (some SPRight)) (none :: cs)
+      (ReturnExtCtx (bl || br) :: K) Kl (ReturnExtCtx br :: Kr)
+  | RPCELeftToRight {n cs K Kl Kl' Kr bl br} :
+    rec_link_combine_ectx n bl br (MLFRun (some SPLeft)) cs K Kl Kr →
+    is_static_expr true (expr_fill Kl' (Var [])) →
+    rec_link_combine_ectx (n+1) true br (MLFRun (some SPRight)) (some SPLeft :: cs)
+      (Kl' ++ K) (Kl' ++ Kl) (ReturnExtCtx br :: Kr)
+  | RPCELeftToNone {n cs K Kl Kl' Kr bl br} :
+    rec_link_combine_ectx n bl br (MLFRun (some SPLeft)) cs K Kl Kr →
+    is_static_expr true (expr_fill Kl' (Var [])) →
+    rec_link_combine_ectx (n+1) true br (MLFRun none) (some SPLeft :: cs)
+      (Kl' ++ K) (Kl' ++ Kl) Kr
+  | RPCERightToLeft {n cs K Kl Kr' Kr bl br} :
+    rec_link_combine_ectx n bl br (MLFRun (some SPRight)) cs K Kl Kr →
+    is_static_expr true (expr_fill Kr' (Var [])) →
+    rec_link_combine_ectx (n+1) bl true (MLFRun (some SPLeft)) (some SPRight :: cs)
+      (Kr' ++ K) (ReturnExtCtx bl :: Kl) (Kr' ++ Kr)
+  | RPCERightToNone {n cs K Kl Kr' Kr bl br} :
+    rec_link_combine_ectx n bl br (MLFRun (some SPRight)) cs K Kl Kr →
+    is_static_expr true (expr_fill Kr' (Var [])) →
+    rec_link_combine_ectx (n+1) bl true (MLFRun none) (some SPRight :: cs)
+      (Kr' ++ K) Kl (Kr' ++ Kr)
+
+attribute [rocq_alias dimsum.examples.rec.RPCENil] rec_link_combine_ectx.RPCENil
+attribute [rocq_alias dimsum.examples.rec.RPCENoneToLeft] rec_link_combine_ectx.RPCENoneToLeft
+attribute [rocq_alias dimsum.examples.rec.RPCENoneToRight] rec_link_combine_ectx.RPCENoneToRight
+attribute [rocq_alias dimsum.examples.rec.RPCELeftToRight] rec_link_combine_ectx.RPCELeftToRight
+attribute [rocq_alias dimsum.examples.rec.RPCELeftToNone] rec_link_combine_ectx.RPCELeftToNone
+attribute [rocq_alias dimsum.examples.rec.RPCERightToLeft] rec_link_combine_ectx.RPCERightToLeft
+attribute [rocq_alias dimsum.examples.rec.RPCERightToNone] rec_link_combine_ectx.RPCERightToNone
+export rec_link_combine_ectx (RPCENil RPCENoneToLeft RPCENoneToRight RPCELeftToRight RPCELeftToNone RPCERightToLeft RPCERightToNone)
+
+@[rocq_alias dimsum.examples.rec.rec_link_inv]
+def rec_link_inv (bv : Bool) (l r : GMap Ident FnDef) (σ₁ : RecState.{s})
+    (σ₂ : ((LinkCase.{s,0} RecEvent × List SeqProductCase) × RecState.{s}) × RecState.{s}) : Prop :=
+  let ⟨e₁,h₁,ς₁,fns₁'⟩ := σ₁
+  let (((c,cs),⟨el,hl,ςl,fnsl⟩),⟨er,hr,ςr,fnsr⟩) := σ₂
+  ∃ n K Kl Kr e₁' el' er' bl br,
+    fns₁' = l ∪ₘ r ∧ fnsl = l ∧ fnsr = r ∧
+    rec_link_combine_ectx n bl br c cs K Kl Kr ∧
+    e₁ = expr_fill K e₁' ∧ el = expr_fill Kl el' ∧ er = expr_fill Kr er' ∧
+    match c with
+    | MLFRun (some SPLeft) => e₁' = el' ∧ is_static_expr true el' ∧ er' = Waiting br ∧ h₁ = hl ∧
+      ς₁ = ςl ∧ (if bv then to_val el' = none else True)
+    | MLFRun (some SPRight) => e₁' = er' ∧ is_static_expr true er' ∧ el' = Waiting bl ∧ h₁ = hr ∧
+      ς₁ = ςr ∧ (if bv then to_val er' = none else True)
+    | MLFRun none => e₁' = Waiting (bl || br) ∧ el' = Waiting bl ∧ er' = Waiting br
+    | _ => False
+
+private abbrev recPair (l r : GMap Ident FnDef) : ModTrans.{s,0} rec_event :=
+  rec_link_trans (FiniteMap.dom_set l) (FiniteMap.dom_set r) rec_trans.{s} rec_trans.{s}
+
+private abbrev recSynLoop (l r : GMap Ident FnDef) (n : Ordinal.{s}) (bv : Bool) :=
+  ∀ x y, rec_link_inv bv l r x y → x ⪯{rec_trans,recPair l r,n,true} y
+
+private abbrev recSemLoop (l r : GMap Ident FnDef) (n : Ordinal.{s}) :=
+  ∀ y x, rec_link_inv false l r x y → y ⪯{recPair l r,rec_trans,n,true} x
+
+private theorem rec_disjoint_r {l r : GMap Ident FnDef} (hd : l ##ₘ r)
+    {f : Ident} {fn} (hl : l !! f = some fn) : r !! f = none := by
+  specialize hd f
+  cases hr : r !! f with
+  | none => rfl
+  | some _ => simp [hl,hr] at hd
+
+private theorem static_call (f : Ident) (vs : List RecVal) :
+    is_static_expr true (Call (Val (ValFn f)) (vs.map Val)) := by
+  rw [is_static_expr,is_static_expr_allArgs,is_static_expr_forallb]
+  rfl
+
+private theorem static_body (fn : FnDef) (f : Ident) (vs : List RecVal) (ς : label_state) :
+    is_static_expr true (AllocA fn.fd_vars (subst_static f fn.fd_static_vars
+      (static_labels f (fn.fd_static_vars.map Prod.snd) ς) (subst_l fn.fd_args vs fn.fd_body))) := by
+  rw [is_static_expr,Bool.true_and]
+  exact is_static_expr_subst_l _ _ _ (is_static_expr_subst_l _ _ _ (is_static_expr_mono _ fn.fd_static))
+
+/-! ## Syntactic linking refines semantic linking (2811–2936) -/
+
+private abbrev recActive (l r : GMap Ident FnDef) (p : SeqProductSide)
+    (cs : List SeqProductCase) (Kl Kr : List ExprEctx) (bl br : Bool)
+    (e : RecExpr) (h h₀ : HeapState) (ς ς₀ : label_state) : (recPair.{s} l r).m_state :=
+  match p with
+  | SPLeft => (((MLFRun (some SPLeft),cs),Rec (expr_fill Kl e) h ς l),
+      Rec (expr_fill Kr (Waiting br)) h₀ ς₀ r)
+  | SPRight => (((MLFRun (some SPRight),cs),Rec (expr_fill Kl (Waiting bl)) h₀ ς₀ l),
+      Rec (expr_fill Kr e) h ς r)
+
+/-- The inner induction returns values across suspended components before reentering the loop. -/
+private theorem recSynValues (l r : GMap Ident FnDef) (n : Ordinal.{s}) (loop : recSynLoop l r n true)
+    (m : Nat) (p : SeqProductSide) (cs : List SeqProductCase) (K Kl Kr : List ExprEctx) (bl br : Bool)
+    (e : RecExpr) (h h₀ : HeapState) (ς ς₀ : label_state)
+    (hk : rec_link_combine_ectx.{s} m bl br (MLFRun (some p)) cs K Kl Kr)
+    (hs : is_static_expr true e) :
+    Rec (expr_fill K e) h ς (l ∪ₘ r) ⪯{rec_trans,recPair l r,n,true}
+     recActive l r p cs Kl Kr bl br e h h₀ ς ς₀ := by
+  induction m using Nat.strongRecOn generalizing p cs K Kl Kr bl br e h h₀ ς ς₀ with
+  | ind m ih =>
+    by_cases hv : to_val e = none
+    · cases p
+      · exact loop _ _ ⟨m,K,Kl,Kr,e,e,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,hs,rfl,rfl,rfl,hv⟩
+      exact loop _ _ ⟨m,K,Kl,Kr,e,Waiting bl,e,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,hs,rfl,rfl,rfl,hv⟩
+    cases e <;> try exact False.elim (hv rfl)
+    rename_i v
+    cases p with
+    | SPLeft =>
+      cases hk with
+      | @RPCENoneToLeft m cs K Kl Kr bl br hk =>
+        simp only [recActive,expr_fill_cons,expr_fill_item]
+        tstep_i
+        tstep_s
+        refine ⟨none,cs,ERReturn v h ς,true,⟨rfl,rfl,rfl,by decide⟩,rfl,?_⟩
+        exact loop _ _ ⟨m,K,Kl,Kr,_,_,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,rfl,rfl⟩
+      | @RPCERightToLeft m cs K Kl L Kr bl br hk hL =>
+        simp only [recActive,expr_fill_cons,expr_fill_item]
+        tstep_s
+        refine ⟨some SPRight,cs,ERReturn v h ς,true,⟨rfl,rfl,rfl,by decide⟩,?_⟩
+        simp only [link_to_case,ite_true]
+        tstep_s
+        refine .inr ⟨v,h,ς,rfl,rfl,?_⟩
+        simp only [List.nil_append,expr_fill_app]
+        exact ih m (Nat.lt_succ_self _) SPRight cs K Kl Kr bl br (expr_fill L (Val v)) h h ς ς hk
+          ((is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩)
+    | SPRight =>
+      cases hk with
+      | @RPCENoneToRight m cs K Kl Kr bl br hk =>
+        simp only [recActive,expr_fill_cons,expr_fill_item]
+        tstep_i
+        tstep_s
+        refine ⟨none,cs,ERReturn v h ς,true,⟨rfl,rfl,rfl,by decide⟩,rfl,?_⟩
+        exact loop _ _ ⟨m,K,Kl,Kr,_,_,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,rfl,rfl⟩
+      | @RPCELeftToRight m cs K Kl L Kr bl br hk hL =>
+        simp only [recActive,expr_fill_cons,expr_fill_item]
+        tstep_s
+        refine ⟨some SPLeft,cs,ERReturn v h ς,true,⟨rfl,rfl,rfl,by decide⟩,?_⟩
+        simp only [link_to_case,ite_true]
+        tstep_s
+        refine .inr ⟨v,h,ς,rfl,rfl,?_⟩
+        simp only [List.nil_append,expr_fill_app]
+        exact ih m (Nat.lt_succ_self _) SPLeft cs K Kl Kr bl br (expr_fill L (Val v)) h h ς ς hk
+          ((is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩)
+
+private theorem recSynRelax (l r : GMap Ident FnDef) (n : Ordinal.{s}) (loop : recSynLoop l r n true) :
+    recSynLoop l r n false := by
+  rintro ⟨e,h,ς,fs⟩ ⟨⟨⟨c,cs⟩,⟨el,hl,ςl,fl⟩⟩,⟨er,hr,ςr,fr⟩⟩ hi
+  dsimp only [rec_link_inv] at hi
+  obtain ⟨m,K,Kl,Kr,u,v,w,bl,br,hf,hfl,hfr,hk,rfl,rfl,rfl,hm⟩ := hi
+  subst fs fl fr
+  cases c with
+  | MLFRecv | MLFUb => contradiction
+  | MLFRun p =>
+    rcases p with _ | (_ | _)
+    · exact loop _ _ ⟨m,K,Kl,Kr,u,v,w,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,hm⟩
+    · obtain ⟨rfl,hs,rfl,rfl,rfl,_⟩ := hm
+      exact recSynValues l r n loop m SPLeft cs K Kl Kr bl br _ _ _ _ _ hk hs
+    obtain ⟨rfl,hs,rfl,rfl,rfl,_⟩ := hm
+    exact recSynValues l r n loop m SPRight cs K Kl Kr bl br _ _ _ _ _ hk hs
+
+private theorem recSynWait (l r : GMap Ident FnDef) (n : Ordinal.{s}) (loop : recSynLoop l r n false)
+    (m : Nat) (cs : List SeqProductCase) (K Kl Kr : List ExprEctx) (bl br : Bool)
+    (h hl hr : HeapState) (ς ςl ςr : label_state)
+    (hk : rec_link_combine_ectx.{s} m bl br (MLFRun none) cs K Kl Kr) :
+    Rec (expr_fill K (Waiting (bl || br))) h ς (l ∪ₘ r) ⪯{rec_trans,recPair l r,n,false}
+      (((MLFRun none,cs),Rec (expr_fill Kl (Waiting bl)) hl ςl l),Rec (expr_fill Kr (Waiting br)) hr ςr r) := by
+  tstep_i
+  constructor
+  · intro f fn vs h' ς' hf
+    rcases (lookup_union_Some_raw _ _ _ _).mp hf with hfl | ⟨hfl,hfr⟩
+    · tstep_s
+      refine ⟨ERCall f vs h' ς',SPLeft,none::cs,_,true,⟨rfl,rfl,?_,rfl,by decide⟩,rfl,?_⟩
+      · simp [mem_dom_set,hfl]
+      simp only [link_to_case,ite_true]
+      tstep_s
+      refine .inl ⟨f,fn,vs,h',ς',hfl,rfl,?_⟩
+      exact loop _ _ ⟨m+1,_,_,_,_,_,Waiting br,bl,br,rfl,rfl,rfl,RPCENoneToLeft hk,rfl,rfl,rfl,
+        rfl,static_call f vs,rfl,rfl,rfl,trivial⟩
+    tstep_s
+    refine ⟨ERCall f vs h' ς',SPRight,none::cs,_,true,⟨rfl,rfl,?_,rfl,by decide⟩,rfl,?_⟩
+    · simp [mem_dom_set,hfl,hfr]
+    simp only [link_to_case,ite_true]
+    tstep_s
+    refine .inl ⟨f,fn,vs,h',ς',hfr,rfl,?_⟩
+    exact loop _ _ ⟨m+1,_,_,_,_,Waiting bl,_,bl,br,rfl,rfl,rfl,RPCENoneToRight hk,rfl,rfl,rfl,
+      rfl,static_call f vs,rfl,rfl,rfl,trivial⟩
+  intro v h' ς' hb
+  cases hk with
+  | RPCENil => contradiction
+  | @RPCELeftToNone m cs K Kl L Kr bl br hk hL =>
+    tstep_s
+    refine ⟨ERReturn v h' ς',SPLeft,cs,_,true,⟨rfl,rfl,rfl,by decide⟩,rfl,?_⟩
+    simp only [link_to_case,ite_true]
+    tstep_s
+    refine .inr ⟨v,h',ς',rfl,rfl,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    exact loop _ _ ⟨m,K,Kl,Kr,expr_fill L (Val v),_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,
+      (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩,rfl,rfl,rfl,trivial⟩
+  | @RPCERightToNone m cs K Kl L Kr bl br hk hL =>
+    tstep_s
+    refine ⟨ERReturn v h' ς',SPRight,cs,_,true,⟨rfl,rfl,rfl,by decide⟩,rfl,?_⟩
+    simp only [link_to_case,ite_true]
+    tstep_s
+    refine .inr ⟨v,h',ς',rfl,rfl,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    exact loop _ _ ⟨m,K,Kl,Kr,expr_fill L (Val v),Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,
+      (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩,rfl,rfl,rfl,trivial⟩
+
+private theorem recSynLeft (l r : GMap Ident FnDef) (n : Ordinal.{s})
+    (loop : recSynLoop l r n false)
+    (m : Nat) (cs : List SeqProductCase) (K Kl Kr : List ExprEctx) (bl br : Bool)
+    (e : RecExpr) (h h₀ : HeapState) (ς ς₀ : label_state)
+    (hk : rec_link_combine_ectx.{s} m bl br (MLFRun (some SPLeft)) cs K Kl Kr)
+    (hs : is_static_expr true e) (hv : to_val e = none) :
+    Rec (expr_fill K e) h ς (l ∪ₘ r) ⪯{rec_trans,recPair l r,n,false}
+      recActive l r SPLeft cs Kl Kr bl br e h h₀ ς ς₀ := by
+  simp only [recActive]
+  tstep_both
+  apply steps_impl_step_end
+  intro κ P hp
+  obtain ⟨L,red,_,he,hs',rfl⟩ := prim_step_inv K _ _ _ _ _ _ hp hv
+  subst e
+  obtain ⟨hL,hred⟩ := (is_static_expr_expr_fill _ _ _).mp hs
+  rw [← expr_fill_app Kl L red]
+  cases hs' with
+  | BinOpS =>
+    tstep_s
+    intro v he
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨v,he,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | LoadS =>
+    tstep_s
+    rintro a ι v rfl ha
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨a,v,rfl,ha,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | StoreS =>
+    tstep_s
+    rintro a ι rfl ha
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨a,rfl,ha,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | IfS =>
+    tstep_s
+    rintro b rfl
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,by cases b <;> simp [is_static_expr] at hred ⊢ <;> grind⟩
+  | LetS =>
+    tstep_s
+    tend
+    refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst _ _ _ (by simpa [is_static_expr] using hred)⟩
+  | VarES =>
+    tstep_s
+  | @AllocAS _ h' _ ς' _ ls ιs xs body ha hl =>
+    tstep_s
+    refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
+    intro hpos
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨hpos,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst_l _ _ _ (by simpa [is_static_expr] using hred)⟩
+  | FreeAS =>
+    tstep_s
+    intro h' ς' ha hl
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨h',ς',ha,hl,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | CallUbS hn =>
+    tstep_s
+    rintro f' rfl
+    contradiction
+  | @CallInternalS f fn _ vs _ _ ς' hf hc =>
+    rcases (lookup_union_Some_raw _ _ _ _).mp hf with hfl | ⟨hfl,hfr⟩
+    · tstep_s
+      refine .inl ⟨fn,ς',hfl,hc,?_⟩
+      intro hlen
+      tend
+      refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
+      simp only [List.nil_append,expr_fill_app]
+      refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+      exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,static_body _ _ _ _⟩
+    · tstep_s
+      refine .inr ⟨hfl,some SPRight,some SPLeft :: cs,ERCall f vs h ς,true,?_,?_⟩
+      · simp [rec_link_filter,mem_dom_set,hfl,hfr]
+      simp only [link_to_case,ite_true]
+      tstep_s
+      refine .inl ⟨f,fn,vs,h,ς,hfr,rfl,?_⟩
+      tstep_s
+      refine .inl ⟨fn,ς',hfr,hc,?_⟩
+      intro hlen
+      tend
+      refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
+      exact loop _ _ ⟨m+1,_,_,_,_,Waiting true,_,true,br,rfl,rfl,rfl,RPCELeftToRight hk hL,rfl,rfl,rfl,
+        rfl,static_body _ _ _ _,rfl,rfl,rfl,trivial⟩
+  | @CallExternalS f _ vs _ _ hf =>
+    obtain ⟨hfl,hfr⟩ := (lookup_union_None _ _ _).mp hf
+    tstep_s
+    refine .inr ⟨hfl,none,some SPLeft :: cs,ERCall f vs h ς,true,?_,tnil,.cons .nil,?_⟩
+    · simp [rec_link_filter,mem_dom_set,hfl,hfr]
+    tend
+    refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+    refine loop _ _ ⟨m+1,_,_,_,_,_,_,true,br,rfl,rfl,rfl,RPCELeftToNone hk hL,rfl,rfl,rfl,?_,rfl,rfl⟩
+    rfl
+  | ReturnS | RecvCallS | RecvReturnS => contradiction
+
+private theorem recSynRight (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordinal.{s})
+    (loop : recSynLoop l r n false)
+    (m : Nat) (cs : List SeqProductCase) (K Kl Kr : List ExprEctx) (bl br : Bool)
+    (e : RecExpr) (h h₀ : HeapState) (ς ς₀ : label_state)
+    (hk : rec_link_combine_ectx.{s} m bl br (MLFRun (some SPRight)) cs K Kl Kr)
+    (hs : is_static_expr true e) (hv : to_val e = none) :
+    Rec (expr_fill K e) h ς (l ∪ₘ r) ⪯{rec_trans,recPair l r,n,false}
+      recActive l r SPRight cs Kl Kr bl br e h h₀ ς ς₀ := by
+  simp only [recActive]
+  tstep_both
+  apply steps_impl_step_end
+  intro κ P hp
+  obtain ⟨L,red,_,he,hs',rfl⟩ := prim_step_inv K _ _ _ _ _ _ hp hv
+  subst e
+  obtain ⟨hL,hred⟩ := (is_static_expr_expr_fill _ _ _).mp hs
+  rw [← expr_fill_app Kr L red]
+  cases hs' with
+  | BinOpS =>
+    tstep_s
+    intro v he
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨v,he,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | LoadS =>
+    tstep_s
+    rintro a ι v rfl ha
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨a,v,rfl,ha,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | StoreS =>
+    tstep_s
+    rintro a ι rfl ha
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨a,rfl,ha,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | IfS =>
+    tstep_s
+    rintro b rfl
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,by cases b <;> simp [is_static_expr] at hred ⊢ <;> grind⟩
+  | LetS =>
+    tstep_s
+    tend
+    refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst _ _ _ (by simpa [is_static_expr] using hred)⟩
+  | VarES =>
+    tstep_s
+  | @AllocAS _ h' _ ς' _ ls ιs xs body ha hl =>
+    tstep_s
+    refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
+    intro hpos
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨hpos,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst_l _ _ _ (by simpa [is_static_expr] using hred)⟩
+  | FreeAS =>
+    tstep_s
+    intro h' ς' ha hl
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨h',ς',ha,hl,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | CallUbS hn =>
+    tstep_s
+    rintro f' rfl
+    contradiction
+  | @CallInternalS f fn _ vs _ _ ς' hf hc =>
+    rcases (lookup_union_Some_raw _ _ _ _).mp hf with hfl | ⟨hfl,hfr⟩
+    · have hfr := rec_disjoint_r hd hfl
+      tstep_s
+      refine .inr ⟨hfr,some SPLeft,some SPRight :: cs,ERCall f vs h ς,true,?_,?_⟩
+      · simp [rec_link_filter,mem_dom_set,hfl]
+      simp only [link_to_case,ite_true]
+      tstep_s
+      refine .inl ⟨f,fn,vs,h,ς,hfl,rfl,?_⟩
+      tstep_s
+      refine .inl ⟨fn,ς',hfl,hc,?_⟩
+      intro hlen
+      tend
+      refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
+      exact loop _ _ ⟨m+1,_,_,_,_,_,Waiting true,bl,true,rfl,rfl,rfl,RPCERightToLeft hk hL,rfl,rfl,rfl,
+        rfl,static_body _ _ _ _,rfl,rfl,rfl,trivial⟩
+    · tstep_s
+      refine .inl ⟨fn,ς',hfr,hc,?_⟩
+      intro hlen
+      tend
+      refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
+      simp only [List.nil_append,expr_fill_app]
+      refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+      exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,static_body _ _ _ _⟩
+  | @CallExternalS f _ vs _ _ hf =>
+    obtain ⟨hfl,hfr⟩ := (lookup_union_None _ _ _).mp hf
+    tstep_s
+    refine .inr ⟨hfr,none,some SPRight :: cs,ERCall f vs h ς,true,?_,tnil,.cons .nil,?_⟩
+    · simp [rec_link_filter,mem_dom_set,hfl,hfr]
+    tend
+    refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+    refine loop _ _ ⟨m+1,_,_,_,_,_,_,bl,true,rfl,rfl,rfl,RPCERightToNone hk hL,rfl,rfl,rfl,?_,rfl,rfl⟩
+    rw [Bool.or_true]
+  | ReturnS | RecvCallS | RecvReturnS => contradiction
+
+@[rocq_alias dimsum.examples.rec.rec_syn_link_refines_link]
+theorem rec_syn_link_refines_link (l r : GMap Ident FnDef) (hd : l ##ₘ r) :
+    trefines (rec_mod.{s} (rec_syn_link l r))
+      (rec_link (FiniteMap.dom_set l) (FiniteMap.dom_set r) (rec_mod.{s} l) (rec_mod.{s} r)) := by
+  apply tsim_implies_trefines
+  intro n
+  refine tsim_remember (fun _ => rec_link_inv true l r) _ _ _ _
+    ⟨0,[],[],[],_,_,_,false,false,rfl,rfl,rfl,RPCENil,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    (fun _ _ _ _ _ => id) ?_
+  rintro j _ ih ⟨e,h,ς,fs⟩ ⟨⟨⟨c,cs⟩,⟨el,hl,ςl,fl⟩⟩,⟨er,hr,ςr,fr⟩⟩ hi
+  have loop := recSynRelax l r j (fun x y => ih j x y (o_le.refl _))
+  dsimp only [rec_link_inv] at hi
+  obtain ⟨m,K,Kl,Kr,u,v,w,bl,br,hf,hfl,hfr,hk,rfl,rfl,rfl,hm⟩ := hi
+  subst fs fl fr
+  cases c with
+  | MLFRecv | MLFUb => contradiction
+  | MLFRun p =>
+    rcases p with _ | (_ | _)
+    · obtain ⟨rfl,rfl,rfl⟩ := hm
+      exact recSynWait l r j loop m cs K Kl Kr bl br h hl hr ς ςl ςr hk
+    · obtain ⟨rfl,hs,rfl,rfl,rfl,hv⟩ := hm
+      exact recSynLeft l r j loop m cs K Kl Kr bl br _ _ _ _ _ hk hs hv
+    obtain ⟨rfl,hs,rfl,rfl,rfl,hv⟩ := hm
+    exact recSynRight l r hd j loop m cs K Kl Kr bl br _ _ _ _ _ hk hs hv
+
+/-! ## Semantic linking refines syntactic linking (2938–3056) -/
+
+private theorem recSemLeft (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordinal.{s})
+    (loop : recSemLoop l r n)
+    (m : Nat) (cs : List SeqProductCase) (K Kl Kr : List ExprEctx) (bl br : Bool)
+    (e : RecExpr) (h h₀ : HeapState) (ς ς₀ : label_state)
+    (hk : rec_link_combine_ectx.{s} m bl br (MLFRun (some SPLeft)) cs K Kl Kr)
+    (hs : is_static_expr true e) (hv : to_val e = none) :
+    recActive l r SPLeft cs Kl Kr bl br e h h₀ ς ς₀ ⪯{recPair l r,rec_trans,n,false}
+      Rec (expr_fill K e) h ς (l ∪ₘ r) := by
+  simp only [recActive]
+  tstep_both
+  apply steps_impl_step_end
+  intro κ P hp
+  obtain ⟨L,red,_,he,hs',rfl⟩ := prim_step_inv Kl _ _ _ _ _ _ hp hv
+  subst e
+  obtain ⟨hL,hred⟩ := (is_static_expr_expr_fill _ _ _).mp hs
+  rw [← expr_fill_app K L red]
+  cases hs' with
+  | BinOpS =>
+    tstep_s
+    intro v he
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨v,he,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | LoadS =>
+    tstep_s
+    rintro a ι v rfl ha
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨a,v,rfl,ha,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | StoreS =>
+    tstep_s
+    rintro a ι rfl ha
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨a,rfl,ha,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | IfS =>
+    tstep_s
+    rintro b rfl
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,by cases b <;> simp [is_static_expr] at hred ⊢ <;> grind⟩
+  | LetS =>
+    tstep_s
+    tend
+    refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst _ _ _ (by simpa [is_static_expr] using hred)⟩
+  | VarES =>
+    tstep_s
+  | @AllocAS _ h' _ ς' _ ls ιs xs body ha hl =>
+    tstep_s
+    refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
+    intro hpos
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨hpos,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst_l _ _ _ (by simpa [is_static_expr] using hred)⟩
+  | FreeAS =>
+    tstep_s
+    intro h' ς' ha hl
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨h',ς',ha,hl,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | CallUbS hn =>
+    tstep_s
+    rintro f' rfl
+    contradiction
+  | @CallInternalS f fn _ vs _ _ ς' hf hc =>
+    tstep_s
+    refine .inl ⟨fn,ς',(lookup_union_Some _ _ _ _ hd).mpr (.inl hf),hc,?_⟩
+    intro hlen
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,static_body _ _ _ _⟩
+  | @CallExternalS f _ vs _ _ hfl =>
+    rintro p' cs' a' ok ⟨rfl,rfl,hp,rfl,_⟩ _
+    cases hfr : r !! f with
+    | some fn =>
+      simp [mem_dom_set,hfl,hfr] at hp
+      subst p'
+      tend
+      refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+      simp only [link_to_case,ite_true]
+      tstep_i
+      constructor
+      · rintro g fn' ws h' ς' hg heq
+        cases heq
+        exact loop _ _ ⟨m+1,_,_,_,_,Waiting true,_,true,br,rfl,rfl,rfl,RPCELeftToRight hk hL,rfl,rfl,rfl,rfl,
+          static_call f vs,rfl,rfl,rfl,trivial⟩
+      rintro _ _ _ _ heq
+      cases heq
+    | none =>
+      simp [mem_dom_set,hfl,hfr] at hp
+      subst p'
+      tstep_s
+      refine .inr ⟨(lookup_union_None _ _ _).mpr ⟨hfl,hfr⟩,tnil,.cons .nil,?_⟩
+      tend
+      refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+      refine loop _ _ ⟨m+1,_,_,_,_,_,_,true,br,rfl,rfl,rfl,RPCELeftToNone hk hL,rfl,rfl,rfl,?_,rfl,rfl⟩
+      rfl
+  | ReturnS | RecvCallS | RecvReturnS => contradiction
+
+private theorem recSemRight (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordinal.{s})
+    (loop : recSemLoop l r n)
+    (m : Nat) (cs : List SeqProductCase) (K Kl Kr : List ExprEctx) (bl br : Bool)
+    (e : RecExpr) (h h₀ : HeapState) (ς ς₀ : label_state)
+    (hk : rec_link_combine_ectx.{s} m bl br (MLFRun (some SPRight)) cs K Kl Kr)
+    (hs : is_static_expr true e) (hv : to_val e = none) :
+    recActive l r SPRight cs Kl Kr bl br e h h₀ ς ς₀ ⪯{recPair l r,rec_trans,n,false}
+      Rec (expr_fill K e) h ς (l ∪ₘ r) := by
+  simp only [recActive]
+  tstep_both
+  apply steps_impl_step_end
+  intro κ P hp
+  obtain ⟨L,red,_,he,hs',rfl⟩ := prim_step_inv Kr _ _ _ _ _ _ hp hv
+  subst e
+  obtain ⟨hL,hred⟩ := (is_static_expr_expr_fill _ _ _).mp hs
+  rw [← expr_fill_app K L red]
+  cases hs' with
+  | BinOpS =>
+    tstep_s
+    intro v he
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨v,he,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | LoadS =>
+    tstep_s
+    rintro a ι v rfl ha
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨a,v,rfl,ha,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | StoreS =>
+    tstep_s
+    rintro a ι rfl ha
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨a,rfl,ha,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | IfS =>
+    tstep_s
+    rintro b rfl
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,by cases b <;> simp [is_static_expr] at hred ⊢ <;> grind⟩
+  | LetS =>
+    tstep_s
+    tend
+    refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst _ _ _ (by simpa [is_static_expr] using hred)⟩
+  | VarES =>
+    tstep_s
+  | @AllocAS _ h' _ ς' _ ls ιs xs body ha hl =>
+    tstep_s
+    refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
+    intro hpos
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨hpos,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst_l _ _ _ (by simpa [is_static_expr] using hred)⟩
+  | FreeAS =>
+    tstep_s
+    intro h' ς' ha hl
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨h',ς',ha,hl,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
+  | CallUbS hn =>
+    tstep_s
+    rintro f' rfl
+    contradiction
+  | @CallInternalS f fn _ vs _ _ ς' hf hc =>
+    tstep_s
+    refine .inl ⟨fn,ς',(lookup_union_Some _ _ _ _ hd).mpr (.inr hf),hc,?_⟩
+    intro hlen
+    tend
+    refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
+    simp only [List.nil_append,expr_fill_app]
+    refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
+    exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,static_body _ _ _ _⟩
+  | @CallExternalS f _ vs _ _ hfr =>
+    rintro p' cs' a' ok ⟨rfl,rfl,hp,rfl,_⟩ _
+    cases hfl : l !! f with
+    | some fn =>
+      simp [mem_dom_set,hfl] at hp
+      subst p'
+      tend
+      refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+      simp only [link_to_case,ite_true]
+      tstep_i
+      constructor
+      · rintro g fn' ws h' ς' hg heq
+        cases heq
+        exact loop _ _ ⟨m+1,_,_,_,_,_,Waiting true,bl,true,rfl,rfl,rfl,RPCERightToLeft hk hL,rfl,rfl,rfl,rfl,
+          static_call f vs,rfl,rfl,rfl,trivial⟩
+      rintro _ _ _ _ heq
+      cases heq
+    | none =>
+      simp [mem_dom_set,hfl,hfr] at hp
+      subst p'
+      tstep_s
+      refine .inr ⟨(lookup_union_None _ _ _).mpr ⟨hfl,hfr⟩,tnil,.cons .nil,?_⟩
+      tend
+      refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
+      refine loop _ _ ⟨m+1,_,_,_,_,_,_,bl,true,rfl,rfl,rfl,RPCERightToNone hk hL,rfl,rfl,rfl,?_,rfl,rfl⟩
+      rw [Bool.or_true]
+  | ReturnS | RecvCallS | RecvReturnS => contradiction
+
+private theorem recSemValues (l r : GMap Ident FnDef) (n : Ordinal.{s}) (loop : recSemLoop l r n)
+    (m : Nat) (p : SeqProductSide) (cs : List SeqProductCase) (K Kl Kr : List ExprEctx) (bl br : Bool)
+    (v : RecVal) (h h₀ : HeapState) (ς ς₀ : label_state)
+    (hk : rec_link_combine_ectx.{s} m bl br (MLFRun (some p)) cs K Kl Kr) :
+    recActive l r p cs Kl Kr bl br (Val v) h h₀ ς ς₀ ⪯{recPair l r,rec_trans,n,false}
+      Rec (expr_fill K (Val v)) h ς (l ∪ₘ r) := by
+  cases p with
+  | SPLeft =>
+    cases hk with
+    | @RPCENoneToLeft m cs K Kl Kr bl br hk =>
+      simp only [recActive,expr_fill_cons,expr_fill_item]
+      tstep_i
+      rintro p' cs' e' ok ⟨rfl,rfl,he,_⟩ _
+      cases he
+      tstep_s
+      refine ⟨rfl,?_⟩
+      exact loop _ _ ⟨m,K,Kl,Kr,_,_,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    | @RPCERightToLeft m cs K Kl L Kr bl br hk hL =>
+      simp only [recActive,expr_fill_cons,expr_fill_item]
+      tstep_i
+      rintro p' cs' e' ok ⟨rfl,rfl,he,_⟩ _
+      cases he
+      simp only [link_to_case,ite_true]
+      tstep_i
+      constructor
+      · intro _ _ _ _ _ _ he
+        cases he
+      intro _ _ _ _ he
+      cases he
+      simp only [List.nil_append,expr_fill_app]
+      exact loop _ _ ⟨m,K,Kl,Kr,expr_fill L (Val v),Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,
+        (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩,rfl,rfl,rfl,trivial⟩
+  | SPRight =>
+    cases hk with
+    | @RPCENoneToRight m cs K Kl Kr bl br hk =>
+      simp only [recActive,expr_fill_cons,expr_fill_item]
+      tstep_i
+      rintro p' cs' e' ok ⟨rfl,rfl,he,_⟩ _
+      cases he
+      tstep_s
+      refine ⟨rfl,?_⟩
+      exact loop _ _ ⟨m,K,Kl,Kr,_,_,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    | @RPCELeftToRight m cs K Kl L Kr bl br hk hL =>
+      simp only [recActive,expr_fill_cons,expr_fill_item]
+      tstep_i
+      rintro p' cs' e' ok ⟨rfl,rfl,he,_⟩ _
+      cases he
+      simp only [link_to_case,ite_true]
+      tstep_i
+      constructor
+      · intro _ _ _ _ _ _ he
+        cases he
+      intro _ _ _ _ he
+      cases he
+      simp only [List.nil_append,expr_fill_app]
+      exact loop _ _ ⟨m,K,Kl,Kr,expr_fill L (Val v),_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,
+        (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩,rfl,rfl,rfl,trivial⟩
+
+private theorem recSemWait (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordinal.{s}) (loop : recSemLoop l r n)
+    (m : Nat) (cs : List SeqProductCase) (K Kl Kr : List ExprEctx) (bl br : Bool)
+    (h hl hr : HeapState) (ς ςl ςr : label_state)
+    (hk : rec_link_combine_ectx.{s} m bl br (MLFRun none) cs K Kl Kr) :
+    (((MLFRun none,cs),Rec (expr_fill Kl (Waiting bl)) hl ςl l),Rec (expr_fill Kr (Waiting br)) hr ςr r)
+      ⪯{recPair l r,rec_trans,n,false} Rec (expr_fill K (Waiting (bl || br))) h ς (l ∪ₘ r) := by
+  tstep_i
+  rintro a p' cs' a' ok ⟨hea,rfl,ha⟩
+  subst a'
+  cases a with
+  | ERCall f vs h' ς' =>
+    obtain ⟨hp,rfl,_⟩ := ha
+    simp only [mem_dom_set] at hp
+    split at hp
+    · rename_i hl'
+      cases hp
+      obtain ⟨fn,hf⟩ := Option.isSome_iff_exists.mp hl'
+      tstep_s
+      refine .inl ⟨f,fn,vs,h',ς',(lookup_union_Some _ _ _ _ hd).mpr (.inl hf),rfl,?_⟩
+      simp only [link_to_case,ite_true]
+      tstep_i
+      constructor
+      · intro _ _ _ _ _ _ he
+        cases he
+        exact loop _ _ ⟨m+1,_,_,_,_,_,Waiting br,bl,br,rfl,rfl,rfl,RPCENoneToLeft hk,rfl,rfl,rfl,rfl,
+          static_call f vs,rfl,rfl,rfl,trivial⟩
+      intro _ _ _ _ he
+      cases he
+    split at hp
+    · rename_i hr'
+      cases hp
+      obtain ⟨fn,hf⟩ := Option.isSome_iff_exists.mp hr'
+      tstep_s
+      refine .inl ⟨f,fn,vs,h',ς',(lookup_union_Some _ _ _ _ hd).mpr (.inr hf),rfl,?_⟩
+      simp only [link_to_case,ite_true]
+      tstep_i
+      constructor
+      · intro _ _ _ _ _ _ he
+        cases he
+        exact loop _ _ ⟨m+1,_,_,_,_,Waiting bl,_,bl,br,rfl,rfl,rfl,RPCENoneToRight hk,rfl,rfl,rfl,rfl,
+          static_call f vs,rfl,rfl,rfl,trivial⟩
+      intro _ _ _ _ he
+      cases he
+    contradiction
+  | ERReturn v h' ς' =>
+    obtain ⟨he,_⟩ := ha
+    cases hk with
+    | RPCENil => contradiction
+    | @RPCELeftToNone m cs K Kl L Kr bl br hk hL =>
+      cases he
+      tstep_s
+      refine .inr ⟨v,h',ς',rfl,rfl,?_⟩
+      simp only [link_to_case,ite_true]
+      tstep_i
+      constructor
+      · intro _ _ _ _ _ _ he
+        cases he
+      intro _ _ _ _ he
+      cases he
+      simp only [List.nil_append,expr_fill_app]
+      exact loop _ _ ⟨m,K,Kl,Kr,expr_fill L (Val v),_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,
+        (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩,rfl,rfl,rfl,trivial⟩
+    | @RPCERightToNone m cs K Kl L Kr bl br hk hL =>
+      cases he
+      tstep_s
+      refine .inr ⟨v,h',ς',by simp,rfl,?_⟩
+      simp only [link_to_case,ite_true]
+      tstep_i
+      constructor
+      · intro _ _ _ _ _ _ he
+        cases he
+      intro _ _ _ _ he
+      cases he
+      simp only [List.nil_append,expr_fill_app]
+      exact loop _ _ ⟨m,K,Kl,Kr,expr_fill L (Val v),Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,
+        (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩,rfl,rfl,rfl,trivial⟩
+
+@[rocq_alias dimsum.examples.rec.rec_link_refines_syn_link]
+theorem rec_link_refines_syn_link (l r : GMap Ident FnDef) (hd : l ##ₘ r) :
+    trefines (rec_link (FiniteMap.dom_set l) (FiniteMap.dom_set r) (rec_mod.{s} l) (rec_mod.{s} r))
+      (rec_mod.{s} (rec_syn_link l r)) := by
+  apply tsim_implies_trefines
+  intro n
+  refine tsim_remember (mi := recPair.{s} l r) (ms := rec_trans.{s})
+    (fun _ y x => rec_link_inv false l r x y) _ _ _ _
+    ⟨0,[],[],[],_,_,_,false,false,rfl,rfl,rfl,RPCENil,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    (fun _ _ _ _ _ => id) ?_
+  rintro j _ ih ⟨⟨⟨c,cs⟩,⟨el,hl,ςl,fl⟩⟩,⟨er,hr,ςr,fr⟩⟩ ⟨e,h,ς,fs⟩ hi
+  have loop : recSemLoop l r j := fun y x => ih j y x (o_le.refl _)
+  dsimp only [rec_link_inv] at hi
+  obtain ⟨m,K,Kl,Kr,u,v,w,bl,br,hf,hfl,hfr,hk,rfl,rfl,rfl,hm⟩ := hi
+  subst fs fl fr
+  cases c with
+  | MLFRecv | MLFUb => contradiction
+  | MLFRun p =>
+    rcases p with _ | (_ | _)
+    · obtain ⟨rfl,rfl,rfl⟩ := hm
+      exact recSemWait l r hd j loop m cs K Kl Kr bl br h hl hr ς ςl ςr hk
+    · obtain ⟨hu,hs,rfl,rfl,rfl,_⟩ := hm
+      subst u
+      cases hv : to_val v with
+      | none => exact recSemLeft l r hd j loop m cs K Kl Kr bl br _ _ _ _ _ hk hs hv
+      | some =>
+        cases v <;> try contradiction
+        exact recSemValues l r j loop m SPLeft cs K Kl Kr bl br _ _ _ _ _ hk
+    obtain ⟨hu,hs,rfl,rfl,rfl,_⟩ := hm
+    subst u
+    cases hv : to_val w with
+    | none => exact recSemRight l r hd j loop m cs K Kl Kr bl br _ _ _ _ _ hk hs hv
+    | some =>
+      cases w <;> try contradiction
+      exact recSemValues l r j loop m SPRight cs K Kl Kr bl br _ _ _ _ _ hk
+
+@[rocq_alias dimsum.examples.rec.rec_trefines_implies_ctx_refines]
+theorem rec_trefines_implies_ctx_refines (fnsi fnss : GMap Ident FnDef)
+    (hdom : (FiniteMap.dom_set fnsi : GSet Ident) = FiniteMap.dom_set fnss)
+    (hst : PartialMap.map fd_static_vars fnsi = PartialMap.map fd_static_vars fnss)
+    (href : trefines (rec_mod.{s} fnsi) (rec_mod.{s} fnss)) : rec_ctx_refines.{s} fnsi fnss := by
+  intro c _
+  have trim (m : GMap Ident FnDef) : m ∪ₘ c = m ∪ₘ (PartialMap.difference c m) := map_difference_union_r m c
+  have maps (m d : GMap Ident FnDef) :
+      PartialMap.map fd_static_vars (m ∪ₘ d) =
+        PartialMap.map fd_static_vars m ∪ₘ PartialMap.map fd_static_vars d := LawfulPartialMap.map_union
+  have he : PartialMap.difference c fnsi = PartialMap.difference c fnss := map_difference_eq_dom_L c fnsi fnss hdom
+  unfold rec_syn_link
+  rw [trim fnsi,trim fnss,maps,maps,hst]
+  have hc := congrArg (PartialMap.map fd_static_vars) he
+  rw [hc]
+  apply seq_map_mod_trefines
+  refine trefines.trans (rec_syn_link_refines_link _ _ (map_disjoint_difference_r' fnsi c)) ?_
+  refine trefines.trans ?_ (rec_link_refines_syn_link _ _ (map_disjoint_difference_r' fnss c))
+  rw [hdom,he]
+  exact rec_link_trefines _ _ _ _ _ _ href (trefines.refl _)
+
+@[rocq_alias dimsum.examples.rec.rec_link_comm]
+theorem rec_link_comm (l r : GSet Ident) (m₁ m₂ : Module.{s,0} rec_event) (hd : l ## r) :
+    trefines (rec_link l r m₁ m₂) (rec_link r l m₂ m₁) := by
+  refine link_comm.{0,0,s,0} (fun _ a b => b = a.map (Option.map sp_opp))
+    (rec_link_filter l r) (rec_link_filter r l) m₁ m₂ [] [] rfl ?_
+  rintro p cs e p' cs' e' ok t ⟨rfl,rfl,h⟩ rfl
+  refine ⟨_,⟨rfl,rfl,?_⟩,rfl⟩
+  have different (hne : p ≠ p') : p.map sp_opp ≠ p'.map sp_opp := by
+    intro he
+    apply hne
+    have rev (x : SeqProductCase) : (x.map sp_opp).map sp_opp = x := by
+      rcases x with _ | (_ | _) <;> rfl
+    exact (rev _).symm.trans ((congrArg (Option.map sp_opp) he).trans (rev _))
+  cases e' with
+  | ERCall f vs h' ς =>
+    obtain ⟨hp,rfl,hne⟩ := h
+    refine ⟨?_,rfl,different hne⟩
+    subst p'
+    by_cases hl : f ∈ l
+    · have hr := not_elem_of_disjoint _ _ _ hl hd
+      rw [ite_eq_left hl,ite_eq_right hr,ite_eq_left hl]
+      rfl
+    rw [ite_eq_right hl,ite_eq_right hl]
+    split <;> rfl
+  | ERReturn =>
+    obtain ⟨rfl,hne⟩ := h
+    exact ⟨rfl,different hne⟩
+
+/-! ## Respecting the I/O protocol (3090–3190) -/
+
+@[rocq_alias dimsum.examples.rec.no_waiting_subexpr]
+def no_waiting_subexpr : RecExpr → Bool
+  | Var _ | Val _ => true
+  | BinOp e₁ _ e₂ | Store e₁ e₂ | LetE _ e₁ e₂ => no_waiting_subexpr e₁ && no_waiting_subexpr e₂
+  | Load e | AllocA _ e | FreeA _ e | ReturnExt _ e => no_waiting_subexpr e
+  | If e e₁ e₂ => no_waiting_subexpr e && no_waiting_subexpr e₁ && no_waiting_subexpr e₂
+  | Call e args => no_waiting_subexpr e && allArgs args
+  | Waiting _ => false
+where
+  allArgs : List RecExpr → Bool
+    | [] => true
+    | a :: rest => no_waiting_subexpr a && allArgs rest
+
+@[simp] theorem no_waiting_subexpr_allArgs (es : List RecExpr) :
+    no_waiting_subexpr.allArgs es = es.all no_waiting_subexpr := by
+  induction es with
+  | nil => rfl
+  | cons a es ih => rw [no_waiting_subexpr.allArgs,List.all_cons,ih]
+
+@[rocq_alias dimsum.examples.rec.no_waiting_subexpr_expr_fill]
+theorem no_waiting_subexpr_expr_fill (K : List ExprEctx) (e : RecExpr) :
+    no_waiting_subexpr (expr_fill K e) ↔
+      no_waiting_subexpr (expr_fill K (Var [])) ∧ no_waiting_subexpr e := by
+  induction K using FromMathlib.List.reverseRec with
+  | nil => exact ⟨fun h => ⟨rfl,h⟩,And.right⟩
+  | append_singleton K Ki ih =>
+    rw [expr_fill_app,expr_fill_app]
+    change no_waiting_subexpr (expr_fill_item Ki _) ↔ no_waiting_subexpr (expr_fill_item Ki _) ∧ _
+    cases Ki <;> simp only [expr_fill_item,no_waiting_subexpr,no_waiting_subexpr_allArgs,
+      List.all_append,List.all_cons,Bool.and_eq_true,ih] <;> grind
+
+@[rocq_alias dimsum.examples.rec.no_waiting_subexpr_forallb]
+theorem no_waiting_subexpr_forallb (vs : List RecVal) : (vs.map Val).all no_waiting_subexpr := by
+  simp [List.all_eq_true,no_waiting_subexpr]
+
+@[rocq_alias dimsum.examples.rec.no_waiting_subexpr_subst]
+theorem no_waiting_subexpr_subst (x : Ident) (v : RecVal) (e : RecExpr) :
+    no_waiting_subexpr e → no_waiting_subexpr (subst x v e) := by
+  induction e using expr_ind <;>
+    simp only [subst,subst_mapArgs,no_waiting_subexpr,no_waiting_subexpr_allArgs,
+      Bool.and_eq_true,List.all_eq_true]
+  case var y => split <;> simp [no_waiting_subexpr]
+  case letE y => split <;> grind
+  case call e args ih ihs =>
+    rintro ⟨he,ha⟩
+    refine ⟨ih he,?_⟩
+    intro y hy
+    obtain ⟨a,h,rfl⟩ := List.mem_map.mp hy
+    exact ihs a h (ha a h)
+  all_goals grind
+
+@[rocq_alias dimsum.examples.rec.no_waiting_subexpr_subst_l]
+theorem no_waiting_subexpr_subst_l (xs : List Ident) (vs : List RecVal) (e : RecExpr) :
+    no_waiting_subexpr e → no_waiting_subexpr (subst_l xs vs e) := by
+  induction xs generalizing vs e with
+  | nil => exact id
+  | cons x xs ih =>
+    cases vs with
+    | nil => exact id
+    | cons v vs => exact fun h => ih vs _ (no_waiting_subexpr_subst x v e h)
+
+@[rocq_alias dimsum.examples.rec.is_static_expr_no_waiting_subexpr]
+theorem is_static_expr_no_waiting_subexpr (e : RecExpr) :
+    is_static_expr true e → no_waiting_subexpr e := by
+  induction e using expr_ind <;>
+    simp only [is_static_expr,is_static_expr_allArgs,no_waiting_subexpr,no_waiting_subexpr_allArgs,
+      Bool.and_eq_true,List.all_eq_true]
+  case call e args ih ihs => exact fun ⟨h,g⟩ => ⟨ih h,fun x hx => ihs x hx (g x hx)⟩
+  all_goals grind
+
+@[rocq_alias dimsum.examples.rec.asm_mod_respectfulIO]
+instance rec_mod_respectfulIO (fns : GMap Ident FnDef) : RespectfulIO (rec_mod.{s} fns) where
+  respectfulIO := by
+    apply tsim_implies_trefines
+    intro n
+    refine io_proof.{s,0} rec_trans (rec_init fns)
+      (fun σ => ∃ K b, σ.st_expr = expr_fill K (Waiting b) ∧ no_waiting_subexpr (expr_fill K (Var [])))
+      (fun σ => no_waiting_subexpr σ.st_expr) n ⟨[],false,rfl,rfl⟩ ?_ ?_
+    · rintro ⟨e,h,ς,fs⟩ κ P ⟨K,b,he,hn⟩ hp
+      change e = _ at he
+      subst e
+      obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+      cases hs <;> refine ⟨_,rfl,?_⟩ <;> rintro _ ⟨_,_,_,_,hs,rfl⟩ <;> cases hs
+      · apply (no_waiting_subexpr_expr_fill _ _).mpr
+        refine ⟨hn,?_⟩
+        rw [no_waiting_subexpr,no_waiting_subexpr,no_waiting_subexpr_allArgs,no_waiting_subexpr_forallb]
+        rfl
+      exact (no_waiting_subexpr_expr_fill _ _).mpr ⟨hn,rfl⟩
+    rintro ⟨e,h,ς,fs⟩ κ P hn hp
+    change no_waiting_subexpr e = true at hn
+    cases hp with
+    | @Ectx_step K _ red _ _ _ _ _ he hs =>
+      subst e
+      obtain ⟨hK,hr⟩ := (no_waiting_subexpr_expr_fill _ _).mp hn
+      cases hs with
+      | RecvCallS | RecvReturnS => contradiction
+      | ReturnS | CallExternalS =>
+        refine .inr ⟨_,rfl,?_⟩
+        rintro _ ⟨_,_,_,_,he,rfl⟩
+        cases he
+        exact ⟨K,_,rfl,hK⟩
+      | VarES | CallUbS =>
+        refine .inl ⟨rfl,?_⟩
+        rintro _ ⟨_,_,_,_,h,_⟩
+        contradiction
+      | BinOpS | LoadS | StoreS | IfS | LetS | AllocAS | FreeAS | CallInternalS =>
+        refine .inl ⟨rfl,?_⟩
+        rintro _ ⟨_,_,_,_,hpost,rfl⟩
+        apply (no_waiting_subexpr_expr_fill _ _).mpr
+        refine ⟨hK,?_⟩
+        repeat' obtain ⟨_,hpost⟩ := hpost
+        all_goals first
+          | rfl
+          | exact no_waiting_subexpr_subst _ _ _ (by simpa [no_waiting_subexpr] using hr)
+          | exact no_waiting_subexpr_subst_l _ _ _ hr
+          | exact no_waiting_subexpr_subst_l _ _ _ (no_waiting_subexpr_subst_l _ _ _
+              (is_static_expr_no_waiting_subexpr _ (is_static_expr_mono _ (fd_static _))))
+          | split <;> simp [no_waiting_subexpr] at hr <;> grind
+
 end Rec
+
+/-! ## Default labels (3192–3234) -/
+
+section DefaultRec
+
+@[rocq_alias dimsum.examples.rec.default_rec_label_params, instance_reducible]
+def default_rec_label_params : RecLabelParams where
+  label := Unit
+  label_eq_dec := inferInstance
+  label_countable := inferInstance
+  label_state := Unit
+  initial_label_state := ()
+  label_state_alloc_list xs ls ιs _ _ := xs.length = ls.length → xs.length = ιs.length
+  label_state_alloc_list_length _ _ _ _ _ := id
+  label_state_alloc_list_inhabited xs _ _ _ := ⟨xs.map (fun _ => ()),(),fun _ => (List.length_map _).symm⟩
+  label_state_free_list _ _ _ := True
+  label_state_free_list_inhabited _ _ := ⟨(),trivial⟩
+  label_state_call _ _ := (() = ·)
+  label_state_call_inhabited _ _ := ⟨(),rfl⟩
+  static_labels _ l _ := l.map fun _ => ()
+  static_labels_length _ _ _ := List.length_map _
+
+attribute [local instance] default_rec_label_params
+
+@[rocq_alias dimsum.examples.rec.label_state_alloc_list_default]
+theorem label_state_alloc_list_default (xs : List Int) (ls : List Loc) :
+    label_state_alloc_list xs ls (xs.map (fun _ => ())) () () :=
+  fun _ => (List.length_map _).symm
+
+@[rocq_alias dimsum.examples.rec.label_state_alloc_list_default_inv]
+theorem label_state_alloc_list_default_inv (xs : List Int) (ls : List Loc) (ιs : List label) (ς ς' : label_state)
+    (ha : label_state_alloc_list xs ls ιs ς ς') (hl : xs.length = ls.length) :
+    ιs = ls.map (fun _ => ()) := by
+  have he := hl.symm.trans (ha hl)
+  clear ha hl
+  induction ls generalizing ιs with
+  | nil => cases ιs <;> first | rfl | contradiction
+  | cons l ls ih =>
+    cases ιs with
+    | nil => contradiction
+    | cons ι ιs => cases ι; rw [List.map_cons,ih ιs (Nat.succ.inj he)]
+
+@[rocq_alias dimsum.examples.rec.label_state_alloc_zip_with_fmap]
+theorem label_state_alloc_zip_with_fmap (xs : List Int) (ls : List Loc) (ιs : List label)
+    (h h' : HeapState) (ς ς' : label_state)
+    (ha : heap_alloc_list xs ls h h') (hl : label_state_alloc_list xs ls ιs ς ς') :
+    List.zipWith ValLoc ls ιs = ls.map (fun l => ValLoc l ()) := by
+  rw [label_state_alloc_list_default_inv _ _ _ _ _ hl (heap_alloc_list_length _ _ _ _ ha)]
+  clear ha hl
+  induction ls with
+  | nil => rfl
+  | cons l ls ih => rw [List.map_cons,List.map_cons,List.zipWith_cons_cons,ih]
+
+end DefaultRec
 
 end DimSum.Examples

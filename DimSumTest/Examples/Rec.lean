@@ -14,6 +14,7 @@ example (s X : GSet Prov) (p : Prov) (hp : p ∈ s) :
     ((fresh_map_lookup_is_Some (M := GMap Prov) s X p).mpr hp)
   exact ⟨q,hq,fresh_map_is_Block s X _ _ hq,(fresh_map_lookup_Some s X _ _ hq).2⟩
 
+section Generic
 variable [params : RecLabelParams]
 
 -- One binder shadows the outer variable in the body only.
@@ -232,5 +233,65 @@ theorem fold_constants_wrapped (f : Ident)
 #print axioms fold_constants_wrapped
 
 end Fold
+
+open Iris.Std.LawfulFiniteMap
+
+theorem fold_constants_contextual (f : Ident) :
+    rec_ctx_refines.{1} (<[f := sumFn]>∅) (<[f := resultFn]>∅) := by
+  refine rec_trefines_implies_ctx_refines _ _ ?_ ?_ (fold_constants f)
+  · apply LawfulSet.ext
+    intro k
+    by_cases he : f = k
+    · rw [mem_dom_set,mem_dom_set,get?_insert_eq he,get?_insert_eq he]
+      rfl
+    rw [mem_dom_set,mem_dom_set,get?_insert_ne he,get?_insert_ne he]
+  rw [map_insert,map_insert]
+  rfl
+
+example (p : SeqProductCase) (cs : List SeqProductCase) (e : RecEvent) (l r : GSet Ident) :
+    linkFunctionalF (rec_link_filter l r) p cs e = rec_link_filterF l r p cs e := rfl
+
+example (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) (cs : List SeqProductCase) :
+    rec_link_filterF {f} ∅ none cs (ERCall f vs h ς) =
+      some ((some SPLeft,none::cs),ERCall f vs h ς) := by
+  simp [rec_link_filterF,guard]
+
+example (v : RecVal) (h : HeapState) (ς : label_state) (cs : List SeqProductCase) :
+    rec_link_filterF ∅ ∅ (some SPRight) (some SPLeft::cs) (ERReturn v h ς) =
+      some ((some SPLeft,cs),ERReturn v h ς) := rfl
+
+example (f : Ident) (h : HeapState) (ς : label_state) :
+    rec_link_filterF {f} ∅ (some SPLeft) [] (ERCall f [] h ς) = none := by
+  simp [rec_link_filterF,guard,failure]
+
+example (v : RecVal) (h : HeapState) (ς : label_state) :
+    rec_link_filterF ∅ ∅ (some SPLeft) [] (ERReturn v h ς) = none := rfl
+
+example (f : Ident) (h : HeapState) (P : RecClosedState.{0} → Prop)
+    (hs : RecClosedStep (RCRecvCall1 f [ValBool true] h) none P) : ∀ y, ¬P y := by
+  cases hs
+  rintro _ ⟨vs,he,_⟩
+  cases vs <;> simp at he
+
+end Generic
+
+section Default
+attribute [local instance] default_rec_label_params
+
+example (f : Ident) : trefines (rec_mod.{1} (<[f := sumFn]>∅))
+    (prepost_mod prepost_id.{0} prepost_id (rec_mod.{1} (<[f := resultFn]>∅)) () iprop(True)) :=
+  fold_constants_wrapped f (by intro _ x y _ _; cases x; cases y; rfl)
+
+end Default
+
+#print axioms fold_constants_contextual
+#print axioms DimSum.Examples.rec_closed_filter_vis_no_all
+#print axioms DimSum.Examples.rec_linking_det
+#print axioms DimSum.Examples.rec_syn_link_refines_link
+#print axioms DimSum.Examples.rec_link_refines_syn_link
+#print axioms DimSum.Examples.rec_trefines_implies_ctx_refines
+#print axioms DimSum.Examples.rec_link_comm
+#print axioms DimSum.Examples.rec_mod_respectfulIO
+#print axioms DimSum.Examples.label_state_alloc_zip_with_fmap
 
 end DimSumTest.Rec

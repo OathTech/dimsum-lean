@@ -46,9 +46,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/biown.v | Iris.BiOwn | bi_own_own |
 | dimsum/iris/iris.v | Iris.Iris | Hotpot imports |
 | dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
+| dimsum_examples/rec.v | Examples.Rec | label_state_alloc_zip_with_fmap |
 
-33 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `rec_closed_event` in `dimsum_examples/rec.v` line 2638.
+34 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `valO` in `dimsum_examples/heapUR.v` line 14.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1993,3 +1994,62 @@ the correspondence claims for `refines_meta.v`.
   transitivity is a local instance in the wrapper theorem.
   `expr_fill_nil` and `expr_fill_cons` expose definitional equalities
   for normalizing contexts before step search.
+
+### Closing, linking and the I/O discipline
+
+* Lines 2628–2691. The nine filter states and steps retain the
+  intermediate checks for numeric call arguments and a numeric
+  result. The [client](DimSumTest/Examples/Rec.lean) checks the empty
+  successor predicate for a boolean argument. `rec_closed` starts
+  `seq_map_mod` with the filter in control.
+* Lines 2693–2753. `rec_syn_link` uses left-biased union. The
+  contextual relation quantifies over contexts with positive static
+  sizes. The semantic linker pushes callers and pops return routes.
+  `rec_linking_det` relates the executable version to `rec_link_filter`.
+  `rec_link_trefines` instantiates `link_mod_trefines` with an empty
+  stack.
+* Lines 2755–2936. `rec_link_combine_ectx` has the initial case and
+  all six transfers. `rec_syn_link_refines_link` remembers
+  `rec_link_inv true`. `recSynValues` uses strong induction on stack
+  depth for returns across components. `recSynRelax` then admits
+  values in the continuation invariant. `recSynLeft` and
+  `recSynRight` invert the primitive step below the active context.
+  They split calls on lookup in the union and restore staticness
+  after substitution. `recSynWait` handles both forms of input.
+* Lines 2938–3056. `rec_link_refines_syn_link` remembers the flipped
+  `rec_link_inv false`. `recSemValues` pops callers directly.
+  `recSemLeft` and `recSemRight` use the same context decomposition,
+  now inverting the component step. A failed internal lookup goes
+  through the filter to the other side or to the environment.
+  `recSemWait` recovers the function from domain membership.
+  See the uses of both directions in `rec_heap_bij2.v` lines
+  1295–1303 and of the reverse direction in `iris/buffer.v` line 873.
+* Lines 3058–3088. `rec_trefines_implies_ctx_refines` removes
+  shadowed functions from the context, rewrites the static heaps,
+  and applies both directions under `seq_map_mod_trefines`.
+  `fold_constants_contextual` uses the resulting domain and static
+  layout premises. `rec_link_comm` uses `link_comm` with opposite
+  sides mapped over the stack.
+* Lines 3090–3234. `io_proof` uses separate sending and receiving
+  invariants. Primitive inversion under the waiting context gives
+  the incoming cases. Outgoing calls and returns restore that
+  context and substitutions preserve the absence of waiting.
+  Default unit labels are local. The zipped-label lemma is needed
+  at `iris/rec.v` lines 489 and 639. The associativity example
+  starting at line 3236 is commented out.
+
+### Encoding differences
+
+* (2) Lines 2722–2741. `Check @rec_link_filterF` and
+  `Check @rec_linking_det` show a second label parameter that
+  does not index the event. Both Lean declarations retain it.
+  Explicit constructor indices select the first parameter.
+* (2) Lines 2811–3056. Private lemmas split the case trees at
+  the same induction and component boundaries. `recActive`
+  abbreviates the pair with one running and one suspended component.
+  No extra well-formedness condition is imposed on the other heap.
+* (2) Lines 3153–3234. The source uses `asm_mod_respectfulIO` in
+  both the assembly and Rec modules. Lean uses `rec_mod_respectfulIO`
+  with the qualified Rec alias. The labelled allocation predicate is
+  left out of simplification by default. Clients opt into unit
+  labels with `attribute [local instance] default_rec_label_params`.
