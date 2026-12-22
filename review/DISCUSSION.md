@@ -1,0 +1,128 @@
+# DimSum and Hotpot port review
+
+The [comparison](README.md) uses [DimSum be5a4cc](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd).
+The examples below test observable choices that are easy to miss in a
+proof review. See [PORTING.md](../PORTING.md) for the statements,
+proof steps, downstream uses and remaining differences. Agreement on these
+clients and on the names used inside proofs cannot establish equivalence
+of the libraries.
+
+## Key encodings
+
+A round trip through `decode` and `encode` passed with two different
+representations of an allocation block. [Keys.v](Keys.v) and
+[Keys.lean](Keys.lean) expose the difference by comparing positive
+numbers directly.
+
+| Key | Earlier Lean | Rocq and corrected Lean |
+| --- | ---: | ---: |
+| `ProvBlock 1` | 6 | 4 |
+| `ProvBlock (-1)` | 4 | 6 |
+| `ProvStatic [] 0` | 53 | 7 |
+| `"PC"` as an identifier | 453189824 | 82768 |
+
+Use `open DimSum` or `open scoped DimSum` for the
+[std++ instances](../DimSum/Stdpp/Countable.lean). The signed code,
+interleaved product and [byte string](../DimSum/Stdpp/Strings.lean)
+all matter. `Ident` abbreviates `List UInt8`. To encode a list of
+ASCII characters in this scope, select `Pos.instCountableList`
+explicitly. A one-byte identifier containing zero has code 256. The
+list of characters has code 393216. The Iris-Lean defaults outside
+the scope are unchanged.
+
+## Enumeration and fresh names
+
+[Order.v](Order.v) and [Order.lean](Order.lean) use a set of blocks
+with numbers 1, 0 and −1. With an empty exclusion set the first
+fresh name is block 0. Which key gets it depends on the order of
+`elements`. The std++ fold visits a node, its even subtree and its odd
+subtree. Prepending each entry reverses this order. Thus blocks −1,
+1 and 0 receive 0, 1 and 2 respectively. The stack places of the
+example table appear as 2, 1, 0.
+
+[FoldOrder.lean](../DimSum/Stdpp/FoldOrder.lean) reconstructs this
+traversal from an injective code. See `Trie.get_insert`,
+`Trie.entries_ext`, `elements_eq_of_get`, `map_to_list_eq_of_get`
+and [`map_fold_eq_of_get`](../DimSum/Stdpp/Finite.lean). The
+representation in memory remains an
+ordered search tree. The order affects `fresh_map`, `fds_init_heap`
+and the compiler's `s_stack_places` even if an application needs only
+a permutation to prove its result.
+
+## Program data and the compiler helper
+
+The program comparison caught a difference in seven assembly tables
+in Coroutine, CoroutineExample, IntPtrCast and Memmove. Rocq applies
+`locked dom` to the table. Locking `dom table` instead leaves a
+different term before unlocking. The Lean definitions now lock the
+function. The comparison includes the register functions and all the
+instructions. As negative controls, changing the expected equality
+operator to less-than in `test_sum`, the first `R1` to `R0` in
+`asm_add`, or the first `Aload` to `Astore` in `memcpy_asm` broke
+the respective equalities. To repeat a control in a scratch tree,
+use `--programs --show` with the qualified name and edit the printed
+goal after the `PRELUDE` from [programs.py](programs.py).
+
+[Compiler.v](Compiler.v) demonstrates a separate upstream problem at
+`dimsum_examples/compiler/compiler.v` lines 40–44. With the empty
+table both compilers report `UnknownFunction "f"` for `test_fn_1`.
+The example helper then produces an empty program in Rocq.
+[Compiler.lean](Compiler.lean) checks that the corresponding
+projection fails in Lean. A user who wants the error calls `compile`.
+The success case has 55 instructions for the recursive sum on both
+sides. `compile_correct` still requires an actual successful result.
+
+## Proof references
+
+The report distinguishes uses in the body from uses in the signature.
+Two proofs have a reference only in the Rocq body.
+
+* At `dimsum/refines_meta.v` line 283, `dem_trace_to_set_inj` adds
+  `events_to_set_nil` before automation. Constructor disjointness
+  already excludes `[Nb] = Vis a :: zs`. The lemma remains in use
+  in `lhas_trace_shas_trace` at line 332.
+* At `dimsum_examples/rec_heap_bij.v` line 1070, `heap_in_bij_share`
+  derives a key inequality via `elem_of_hb_provs_i`. The old-entry
+  branch applies the existing relation directly to the old lookup.
+  Its application does not use this inequality. The constructor
+  `hb_share` still requires the freshness proof.
+
+Three further references in the definitions of `min_ordR` and
+`min_ordUR` move to the Lean `CMRA` and `UCMRA` instances. Rocq
+bundles the laws with the carrier. The [two Lean names](../DimSum/Iris/MonoOrd.lean)
+denote the carrier, and the instances supply `min_ord_ra_mixin` and
+`min_ord_ucmra_mixin` when that structure is required.
+
+Use `--extra` to display the 565 additional Lean references, including
+implicit arguments, with one label per caller and lemma.
+
+* 91 point to the same two ordinal mixins. This category takes
+  precedence over indirect uses.
+* 164 reach a lemma also used transitively in the corresponding Rocq
+  body. For example, `buffer_example_refines_spec` reaches
+  `sim_gen_link_run_left` in Lean through an auxiliary proof. Rocq
+  reaches it through `link_left_handler` and its first obligation.
+  The ordinary count stops at the named handler.
+* The remaining 310 are grouped by the module of the lemma.
+  The largest groups are Base (113), Rec (44), Spec (28),
+  RecToAsm2 (21), SpecMod (19) and TRefines (19). Examples are
+  explicit map rewrites using `lookup_kmap_Some_strong` and
+  `map_preserved_eq`, eliminating a return with `bind_ret_l` and
+  applying `spec_step_mono` in `sim_gen_TGet`. Use `--show` to
+  inspect the enclosing term's other dependencies and read the
+  two proof scripts together.
+
+## Reproduction
+
+With the [reference environment](README.md#reproduce) and `src` set
+to its built checkout, run
+
+```sh
+lake --no-cache build
+python3 review/compare.py "$src" --programs --clients --extra --trust
+python3 review/compare.py "$src" --show dimsum.core.iris.sim.sim_adequacy
+```
+
+[The trust checks](../README.md#verification) include isolated kernel
+replay separately. The comparison inspects compiled terms and runs
+client proofs. It does not replay the libraries.

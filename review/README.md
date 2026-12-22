@@ -1,0 +1,133 @@
+# Comparing the compiled libraries
+
+The report reads Rocq proof terms, including `Qed` proofs, and the Lean
+declarations named by `rocq_alias`. It also checks examples against data
+extracted from the compiled Rocq programs. See the [findings](DISCUSSION.md)
+and the [file-by-file correspondence](../PORTING.md). These tools are
+optional. Using the Lean library requires no Rocq installation.
+
+## Reproduce
+
+Use a clean, trusted checkout of [DimSum at be5a4cc](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd)
+with its [dependencies](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/coq-dimsum.opam)
+on the search path. The reference build used Rocq, its runtime and
+Stdlib 9.2.0, Iris `dev.2026-11-29.1.4750006f`,
+std++ `dev.2026-11-27.2.4bfcd9aa`, RecordUpdate 0.3.6, ITree 5.2.1
+and Paco 4.2.3. The native query uses the Rocq 9.2 OCaml interface,
+including the development files for `rocq-runtime.vernac`. It was tested
+with OCaml 4.14.2 and ocamlfind 1.9.8. The Python scripts use the
+standard library of Python 3.9 or newer.
+
+From the [Lean package](../README.md) directory, run
+
+```sh
+src=/path/to/dimsum-rocq
+make -C "$src" -j2
+lake --no-cache build
+python3 review/compare.py "$src" --show dimsum.examples.compiler.compiler.compile_correct
+python3 review/compare.py "$src" --programs --clients --trust
+```
+
+Rebuild both libraries after edits. The query checks the `.glob`
+digests, the logical module names and the comparison between source and
+compiled aliases. It cannot detect every stale proof body. It compiles
+a native Rocq plugin and temporary clients under `.lake`, then removes
+the temporary directory. Use the normal [trust checks](../README.md#verification)
+for any proof claim.
+
+## Reading the report
+
+* Each active `.v` path in `_CoqProject` has one Lean file with that path
+  and revision in its header. For the 79 files, all 297 distinct internal
+  library dependencies occur in the compiled Lean module headers.
+  All 115 `Require Export` edges are public. Another 72 are public in
+  Lean. The query uses the source position of each `.glob` library
+  reference to find its `Require` mode. It compares direct edges, ignoring
+  duplicates, ordering and transitive visibility. See
+  [imports and visibility](../PORTING.md#imports-and-visibility).
+* Within each file the 4,176 shared source names appear in the same order.
+  Repeated names use their first source offset. The check reads the
+  `prf`, `def`, `inst`, `ind`, `rec`, `constr`, `proj`, `abbrev` and `ax`
+  records. It also checks the 4,274 compiled alias targets, including
+  names omitted by the source index. Of these, 4,238 have compiled
+  counterparts. The other 36 are 35 abbreviations and the `r2a_compile`
+  tactic. The `void` alias belongs to `Spec` and refers to the same empty
+  type used by `ITree.Upstream`.
+  [Public.lean](Public.lean) resolves each target through an ordinary
+  `import DimSum` and checks that definitions still expose their bodies.
+* The pairs include all 194 inductive types, all 480 constructors and
+  all five source assumptions. All 2,332 paired opaque Rocq proofs have
+  a theorem or opaque declaration in Lean. For each paired declaration,
+  Rocq retyping and Lean's `Meta.isProp` agree on whether its type is a
+  proposition, including the 33 data-valued `Qed` declarations. This
+  distinction says nothing about a type-valued argument inside the
+  declaration. The comparison reports the
+  seven unpaired registration objects. Another 325 generated eliminators
+  and 99 program obligations belong to paired parents. See
+  [reading Rocq names](../PORTING.md#reading-rocq-names).
+* For each body the query follows internal references through unpaired
+  helpers until it reaches a paired name. It counts a reference to a
+  `prf` once per caller and includes implicit arguments and types inside
+  the term. It excludes the separate signature of the caller and
+  references to external libraries. `--extra` lists every additional
+  reference in Lean and groups them by the rules in the [review](DISCUSSION.md).
+* `--show` takes a complete Rocq name. It separately displays signature
+  and body references, including definitions, instances, constructors and
+  projections. For `compile_correct`, look for the four `pass_fn_correct`
+  lemmas, the wrapper refinement lemmas and `r2a_bij_vertical_N`.
+  Compare the [proof](../DimSum/Examples/Compiler/Compiler.lean) with the
+  [source](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/compiler.v#L47-93)
+  to check their arguments. A match of names cannot check the statements,
+  chosen invariants, order of applications or strength of premises.
+
+| Callers | Direct lemma uses in both | Only Rocq | Only Lean |
+| --- | ---: | ---: | ---: |
+| 2,019 proofs | 6,518 | 2 | 512 |
+| 915 definitions and 346 named instances | 166 | 3 | 47 |
+| 5 automatically named instances | 3 | 0 | 6 |
+
+Both Rocq-only proof uses are intermediate facts the corresponding
+branches close without. The three other uses are laws carried by the
+ordinal typeclass instances. The [review notes](DISCUSSION.md) give
+the locations and a breakdown of additional uses.
+
+## Program bodies
+
+`--programs` reads the Rocq kernel terms of 131 closed data definitions
+from the examples and four parameterized assembly helpers. It generates
+a Lean module with 135 equalities to the corresponding Lean declarations.
+To see one generated goal, add `--show dimsum.examples.memmove.memcpy_asm`.
+
+| Rocq type or group | Number |
+| --- | ---: |
+| Rec `fndef` and Linear Rec `lexpr` | 27 + 3 |
+| Maps from names to functions or integers | 17 + 10 |
+| Assembly tables and lists of deep instructions | 25 + 3 |
+| Name sets and address sets | 2 + 8 |
+| Integers and register lists | 28 + 8 |
+| `yield_swap_reg`, `asm_fn_prologue`, `asm_fn_epilogue` and `asm_fn` | 4 |
+
+[The translator](programs.py) maps references through the compiled aliases.
+It decodes signed integers and byte strings, preserves binder indices,
+and translates lists, map updates, unions, lookup, locking and arithmetic.
+A function's proof of static syntax is recomputed in Lean. The other
+constructor fields are taken from Rocq. For generated assembly, the check
+uses `r2a_compile_success` and computation to compare the instruction list
+under `deep_to_asm_instrs`. Handwritten register actions are checked as
+functions, so no register samples are required.
+
+This tests equality in the Lean model after translating the data. The
+translator omits universe levels, casts, binder types and external type
+and dictionary arguments. It interprets names such as `deep_to_asm_instrs`
+by their Lean counterparts. The check covers the listed data, excluding
+specifications, program logics and the semantics of the compiler passes.
+The latter have their own proof dependencies and clients.
+
+## Additional checks
+
+`--clients` compiles each paired Rocq and Lean example here.
+`--trust` runs [AxiomReport.lean](../AxiomReport.lean), which can also
+run separately with `lake env lean AxiomReport.lean`. It inspects all
+library and test entries and traces logical dependencies through imports.
+The output lists executable overrides separately. It does not replay
+the kernel or follow native implementations as proofs.

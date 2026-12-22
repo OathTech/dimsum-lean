@@ -132,7 +132,7 @@ constructors names starting with `Build_`. These name the corresponding
 Lean `.mk` constructors, including `Build_fndef` and `Build_TStepI`.
 Other names include explicit record constructors, `wp_ind`, all
 seven results exported by `UIPM`, the tactic `r2a_compile` and five
-instances assigned names by Rocq. The compiled comparison
+instances assigned names by Rocq. The [compiled comparison](review/README.md)
 checks both directions, including all inductive types and constructors.
 
 Seven other compiled names are registrations for Rocq automation (2).
