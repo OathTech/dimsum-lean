@@ -76,9 +76,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/pseudo.v | Pseudo | sim_gen_pcall_int (563) |
 | dimsum_examples/iris/pseudo.v | Examples.Iris.Pseudo | echo_pseudo_refines_echo_pseudo (748) |
 | dimsum_examples/iris/echo/echo_progs.v | Examples.Iris.Echo.EchoProgs | sim_putc_pseudo (1014) |
+| dimsum_examples/iris/echo/echo_rec_speclang.v | Examples.Iris.Echo.EchoRecSpeclang | full_rec_trefines_echo_rw_buf (533) |
 
-63 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `linked_prog` in `dimsum_examples/iris/echo/echo_rec_speclang.v` line 18.
+64 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `linked_prog` in `dimsum_examples/iris/echo/echo_rec_pseudo.v` line 17.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3705,3 +3706,39 @@ and do not count toward the 79 sources.
   updated cells to a call proof, and update the buffer token only in
   the buffered program. They use the same interpreter and heap rules
   as `sim_src_echo_spec`.
+## Rec against Spec (`dimsum_examples/iris/echo/echo_rec_speclang.v`)
+
+* Lines 18–111. `linked_prog` combines the three Rec definitions.
+  `full_rec_refines_echo_rw` starts the two languages with
+  `sim_tgt_rec_init` and `sim_gen_expr_elim`. It consumes
+  `sim_echo_rw_spec_prog` and `sim_echo`. The private `invoke` rule
+  opens just the outer triple. `echo_coind` applies `bi_loop_coind`
+  with the suspended source loop and the pending I/O token.
+  `rec_hoare_wand` uses both `sim_getc` and `sim_putc`. The length
+  and map equations from the read force the single value used in
+  the write. At 93 the extra pure lookup is unused. The proof
+  passes both resources directly to the source just as at 94.
+* 116–248. `small_linked_prog` omits `putc`. `smallLinkedModule`
+  fixes its state universe at the level of Spec. In
+  `echo_linked_putc_refines_echo_rw` the initial split and merge
+  via `sim_gen_link_alloc_state` and `ready_rec` give the left
+  handler to `sim_tgt_rec_init`. The right handler resumes
+  `sim_putc_spec_prog`. The loop carries `Γ_link_in` at stack
+  `[none]` and both suspended loops. The external read returns
+  left. The internal call routes right, the write returns right,
+  then the internal return goes left. These use the corresponding
+  `rec_link_*_handler_*` and `rec_link_recv_intro_*` rules.
+* 253–394. `echo_linked_putc_buf_refines_echo_rw_buf` maintains
+  `rb = pbuf ++ wb`. A read prepends one value. The buffered
+  program's universal Boolean choice either flushes the full
+  pending prefix and clears it or returns immediately with the
+  value prepended. The source chooses the matching read or write
+  branch using `bi_loop_unfold`. The stack discipline is unchanged.
+* 396–495. `full_rec_refines_echo_rw_buf` uses the same source
+  with equal histories at each loop entry. Each read is followed
+  by a singleton write, so each suffix check has empty witness.
+* 501–541. All four `trefines` results use `sim_io_adequacy` with
+  the combined DimSum and Rec signature, `recgs_alloc` and their
+  respective logical simulations. They use the unwrapped targets.
+  The Lean client checks the fourth statement outside the section
+  without any ghost parameters.
