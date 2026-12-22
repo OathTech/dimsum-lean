@@ -138,9 +138,15 @@ modules in the checked targets. Inspect the build messages or run
 `AxiomReport.lean` also checks the declarations in the imported DimSum
 and DimSumTest modules for placeholders and collects axiom dependencies
 of safe entries. This catches holes introduced by elaboration, even
-without a placeholder in the source. Review the separate list of unsafe
-compiled entries. Lean generates `ctorIdx._impl` for inductive types.
-These executable implementations are outside kernel proofs.
+without a placeholder in the source. The report follows types and bodies from
+every library and client theorem and every DimSum alias through imports.
+It reports any unsafe or partial declaration in that closure as an
+error. Interpret runtime annotations separately. The toolchain marks
+operations on numbers, strings and arrays with `extern` or
+`implemented_by`. It also generates unsafe `ctorIdx._impl`
+implementations for inductive types. Kernel replay uses the logical
+definitions. The report lists runtime overrides without following
+them as proof dependencies.
 
 Run `lake check` on a host that supports the Bubblewrap sandbox.
 Replay with isolation disabled is only a diagnostic.
