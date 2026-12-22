@@ -44,5 +44,6 @@ public import DimSum.Examples.R2ABijVertical2
 public import DimSum.Examples.Compiler.Monad
 public import DimSum.Examples.Compiler.LinearRec
 public import DimSum.Examples.Compiler.SSA
+public import DimSum.Examples.Compiler.Linearize
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

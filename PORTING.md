@@ -57,9 +57,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/monad.v | Examples.Compiler.Monad | `compiler_test.test_fn2` (299) |
 | dimsum_examples/compiler/linear_rec.v | Examples.Compiler.LinearRec | `linear_rec_mod` (113) |
 | dimsum_examples/compiler/ssa.v | Examples.Compiler.SSA | `cr2a_ssa.pass_fn_correct` (338) |
+| dimsum_examples/compiler/linearize.v | Examples.Compiler.Linearize | `cr2a_linearize.pass_fn_correct` (455) |
 
-44 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `tmp_var` in `dimsum_examples/compiler/linearize.v` line 14.
+45 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `cr2a_mem2reg.error` in `dimsum_examples/compiler/mem2reg.v` line 13.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2736,3 +2737,34 @@ the correspondence claims for `refines_meta.v`.
   to expose its types in definitions. The Rocq file imports Rec and
   exports proof techniques. Type and constructor names remain under
   `DimSum.Examples`, pass names under `cr2a_ssa`.
+## Linearization
+
+* `compiler/linearize.v` lines 14–137. `tmp_var_inj` cancels the
+  delimiter and uses decimal injectivity. `pass` emits endomorphisms
+  with `cappend`. `cscope` captures branch bodies separately while
+  the counter increases through both. The four expression tests and
+  the function test at 392–404 end in `Abort`. The Lean client checks
+  all five with `cbv` against independently written names and code.
+* Lines 140–380. `pass_state_mono` uses `simplify_crun_eq` and
+  induction on the arguments of `cmap`. `linearIf` uses it for the
+  branch skipped at execution. `pass_correct` uses `static_expr_ind`
+  with the same source and destination substitutions. `linearArgs`
+  carries the already evaluated prefix, extending `List.Forall₂` via
+  `lookup_var_val_mono`. `linearCall` uses `lookup_var_val_to_expr_fmap`
+  and `rec_proof_call` before binding the returned value.
+* Lines 382–455. `compiler_success_fmap_success` exposes a successful
+  body and the unchanged function headers. The full proof invokes
+  `rec_proof`, the allocation and label length lemmas, then
+  `pass_correct` under the free context. The final lookup and both
+  free rules connect the continuation.
+
+### Encoding differences
+
+* (2) Lines 35–76 and 157–380. `pass_mapArgs` handles nested
+  recursion as for SSA. Lean projects the two components of a scoped
+  result. Private `Ready` and `Growth` group the four map and name
+  premises and the continuation facts. Their lemmas supply the
+  disjointness and bound deductions of the local tactics `prepare_goal`
+  and `learn_state`. `pass_correct` exposes the individual premises
+  and the filled context witness. The extra private case proofs
+  generalize the recursive statements over that same context.

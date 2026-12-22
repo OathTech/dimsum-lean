@@ -44,5 +44,6 @@ import DimSumTest.Examples.R2ABijVertical2
 import DimSumTest.Examples.Compiler.Monad
 import DimSumTest.Examples.Compiler.LinearRec
 import DimSumTest.Examples.Compiler.SSA
+import DimSumTest.Examples.Compiler.Linearize
 
 /-! Additional Lean clients of the translated modules. -/
