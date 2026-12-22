@@ -7,6 +7,7 @@ module
 public import DimSum.Iris.Spec
 public import DimSum.Examples.Iris.Rec
 public import DimSum.Examples.Iris.Echo.EchoProgs
+import DimSum.Examples.Iris.Echo.Proofs
 
 /-! Echo in Rec, with a choice of linked putc implementations, against Spec. -/
 
@@ -34,48 +35,12 @@ section Refinements
 variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
 local bi (IProp GF)
 
-private theorem alloc_spec {S : Type} [Inhabited S] (s : S) :
-    ⊢ |==> ∃ g : SpecGS S, @spec_state.{0,1} S GF g _ s ∗ @spec_state.{0,1} S GF g _ s := by
-  imod mstate_var_alloc (ULift.{1} S) with ⟨%γ,h⟩
-  imod mstate_var_split γ (.up s) $$ h with ⟨hl,hr⟩
-  imodintro
-  iexists (⟨⟨γ.mname_gname⟩⟩ : SpecGS S)
-  simp only [spec_state,MName.up]
-  iframe
-
-private theorem unfold_suspended {S : Type} (π : DSHandler GF true Src (spec_trans rec_event S))
-    {A : Type} (body : (A → IProp GF) → A → IProp GF) (a : A) :
-    (π ⤆ bi_loop body a) ⊢ π ⤆ body (bi_loop body) a := by
-  iintro hs
-  iapply sim_suspended_mono $$ hs
-  iapply bi_loop_unfold
-
-private theorem echo_coind {m : ModTrans.{1,0} rec_event} (π : DSHandler GF true Src m)
-    {A : Type} (a : A) (P : IProp GF) (body : (A → IProp GF) → A → IProp GF)
-    (target : (Unit → IProp GF) → Unit → IProp GF) :
-    ⊢ ord_later_ctx -∗
-      (□ ∀ u Φ, ▷ₒ (∀ x, (P ∗ (π ⤆ bi_loop body a)) -∗ Φ x) -∗
-        (P ∗ (π ⤆ bi_loop body a)) -∗ target Φ u) -∗
-      (π ⤆ bi_loop body a) -∗ P -∗ bi_loop target () := by
-  iintro #hc #h hs hp
-  iapply bi_loop_coind (fun _ => iprop(P ∗ (π ⤆ bi_loop body a))) target $$ hc h %()
-  iframe
+open EchoProofs
 
 variable [RecGS GF]
-local notation "RecLang" => rec_mod_lang (GF := GF)
 local notation "SpecLang" S:max => spec_mod_lang (GF := GF) rec_event S
 local notation "SPi" γ:max => sim_src_handler (GF := GF) γ
 local notation "TPi" γ:max => sim_tgt_handler (GF := GF) γ
-
-private theorem invoke {A : Type} (π : DSHandler GF true Tgt (mtrans RecLang))
-    (f : Ident) (P : List RecExpr → (A → IProp GF) → IProp GF) (Q : A → RecVal → IProp GF)
-    (es : List RecExpr) (Φ : RecExpr → IProp GF) :
-    ⊢ rec_hoare π f P Q -∗
-      P es (fun a => iprop(∀ v, Q a v -∗ Φ (Val v))) -∗
-      TGT (Call (Val (ValFn f)) es) @ π {{ Φ }} := by
-  unfold rec_hoare
-  iintro h
-  iapply h
 
 local notation "Source" => spec_mod echo_rw_spec_prog ()
 
@@ -284,27 +249,6 @@ local notation "LPi" γ:max δ:max => link_left_handler (TPi γ) δ
 local notation "RPi" γ:max δ:max => link_right_handler (TPi γ) δ
 
 local instance : Inhabited rec_trans.{1}.m_state := ⟨rec_init small_linked_prog⟩
-
-omit [DimsumGS GF] in
-private theorem single_cell (l : Loc) (v : RecVal) :
-    ([∗map] k ↦ w ∈ array l [v], k ↦ w) ⊣⊢ l ↦ v := by
-  rw [array_singleton]
-  exact bigSepM_singleton
-
-private theorem ready_rec (π : DSHandler GF true Tgt (mtrans RecLang)) :
-    ⊢ rec_fn_auth small_linked_prog -∗ π.ds_handler_name ⤳ rec_init small_linked_prog -∗
-      π ⤆ (∀ f vs h fn ς, f ↪ some fn ~[(¿ERCall f vs h ς) @ π]~> rec_inv h ∗
-        WP (Call (Val (ValFn f)) (vs.map Val)) @ π {{ e', ∃ v, ⌜e' = Val v⌝ ∗
-          ∀ h' ς', rec_inv h' ~[(¡ERReturn v h' ς') @ π]~>
-            π.ds_handler_name ⤳ - -∗ Rec (Waiting false) h' ς' small_linked_prog ≈≈> π }}) := by
-  iintro #hf hl
-  iapply sim_suspended_intro
-  iintro %σ hv hk
-  ihave ⟨%he,hl⟩ := mstate_var_merge _ _ _ $$ hl hv
-  subst σ
-  ihave hs := sim_tgt_rec_init π [] ∅ initial_label_state small_linked_prog $$ hl hf
-  simp only [expr_fill_nil,rec_init]
-  iapply hs $$ hk
 
 abbrev smallLinkedModule : Module.{1,0} rec_event := rec_mod small_linked_prog
 local notation "Target" => rec_link Lefts Rights smallLinkedModule (spec_mod putc_spec_prog ())

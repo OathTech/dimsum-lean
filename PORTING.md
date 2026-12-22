@@ -77,9 +77,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/pseudo.v | Examples.Iris.Pseudo | echo_pseudo_refines_echo_pseudo (748) |
 | dimsum_examples/iris/echo/echo_progs.v | Examples.Iris.Echo.EchoProgs | sim_putc_pseudo (1014) |
 | dimsum_examples/iris/echo/echo_rec_speclang.v | Examples.Iris.Echo.EchoRecSpeclang | full_rec_trefines_echo_rw_buf (533) |
+| dimsum_examples/iris/echo/echo_rec_pseudo.v | Examples.Iris.Echo.EchoRecPseudo | naive_putc_trefines_naive_spec (470) |
 
-64 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `linked_prog` in `dimsum_examples/iris/echo/echo_rec_pseudo.v` line 17.
+65 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `echo_f2i` in `dimsum_examples/iris/echo/echo_asm_speclang.v` line 14.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3711,7 +3712,7 @@ and do not count toward the 79 sources.
 * Lines 18–111. `linked_prog` combines the three Rec definitions.
   `full_rec_refines_echo_rw` starts the two languages with
   `sim_tgt_rec_init` and `sim_gen_expr_elim`. It consumes
-  `sim_echo_rw_spec_prog` and `sim_echo`. The private `invoke` rule
+  `sim_echo_rw_spec_prog` and `sim_echo`. The shared `invoke` rule
   opens just the outer triple. `echo_coind` applies `bi_loop_coind`
   with the suspended source loop and the pending I/O token.
   `rec_hoare_wand` uses both `sim_getc` and `sim_putc`. The length
@@ -3742,3 +3743,38 @@ and do not count toward the 79 sources.
   respective logical simulations. They use the unwrapped targets.
   The Lean client checks the fourth statement outside the section
   without any ghost parameters.
+## Rec and Pseudo (`dimsum_examples/iris/echo/echo_rec_pseudo.v`)
+
+* Lines 17–115. `full_rec_refines_echo_rw` runs the three Rec
+  functions against `echo_rw_pseudo heapI true`. The admissions
+  of a call and the out-of-module lookup proofs come from the
+  singleton function map. The proof uses `sim_gen_rec_pseudo_init`,
+  `rec_pseudo_waiting_intro` and `sim_echo_rw_pseudo` with the
+  initial state and heap token. On the call out to read,
+  `sim_gen_rec_call_ext` yields the `read_into_heap` assumption.
+  `heapUR_update` transfers its new value to the Rec cell.
+  The write contract uses equality of the heaps.
+* 117–252. `echo_linked_putc_refines_echo_rw_speclang` uses the
+  same read path through the link as in `echo_rec_speclang.v`.
+  The right side now suspends `rec_pseudo_waiting`. Equality of
+  the ghost names identifies the two ownership predicates and
+  hence the heap invariants. `sim_putc_pseudo` and
+  `rec_pseudo_waiting_intro_return` account for the write and
+  return without a second heap authority.
+* 254–405. `echo_linked_putc_buf_refines_echo_rw_buf_speclang`
+  adds the buffer token to the three-list invariant. On a flush,
+  `sim_putc_buf_pseudo` lends all the cells for the write and
+  requires them back. The immediate-return branch instead restores
+  the token for the longer buffer. Both restore the link stack.
+* 410–490. `full_rec_trefines_naive_spec` and
+  `naive_putc_trefines_naive_spec` use `InStateGlobalPreG1`.
+  `InStateGlobalPreG_heap_buf` checks both directions of component
+  independence on the product. `buffered_putc_trefines_buffered_spec`
+  uses `ins_init` once, extracts the heap entry with `bigSepM_delete`
+  and looks up the buffer in the remainder using `heapN_bufN_ne`.
+  Each theorem applies `sim_io_adequacy` to the actual target.
+* `Examples.Iris.Echo.Proofs` is a private import for proof steps
+  common to these clients and the Spec clients. It packages state
+  allocation, one suspension unfolding, loop coinduction, the
+  outer Rec triple elimination, a one-cell conversion and the
+  initial suspended Rec rule. It supplies no upstream declarations.
