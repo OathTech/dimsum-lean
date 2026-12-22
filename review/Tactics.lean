@@ -66,3 +66,52 @@ example (P Q : Nat → Prop) (p q : Nat × Nat)
   exact ⟨by assumption,rfl⟩
 
 example (P Q R : Prop) (h : ¬P) (hr : R) : (P ∧ Q) ∨ R := by split!
+example (x y z : Int) (f : Bool → Prop) (h : f (decide (y < z)))
+    (ht : f true) (hf : f false) : f (decide (x < z)) ∧ f (decide (y < z)) := by
+  constructor
+  fail_if_success case_bool_decide (x = _)
+  case_bool_decide (x < _) as hx
+  · guard_hyp hx : x < z
+    guard_hyp h : f (decide (y < z))
+    exact ht
+  · guard_hyp hx : ¬x < z
+    guard_hyp h : f (decide (y < z))
+    exact hf
+  exact h
+
+example (x y z : Int) (f : Bool → Prop) (h : f (decide (y < z)))
+    (ht : f true) (hf : f false) : f (decide (x < z)) ∧ f (decide (y < z)) := by
+  constructor
+  case_bool_decide (_ < _) as hy
+  · guard_hyp hy : y < z
+    guard_hyp h : f true
+    case_bool_decide <;> assumption
+  · guard_hyp hy : ¬y < z
+    guard_hyp h : f false
+    case_bool_decide <;> assumption
+  exact h
+
+abbrev NMap := GMap Nat
+
+example (m : NMap Nat) (P : NMap Nat → Prop)
+    (h : P (<[0 := 4]> (<[1 := 2]> (<[2 := 8]> m)))) :
+    P (<[2 := 8]> (<[1 := 2]> (<[0 := 4]> m))) := by
+  sort_map_insert
+  exact h
+
+example (m : NMap Nat) (P : NMap Nat → Prop)
+    (h : P (<[0 := 4]> (<[1 := 2]> (<[1 := 3]> m)))) :
+    P (<[1 := 2]> (<[0 := 4]> (<[1 := 3]> m))) := by
+  sort_map_insert
+  exact h
+
+example (m : NMap Nat) (i : Nat) (_hi : i = 2) (P : NMap Nat → Prop)
+    (h : P (<[i := 4]> (<[1 := 2]> m))) : P (<[i := 4]> (<[1 := 2]> m)) := by
+  sort_map_insert
+  exact h
+
+example (R : (Nat → GMap Nat Nat) → Prop)
+    (m : GMap Nat Nat) (h : R (fun x => <[2:=x]>(<[0:=4]>m))) :
+    R (fun x => <[2:=x]>(<[0:=4]>m)) := by
+  sort_map_insert
+  exact h

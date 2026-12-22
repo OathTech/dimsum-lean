@@ -19,7 +19,7 @@ namespace DimSum
 
 open Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap Iris.Std.LawfulFiniteMap
 
-/-! ## Inversion and construction (14–32, 50–52) -/
+/-! ## Inversion (14–32) -/
 
 meta section
 open Lean Meta Elab Tactic
@@ -36,6 +36,65 @@ scoped elab "inv_all_tac " f:term : tactic => withMainContext do
     if t.getAppNumArgs < p.getAppNumArgs then return false
     withoutModifyingState do
       isDefEq p (mkAppN t.getAppFn (t.getAppArgs.extract 0 p.getAppNumArgs))
+
+end
+
+/-! ## Selecting a Boolean decision (36–48) -/
+
+meta section
+open Lean Meta Elab Tactic
+
+/-- Applications in the current scope. Do not move a bound variable
+out from under a binder to form a hypothesis or rewrite. -/
+def scopedApps (head : Name) (arity : Nat) (e : Expr) : MetaM (Array Expr) := do
+  let (_, xs) ← StateT.run (s := #[]) <| e.forEach fun a => do
+    if a.isAppOfArity head arity && !a.hasLooseBVars then
+      modify fun xs => xs.push a
+  return xs
+
+def selectDecision (pat : Syntax) : TacticM Expr := withMainContext do
+  let lctx ← getLCtx
+  let mut terms := #[]
+  for id in lctx.getFVarIds.reverse do
+    let d := lctx.get! id
+    unless d.isImplementationDetail do terms := terms.push d.type
+  terms := terms.push (← getMainTarget)
+  withoutModifyingState <| withNewMCtxDepth do
+    let pattern ← Term.elabTerm pat (some (mkSort .zero))
+    for t in terms do
+      for a in ← scopedApps ``Decidable.decide 2 (← instantiateMVars t) do
+        if ← withoutModifyingState (isDefEq pattern a.appFn!.appArg!) then return a
+    throwError "no Boolean decision matches {pat}"
+
+def caseDecision (pat : Syntax) (name : Option Name) : TacticM Unit := focus do
+  let a ← selectDecision pat
+  let (p,inst) := (a.appFn!.appArg!,a.appArg!)
+  let g ← getMainGoal
+  let h ← g.withContext <| name.getDM (mkFreshUserName `hdec)
+  let (yes,no) ← g.byCasesDec p inst h
+  let tag ← g.getTag
+  let mut goals := []
+  for (branch,lemma,suffix) in [(yes,``decide_eq_true,`pos),(no,``decide_eq_false,`neg)] do
+    branch.mvarId.setTag (tag ++ suffix)
+    setGoals [branch.mvarId]
+    withMainContext do
+      let pf := mkApp3 (mkConst lemma) p inst (mkFVar branch.fvarId)
+      let {ctx,simprocs,..} ← mkSimpContext (← `(tactic| simp only)) false
+      let rules ← ctx.simpTheorems.addTheorem (.fvar branch.fvarId) pf ctx.indexConfig
+      discard <| simpLocation (ctx.setSimpTheorems rules) simprocs none .wildcard
+    goals := goals ++ (← getGoals)
+  setGoals goals
+
+scoped elab "case_bool_decide " pat:term " as " h:ident : tactic => caseDecision pat h.getId
+scoped elab "case_bool_decide " pat:term : tactic => caseDecision pat none
+scoped macro "case_bool_decide" : tactic => `(tactic| case_bool_decide _)
+
+end
+
+/-! ## Construction (50–52) -/
+
+meta section
+open Lean Meta Elab Tactic
 
 scoped elab "econs " idx:num : tactic => withMainContext do
   liftMetaTactic fun g => do
@@ -302,6 +361,44 @@ scoped macro "simplify_map_eq'" "/=" : tactic =>
 
 scoped macro "simplify_map_eq'" : tactic =>
   `(tactic| simplify_map_eq' (disch := first | assumption | decide))
+
+end
+
+/-! ## Sorting closed writes by positive key (204–212) -/
+
+theorem insert_ordered {K V M} [LawfulPartialMap M K] [Stdpp.FoldCode K]
+    {m : M V} {i j : K} {x y : V}
+    (h : (Stdpp.FoldCode.code i).toNat < (Stdpp.FoldCode.code j).toNat) :
+    <[j := y]> (<[i := x]> m) = <[i := x]> (<[j := y]> m) :=
+  insert_insert_comm fun e => by subst j; exact (Nat.lt_irrefl _) h
+
+meta section
+open Lean Meta Elab Tactic
+
+/-- Pick an out-of-order pair of writes. A rewrite under a binder is
+allowed only if its entire redex is in scope here. -/
+def nextInsertSwap (e : Expr) : MetaM (Option Expr) := do
+  for a in ← scopedApps ``PartialMap.insert 7 e do
+    let #[mty,k,_,v,b,j,y] := a.getAppArgs | continue
+    unless b.isAppOfArity ``PartialMap.insert 7 do continue
+    let #[_,_,_,_,m,i,x] := b.getAppArgs | continue
+    if i.hasFVar || j.hasFVar || i.hasExprMVar || j.hasExprMVar then continue
+    let some rule ← observing? (mkAppOptM ``insert_ordered
+      #[k,v,mty,none,none,m,i,j,x,y]) | continue
+    let p := (← inferType rule).bindingDomain!
+    if ← withTransparency .all <| isDefEq (← mkDecide p) (mkConst ``Bool.true) then
+      return some (mkApp rule (← mkDecideProof p))
+  return none
+
+scoped elab "sort_map_insert" : tactic => withMainContext do
+  let mut g ← getMainGoal
+  while true do
+    let t ← instantiateMVars (← g.getType)
+    let some pf ← nextInsertSwap t | break
+    let r ← g.rewrite t pf
+    unless r.mvarIds.isEmpty do throwError "unresolved map commutation premises"
+    g ← g.replaceTargetEq r.eNew r.eqProof
+  replaceMainGoal [g]
 
 end
 

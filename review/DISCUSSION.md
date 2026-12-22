@@ -185,6 +185,24 @@ retried the callback in these branches accepted both negative tests.
 [Base](../DimSumTest/Base.lean) also supplies callbacks that use
 `all_goals`, checks the untouched sibling and tests a no-op.
 
+## Decision patterns and map updates
+
+The [tactic clients](Tactics.lean) also check negative cases in
+[Tactics.v](Tactics.v). A pattern mentioning `x` skips a decision
+about `y`. An unrestricted less-than comparison finds the latter
+in a hypothesis before searching the goal. The length test in
+[Memmove](../DimSum/Examples/Memmove.lean) uses this open pattern.
+
+Sorting by the positive key code needs care. Lean's simplifier
+originally rejected a swap of 1 and 0 on syntactic ordering grounds.
+A second version reordered registers inside the body of the
+repeating print specification. That stalled the proof at its loop
+invariant. The Rocq test with a write depending on a lambda binder
+confirms that the body must stay intact. `sort_map_insert` in
+[Base](../DimSum/Base.lean) now rewrites a whole pair of updates
+in scope. Equal keys maintain their relative order. Besides the
+tests, see `print_asm_refines_spec` and `yield_asm_refines_spec`.
+
 ## The linearizer's error sort
 
 Rocq infers `Prop` for the empty inductive at

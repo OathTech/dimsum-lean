@@ -201,6 +201,12 @@ unavailable, while its full statement can be used for rewriting.
   uses `inv_all @m_step`. `inv/= h` is the single-hypothesis form.
   `econs` uses the first matching constructor and `econs n` uses
   the one-based declaration order.
+* Lines 36–48. `case_bool_decide (_ < _) as hn` in
+  [Memmove](DimSum/Examples/Memmove.lean) selects the signed length
+  comparison in `memcpy_spec` (line 304). The search starts in the
+  hypotheses, newest first, then visits the goal. The two branches
+  retain the positive or negative fact. The no-argument form and
+  `case_bool_decide (x < _)` introduce a fresh name.
 * Lines 75–109. `destruct_go tac` opens pairs scrutinized by
   matches in hypotheses, then existentials, conjunctions and
   disjunctions. It simplifies equalities before calling `tac`.
@@ -231,6 +237,13 @@ unavailable, while its full statement can be used for rewriting.
   `cr2a_regs_inv_mono_insert`. [Base](DimSumTest/Base.lean) checks
   local equations in both directions, cyclic rewrites, an unknown key
   and partial lookup without a default.
+* Lines 204–212. `sort_map_insert` commutes adjacent writes only
+  when the inner key has a strictly smaller positive code. The test
+  and the map equality have separate proofs (`insert_ordered`).
+  Equal keys stay in the original order until `insert_insert_same`
+  removes the earlier write. See the final event in
+  [Print](DimSum/Examples/Print.lean) and the register proofs in
+  [Coroutine](DimSum/Examples/Coroutine.lean).
 * Lines 224–258. The scoped `iDestruct?` repeatedly opens pure facts,
   separating conjunctions, existentials and boxes in the Iris context,
   discards `emp` and handles truth and falsity. `iDestruct!` also
@@ -367,6 +380,15 @@ unavailable, while its full statement can be used for rewriting.
   reintroduce a previously oriented lookup. Use explicit map laws for
   operations outside the selected insertion, deletion and empty-map
   rules. This delegates std++'s open-ended hint search to the caller.
+* **Lean idiom (2), lines 36–48 and 204–212.** Use Lean's
+  `decide` for `bool_decide`. Terms containing a variable locally
+  bound inside the selected term cannot be lifted out of that
+  scope for a case or a rewrite. Both tests are sensitive to the
+  distinction. The sorting rule takes `FoldCode` from the countability
+  instance and compares positive values in `Nat`. As at the pin,
+  the keys must be closed. See [Tactics.v](review/Tactics.v) and
+  [Tactics.lean](review/Tactics.lean) for a variable key, equal keys
+  and a pair of writes inside a lambda.
 * **Lean idiom (2), lines 224–258.** Import `Iris.ProofMode` for
   proof-mode goals and open `DimSum` for these tactics. `Base` makes
   the context parser in `Iris.ProofMode.Expr` available to public
@@ -4585,7 +4607,8 @@ and do not count toward the 79 sources.
   `swap_inv` in `run_swaps`
   relates the instruction offset to both partially updated maps.
   `swap_next` uses `save_slot` and `restore_slot`, then resumes
-  the inner loop. `swap_finish` uses `restore_pc`, `save_pc` and
+  the inner loop. `start_swaps` and `swap_finish` sort register
+  writes with `sort_map_insert`. `swap_finish` uses `restore_pc`, `save_pc` and
   the outside-domain premise. The specification permits arbitrary
   values for R16 and R17. The proof supplies the old PC and 3000.
 * 438–523. `coro_link_filter` retains the initial entry function
@@ -4645,7 +4668,8 @@ and do not count toward the 79 sources.
   instruction and the original code. `tstep_i` executes the three
   instructions. `tstep_s` and `clear_spec` choose the actual syscall
   argument list and return pair. After jumping outside the code,
-  commuting the PC and R0 inserts restores the invariant. The
+  `sort_map_insert` brings the writes of PC together before
+  `insert_insert_same`. The continuation retains its original body. The
   subsequent coroutine client adds its own unchanged-memory assumption.
 
 ## Compiled stream (`dimsum_examples/coroutine_example.v`)
@@ -4750,7 +4774,9 @@ and do not count toward the 79 sources.
 * 282–379. `memcpy_spec` retains the Rec-valued direction
   (`About memcpy_spec`), arbitrary context, source module,
   states and continuation. It inducts with `o_lt_ind` and uses
-  `tsim_mono_to_tiS` for the smaller ordinal. The forward branch
+  `tsim_mono_to_tiS` for the smaller ordinal. The open comparison
+  pattern for `case_bool_decide` distinguishes the empty list.
+  The forward branch
   takes the head, uses `offset_loc_S` and excludes aliasing with
   unread cells. `copy_forward` uses `heap_update_big_update` and
   `insert_union_r` with `lookup_kmap_None`. `map_shift` changes

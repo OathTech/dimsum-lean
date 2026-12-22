@@ -573,9 +573,9 @@ private theorem swap_finish (old rs : Regs) (m : Mem) (t : spec asm_event Regs v
   rw [yield_absent _ hp]
   apply post _ (o_le.refl _)
   rw [yield_output,save_pc _ _ _ hm]
+  sort_map_insert
   simp only [insert_insert_same]
-  rw [insert_insert_comm (show PC ≠ R16 by decide),insert_insert_same,insert_insert_same,
-    insert_insert_comm (show R16 ≠ PC by decide),insert_insert_comm (show R17 ≠ PC by decide),
+  rw [insert_insert_comm (show R16 ≠ PC by decide),insert_insert_comm (show R17 ≠ PC by decide),
     restore_pc]
 
 private theorem run_swaps (old rs : Regs) (m : Mem) (t : spec asm_event Regs void)
@@ -622,7 +622,8 @@ private theorem start_swaps (old rs : Regs) (m : Mem) (t : spec asm_event Regs v
   have he := union_subset_saved hm
   rw [swap_regs,swap_mem,coro_regs_regs_n_0,coro_regs_mem_n_0,map_empty_union,map_empty_union,he] at h
   simp (disch := decide) only [op_lookup,lookup_total_insert_ne,lookup_total_insert_eq]
-  rw [insert_insert_comm (show PC ≠ R16 by decide),insert_insert_same]
+  sort_map_insert
+  simp only [insert_insert_same]
   exact h
 
 private def yield_inv (_ : Ordinal.{1}) (a : AsmState.{1}) (y : SpecState asm_event Regs) : Prop :=

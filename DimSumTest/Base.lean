@@ -448,4 +448,101 @@ example (P Q R : Prop) (h : ¬P) (hr : R) : R ∨ (P ∧ Q) := by
 example (P R : Prop) (h : P → False) (hr : R) : (∃ _ : Nat, P) ∨ R := by
   split!
 
+example (x y : Int) (f : Bool → Prop) (ht : f true) (hf : f false) :
+    f (decide (x < y)) := by
+  case_bool_decide (_ < _) as h
+  case pos =>
+    guard_hyp h : x < y
+    exact ht
+  case neg =>
+    guard_hyp h : ¬ x < y
+    exact hf
+
+example (x y z : Int) (f : Bool → Prop) (h : f (decide (y < z)))
+    (ht : f true) (hf : f false) : f (decide (x < z)) ∧ f (decide (y < z)) := by
+  constructor
+  case_bool_decide (x < _) as hx
+  · guard_hyp h : f (decide (y < z))
+    exact ht
+  · guard_hyp h : f (decide (y < z))
+    exact hf
+  exact h
+
+example (x y : Nat) (f : Bool → Prop) (ht : f true) (hf : f false) :
+    f (decide (x = y)) := by
+  fail_if_success case_bool_decide (_ < _)
+  case_bool_decide <;> assumption
+
+example (x y z : Nat) (f : Bool → Prop) (h : f (decide (y < z)))
+    (ht : f true) (hf : f false) : f (decide (x < z)) ∧ f (decide (y < z)) := by
+  constructor
+  case_bool_decide (_ < _) as hy
+  · guard_hyp hy : y < z
+    guard_hyp h : f true
+    case_bool_decide <;> assumption
+  · guard_hyp hy : ¬y < z
+    guard_hyp h : f false
+    case_bool_decide <;> assumption
+  exact h
+
+example (x : Int) (f : Bool → Prop) (ht : f true) (hf : f false) :
+    f (decide (0 < x)) := by
+  case_bool_decide (0 < _) <;> assumption
+
+example (p : Prop) [Decidable p] (f : Bool → Prop) (h : ∀ x : Nat, f (decide (x = 0)))
+    (ht : f true) (hf : f false) : f (decide p) ∧ f (decide (3 = 0)) := by
+  constructor
+  case_bool_decide _ as hp
+  · guard_hyp hp : p
+    exact ht
+  · guard_hyp hp : ¬p
+    exact hf
+  exact h 3
+
+example (x : Nat) (p : Prop) [Decidable p] (f : Bool → Prop) (h : f (decide p))
+    (ht : f true) (hf : f false) : f (decide (x = 0)) ∧ f (decide p) := by
+  constructor
+  case_bool_decide (_ = 0) as hx
+  · guard_hyp hx : x = 0
+    exact ht
+  · guard_hyp hx : x ≠ 0
+    exact hf
+  exact h
+
+example (n : Nat) (f : Bool → Prop) (ht : f true) (hf : f false) : f (decide (n < 2)) := by
+  fail_if_success case_bool_decide (n = _)
+  fail_if_success case_bool_decide (n < 1)
+  fail_if_success case_bool_decide (n+1)
+  fail_if_success case_bool_decide (n < nonexistent)
+  case_bool_decide (n < _) <;> assumption
+
+example (m : NatMap Nat) (P : NatMap Nat → Prop)
+    (h : P (<[0 := 4]> (<[1 := 2]> (<[2 := 8]> m)))) :
+    P (<[2 := 8]> (<[1 := 2]> (<[0 := 4]> m))) := by
+  sort_map_insert
+  exact h
+
+example (m : NatMap Nat) (P : NatMap Nat → Prop)
+    (h : P (<[0 := 4]> (<[1 := 2]> (<[1 := 3]> m)))) :
+    P (<[1 := 2]> (<[0 := 4]> (<[1 := 3]> m))) := by
+  sort_map_insert
+  exact h
+
+example (m : NatMap Nat) (i : Nat) (P : NatMap Nat → Prop)
+    (h : P (<[i := 2]> (<[1 := 8]> m))) : P (<[i := 2]> (<[1 := 8]> m)) := by
+  sort_map_insert
+  exact h
+
+example (m : GMap Ident Int) (P : GMap Ident Int → Prop)
+    (h : P (<[Ident.ofString "R0" := 2]> (<[Ident.ofString "PC" := 1]> m))) :
+    P (<[Ident.ofString "PC" := 1]> (<[Ident.ofString "R0" := 2]> m)) := by
+  sort_map_insert
+  exact h
+
+example (R : (Nat → GMap Nat Nat) → Prop)
+    (m : GMap Nat Nat) (h : R (fun x => <[2:=x]>(<[0:=4]>m))) :
+    R (fun x => <[2:=x]>(<[0:=4]>m)) := by
+  sort_map_insert
+  exact h
+
 end DimSumTest.Base
