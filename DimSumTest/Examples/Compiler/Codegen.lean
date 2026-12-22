@@ -72,4 +72,29 @@ example : remove_dups [ι"a",ι"b",ι"a"] = [ι"b",ι"a"] := by cbv
 #print axioms statics_offset_ext
 #print axioms s_stack_places_insert
 
+#print axioms cr2a_codegen.stack_slot_uninit_to_uninit
+#print axioms cr2a_codegen.cr2a_regs_inv_mono_insert_l
+#print axioms cr2a_codegen.cr2a_places_inv_mono_rs
+#print axioms cr2a_codegen.cr2a_places_inv_mono_sz
+#print axioms cr2a_codegen.to_sim
+#print axioms cr2a_codegen.sim_mono_s
+#print axioms cr2a_codegen.sim_mono_b
+#print axioms cr2a_codegen.sim_get_sp
+#print axioms cr2a_codegen.sim_alloc_shared
+#print axioms cr2a_codegen.sim_Amov
+#print axioms cr2a_codegen.sim_Aadd
+#print axioms cr2a_codegen.sim_Astore
+#print axioms cr2a_codegen.sim_Var
+#print axioms cr2a_codegen.move_sp_correct
+#print axioms cr2a_codegen.alloc_stack_correct
+#print axioms cr2a_codegen.alloc_stack_correct_slot
+#print axioms cr2a_codegen.read_stack_correct
+#print axioms cr2a_codegen.write_stack_correct
+#print axioms cr2a_codegen.clear_mem_correct
+#print axioms cr2a_codegen.read_var_correct
+#print axioms cr2a_codegen.write_var_correct
+#print axioms cr2a_codegen.translate_val_correct
+#print axioms cr2a_codegen.read_var_val_correct
+#print axioms cr2a_codegen.save_r30_correct
+
 end DimSumTest.Compiler.Codegen

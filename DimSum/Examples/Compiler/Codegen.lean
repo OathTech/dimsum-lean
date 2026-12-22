@@ -382,6 +382,829 @@ attribute [rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.pf_f2i] Proo
 attribute [rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.pf_statics_base] ProofFixedValues.pf_statics_base
 export ProofFixedValues (pf_sp pf_ins pf_fns pf_cs pf_rsold pf_f2i pf_statics_base)
 
+noncomputable section proof
+variable [pf : ProofFixedValues]
+local bi (UPred rec_to_asmUR)
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.stack_slot]
+def stack_slot (sz slot : Nat) (v : Int) : UPred rec_to_asmUR :=
+  iprop(⌜slot < sz⌝ ∗ (pf_sp - (slot : Int) - 1) ↦m (some v))
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.stack_slot_uninit]
+def stack_slot_uninit (sz : Nat) (slots : List Nat) : UPred rec_to_asmUR :=
+  iprop([∗list] s ∈ slots, ∃ v, stack_slot sz s v)
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.stack_slot_uninit_to_uninit]
+theorem stack_slot_uninit_to_uninit (slots : List Nat) (sz : Nat) :
+    let adrs := slots.map (fun slot : Nat => pf_sp - (slot : Int) - 1);
+    ⊢ stack_slot_uninit sz slots -∗
+      ⌜∀ a ∈ adrs, pf_sp - (sz : Int) ≤ a ∧ a < pf_sp⌝ ∗
+        [∗list] a ∈ adrs, ∃ v, a ↦m (some v) := by
+  induction slots with
+  | nil =>
+    iintro h
+    isplit
+    · ipureintro; simp
+    simp only [List.map_nil, bigSepL_nil.to_eq]
+    itrivial
+  | cons s slots ih =>
+    simp only [stack_slot_uninit,List.map_cons,bigSepL_cons.to_eq,stack_slot]
+    iintro ⟨⟨%v,%hs,hv⟩,h⟩
+    simp only [stack_slot_uninit,stack_slot] at ih
+    ihave ⟨%ha,ht⟩ := ih $$ h
+    isplit
+    · ipureintro
+      intro a h
+      rcases List.mem_cons.mp h with rfl | h
+      · omega
+      exact ha a h
+    iframe ht
+    iexists v
+    iexact hv
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_regs_inv]
+def cr2a_regs_inv (s : CGState) (lr rs : GMap Ident Int) : UPred rec_to_asmUR :=
+  iprop(⌜pf_rsold !!! ι"SP" = pf_sp⌝ ∗
+    ⌜rs !!! ι"SP" = (if s.s_sp_above then pf_sp else pf_sp - (s.s_stacksize : Int))⌝ ∗
+    ⌜map_scramble touched_registers lr rs⌝ ∗
+    ⌜s.s_f2i = pf_f2i⌝ ∗ ⌜s.s_statics_base = pf_statics_base⌝)
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_inv]
+def cr2a_inv (s : CGState) (lr rs : GMap Ident Int) (mem : GMap Int (Option Int)) (h : HeapState) :
+    UPred rec_to_asmUR :=
+  iprop(∃ ssz, r2a_mem_inv (pf_sp - (s.s_stacksize : Int)) ssz mem ∗
+    r2a_heap_inv h ∗ cr2a_regs_inv s lr rs)
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.stack_slot_lookup]
+theorem stack_slot_lookup (slot : Nat) (v : Int) (mem : GMap Int (Option Int)) (sp : Int)
+    (ssz sz : Nat) :
+    ⊢ stack_slot sz slot v -∗ r2a_mem_inv sp ssz mem -∗
+      ⌜mem !! (pf_sp - (slot : Int) - 1) = some (some v)⌝ := by
+  unfold stack_slot
+  iintro ⟨-,hv⟩ hm
+  iapply r2a_mem_lookup _ _ _ _ _ $$ hm hv
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.stack_slot_mono]
+theorem stack_slot_mono (sz sz' slot : Nat) (v : Int) (h : sz ≤ sz') :
+    ⊢ stack_slot sz slot v -∗ stack_slot sz' slot v := by
+  unfold stack_slot
+  iintro ⟨%hs,hv⟩
+  iframe
+  ipureintro
+  exact Nat.lt_of_lt_of_le hs h
+
+omit pf in
+private theorem readEq (rs : GMap Ident Int) (i : Ident) (z : Int) :
+    (<[i := z]>rs) !!! i = z := by
+  unfold getD
+  rw [get?_insert_eq rfl]
+  rfl
+
+omit pf in
+private theorem readNe (rs : GMap Ident Int) (i j : Ident) (z : Int) (hne : i ≠ j) :
+    (<[i := z]>rs) !!! j = rs !!! j := by
+  unfold getD
+  rw [get?_insert_ne hne]
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_regs_inv_mono_insert]
+theorem cr2a_regs_inv_mono_insert (rs : GMap Ident Int) (s : CGState) (r : Ident) (lr : GMap Ident Int) (v : Int)
+    (hr : r ∈ touched_registers ∧ r ≠ ι"SP") :
+    ⊢ cr2a_regs_inv s lr rs -∗ cr2a_regs_inv s lr (<[r := v]>rs) := by
+  unfold cr2a_regs_inv
+  rw [readNe _ _ _ _ hr.2, map_scramble_insert_r_in _ _ _ _ _ hr.1]
+  iintro h; iexact h
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_regs_inv_mono_insert_l]
+theorem cr2a_regs_inv_mono_insert_l (rs : GMap Ident Int) (s : CGState) (r : Ident) (lr : GMap Ident Int) (v : Int)
+    (hr : r ∈ touched_registers ∧ r ≠ ι"SP") :
+    ⊢ cr2a_regs_inv s lr (<[r := v]>rs) -∗ cr2a_regs_inv s lr rs := by
+  unfold cr2a_regs_inv
+  rw [readNe _ _ _ _ hr.2, map_scramble_insert_r_in _ _ _ _ _ hr.1]
+  iintro h; iexact h
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_places_inv]
+def cr2a_places_inv (sz : Nat) (ps : GMap Ident Place) (sr : List (Ident × Nat)) (vs : GMap Ident RecVal) (rs : GMap Ident Int) :
+    UPred rec_to_asmUR :=
+  iprop(([∗map] n ↦ p ∈ ps, ∃ av,
+    (match vs !! n with | some v => r2a_val_rel v av | none => iprop(True)) ∗
+    (match p with
+      | PReg r => iprop(⌜r ∈ variable_registers⌝ ∗ ⌜rs !!! r = av⌝ ∗ ⌜r ∈ sr.map Prod.fst⌝)
+      | PStack slot => stack_slot sz slot av)) ∗
+    ([∗list] r ∈ sr, stack_slot sz r.2 (pf_rsold !!! r.1)) ∗
+    ⌜sr.map Prod.fst ⊆ ι"R30" :: variable_registers⌝ ∗
+    ⌜∀ v ∈ variable_registers, v ∈ sr.map Prod.fst ∨ pf_rsold !!! v = rs !!! v⌝ ∗
+    ⌜∀ v₁ v₂ r, ps !! v₁ = some (PReg r) → ps !! v₂ = some (PReg r) → v₁ = v₂⌝)
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_places_inv_mono_rs]
+theorem cr2a_places_inv_mono_rs (rs : GMap Ident Int) (ps : GMap Ident Place) (sr : List (Ident × Nat)) (vs : GMap Ident RecVal)
+    (rs' : GMap Ident Int) (sz : Nat) (hp : map_preserved variable_registers rs rs') :
+    ⊢ cr2a_places_inv sz ps sr vs rs -∗ cr2a_places_inv sz ps sr vs rs' := by
+  unfold cr2a_places_inv
+  iintro ⟨hp,hs,hsub,%hv,hi⟩
+  iframe hs hsub hi
+  isplitl [hp]
+  · iapply bigSepM_impl $$ hp
+    iintro !> %k %p %hk ⟨%av,ha,hp⟩
+    iexists av
+    iframe ha
+    cases p with
+    | PStack => iexact hp
+    | PReg r =>
+      simp only
+      icases hp with ⟨%hr,%he,%hs⟩
+      rw [← map_preserved_elem_of_eq _ _ _ _ hr hp]
+      ipureintro
+      exact ⟨hr,he,hs⟩
+  ipureintro
+  intro v h
+  rw [← map_preserved_elem_of_eq _ _ _ _ h hp]
+  exact hv v h
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.cr2a_places_inv_mono_sz]
+theorem cr2a_places_inv_mono_sz (sz sz' : Nat) (rs : GMap Ident Int) (ps : GMap Ident Place) (sr : List (Ident × Nat)) (vs : GMap Ident RecVal)
+    (h : sz ≤ sz') :
+    ⊢ cr2a_places_inv sz ps sr vs rs -∗ cr2a_places_inv sz' ps sr vs rs := by
+  unfold cr2a_places_inv
+  iintro ⟨hp,hs,hsub,hv,hi⟩
+  iframe hsub hv hi
+  isplitl [hp]
+  · iapply bigSepM_impl $$ hp
+    iintro !> %k %p %hk ⟨%av,ha,hp⟩
+    iexists av
+    iframe ha
+    cases p with
+    | PReg => iexact hp
+    | PStack slot =>
+      simp only
+      iapply stack_slot_mono _ _ slot av h $$ hp
+  iapply bigSepL_impl $$ hs
+  iintro !> %i %p %hpi hp
+  iapply stack_slot_mono _ _ _ _ h $$ hp
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim]
+def sim (n : Ordinal.{u}) (b : Bool) (dins : List DeepAsmInstr) (e : RecExpr) (s : CGState) (rs : GMap Ident Int) (h h' : HeapState) :
+    UPred rec_to_asmUR :=
+  iprop(∀ (mem : GMap Int (Option Int)) (lr : GMap Ident Int) (rf : UPred rec_to_asmUR),
+    ⌜deep_to_asm_instrs (rs !!! ι"PC") dins ⊆ pf_ins⌝ -∗
+    rf -∗ r2a_f2i_incl s.s_f2i (FiniteMap.dom_set pf_ins) -∗ cr2a_inv s lr rs mem h' -∗
+    iSat_end
+      ((⟨ARunning [],rs,mem,pf_ins⟩ : AsmState) ⪯{asm_trans, rec_to_asm_trans (FiniteMap.dom_set pf_ins) s.s_f2i rec_trans, n, b}
+        ((SMProg,Rec e h () pf_fns),((PPInside,R2A pf_cs lr),uPred_shrink rf))))
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.to_sim]
+theorem to_sim (n : Ordinal.{u}) (b : Bool) (dins : List DeepAsmInstr) (e : RecExpr) (s : CGState) (rs : GMap Ident Int) (h h' : HeapState) :
+    sim n b dins e s rs h h' ⊢ sim n b dins e s rs h h' := .rfl
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_mono_s]
+theorem sim_mono_s (n : Ordinal.{u}) (b : Bool) (dins : List DeepAsmInstr) (e : RecExpr) (s s' : CGState) (rs : GMap Ident Int) (h h' : HeapState) :
+    ⊢ (∀ lr mem, cr2a_inv s lr rs mem h' -∗
+      ⌜s'.s_f2i = s.s_f2i⌝ ∗ cr2a_inv s' lr rs mem h' ∗ sim n b dins e s' rs h h') -∗
+      sim n b dins e s rs h h' := by
+  unfold sim
+  iintro hc %mem %lr %rf %hins hrf hf hi
+  ihave ⟨%he,hi,hc⟩ := hc $$ %lr %mem hi
+  rw [← he]
+  iapply hc $$ %mem %lr %rf %hins hrf hf hi
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_mono_b]
+theorem sim_mono_b (n : Ordinal.{u}) (b : Bool) (dins : List DeepAsmInstr) (e : RecExpr) (s : CGState) (rs : GMap Ident Int) (h h' : HeapState) :
+    sim n b dins e s rs h h' ⊢ sim n true dins e s rs h h' := by
+  unfold sim
+  iintro hc %mem %lr %rf %hins hrf hf hi
+  iSatStop hs
+  apply tsim_mono_b _ _ _ _ b
+  iSatStart hs
+  unfold iSat_end
+  iapply hc $$ %mem %lr %rf %hins hrf hf hi
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_get_sp]
+theorem sim_get_sp (s : CGState) (p : List DeepAsmInstr) (b : Bool) (n : Ordinal.{u}) (rs : GMap Ident Int) (e : RecExpr) (h h' : HeapState) :
+    ⊢ (⌜rs !!! ι"SP" = (if s.s_sp_above then pf_sp else pf_sp - (s.s_stacksize : Int))⌝ -∗
+      sim n b p e s rs h h') -∗ sim n b p e s rs h h' := by
+  unfold sim cr2a_inv cr2a_regs_inv
+  iintro hc %mem %lr %rf %hins hrf hf ⟨%sz,hm,hh,hsp,%he,hrest⟩
+  iapply hc $$ %he %mem %lr %rf %hins hrf hf
+  iexists sz
+  iframe
+  ipureintro
+  exact he
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_f2i_incl]
+theorem sim_f2i_incl (n : Ordinal.{u}) (b : Bool) (dins : List DeepAsmInstr) (e : RecExpr) (s : CGState) (rs : GMap Ident Int) (h h' : HeapState) :
+    (r2a_f2i_incl s.s_f2i (FiniteMap.dom_set pf_ins) -∗ sim n b dins e s rs h h') ⊢
+    sim n b dins e s rs h h' := by
+  unfold sim
+  iintro hc %mem %lr %rf %hins hrf #hf hi
+  iapply hc $$ hf %mem %lr %rf %hins hrf hf hi
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_alloc_shared]
+theorem sim_alloc_shared (n : Ordinal.{u}) (b : Bool) (p : List DeepAsmInstr) (e : RecExpr) (s : CGState) (rs : GMap Ident Int) (h h' : HeapState) (sz : Int) (l : Loc) (a : Int)
+    (hf : heap_is_fresh h' l) :
+    ⊢ ([∗list] j ∈ seqZ a sz, j ↦m (some 0)) -∗
+      (r2a_shared l.1 a -∗ sim n b p e s rs h (heap_alloc h' l sz)) -∗ sim n b p e s rs h h' := by
+  unfold sim cr2a_inv
+  iintro ha hc %mem %lr %rf %hins hrf hf ⟨%ssz,hm,hh,hr⟩
+  iSatStop hs
+  iSatStartBupd hs
+  imod r2a_heap_alloc_shared h' l a sz hf $$ hh ha with ⟨hl,hh⟩
+  imodintro
+  unfold iSat_end
+  iapply hc $$ hl %mem %lr %rf %hins hrf hf
+  iexists ssz
+  iframe
+
+private theorem simWriteReg (r : Ident) (F : GMap Ident Int → Int) (d : DeepAsmInstr)
+    (n : Ordinal.{u}) (b : Bool) (p' : List DeepAsmInstr) (e : RecExpr)
+    (rs : GMap Ident Int) (s : CGState) (h h' : HeapState)
+    (hd : deep_to_asm_instr d = [WriteReg r F, WriteReg ι"PC" (fun m => m !!! ι"PC" + 1)])
+    (hr : r ∈ touched_registers ∧ r ≠ ι"SP" ∧ r ≠ ι"PC") :
+    ⊢ sim n true p' e s (<[ι"PC" := rs !!! ι"PC" + 1]>(<[r := F rs]>rs)) h h' -∗
+      sim n b (d :: p') e s rs h h' := by
+  unfold sim cr2a_inv
+  iintro hc %mem %lr %rf %hins hrf hf ⟨%ssz,hm,hh,hr⟩
+  iSatStop hs
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,hd]
+  tstep_i
+  tstep_i
+  rw [readNe _ _ _ _ hr.2.2]
+  simp only [option_trace,Bool.true_or]
+  iSatStart hs
+  unfold iSat_end
+  iapply hc $$ %mem %lr %rf %_ hrf hf
+  · rw [readEq]; exact hrest
+  iexists ssz
+  iframe hm hh
+  iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
+  iapply cr2a_regs_inv_mono_insert _ _ r _ _ ⟨hr.1,hr.2.1⟩ $$ hr
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_Amov]
+theorem sim_Amov (r : Ident) (o : AsmOperand) (n : Ordinal.{u}) (b : Bool) (p' : List DeepAsmInstr) (e : RecExpr)
+    (rs : GMap Ident Int) (s : CGState) (h h' : HeapState)
+    (hr : r ∈ touched_registers ∧ r ≠ ι"SP" ∧ r ≠ ι"PC") :
+    ⊢ sim n true p' e s (<[ι"PC" := rs !!! ι"PC" + 1]>(<[r := op_lookup rs o]>rs)) h h' -∗
+      sim n b (Amov r o :: p') e s rs h h' :=
+  simWriteReg r (fun m => op_lookup m o) _ _ _ _ _ _ _ _ _ rfl hr
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_Aadd]
+theorem sim_Aadd (rd r₁ : Ident) (o : AsmOperand) (n : Ordinal.{u}) (b : Bool) (p' : List DeepAsmInstr) (e : RecExpr)
+    (rs : GMap Ident Int) (s : CGState) (h h' : HeapState)
+    (hr : rd ∈ touched_registers ∧ rd ≠ ι"SP" ∧ rd ≠ ι"PC") :
+    ⊢ sim n true p' e s (<[ι"PC" := rs !!! ι"PC" + 1]>(<[rd := rs !!! r₁ + op_lookup rs o]>rs)) h h' -∗
+      sim n b (Aadd rd r₁ o :: p') e s rs h h' :=
+  simWriteReg rd (fun m => m !!! r₁ + op_lookup m o) _ _ _ _ _ _ _ _ _ rfl hr
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_Astore]
+theorem sim_Astore (r r₁ : Ident) (o : Int) (n : Ordinal.{u}) (b : Bool) (p' : List DeepAsmInstr) (e : RecExpr)
+    (rs : GMap Ident Int) (s : CGState) (h h' : HeapState) (a v : Int)
+    (he : rs !!! r₁ = a - o) :
+    ⊢ a ↦m (some v) -∗
+      (a ↦m (some (rs !!! r)) -∗ sim n true p' e s (<[ι"PC" := rs !!! ι"PC" + 1]>rs) h h') -∗
+      sim n b (Astore r r₁ o :: p') e s rs h h' := by
+  unfold sim cr2a_inv
+  iintro ha hc %mem %lr %rf %hins hrf hf ⟨%ssz,hm,hh,hr⟩
+  iSatStop hs
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,deep_to_asm_instr]
+  iSatStart hs
+  ihave %hv := r2a_mem_lookup a (some v) mem _ ssz $$ hm ha
+  iSatStop hs
+  tstep_i
+  rw [he,Int.sub_add_cancel]
+  refine ⟨some v,hv,?_⟩
+  tstep_i
+  simp only [option_trace,Bool.true_or]
+  iSatStartBupd hs
+  imod r2a_mem_update (rs !!! r) a (some v) mem _ ssz $$ hm ha with ⟨hm,ha⟩
+  imodintro
+  unfold iSat_end
+  iapply hc $$ ha %_ %lr %rf %_ hrf hf
+  · rw [readEq]; exact hrest
+  iexists ssz
+  iframe hm hh
+  iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide) $$ hr
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.sim_Var]
+theorem sim_Var (s : CGState) (p : List DeepAsmInstr) (b : Bool) (n : Ordinal.{u}) (rs : GMap Ident Int) (h h' : HeapState) (e : RecExpr) (K : List ExprEctx)
+    (v : Ident) [hf : RecExprFill e K (Var v)] :
+    ⊢ sim n b p e s rs h h' := by
+  rw [hf.rec_expr_fill_proof]
+  unfold sim
+  iintro %mem %lr %rf %hins hrf hf hi
+  iSatStop
+  tstep_s
+
+section Stack
+
+omit pf in
+private theorem emit_append (p q : List DeepAsmInstr) :
+    (list_compiler_monoid DeepAsmInstr).cm_comp p q = p ++ q := rfl
+
+omit pf in
+private theorem emit_nil : (list_compiler_monoid DeepAsmInstr).cm_empty = ([] : List DeepAsmInstr) := rfl
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.move_sp_correct]
+theorem move_sp_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Unit) (n : Ordinal.{u}) (b : Bool)
+    (e : RecExpr) (rs : GMap Ident Int) (ab : Bool) (h h' : HeapState)
+    (hr : crun s (move_sp ab) = CResult s' p (CSuccess r)) :
+    ⊢ (∀ pc' sp', ⌜s' = {s with s_sp_above := ab}⌝ -∗
+        sim n true p' e s' (<[ι"PC" := pc']>(<[ι"SP" := sp']>rs)) h h') -∗
+      sim n b (p ++ p') e s rs h h' := by
+  unfold move_sp at hr
+  simplify_crun_eq
+  rename_i s hne
+  iintro hc
+  iapply sim_get_sp
+  iintro %hsp
+  unfold sim cr2a_inv
+  iintro %mem %lr %rf %hins hrf hf ⟨%sz,hm,hh,hr⟩
+  iSatStop hs
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,deep_to_asm_instr]
+  tstep_i
+  tstep_i
+  simp (disch := decide) only [readNe,option_trace,Bool.true_or,op_lookup]
+  iSatStart hs
+  unfold iSat_end
+  iapply hc $$ %_ %_ %rfl %mem %lr %rf %_ hrf hf
+  · rw [readEq]; exact hrest
+  iexists sz
+  iframe hm hh
+  iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
+  unfold cr2a_regs_inv
+  icases hr with ⟨%h₁,%h₂,%h₃,%h₄,%h₅⟩
+  ipureintro
+  rw [readEq,map_scramble_insert_r_in _ _ _ _ _ (by decide)]
+  refine ⟨h₁,?_,h₃,h₄,h₅⟩
+  dsimp only
+  rw [hsp]
+  cases ab <;> cases ha : s.s_sp_above <;> simp [ha] at hne ⊢
+  omega
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.alloc_stack_correct]
+theorem alloc_stack_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Nat) (n : Ordinal.{u}) (b : Bool)
+    (e : RecExpr) (rs : GMap Ident Int) (h h' : HeapState) (sz : Nat)
+    (hr : crun s (alloc_stack sz) = CResult s' p (CSuccess r)) (hn : 0 < (sz : Int)) :
+    ⊢ (∀ pc' r17', ⌜s' = {s with s_stacksize := s.s_stacksize + sz}⌝ -∗
+        ⌜r = s.s_stacksize⌝ -∗
+        r2a_mem_uninit (pf_sp - (s.s_stacksize : Int) - sz) sz -∗
+        sim n true p' e s' (<[ι"PC" := pc']>(<[ι"R17" := r17']>rs)) h h') -∗
+      sim n b (p ++ p') e s rs h h' := by
+  unfold alloc_stack at hr
+  simplify_crun_eq
+  rename_i hguard s hab
+  iintro hc
+  iapply sim_get_sp
+  iintro %hsp
+  unfold sim cr2a_inv
+  iintro %mem %lr %rf %hins hrf hf ⟨%ssz,hm,hh,hregs⟩
+  iSatStop hs
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,deep_to_asm_instr]
+  iSatStart hs
+  ihave %hex := r2a_mem_exists sz _ ssz mem ⟨hn,hguard⟩ $$ hm
+  obtain ⟨mv,hv⟩ := hex
+  iSatStop hs
+  tstep_i
+  rw [hsp, ite_eq_left hab, ← Int.sub_eq_add_neg, ← Int.sub_sub]
+  refine ⟨mv,hv,?_⟩
+  cases mv with
+  | none => tstep_i
+  | some v =>
+    tstep_i
+    simp (disch := decide) only [readNe,option_trace,Bool.true_or]
+    iSatStartBupd hs
+    imod r2a_mem_alloc sz _ ssz mem v hv ⟨Int.le_of_lt hn,hguard⟩ $$ hm with ⟨%_,hm,ha⟩
+    imodintro
+    unfold iSat_end
+    iapply hc $$ %_ %v %rfl %rfl ha %mem %lr %rf %_ hrf hf
+    · rw [readEq]; exact hrest
+    iexists (ssz - (sz : Int).toNat)
+    simp only [Int.natCast_add, Int.sub_sub]
+    iframe hm hh
+    iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
+    iapply cr2a_regs_inv_mono_insert _ _ ι"R17" _ _ (by decide)
+    unfold cr2a_regs_inv
+    simp only [hab,ite_true]
+    iexact hregs
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.alloc_stack_correct_slot]
+theorem alloc_stack_correct_slot (s s' : CGState) (p p' : List DeepAsmInstr) (r : Nat) (n : Ordinal.{u}) (b : Bool)
+    (e : RecExpr) (rs : GMap Ident Int) (h h' : HeapState)
+    (hr : crun s (alloc_stack 1) = CResult s' p (CSuccess r)) :
+    ⊢ (∀ v pc' r17', ⌜s' = {s with s_stacksize := s.s_stacksize + 1}⌝ -∗
+        ⌜r = s.s_stacksize⌝ -∗ stack_slot (s.s_stacksize + 1) s.s_stacksize v -∗
+        sim n true p' e s' (<[ι"PC" := pc']>(<[ι"R17" := r17']>rs)) h h') -∗
+      sim n b (p ++ p') e s rs h h' := by
+  iintro hc
+  iapply alloc_stack_correct s s' p p' r n b e rs h h' 1 hr (by decide)
+  iintro %pc %w %he %hv ha
+  unfold r2a_mem_uninit
+  simp only [Int.natCast_one,show ∀ a, seqZ a 1 = [a] from fun a => by
+    simp [seqZ],bigSepL_cons.to_eq]
+  icases ha with ⟨⟨%v,hv⟩,-⟩
+  iapply hc $$ %v %pc %w %he %hv
+  unfold stack_slot
+  iframe
+  ipureintro
+  omega
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.read_stack_correct]
+theorem read_stack_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident) (res : Unit) (b : Bool)
+    (n : Ordinal.{u}) (slot : Nat) (rs : GMap Ident Int) (v : Int) (e : RecExpr) (h h' : HeapState) (sz : Nat)
+    (hr : crun s (read_stack r slot) = CResult s' p (CSuccess res))
+    (ht : r ∈ touched_registers ∧ r ≠ ι"SP" ∧ r ≠ ι"PC") :
+    ⊢ stack_slot sz slot v -∗
+      (⌜s' = s⌝ -∗ stack_slot sz slot v -∗
+        sim n true p' e s' (<[ι"PC" := rs !!! ι"PC" + (p.length : Int)]>(<[r := v]>rs)) h h') -∗
+      sim n b (p ++ p') e s rs h h' := by
+  unfold read_stack stack_offset at hr
+  iintro hv hc
+  simplify_crun_eq
+  simp only [emit_append,emit_nil,List.nil_append,List.cons_append,List.length_cons,List.length_nil]
+  iapply sim_get_sp
+  iintro %hsp
+  unfold sim cr2a_inv
+  iintro %mem %lr %rf %hins hrf hf ⟨%ssz,hm,hh,hregs⟩
+  iSatStop hs
+  tstep_i
+  rintro _ rfl
+  obtain ⟨hcode,hrest⟩ := deep_to_asm_instrs_cons_inv _ _ _ _ hins
+  rw [hcode,deep_to_asm_instr]
+  iSatStart hs
+  ihave %hv := stack_slot_lookup slot v mem _ ssz sz $$ hv hm
+  iSatStop hs
+  tstep_i
+  refine ⟨some v,?_,?_⟩
+  · rw [hsp]
+    refine Eq.trans (congrArg (fun a : Int => mem !! a) ?_) hv
+    split <;> omega
+  tstep_i
+  rw [readNe _ _ _ _ ht.2.2]
+  simp only [option_trace,Bool.true_or]
+  iSatStart hs
+  unfold iSat_end
+  iapply hc $$ %trivial hv %mem %lr %rf %_ hrf hf
+  · rw [readEq]; exact hrest
+  iexists ssz
+  iframe hm hh
+  iapply cr2a_regs_inv_mono_insert _ _ ι"PC" _ _ (by decide)
+  iapply cr2a_regs_inv_mono_insert _ _ _ _ _ ⟨ht.1,ht.2.1⟩ $$ hregs
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.write_stack_correct]
+theorem write_stack_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident) (res : Unit) (b : Bool)
+    (n : Ordinal.{u}) (slot : Nat) (rs : GMap Ident Int) (v : Int) (e : RecExpr) (h h' : HeapState) (sz : Nat)
+    (hr : crun s (write_stack r slot) = CResult s' p (CSuccess res)) :
+    ⊢ stack_slot sz slot v -∗
+      (⌜s' = s⌝ -∗ stack_slot sz slot (rs !!! r) -∗
+        sim n true p' e s' (<[ι"PC" := rs !!! ι"PC" + (p.length : Int)]>rs) h h') -∗
+      sim n b (p ++ p') e s rs h h' := by
+  unfold write_stack stack_offset at hr
+  unfold stack_slot
+  iintro ⟨hb,hv⟩ hc
+  simplify_crun_eq
+  simp only [emit_append,emit_nil,List.nil_append,List.cons_append,List.length_cons,List.length_nil]
+  iapply sim_get_sp
+  iintro %hsp
+  iapply sim_Astore r ι"SP" _ n b p' e rs _ h h' _ v _ $$ hv
+  · rw [hsp]
+    split <;> omega
+  iintro hv
+  iapply hc $$ %trivial
+  iframe
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.clear_mem_correct_inv]
+theorem clear_mem_correct_inv (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident) (res : List Unit)
+    (n : Ordinal.{u}) (rs : GMap Ident Int) (e : RecExpr) (h h' : HeapState) (sz a : Int)
+    (hr : crun s (cmap (E := Error) (A := list_compiler_monoid DeepAsmInstr)
+      (seqZ 0 sz) 0 (fun _ o => cappend [Astore ι"R1" r o])) = CResult s' p (CSuccess res))
+    (he : rs !!! r = a) (h₁ : rs !!! ι"R1" = 0) (hn : r ≠ ι"PC" ∧ r ≠ ι"R1") :
+    ⊢ r2a_mem_uninit a sz -∗
+      (∀ rs', ⌜s' = s⌝ -∗ ⌜map_scramble [ι"PC"] rs rs'⌝ -∗
+        ([∗list] j ∈ seqZ a sz, j ↦m (some 0)) -∗ sim n true p' e s' rs' h h') -∗
+      sim n true (p ++ p') e s rs h h' := by
+  unfold r2a_mem_uninit
+  rw [← show (seqZ 0 sz).map (a + ·) = seqZ a sz from fmap_add_seqZ0 a sz]
+  generalize seqZ 0 sz = l at *
+  induction l generalizing rs p res with
+  | nil =>
+    rw [cmap] at hr
+    simplify_crun_eq
+    iintro ha hc
+    rw [emit_nil,List.nil_append]
+    iapply hc $$ %rs %rfl %(map_scramble_eq _ _)
+    simp only [List.map_nil,bigSepL_nil.to_eq]
+    itrivial
+  | cons o os ih =>
+    rw [cmap] at hr
+    simp only [List.map_cons,bigSepL_cons.to_eq]
+    iintro ⟨⟨%v,hv⟩,ha⟩ hc
+    simplify_crun_eq
+    rename_i s s' q res heq
+    change List DeepAsmInstr at q
+    simp only [emit_append,emit_nil,List.nil_append,List.append_nil,List.cons_append]
+    iapply sim_Astore ι"R1" r o n true _ e rs s h h' (rs !!! r + o) v (by omega) $$ hv
+    iintro hv
+    iapply ih q res (<[ι"PC" := rs !!! ι"PC" + 1]>rs)
+      (readNe _ _ _ _ (Ne.symm hn.1)) ((readNe _ _ _ _ (by decide)).trans h₁)
+      (by rw [cmap_S]; exact heq) $$ ha
+    iintro %rs' %hs %hm ha
+    iapply hc $$ %rs' %hs %_
+    · exact (map_scramble_insert_l_in _ _ _ _ _ (by simp)).mp hm
+    rw [h₁]
+    iframe
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.clear_mem_correct]
+theorem clear_mem_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident) (res : Unit)
+    (n : Ordinal.{u}) (rs : GMap Ident Int) (e : RecExpr) (h h' : HeapState) (sz a : Int)
+    (hr : crun s (clear_mem r sz) = CResult s' p (CSuccess res))
+    (he : rs !!! r = a) (hn : r ≠ ι"PC" ∧ r ≠ ι"R1") :
+    ⊢ r2a_mem_uninit a sz -∗
+      (∀ rs', ⌜s' = s⌝ -∗ ⌜map_scramble [ι"PC",ι"R1"] rs rs'⌝ -∗
+        ([∗list] j ∈ seqZ a sz, j ↦m (some 0)) -∗ sim n true p' e s' rs' h h') -∗
+      sim n true (p ++ p') e s rs h h' := by
+  unfold clear_mem at hr
+  iintro ha hc
+  simplify_crun_eq
+  rename_i s s' q res heq
+  change List DeepAsmInstr at q
+  simp only [emit_append,emit_nil,List.nil_append,List.append_nil,List.cons_append]
+  iapply sim_Amov ι"R1" (ImmediateOp 0) n true _ e rs s h h' (by decide)
+  simp only [op_lookup]
+  iapply clear_mem_correct_inv s s' q p' r res n _ e h h' sz (rs !!! r) heq
+    (by rw [readNe _ _ _ _ (Ne.symm hn.1),readNe _ _ _ _ (Ne.symm hn.2)])
+    (by rw [readNe _ _ _ _ (by decide),readEq]) hn $$ ha
+  iintro %rs' %hs %hm ha
+  iapply hc $$ %rs' %hs %_ ha
+  have hx := map_scramble_mono _ [ι"PC",ι"R1"] _ _ hm (by decide)
+  rwa [map_scramble_insert_l_in _ _ _ _ _ (by decide),
+    map_scramble_insert_l_in _ _ _ _ _ (by decide)] at hx
+
+end Stack
+
+section Variables
+
+omit pf in
+private theorem tmpTouched (r : Ident) (rt : r ∈ tmp_registers ∧ r ≠ ι"PC") :
+    r ∈ touched_registers ∧ r ≠ ι"SP" ∧ r ≠ ι"PC" :=
+  ⟨List.mem_append_left _ rt.1, fun he => (by decide : ι"SP" ∉ tmp_registers) (he ▸ rt.1), rt.2⟩
+
+omit pf in
+private theorem tmpPreserved (rs : GMap Ident Int) (r : Ident) (av pc : Int) (ht : r ∈ tmp_registers) :
+    map_preserved variable_registers rs (<[ι"PC" := pc]>(<[r := av]>rs)) := by
+  have hn : r ∉ variable_registers := fun h => (List.nodup_append.mp NoDup_touched_registers).2.2
+    _ ht _ ((by decide : variable_registers ⊆ saved_registers) h) rfl
+  rw [map_preserved_insert_r_not_in _ _ _ _ _ (by decide),
+    map_preserved_insert_r_not_in _ _ _ _ _ hn]
+  exact map_preserved_eq _ _
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.read_var_correct]
+theorem read_var_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident) (res : Unit)
+    (b : Bool) (n : Ordinal.{u}) (rs : GMap Ident Int) (v : Ident) (v' : RecVal) (e : RecExpr) (vs : GMap Ident RecVal) (h h' : HeapState) (sz : Nat)
+    (hr : crun s (read_var r v) = CResult s' p (CSuccess res))
+    (rt : r ∈ tmp_registers ∧ r ≠ ι"PC") (hv : vs !! v = some v') :
+    ⊢ cr2a_places_inv sz s.s_places s.s_saved_registers vs rs -∗
+      (∀ pc' av, ⌜s' = s⌝ -∗ r2a_val_rel v' av -∗
+        cr2a_places_inv sz s.s_places s.s_saved_registers vs (<[ι"PC" := pc']>(<[r := av]>rs)) -∗
+        sim n true p' e s' (<[ι"PC" := pc']>(<[r := av]>rs)) h h') -∗
+      sim n b (p ++ p') e s rs h h' := by
+  unfold read_var at hr
+  iintro hp hc
+  simplify_crun_eq
+  rename_i s pl q heq hpl
+  change List DeepAsmInstr at q
+  simp only [emit_append,emit_nil,List.nil_append]
+  iunfold cr2a_places_inv at hp
+  icases hp with ⟨hp,hrest⟩
+  ihave ⟨⟨%av,hv,hl⟩,hp⟩ := (bigSepM_lookup_acc hpl).mp $$ hp
+  simp only [hv]
+  icases hv with #hv
+  cases pl with
+  | PReg r' =>
+    dsimp only at heq
+    simplify_crun_eq
+    simp only [List.singleton_append]
+    icases hl with ⟨%hr',%ha,%hs⟩
+    iapply sim_Amov r (RegisterOp r') _ _ _ _ _ _ _ _ (tmpTouched r rt)
+    rw [op_lookup,ha]
+    iapply hc $$ %_ %av %trivial hv
+    iapply cr2a_places_inv_mono_rs rs _ _ _ _ sz (tmpPreserved _ r _ _ rt.1)
+    unfold cr2a_places_inv
+    iframe hrest
+    iapply hp
+    iexists av
+    iframe hv
+    ipureintro
+    exact ⟨hr',rfl,hs⟩
+  | PStack slot =>
+    dsimp only at heq
+    iapply read_stack_correct s s' q p' r res b n slot rs av e h h' sz heq (tmpTouched r rt) $$ hl
+    iintro %hs hl
+    iapply hc $$ %_ %av %hs hv
+    iapply cr2a_places_inv_mono_rs rs _ _ _ _ sz (tmpPreserved _ r _ _ rt.1)
+    unfold cr2a_places_inv
+    iframe hrest
+    iapply hp
+    iexists av
+    iframe hv hl
+
+omit pf in
+private theorem variableTouched (r : Ident) (h : r ∈ variable_registers) :
+    r ∈ touched_registers ∧ r ≠ ι"SP" ∧ r ≠ ι"PC" :=
+  ⟨(by decide : variable_registers ⊆ touched_registers) h,
+   fun he => (by decide : ι"SP" ∉ variable_registers) (he ▸ h),
+   fun he => (by decide : ι"PC" ∉ variable_registers) (he ▸ h)⟩
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.write_var_correct]
+theorem write_var_correct (v' : RecVal) (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident)
+    (res : Unit) (b : Bool) (n : Ordinal.{u}) (rs : GMap Ident Int) (v : Ident) (av : Int) (e : RecExpr) (vs : GMap Ident RecVal) (h h' : HeapState) (sz : Nat)
+    (hr : crun s (write_var r v) = CResult s' p (CSuccess res)) (he : rs !!! r = av) :
+    ⊢ cr2a_places_inv sz s.s_places s.s_saved_registers vs rs -∗ r2a_val_rel v' av -∗
+      (∀ rs', ⌜s' = s⌝ -∗ ⌜map_scramble (ι"PC" :: variable_registers) rs rs'⌝ -∗
+        cr2a_places_inv sz s.s_places s.s_saved_registers (<[v := v']>vs) rs' -∗
+        sim n true p' e s' rs' h h') -∗
+      sim n b (p ++ p') e s rs h h' := by
+  unfold write_var at hr
+  iintro hp hv hc
+  simplify_crun_eq
+  rename_i s pl q heq hpl
+  change List DeepAsmInstr at q
+  simp only [emit_append,emit_nil,List.nil_append]
+  iunfold cr2a_places_inv at hp
+  icases hp with ⟨hp,hs,%hsub,%ha,%hb⟩
+  ihave ⟨⟨%w,-,hl⟩,hp⟩ := (bigSepM_delete hpl).mp $$ hp
+  cases pl with
+  | PReg r' =>
+    dsimp only at heq
+    simplify_crun_eq
+    simp only [List.singleton_append]
+    icases hl with ⟨%hr',%hw,%hs⟩
+    iapply sim_Amov r' (RegisterOp r) _ _ _ _ _ _ _ _ (variableTouched r' hr')
+    rw [op_lookup]
+    iapply hc $$ %_ %trivial %_
+    · rw [map_scramble_insert_r_in _ _ _ _ _ (by simp),
+        map_scramble_insert_r_in _ _ _ _ _ (List.mem_cons_of_mem _ hr')]
+      exact map_scramble_eq _ _
+    iapply cr2a_places_inv_mono_rs _ _ _ _ _ sz
+      ((map_preserved_insert_r_not_in _ _ _ _ _ (by decide)).mpr (map_preserved_eq _ _))
+    unfold cr2a_places_inv
+    rw [(bigSepM_delete hpl).to_eq]
+    iframe hs
+    isplitl [hp hv]
+    · isplitl [hv]
+      · iexists (rs !!! r)
+        simp only [get?_insert_eq rfl,readEq]
+        iframe hv
+        ipureintro
+        exact ⟨hr',trivial,hs⟩
+      iapply bigSepM_impl $$ hp
+      iintro !> %k %p %hk ⟨%a,ha,hp⟩
+      obtain ⟨hne,hk⟩ := get?_delete_some_iff.mp hk
+      iexists a
+      rw [get?_insert_ne hne]
+      iframe ha
+      cases p with
+      | PStack => iexact hp
+      | PReg r'' =>
+        simp only
+        icases hp with ⟨%hr'',%he,%hs'⟩
+        have hn : r' ≠ r'' := by rintro rfl; exact hne (hb _ _ _ hpl hk)
+        ipureintro
+        exact ⟨hr'',(readNe _ _ _ _ hn).trans he,hs'⟩
+    ipureintro
+    refine ⟨hsub,?_,hb⟩
+    intro u hu
+    by_cases h : r' = u
+    · exact Or.inl (h ▸ hs)
+    rw [readNe _ _ _ _ h]
+    exact ha u hu
+  | PStack slot =>
+    dsimp only at heq
+    iapply write_stack_correct s s' q p' r res b n slot rs w e h h' sz heq $$ hl
+    iintro %he hl
+    iapply hc $$ %_ %he %_
+    · rw [map_scramble_insert_r_in _ _ _ _ _ (by simp)]
+      exact map_scramble_eq _ _
+    iapply cr2a_places_inv_mono_rs _ _ _ _ _ sz
+      ((map_preserved_insert_r_not_in _ _ _ _ _ (by decide)).mpr (map_preserved_eq _ _))
+    unfold cr2a_places_inv
+    rw [(bigSepM_delete hpl).to_eq]
+    iframe hs
+    isplitl [hp hv hl]
+    · isplitl [hv hl]
+      · iexists (rs !!! r)
+        simp only [get?_insert_eq rfl]
+        iframe
+      iapply bigSepM_impl $$ hp
+      iintro !> %k %p %hk hp
+      rw [get?_insert_ne (get?_delete_some_iff.mp hk).1]
+      iexact hp
+    ipureintro
+    exact ⟨hsub,ha,hb⟩
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.translate_val_correct]
+theorem translate_val_correct (e : RecExpr) (s s' : CGState) (p p' : List DeepAsmInstr) (v : StaticVal)
+    (av : Int) (n : Ordinal.{u}) (rs : GMap Ident Int) (h h' : HeapState)
+    (hr : crun s (translate_val v) = CResult s' p (CSuccess av)) :
+    ⊢ (⌜s = s'⌝ -∗ r2a_val_rel (static_val_to_val v) av -∗ sim n true p' e s' rs h h') -∗
+      sim n true (p ++ p') e s rs h h' := by
+  iintro hc
+  cases v <;> rw [translate_val] at hr <;> simplify_crun_eq
+  · rw [emit_nil,List.nil_append,static_val_to_val,r2a_val_rel]
+    iapply hc $$ %rfl %rfl
+  · rw [emit_nil,List.nil_append,static_val_to_val,r2a_val_rel]
+    iapply hc $$ %rfl %rfl
+  rename_i f s hf
+  simp only [emit_append,emit_nil,List.nil_append,static_val_to_val,r2a_val_rel]
+  iapply sim_f2i_incl
+  iintro hf
+  iapply hc $$ %trivial
+  iapply r2a_f2i_incl_single _ _ _ _ hf $$ hf
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.read_var_val_correct]
+theorem read_var_val_correct (e : VarVal) (e' : RecExpr) (s s' : CGState) (p p' : List DeepAsmInstr)
+    (n : Ordinal.{u}) (r : Ident) (rs : GMap Ident Int) (sz : Nat) (vs : GMap Ident RecVal) (res : Unit) (h h' : HeapState)
+    (K : List ExprEctx) [hf : RecExprFill e' K (subst_map vs (var_val_to_expr e))]
+    (hr : crun s (read_var_val r e) = CResult s' p (CSuccess res))
+    (rt : r ∈ tmp_registers ∧ r ≠ ι"PC") :
+    ⊢ cr2a_places_inv sz s.s_places s.s_saved_registers vs rs -∗
+      (∀ pc' av v, ⌜s' = s⌝ -∗ r2a_val_rel v av -∗
+        cr2a_places_inv sz s.s_places s.s_saved_registers vs (<[ι"PC" := pc']>(<[r := av]>rs)) -∗
+        sim n true p' (expr_fill K (Val v)) s' (<[ι"PC" := pc']>(<[r := av]>rs)) h h') -∗
+      sim n true (p ++ p') e' s rs h h' := by
+  rw [hf.rec_expr_fill_proof]
+  iintro hp hc
+  cases e with
+  | VVar x =>
+    rw [read_var_val] at hr
+    simp only [var_val_to_expr,subst_map]
+    cases hx : vs !! x with
+    | none => iapply @sim_Var _ s _ true n rs h h' _ K x ⟨rfl⟩
+    | some v =>
+      iapply read_var_correct _ _ _ _ _ _ _ n _ x v _ _ _ _ sz hr rt hx $$ hp
+      iintro %pc %av %he hv hp
+      iapply hc $$ %pc %av %v %he hv hp
+  | VVal v =>
+    rw [read_var_val] at hr
+    simplify_crun_eq
+    rename_i q av heq
+    change List DeepAsmInstr at q
+    simp only [emit_append,List.append_assoc,List.singleton_append,var_val_to_expr,subst_map]
+    iapply translate_val_correct _ _ _ q _ v av n rs h h' heq
+    iintro %he hv
+    subst_vars
+    iapply sim_Amov r (ImmediateOp av) _ _ _ _ _ _ _ _ (tmpTouched r rt)
+    rw [op_lookup]
+    iapply hc $$ %_ %av %_ %rfl hv
+    iapply cr2a_places_inv_mono_rs rs _ _ _ _ sz (tmpPreserved _ r _ _ rt.1) $$ hp
+
+@[rocq_alias dimsum.examples.compiler.codegen.cr2a_codegen.save_r30_correct]
+theorem save_r30_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Unit) (n : Ordinal.{u}) (b : Bool)
+    (e : RecExpr) (rs : GMap Ident Int) (h h' : HeapState) (hr : crun s save_r30 = CResult s' p (CSuccess r))
+    (hp : s.s_places = ∅) (hs : s.s_saved_registers = []) (he : pf_rsold = rs) :
+    ⊢ (∀ pc' r17' slot,
+        ⌜s' = {s with s_stacksize := s.s_stacksize + 1, s_saved_registers := [(ι"R30",slot)] }⌝ -∗
+        cr2a_places_inv (s.s_stacksize + 1) ∅ s'.s_saved_registers ∅
+          (<[ι"PC" := pc']>(<[ι"R17" := r17']>rs)) -∗
+        sim n true p' e s' (<[ι"PC" := pc']>(<[ι"R17" := r17']>rs)) h h') -∗
+      sim n b (p ++ p') e s rs h h' := by
+  unfold save_r30 at hr
+  iintro hc
+  simplify_crun_eq
+  rename_i s₁ q slot ha t res s₂ hw
+  change List DeepAsmInstr at q t
+  simp only [emit_append,emit_nil,List.append_nil,List.append_assoc]
+  iapply alloc_stack_correct_slot s s₁ q _ slot _ _ _ _ _ _ ha
+  iintro %v %pc %w %he %hz hv
+  subst s₁ slot
+  iapply write_stack_correct _ s₂ t p' ι"R30" res true n _ _ v _ _ _ _ hw $$ hv
+  iintro %he hv
+  subst s₂
+  simp (disch := decide) only [insert_insert_same,readNe,readEq,hs,hp]
+  unfold sim cr2a_inv cr2a_regs_inv
+  iapply hc $$ %_ %w %s.s_stacksize %rfl
+  iapply cr2a_places_inv_mono_rs pf_rsold _ _ _ _ _ (tmpPreserved _ ι"R17" _ _ (by decide))
+  unfold cr2a_places_inv
+  simp only [bigSepM_empty.to_eq,bigSepL_cons.to_eq,bigSepL_nil.to_eq]
+  iframe
+  ipureintro
+  refine ⟨show [ι"R30"] ⊆ ι"R30" :: variable_registers from by decide,fun _ _ => .inr trivial,?_⟩
+  intro v₁ v₂ r h₁
+  rw [get?_empty] at h₁
+  contradiction
+
+end Variables
+
+end proof
+
 end cr2a_codegen
 
 end DimSum.Examples

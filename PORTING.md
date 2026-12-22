@@ -61,7 +61,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
 
 46 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `cr2a_codegen.stack_slot` in `dimsum_examples/compiler/codegen.v` line 391.
+are complete. Next is `cr2a_codegen.allocate_places_correct` in `dimsum_examples/compiler/codegen.v` line 938.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2834,3 +2834,38 @@ the correspondence claims for `refines_meta.v`.
   `Settable` instance. Binary naturals use Lean's `Nat` with explicit
   casts at integer instructions. `cput` results are bound to a
   wildcard as they return the old state.
+
+## Code generator simulation and primitive operations
+
+* `compiler/codegen.v` lines 387–495. The two stack pointer
+  positions and the register scramble relation belong to
+  `cr2a_regs_inv`. `cr2a_places_inv` records defined values, slots,
+  preservation of unsaved registers and uniqueness of allocated
+  registers. Its two monotonicity proofs transport the big separations
+  along register preservation and stack growth.
+* Lines 496–621. The local `cr2a_codegen.sim` quantifies over memory,
+  last registers and frame. `iSat_end` returns to indexed simulation
+  against the Rec-to-Asm wrapper. `sim_Amov` and `sim_Aadd` share
+  the three steps in `simWriteReg`. `sim_Astore` uses `r2a_mem_lookup`
+  then `r2a_mem_update`. `sim_Var` takes the undefined source step.
+* Lines 623–785. `move_sp_correct` and `alloc_stack_correct` use
+  `sim_get_sp` and `deep_to_asm_instrs_cons_inv`. The probe uses
+  `r2a_mem_exists`, steps to a halted state on the guard page and
+  calls `r2a_mem_alloc` only after an initialized read. Stack writes
+  and `clear_mem_correct_inv` invoke `sim_Astore`. The induction
+  on mapped offsets uses `cmap_S`.
+* Lines 786–936. `read_var_correct` uses `bigSepM_lookup_acc`.
+  `write_var_correct` deletes the updated key and uses the injection
+  condition on the remaining places. Both split registers from stack
+  slots. Function addresses in `translate_val_correct` use
+  `r2a_f2i_incl_single`. `save_r30_correct` composes allocation of
+  one word with `write_stack_correct` to establish the first saved
+  register.
+
+### Encoding differences
+
+* (2) Lines 436–454, 560–592 and 739–763. `map_scramble_insert_r_in`
+  is an equivalence in the port, so the reverse register step uses its
+  other direction. `simWriteReg` takes the exact decoded instruction
+  as a premise. The private equalities `emit_append` and `emit_nil`
+  expose the list monoid to the simplifier.
