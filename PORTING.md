@@ -63,9 +63,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/compiler.v | Examples.Compiler.Compiler | `compile_correct` (93), `cr2a_test.test_sum` (189) |
 | dimsum_examples/iris/rec_basic.v | Examples.Iris.RecBasic | `recgs_alloc` (202) |
 | dimsum/itree/upstream.v | ITree.Upstream | ITreeToTranslate_Ret (258) |
+| dimsum/spec.v | Spec | bind_ret_l (503) |
 
-50 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `void` in `dimsum/spec.v` line 9.
+51 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `spec_step` in `dimsum/spec_mod.v` line 13.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3150,3 +3151,45 @@ and do not count toward the 79 sources.
   guarded continuations. `EqClosure.step` proves compatibility by
   induction, reducing a returned prefix immediately. The recursive
   cases still have to exhibit a matching outer constructor.
+
+## dimsum/spec.v → Spec
+
+* 8–119, `void` through `Spec.forever`. `specF` retains all seven cases.
+  `Spec.pack_unpack` and `Spec.unpack_pack` identify one observation
+  with its polynomial layer. `Spec.coind_eq` proves extensionality
+  from the seven matching cases. Use `Spec.substStep_right` for the
+  return case of `Spec.bind_eq` and `Spec.iterStep_bind` for guarded
+  iteration. `spec_inhabited` uses the empty universal choice.
+* 122–227, `TRet` through `Equivalence_sobserving`. `TReceive` binds
+  an existential reply to visibility. `test1` is the source program,
+  including its repeated Boolean test. `sobserving` compares one layer.
+* 229–357, `specE` through `spec_equiv_inv`. `spec_to_itree` sends
+  each non-silent action to its own indexed event. `spec_equiv` is
+  `eutt Eq` on those trees. `ITree.Adapter.Shallow` supplies the
+  dependent comparison of responses and `eqit_inv` from coq-itree
+  `Eq/Shallow.v` 21–30, 62–66 and `Eq/Eqit.v` 710–737.
+  `specView_of_eqitView` splits both observations and recovers each
+  choice domain before comparing continuations. The tests recover
+  arbitrary domains and separate the two empty choices.
+* 359–503, `spec'_equiv` through `bind_ret_l`. The properness proofs
+  lift related continuations through matching events. The guarded
+  unfoldings use `sobserving`. `spec_to_itree_bind` coinduces after
+  `unfold_bind_` and `unfold_spec_to_itree_eq`. `bind_Proper` and
+  `bind_bind` consume this theorem. `unfold_forever` and `unfold_iter`
+  remove only the guard with `stau_equiv`. These are the equalities
+  used by `spec_mod.v` 315–340.
+
+### Encoding differences
+
+* (2) 21–45, 73–118 and 230–253. `spec` uses coherent observations
+  at `max (b+1) e r` for state data in `Type b`. Choices are restricted
+  to `Type`. The interpreter uses response indices one level above
+  the state data, with `PUnit` and `ULift` for cumulativity. `EAll`
+  and `EExist` retain the original choice type as data. Equality of
+  the packed events yields equality of `specEventTag`, avoiding any
+  assumption that equality of lifted types implies equality of their
+  parameters. `DimSumTest.Spec` checks the small and large universes.
+* (2) 143–188 and 288–308. A proposition used as a choice is carried
+  in `PLift`. Lean `do` and `∀ₛ` / `∃ₛ` cover the program syntax.
+  `HasEquiv` supplies `≈`. Explicit relation congruences, `Trans` and
+  `spec_equiv_rewrite` take the place of setoid rewriting.

@@ -52,5 +52,6 @@ import DimSumTest.Examples.Iris.RecBasic
 import DimSumTest.ITree.Coalgebra
 import DimSumTest.ITree.Eqit
 import DimSumTest.ITree.Upstream
+import DimSumTest.Spec
 
 /-! Additional Lean clients of the translated modules. -/
