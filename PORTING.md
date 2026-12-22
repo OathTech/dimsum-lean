@@ -61,7 +61,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
 
 46 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `cr2a_codegen.allocate_places_correct` in `dimsum_examples/compiler/codegen.v` line 938.
+are complete. Next is `cr2a_codegen.translate_args_correct` in `dimsum_examples/compiler/codegen.v` line 1185.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2869,3 +2869,32 @@ the correspondence claims for `refines_meta.v`.
   other direction. `simWriteReg` takes the exact decoded instruction
   as a premise. The private equalities `emit_append` and `emit_nil`
   expose the list monoid to the simplifier.
+
+## Register allocation and initialization
+
+* `compiler/codegen.v` lines 938–1034. `allocate_places_correct`
+  uses one stack slot for a spill or for saving the register it
+  assigns. `s_stack_places_insert` controls the size in both branches.
+  `submseteq_cons_l` exposes the permutation of remaining registers.
+  `sim_mono_s` changes the assignment state before reapplying the
+  induction hypothesis. `addSpill` and `addRegister` establish the
+  two instances of the place invariant, including register uniqueness.
+* Lines 1036–1104. `initialize_args_correct` uses `r2a_args_cons`,
+  `write_var_correct` and `r2a_args_mono` for the unread suffix.
+  `initialize_statics_correct` recurs on later declarations first.
+  The address for each static comes from its prefix offset. Earlier
+  declarations replace later ones without assuming distinct names.
+* Lines 1106–1183. `initialize_locals_correct_inv` uses the positive
+  sizes from the source step for the guard probe. It composes
+  `alloc_stack_correct`, `sim_Aadd`, `clear_mem_correct`,
+  `sim_alloc_shared` and `write_var_correct`. `initialize_locals_correct`
+  supplies a fresh allocation and passes the address bounds, sharing
+  assertions and updated bindings to the continuation under `FreeA`.
+
+### Encoding differences
+
+* (2) Lines 987–1001. The std++ bridge `submseteq_cons_l` applies
+  the proved `Submseteq.iff_subperm` and Lean's
+  `List.Sublist.exists_perm_append` to get the same head permutation.
+  `absentZip` in the initialization proofs uses the left projection
+  of zip membership, which also works when a zip truncates.

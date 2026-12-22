@@ -39,4 +39,16 @@ theorem NoDup_remove_dups (l : List A) : (remove_dups l).Nodup := by
     · rw [List.nodup_cons,elem_of_remove_dups]
       exact ⟨by assumption,ih⟩
 
+@[rocq_alias stdpp.list_relations.submseteq_cons_l]
+theorem submseteq_cons_l {B : Type _} (x : B) (l k : List B) :
+    x :: l ⊆+ k ↔ ∃ k', k.Perm (x :: k') ∧ l ⊆+ k' := by
+  constructor
+  · intro hs
+    obtain ⟨_, hp, hs⟩ := Submseteq.iff_subperm.mp hs
+    obtain ⟨l', h⟩ := hs.exists_perm_append
+    exact ⟨l ++ l', h.trans (hp.append_right l'),
+      Submseteq.iff_subperm.mpr ⟨l, .refl _, List.sublist_append_left _ _⟩⟩
+  · rintro ⟨k', hp, hs⟩
+    exact .trans (.skip x hs) (Submseteq.iff_subperm.mpr hp.symm.subperm)
+
 end DimSum
