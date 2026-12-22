@@ -82,7 +82,9 @@ of reads through the first zero and a final jump with the sum.
 The coroutine library verifies the 41-instruction yield routine and
 its use with two separately wrapped Rec programs. `coro_spec` proves
 that this assembly link refines a single wrapper around the Rec
-coroutine link.
+coroutine link. The compiled stream example links `yield`, `main`,
+`stream` and `print`. Its top-level specification prints 0 and 1 and
+returns 2 when the caller satisfies the entry and syscall assumptions.
 The package has no dependency on the parent project.
 
 ```lean

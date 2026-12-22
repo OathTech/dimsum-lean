@@ -84,9 +84,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/buffer.v | Examples.Iris.Buffer | buffer_example_compiled_trefines_spec (877) |
 | dimsum_examples/coroutine.v | Examples.Coroutine | coro_spec (526–961) |
 | dimsum_examples/print.v | Examples.Print | print_asm_refines_spec (45–79) |
+| dimsum_examples/coroutine_example.v | Examples.CoroutineExample | complete_refinement (337–383) |
 
-71 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `stream_addr` in `dimsum_examples/coroutine_example.v` line 10.
+72 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `int_to_ptr_asm` in `dimsum_examples/int_ptr_cast.v` line 10.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -4033,3 +4034,35 @@ and do not count toward the 79 sources.
   argument list and return pair. After jumping outside the code,
   commuting the PC and R0 inserts restores the invariant. The
   subsequent coroutine client adds its own unchanged-memory assumption.
+
+## Compiled stream (`dimsum_examples/coroutine_example.v`)
+
+* 10–62. `stream_asm_refines_rec` and `main_asm_refines_rec`
+  use `compile_correct` with the shared four-entry table, static
+  bases 1000 and 2000, entry addresses 700 and 800. The two
+  length proofs compute `compile`. The test compares the full
+  successful lists (37 and 62 instructions) with Rocq's
+  `Eval vm_compute in compile all_f2i 1000 stream_rec` and
+  `Eval vm_compute in compile all_f2i 2000 main_rec`.
+* 64–147. `main_refines_spec` executes the Rec components of
+  `coro_link`, routing three yields into the recursive stream,
+  handling two external print calls and returning 2. `main_print`
+  and `main_return` name the continuations in `main_spec`.
+* 149–335. `PrintProofs.start` handles the initial jump and
+  `initial_sat` splits `r2a_res_init` using the stack and the
+  reserved memory. `top_level_refines_spec` uses
+  `PrintProofs.print_step` twice. Each step derives the call
+  address from `r2a_f2i_full_singleton`, reads R0 via
+  `r2a_args_intro`, follows `print_spec` through the linker and
+  uses the unchanged-memory assumption before transferring the
+  resources back. At the final external jump the proof extracts
+  2 via `bigSepL2_cons_inv_left`. The shared helpers also cover
+  the corresponding sequences in `memmove.v` (599–746).
+* 337–383. `assembled` uses `asm_syn_link_refines_link`,
+  `asm_link_trefines`, both compiler results, `coro_spec` and
+  `rec_to_asm_trefines` on `main_refines_spec`. The memory proof
+  separates the saved registers at 3000 from the stack and its
+  guard at SP 20000 with size 4098 by `lookup_map_seqZ_is_Some`
+  and `coro_regs_mem_n_lookup_None`. `complete_refinement` links
+  the result to `print_asm_refines_spec` and applies
+  `top_level_refines_spec`.
