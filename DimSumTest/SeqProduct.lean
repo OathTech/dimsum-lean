@@ -43,6 +43,13 @@ example (i t : Module.{1} Nat) (f : Module.{1} (SMEvent Nat Bool))
     trefines (seq_map_mod i f SMProg) (seq_map_mod t f SMProg) :=
   seq_map_mod_trefines i t f _ h
 
+-- Different state levels, with the external event larger than the program state.
+example (f : ModTrans.{1} (SMEvent Nat (Type 1))) (y : f.m_state)
+    (h : y -{f,some (SMEEmit Type)}->ₛ (· = y)) :
+    ((SMFilter,false),y) -{seq_map_trans two f,some Type}->ₛ (· = ((SMFilter,false),y)) := by
+  tstep_s
+  exact ⟨some (SMEEmit Type),rfl,steps_spec_mono _ _ _ _ _ h (by rintro _ rfl; rfl)⟩
+
 #print axioms DimSum.seq_product_to_mods
 #print axioms DimSum.seq_product_mod_trefines
 #print axioms DimSum.seq_map_trans_transform_wf

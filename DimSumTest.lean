@@ -20,5 +20,6 @@ import DimSumTest.Silent
 import DimSumTest.Satisfiable
 import DimSumTest.Iris.WeakEmbed
 import DimSumTest.Iris.Sat
+import DimSumTest.Prepost
 
 /-! Additional Lean clients of the translated modules. -/

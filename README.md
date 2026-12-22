@@ -13,7 +13,9 @@ tactics for saving and resuming resource contexts. Weak embeddings support
 token-threaded basic updates and proofs in either logic. The Iris
 satisfiability construction includes allocation, switching and closing.
 The tests reopen a closed resource and combine two resource algebras
-in a single ghost signature.
+in a single ghost signature. The 22-file foundation includes the
+precondition and postcondition wrappers, their link theorem,
+composition in both logics, implementation and I/O discipline.
 The package has no dependency on the parent project.
 
 ```lean

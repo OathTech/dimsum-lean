@@ -19,7 +19,7 @@ open Iris Iris.BI Iris.ORA
 local stepindex Nat
 
 section satisfiable
-variable {M : Type _} [UCMRA M]
+variable {M : Type _} [UORA M]
 local bi (UPred M)
 
 @[rocq_alias dimsum.core.satisfiable.satisfiable]
@@ -73,7 +73,7 @@ theorem satisfiable_exist_2 {A : Type _} (P : A → UPred M) :
   exact ⟨a,x,hp⟩
 
 @[rocq_alias dimsum.core.satisfiable.satisfiable_sep_2]
-theorem satisfiable_sep_2 (P₁ P₂ : UPred M) :
+theorem satisfiable_sep_2 [IncOrd M] (P₁ P₂ : UPred M) :
     satisfiable iprop(P₁ ∗ P₂) → satisfiable P₁ ∧ satisfiable P₂ :=
   fun h => ⟨satisfiable_mono _ _ h sep_elim_left, satisfiable_mono _ _ h sep_elim_right⟩
 
@@ -104,7 +104,7 @@ def iSat_end (Φ : Prop) : UPred M :=
   iprop(∃ P' : UPred M, P' ∗ ⌜satisfiable P' → Φ⌝)
 
 @[rocq_alias dimsum.core.satisfiable.sat_start_bupd_elim_tac]
-theorem sat_start_bupd_elim_tac (P : UPred M) (Φ : Prop) :
+theorem sat_start_bupd_elim_tac [IncOrd M] (P : UPred M) (Φ : Prop) :
     satisfiable P → (P ⊢ |==> iSat_end Φ) → Φ := by
   intro h he
   have h' := satisfiable_bupd_2 _ (satisfiable_mono _ _ h he)
@@ -113,7 +113,7 @@ theorem sat_start_bupd_elim_tac (P : UPred M) (Φ : Prop) :
   exact satisfiable_pure_2 _ hf hs
 
 @[rocq_alias dimsum.core.satisfiable.sat_start_elim_tac]
-theorem sat_start_elim_tac (P : UPred M) (Φ : Prop) :
+theorem sat_start_elim_tac [IncOrd M] (P : UPred M) (Φ : Prop) :
     satisfiable P → (P ⊢ iSat_end Φ) → Φ := by
   intro h he
   have h' := satisfiable_mono _ _ h he
@@ -144,7 +144,7 @@ theorem tac_sat_start_proof (Δ P : PROP) :
 end tactics
 
 /-- Unpack the validity witness as in the source definition. -/
-theorem satisfiable_iff_holds {M : Type _} [UCMRA M] (P : UPred M) :
+theorem satisfiable_iff_holds {M : Type _} [UORA M] (P : UPred M) :
     satisfiable P ↔ ∃ x : M, ∃ hv : ✓{0} x, P.holds_unpacked 0 x hv :=
   ⟨fun ⟨x,h⟩ => ⟨x.val,x.property,h⟩, fun ⟨x,hv,h⟩ => ⟨⟨x,hv⟩,h⟩⟩
 

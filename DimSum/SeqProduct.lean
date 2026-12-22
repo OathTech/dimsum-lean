@@ -529,7 +529,7 @@ universe t
 
 @[rocq_alias dimsum.core.seq_product.seq_map_state_trans]
 abbrev seq_map_state_trans (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂))
-    (σ : (SeqMapCase.{max s t,e₁} EV₁ × m.m_state) × f.m_state) :=
+    (σ : (SeqMapCase.{max s t e₂,e₁} EV₁ × m.m_state) × f.m_state) :=
   ((((match σ.1.1 with
         | SMProg | SMProgRecv _ => some SPLeft
         | SMFilter | SMFilterRecv _ => some SPRight),σ.1.2),σ.2),(σ.1.1,true))
@@ -548,21 +548,21 @@ instance seq_map_state_trans_inj (m : ModTrans EV₁) (f : ModTrans (SMEvent EV�
 @[rocq_alias dimsum.core.seq_product.seq_map_trans, instance_reducible]
 def seq_map_trans (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂)) :
     ModTrans EV₂ :=
-  state_transform_trans (map_trans (seq_product_trans m f) (seq_map_filter.{max s t,e₁,e₂}))
+  state_transform_trans (map_trans (seq_product_trans m f) (seq_map_filter.{max s t e₂,e₁,e₂}))
     (fun x y => y = seq_map_state_trans m f x)
 
 @[rocq_alias dimsum.core.seq_product.seq_map_trans_transform_wf]
 instance seq_map_trans_transform_wf (m : ModTrans.{s,e₁} EV₁)
     (f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂)) :
     StateTransformWf
-      (map_trans (seq_product_trans m f) (seq_map_filter.{max s t,e₁,e₂}))
+      (map_trans (seq_product_trans m f) (seq_map_filter.{max s t e₂,e₁,e₂}))
       (fun x y => y = seq_map_state_trans m f x) where
   stwf_fun _ _ _ h g := h.trans g.symm
   stwf_exist := by
     rintro ⟨⟨p,x⟩,y⟩ z ⟨⟨⟨q,u⟩,v⟩,r,ok⟩ k P hs hp hz
     refine ⟨((r,u),v),?_⟩
     change (product_trans (seq_product_trans m f)
-      (map_mod_trans (seq_map_filter.{max s t,e₁,e₂} (EV₁ := EV₁) (EV₂ := EV₂)))).m_state → Prop at P
+      (map_mod_trans (seq_map_filter.{max s t e₂,e₁,e₂} (EV₁ := EV₁) (EV₂ := EV₂)))).m_state → Prop at P
     cases hs with
     | FilterStep hs hr =>
       cases hs with
@@ -627,7 +627,7 @@ instance seq_map_vis_no_all (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e
     · rintro rfl
       exact h
   change (product_trans (seq_product_trans m f)
-    (map_mod_trans (seq_map_filter.{max s t,e₁,e₂} (EV₁ := EV₁) (EV₂ := EV₂)))).m_state → Prop at P
+    (map_mod_trans (seq_map_filter.{max s t e₂,e₁,e₂} (EV₁ := EV₁) (EV₂ := EV₂)))).m_state → Prop at P
   cases hs with
   | FilterStep hs hr =>
     cases hs with
@@ -660,7 +660,7 @@ instance seq_map_vis_no_all (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e
 
 @[rocq_alias dimsum.core.seq_product.seq_map_mod]
 abbrev seq_map_mod (m : Module.{s,e₁} EV₁) (f : Module.{t,max e₁ e₂} (SMEvent EV₁ EV₂))
-    (p : SeqMapCase.{max s t,e₁} EV₁) : Module EV₂ :=
+    (p : SeqMapCase.{max s t e₂,e₁} EV₁) : Module EV₂ :=
   ⟨seq_map_trans m.m_trans f.m_trans,((p,m.m_init),f.m_init)⟩
 
 @[rocq_alias dimsum.core.seq_product.seq_map_mod_trefines]
@@ -909,7 +909,7 @@ instance (priority := 960) seq_map_trans_step_prog_recv_i (m : ModTrans EV₁)
 
 @[rocq_alias dimsum.core.seq_product.seq_map_trans_step_filter_s]
 instance (priority := 960) seq_map_trans_step_filter_s
-    (m : ModTrans.{max s e₁ e₂,e₁} EV₁) (f : ModTrans.{max s e₁ e₂,max e₁ e₂} (SMEvent EV₁ EV₂))
+    (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂))
     (σ : m.m_state) (σf : f.m_state) (P) [h : TStepS f σf P] :
     TStepS (seq_map_trans m f) ((SMFilter,σ),σf) (fun G => P (fun κ Q =>
       match κ with
@@ -922,9 +922,9 @@ instance (priority := 960) seq_map_trans_step_filter_s
     obtain ⟨k,Q,hg,hg'⟩ := h.tsteps_proof _ hp
     clear h
     have rule := state_transform_tstep_s
-      (map_trans (seq_product_trans m f) seq_map_filter.{max s e₁ e₂,e₁,e₂})
+      (map_trans (seq_product_trans m f) seq_map_filter.{max s t e₂,e₁,e₂})
       (seq_map_state_trans m f) ((SMFilter,σ),σf) _ (h :=
-        map_trans_step_s.{max s e₁,max e₁ e₂,e₂} (seq_product_trans m f) seq_map_filter.{max s e₁ e₂,e₁,e₂}
+        map_trans_step_s.{max s t e₁,max e₁ e₂,e₂} (seq_product_trans m f) seq_map_filter.{max s t e₂,e₁,e₂}
           ((some SPRight,σ),σf) (SMFilter) _)
     cases k with
     | some k =>
@@ -973,7 +973,7 @@ instance (priority := 960) seq_map_trans_step_filter_s
 
 @[rocq_alias dimsum.core.seq_product.seq_map_trans_step_filter_recv_s]
 instance (priority := 960) seq_map_trans_step_filter_recv_s
-    (m : ModTrans.{max s e₁ e₂,e₁} EV₁) (f : ModTrans.{max s e₁ e₂,max e₁ e₂} (SMEvent EV₁ EV₂))
+    (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂))
     (σ : m.m_state) (σf : f.m_state) (P) [h : TStepS f σf P] (e : EV₁) :
     TStepS (seq_map_trans m f) ((SMFilterRecv e,σ),σf) (fun G => P (fun κ Q =>
       G none (fun G' => match κ with
@@ -985,9 +985,9 @@ instance (priority := 960) seq_map_trans_step_filter_recv_s
     intro R hr
     clear h
     have rule := state_transform_tstep_s
-      (map_trans (seq_product_trans m f) seq_map_filter.{max s e₁ e₂,e₁,e₂})
+      (map_trans (seq_product_trans m f) seq_map_filter.{max s t e₂,e₁,e₂})
       (seq_map_state_trans m f) ((SMFilterRecv e,σ),σf) _ (h :=
-        map_trans_step_s.{max s e₁,max e₁ e₂,e₂} (seq_product_trans m f) seq_map_filter.{max s e₁ e₂,e₁,e₂}
+        map_trans_step_s.{max s t e₁,max e₁ e₂,e₂} (seq_product_trans m f) seq_map_filter.{max s t e₂,e₁,e₂}
           ((some SPRight,σ),σf) (SMFilterRecv e) _)
     refine steps_spec_tstep_s _ _ _ _ (h := rule) ?_
     cases k with
@@ -1009,7 +1009,7 @@ instance (priority := 960) seq_map_trans_step_filter_recv_s
 
 @[rocq_alias dimsum.core.seq_product.seq_map_trans_step_prog_s]
 instance (priority := 960) seq_map_trans_step_prog_s
-    (m : ModTrans.{max s e₁ e₂,e₁} EV₁) (f : ModTrans.{max s e₁ e₂,max e₁ e₂} (SMEvent EV₁ EV₂))
+    (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂))
     (σ : m.m_state) (σf : f.m_state) (P) [h : TStepS m σ P] :
     TStepS (seq_map_trans m f) ((SMProg,σ),σf) (fun G => P (fun κ Q =>
       G none (fun G' => Q (fun x => match κ with
@@ -1021,9 +1021,9 @@ instance (priority := 960) seq_map_trans_step_prog_s
     intro R hr
     clear h
     have rule := state_transform_tstep_s
-      (map_trans (seq_product_trans m f) seq_map_filter.{max s e₁ e₂,e₁,e₂})
+      (map_trans (seq_product_trans m f) seq_map_filter.{max s t e₂,e₁,e₂})
       (seq_map_state_trans m f) ((SMProg,σ),σf) _ (h :=
-        map_trans_step_s.{max s e₁,max e₁ e₂,e₂} (seq_product_trans m f) seq_map_filter.{max s e₁ e₂,e₁,e₂}
+        map_trans_step_s.{max s t e₁,max e₁ e₂,e₂} (seq_product_trans m f) seq_map_filter.{max s t e₂,e₁,e₂}
           ((some SPLeft,σ),σf) (SMProg) _)
     refine steps_spec_tstep_s _ _ _ _ (h := rule) ?_
     cases k with
@@ -1044,7 +1044,7 @@ instance (priority := 960) seq_map_trans_step_prog_s
 
 @[rocq_alias dimsum.core.seq_product.seq_map_trans_step_prog_recv_s]
 instance (priority := 960) seq_map_trans_step_prog_recv_s
-    (m : ModTrans.{max s e₁ e₂,e₁} EV₁) (f : ModTrans.{max s e₁ e₂,max e₁ e₂} (SMEvent EV₁ EV₂))
+    (m : ModTrans.{s,e₁} EV₁) (f : ModTrans.{t,max e₁ e₂} (SMEvent EV₁ EV₂))
     (σ : m.m_state) (σf : f.m_state) (P) [h : TStepS m σ P] (e : EV₁) :
     TStepS (seq_map_trans m f) ((SMProgRecv e,σ),σf) (fun G => P (fun κ Q =>
       G none (fun G' => match κ with
@@ -1056,9 +1056,9 @@ instance (priority := 960) seq_map_trans_step_prog_recv_s
     intro R hr
     clear h
     have rule := state_transform_tstep_s
-      (map_trans (seq_product_trans m f) seq_map_filter.{max s e₁ e₂,e₁,e₂})
+      (map_trans (seq_product_trans m f) seq_map_filter.{max s t e₂,e₁,e₂})
       (seq_map_state_trans m f) ((SMProgRecv e,σ),σf) _ (h :=
-        map_trans_step_s.{max s e₁,max e₁ e₂,e₂} (seq_product_trans m f) seq_map_filter.{max s e₁ e₂,e₁,e₂}
+        map_trans_step_s.{max s t e₁,max e₁ e₂,e₂} (seq_product_trans m f) seq_map_filter.{max s t e₂,e₁,e₂}
           ((some SPLeft,σ),σf) (SMProgRecv e) _)
     refine steps_spec_tstep_s _ _ _ _ (h := rule) ?_
     cases k with

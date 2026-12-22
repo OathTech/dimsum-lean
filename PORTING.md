@@ -34,9 +34,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/satisfiable.v | Satisfiable | iSatMonoBupd |
 | dimsum/iris/weak_embed.v | Iris.WeakEmbed | weak_embed_embed and opacity of weak_embed_bupd |
 | dimsum/iris/sat.v | Iris.Sat | sat_close |
+| dimsum/prepost.v | Prepost | prepost_mod_respectfulIO |
 
-21 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `prepost` at `dimsum/prepost.v` line 16.
+22 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `nb_step` at `dimsum/nb_mod.v` line 3.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -607,12 +608,15 @@ remains open. Comments and aborted proofs supply no results.
   instance search. `seq_map_state_trans` is an abbreviation following
   the source reduction directive.
 * **Lean idiom (2), lines 318–393 and 497–560.** `SeqMapCase` can live
-  in the larger of the input event and state universes. The mapper
-  needs its state at the same level as the sequential product for the
-  mapped refinement law. This permits large program states with small
-  events. The law and specification rules use a common state level
-  containing both event types. Operational definitions allow each
-  component its own state level.
+  at the joint level of both event and both state types. The mapper
+  needs a state at the level of the sequential product for the mapped
+  refinement law. That law uses a common level containing both event
+  types. The step rules allow each component its own level. Requiring
+  a shared `max s e₁ e₂` for these rules left `s` undetermined in the
+  `prepost.v` specification steps on lines 297–331. The control state
+  includes the output event level so that `map_trans_step_s` still
+  applies. The mixed-level client emits `Type` from a filter in
+  `Type 1` with a program state in `Type`.
 * **Lean idiom (2), lines 420–560.** Priority 960 puts the eight
   specialized instances above the generic rules. In the specification
   proofs, search on a projection of `seq_map_state_trans` selects the
@@ -883,6 +887,14 @@ the correspondence claims for `refines_meta.v`.
   by it uses congruence in place of a `Proper` dictionary. UCMRA order
   is inclusion. The signature uses natural indices as confirmed by
   `Check @satisfiable.` at the pin.
+* (4) Lines 19–103 and 139–168. `prepost.v` lines 772–779 require
+  `satisfiable` over `IResUR GF`. The pin's `Algebra/IProp.lean` lines
+  76–88 give `UORA` and `IncOrd`. The wrapper client checks the failed
+  synthesis of `UCMRA` and applies `satisfiable_sep_2` to `IProp`.
+  `satisfiable` and its laws now take `UORA`, adding `IncOrd` for the
+  two separating projections and the entry rules that use them.
+  The original unital CMRAs supply these instances. The definition and
+  proofs on those algebras are unchanged.
 * (2) Lines 169–261. Rocq stores named environments as data and prints
   them with four display-only notations. Lean's `ProofMode.Hyps` stores
   the annotated separating tree in the entailment itself
@@ -1038,3 +1050,114 @@ the correspondence claims for `refines_meta.v`.
   result covers the satisfiability signature at any common level.
   It does not establish the invariant or fancy-update soundness
   requirements of `iris/sim.v`.
+## dimsum/prepost.v
+
+* Lines 10–107. `pp_to_ex` uses conjunction and an existential.
+  `pp_to_all` uses implication and a universal. Both prepend the
+  permission at `pp_star`. Induction with the continuation generalized
+  gives the two characterizations. The universal proof uses
+  `pp_to_ex_exists` in the star case. The monotonicity rules and
+  `pp_to_all_ex` use those characterizations. `pp_to_ex_bi_to_ex`
+  extracts witnesses under an arbitrary weak embedding, with the
+  opposite orientation of the two equalities. The star case uses
+  `pp_to_ex_mono` and `weak_embed_sep`.
+* Lines 111–197. `Shrink` contains a carrier and both inverse laws.
+  The product witness acts componentwise. The identity witness is
+  available only on request through `solve_shrink` or
+  `solve_shrink_direct`. See `dimsum_examples/heapUR.v` lines 22–28
+  and `rec_to_asm2.v` lines 43–44. `uPred_eq` gives extensionality.
+  `uPred_expand_shrink` uses the inverse on resources and yields
+  `uPred_shrink_inj`.
+* Lines 199–257. The six constructors of `pp_filter_step` retain
+  the asymmetry of the silent steps. Reception puts the existential
+  choice inside the successor predicate. Sending takes witnesses
+  and premises before choosing that predicate. The old resource is
+  on the left of the receiving split and on the right of the sending
+  split. `prepost_trans` is the sequential mapper.
+  `prepost_mod_trefines` applies `seq_map_mod_trefines` with the
+  filter starting outside. See `asm.v` line 525, `rec_to_asm2.v`
+  line 1318 and `rec_heap_bij2.v` line 793.
+* Lines 259–341. Six step instances compose the filter and mapper
+  steps. `Recv1` on the implementation and `Inside` on the specification
+  use `pp_to_ex_exists`. The dual cases apply `pp_to_all_ex`.
+  `uPred_expand_shrink` recovers the old permission at the split.
+* Lines 343–389. `prepost_id_l` first crosses both filters, then
+  remembers the two equal program states, equal stored permissions
+  with a witness, and the two alternatives for receiving or running.
+  `tstep_both` handles the program steps. A visible output leads back
+  through the filters. This proof does not require `VisNoAng`.
+* Lines 393–624. `prepost_link` keeps the no-self-route condition,
+  initial invariant and six directional obligations. In the two entry
+  cases the input to `R₂` is existential and the output of `R₁`
+  determines the incoming event. A failed `R₂` transfer to a component
+  uses the undefined-state rule. Both outward routes require success
+  on both sides. `prepostLinkInv` is the predicate on lines 487–509
+  passed to `tsim_remember`. It remembers all three resource witnesses
+  and separates idle, left and right control. The left reception case
+  uses `tsim_mirror`, the right one uses `tstep_both`. Visible program
+  steps use `vis_no_all` to reidentify the chosen successor. The
+  routing arguments use `pp_to_all_forall_2` and both monotonicity laws.
+  `rec_to_asm_combine` in `rec_to_asm2.v` lines 1355–1397 instantiates
+  this with `rec_to_asm_combine_stacks`, two persistent function-table
+  inclusions and register scrambling on the active side. It uses the
+  permission equivalence at idle and equalities for the active resource.
+* Lines 626–721. `mod_prepost_combine` remembers three permission
+  witnesses and a common program state. At environment control the
+  invariant accepts an initial replacement resource after the input
+  split. The program case nests the two output conditions before the
+  specification choice. Both running and pending reception are covered.
+* Lines 724–841. `mod_prepost_combine_bi` allocates three closed names
+  under `satisfiable_bmono` and instantiates `mod_prepost_combine` with
+  satisfiability of the Iris invariant and the appropriate open and
+  closed resources. The initial update opens all three and closes the
+  combined one. The environment proof uses `pp_to_ex_bi_to_ex` twice
+  and `sat_close` twice, saving and restoring the remaining context.
+  The program proof reopens the two resources, extracts one prepost
+  and closes the combined resource. See `r2a_bij_vertical2.v` lines
+  642–660 and `rec_heap_bij_vertical2.v` line 629.
+* Lines 843–947. `mod_prepost_impl` uses a shared control state and two
+  shrinking witnesses. `mod_prepost_impl_prop` specializes its invariant
+  to allow the initial resource change on entry. `iSatMonoBupd` applies
+  the supplied wand to that split. See `rec_to_asm2.v` line 1560,
+  `rec_heap_bij.v` line 1586 and `rec_heap_bij2.v` line 871.
+* Lines 949–979. `prepost_mod_respectfulIO` uses `io_proof_recv`.
+  `prepost_io_step` inverts the state transform, mapped product,
+  sequential product and filter. In particular `pp_to_ex_exists`
+  excludes a return to the outside state on the silent receive step.
+  [Clients](DimSumTest/Prepost.lean) check both interpretations, a
+  resource strictly above its small carrier, concrete and abstract
+  initial states, a three-route link and composition through the Iris
+  rule with three names.
+
+### Encoding differences
+
+* (2) Lines 1–4, 16–38, 199–257. Public signatures and exposed
+  definitions need the link, I/O and Iris imports. `Prepost` has an
+  independent universe for `pp_quant`. As in the source each tree
+  chooses one level for its quantifier domains. `PPCase` can occupy
+  the ambient state level. Wrapper comparisons instantiate a common
+  state level containing the participating event, state and witness
+  levels. This implements the Rocq universe constraints with Lean
+  maxima. Products in the states are explicitly left-associated.
+* (2) Lines 148–197. The small predicate retains a raw function and
+  the indexed inclusion law. Iris-Lean's `UPred` is defined just on
+  valid resources. `uPred_holds` extends it to a raw resource at `n`
+  by checking each valid index at most `n`. Checking validity only at
+  `n` would leave the drop from an invalid to a valid index unjustified.
+  `uPred_holds_valid` proves correspondence at every valid index.
+  The client applies `satI_def_of_extension` to this function. A
+  shrink after expansion can normalize values at invalid indices.
+  The required expansion after shrinking is equality. `UPred.ext`
+  uses proof irrelevance for monotonicity and the outer function
+  uses dependent `funext` because `ValidAt` depends on the index.
+* (2) Lines 259–388 and 950–979. `prepost_trans` is an abbreviation
+  and `io_event` reduces during instance search. Without both,
+  `prepost_id_l` at the nested `SMProgRecv (Incoming, _)` selected
+  `tstep_i_generic` instead of `seq_map_trans_step_prog_recv_i`.
+  The six wrapper instances have priority 980, ahead of the mapper.
+  `prepost_init_respectfulIO` reuses the same instance proof when
+  projections already reduced the input module to a pair.
+* (4) Lines 724–841. All three algebras use the common level of the
+  ghost signature as in `iris/sat.v`. The generic combination and
+  implementation laws allow independent carrier levels. See the
+  `satisfiable.v` entry for `IResUR` and the actual class requirements.
