@@ -13,6 +13,7 @@ import DimSum.Axioms
 public import DimSum.Stdpp.Countable
 public import DimSum.Stdpp.Union
 public import DimSum.Stdpp.List
+public import DimSum.Stdpp.Finite
 
 /-! Rec with provenance-bearing locations, labels, heaps and linking. -/
 
@@ -744,6 +745,914 @@ theorem fndef_eq (fn₁ fn₂ : FnDef) :
   cases fn₁
   cases fn₂
   simp only [FnDef.mk.injEq]
+
+/-! ## Heap states and provenances (553–625) -/
+
+@[rocq_alias dimsum.examples.rec.heap_state]
+structure HeapState where
+  Heap ::
+  h_heap : GMap Loc RecVal
+  h_provs : GSet Prov
+  heap_wf (l : Loc) : (h_heap !! l).isSome → l.1 ∈ h_provs
+
+attribute [rocq_alias dimsum.examples.rec.Heap] HeapState.Heap
+attribute [rocq_alias dimsum.examples.rec.h_heap] HeapState.h_heap
+attribute [rocq_alias dimsum.examples.rec.h_provs] HeapState.h_provs
+attribute [rocq_alias dimsum.examples.rec.heap_wf] HeapState.heap_wf
+export HeapState (Heap h_heap h_provs heap_wf)
+
+@[rocq_alias dimsum.examples.rec.heap_state_eq]
+theorem heap_state_eq (h₁ h₂ : HeapState) : h₁ = h₂ ↔
+    h₁.h_heap = h₂.h_heap ∧ h₁.h_provs = h₂.h_provs := by
+  refine ⟨fun h => h ▸ ⟨rfl,rfl⟩,?_⟩
+  rcases h₁ with ⟨m,p,w⟩
+  rcases h₂ with ⟨m',p',w'⟩
+  dsimp only
+  rintro ⟨rfl,rfl⟩
+  exact congrArg (Heap m p) (AxProofIrrelevance _ w w')
+
+@[rocq_alias dimsum.examples.rec.h_used_blocks]
+def h_used_blocks (h : HeapState) : GSet block_id := set_omap prov_to_block h.h_provs
+
+@[rocq_alias dimsum.examples.rec.h_static_provs]
+def h_static_provs (h : HeapState) : GSet Prov :=
+  FiniteSet.filter (fun x => decide (is_ProvStatic x)) h.h_provs
+
+@[rocq_alias dimsum.examples.rec.elem_of_h_static_provs]
+theorem elem_of_h_static_provs (h : HeapState) (p : Prov) :
+    p ∈ h_static_provs h ↔ is_ProvStatic p ∧ p ∈ h.h_provs := by
+  rw [h_static_provs,FiniteSet.mem_filter,decide_eq_true_iff,and_comm]
+
+@[rocq_alias dimsum.examples.rec.elem_of_h_provs]
+theorem elem_of_h_provs (p : Prov) (h : HeapState) : p ∈ h.h_provs ↔
+    p ∈ h_static_provs h ∨ ∃ b, p = ProvBlock b ∧ b ∈ h_used_blocks h := by
+  simp only [elem_of_h_static_provs,h_used_blocks,elem_of_set_omap]
+  constructor
+  · intro hp
+    cases p with
+    | ProvStatic => exact .inl ⟨trivial,hp⟩
+    | ProvBlock b => exact .inr ⟨b,rfl,_,hp,rfl⟩
+  rintro (⟨_,hp⟩ | ⟨b,rfl,q,hq,he⟩)
+  · exact hp
+  cases q with
+  | ProvStatic => contradiction
+  | ProvBlock => cases he; exact hq
+
+@[rocq_alias dimsum.examples.rec.h_provs_blocks]
+theorem h_provs_blocks (b : block_id) (h : HeapState) : ProvBlock b ∈ h.h_provs ↔ b ∈ h_used_blocks h := by
+  rw [h_used_blocks,elem_of_set_omap]
+  refine ⟨fun hb => ⟨_,hb,rfl⟩,?_⟩
+  rintro ⟨(_ | _),hp,he⟩
+  · cases he; exact hp
+  contradiction
+
+@[rocq_alias dimsum.examples.rec.h_provs_static]
+theorem h_provs_static (p : Prov) (h : HeapState) (hp : is_ProvStatic p) :
+    p ∈ h.h_provs ↔ p ∈ h_static_provs h := by
+  rw [elem_of_h_static_provs]
+  exact ⟨fun hm => ⟨hp,hm⟩,And.right⟩
+
+@[rocq_alias dimsum.examples.rec.subseteq_h_provs]
+theorem subseteq_h_provs (s : GSet Prov) (h : HeapState) :
+    s ⊆ h.h_provs ↔ (∀ b, ProvBlock b ∈ s → b ∈ h_used_blocks h) ∧
+      (∀ f i, ProvStatic f i ∈ s → ProvStatic f i ∈ h_static_provs h) := by
+  constructor
+  · intro hs
+    exact ⟨fun b hb => (h_provs_blocks b h).mp (hs _ hb),
+      fun f i hp => (h_provs_static (ProvStatic f i) h trivial).mp (hs _ hp)⟩
+  rintro ⟨hb,hs⟩ (b | ⟨f,i⟩) hp
+  · exact (h_provs_blocks _ _).mpr (hb b hp)
+  exact (h_provs_static (ProvStatic f i) h trivial).mpr (hs f i hp)
+
+@[rocq_alias dimsum.examples.rec.lookup_heap_is_Some_elem_of_h_provs]
+theorem lookup_heap_is_Some_elem_of_h_provs (l : Loc) (h : HeapState) :
+    (h.h_heap !! l).isSome → l.1 ∈ h.h_provs := h.heap_wf l
+
+@[rocq_alias dimsum.examples.rec.lookup_heap_Some_elem_of_h_provs]
+theorem lookup_heap_Some_elem_of_h_provs (l : Loc) (h : HeapState) (v : RecVal)
+    (hv : h.h_heap !! l = some v) : l.1 ∈ h.h_provs :=
+  lookup_heap_is_Some_elem_of_h_provs l h (Option.isSome_of_eq_some hv)
+
+@[rocq_alias dimsum.examples.rec.not_elem_of_h_provs_lookup_heap]
+theorem not_elem_of_h_provs_lookup_heap (l : Loc) (h : HeapState) (hn : l.1 ∉ h.h_provs) :
+    h.h_heap !! l = none := Option.not_isSome_iff_eq_none.mp (fun hm =>
+  hn (lookup_heap_is_Some_elem_of_h_provs l h hm))
+
+/-! ## Block projections (627–693) -/
+
+@[rocq_alias dimsum.examples.rec.h_block]
+def h_block (h : HeapState) (p : Prov) : GMap Int RecVal :=
+  (map_curry h.h_heap : GMap Prov (GMap Int RecVal)) !!! p
+
+@[rocq_alias dimsum.examples.rec.h_block_lookup]
+theorem h_block_lookup (h : HeapState) (p : Prov) (z : Int) :
+    h_block h p !! z = h.h_heap !! (p,z) :=
+  lookup_total_gmap_curry (M := GMap Prov) (N := GMap Int) h.h_heap p z
+
+@[rocq_alias dimsum.examples.rec.h_block_lookup2]
+theorem h_block_lookup2 (h : HeapState) (l : Loc) :
+    h.h_heap !! l = h_block h l.1 !! l.2 := (h_block_lookup h _ _).symm
+
+theorem lookup_kmap_block (p : Prov) (b : GMap Int RecVal) (l : Loc) :
+    (FiniteMap.kmap (Prod.mk p) b : GMap Loc RecVal) !! l =
+      if p = l.1 then b !! l.2 else none := by
+  apply Option.ext
+  intro v
+  rw [lookup_kmap_Some_strong _ _ _ _ (fun _ _ _ _ he => (Prod.mk.inj he).2)]
+  rcases l with ⟨q,z⟩
+  dsimp only
+  by_cases h : p = q
+  · subst q
+    simp
+  simp [h,Ne.symm h]
+
+@[rocq_alias dimsum.examples.rec.h_heap_difference_block]
+theorem h_heap_difference_block (h : HeapState) (p : Prov) :
+    PartialMap.difference h.h_heap (FiniteMap.kmap (Prod.mk p) (h_block h p)) =
+      PartialMap.filter (fun l _ => decide (l.1 ≠ p)) h.h_heap := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  rintro ⟨q,z⟩
+  erw [get?_difference (m₁ := h.h_heap),lookup_kmap_block,get?_filter]
+  dsimp only
+  by_cases he : p = q
+  · subst q
+    rw [h_block_lookup]
+    cases h.h_heap !! (p,z) <;> simp
+  simp [he,Ne.symm he]
+
+@[rocq_alias dimsum.examples.rec.h_block_dom_eq]
+theorem h_block_dom_eq (h h' : HeapState) (p : Prov)
+    (he : (FiniteMap.dom_set h.h_heap : GSet Loc) = FiniteMap.dom_set h'.h_heap) :
+    (FiniteMap.dom_set (h_block h p) : GSet Int) = FiniteMap.dom_set (h_block h' p) := by
+  apply LawfulSet.ext
+  intro z
+  rw [mem_dom_set,mem_dom_set,h_block_lookup,h_block_lookup,← mem_dom_set (S := GSet Loc),he,mem_dom_set]
+
+@[rocq_alias dimsum.examples.rec.h_blocks]
+def h_blocks (h : HeapState) : GMap Prov (GMap Int RecVal) :=
+  FiniteMap.ofSetWith (h_block h) h.h_provs
+
+@[rocq_alias dimsum.examples.rec.h_blocks_lookup_Some]
+theorem h_blocks_lookup_Some (h : HeapState) (p : Prov) (b : GMap Int RecVal) :
+    h_blocks h !! p = some b ↔ p ∈ h.h_provs ∧ b = h_block h p := by
+  rw [h_blocks,lookup_set_to_map_Some,eq_comm (a := b)]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_lookup_is_Some]
+theorem h_blocks_lookup_is_Some (h : HeapState) (p : Prov) :
+    (h_blocks h !! p).isSome ↔ p ∈ h.h_provs := by
+  simp only [Option.isSome_iff_exists,h_blocks_lookup_Some]
+  exact ⟨fun ⟨_,hp,_⟩ => hp,fun hp => ⟨_,hp,rfl⟩⟩
+
+@[rocq_alias dimsum.examples.rec.h_blocks_lookup_None]
+theorem h_blocks_lookup_None (h : HeapState) (p : Prov) : h_blocks h !! p = none ↔ p ∉ h.h_provs := by
+  rw [← Option.not_isSome_iff_eq_none,h_blocks_lookup_is_Some]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_dom]
+theorem h_blocks_dom (h : HeapState) : FiniteMap.dom_set (h_blocks h) = h.h_provs := by
+  apply LawfulSet.ext
+  intro p
+  rw [mem_dom_set,h_blocks_lookup_is_Some]
+
+@[rocq_alias dimsum.examples.rec.heap_state_blocks_eq]
+theorem heap_state_blocks_eq (h₁ h₂ : HeapState) : h₁ = h₂ ↔ h_blocks h₁ = h_blocks h₂ := by
+  refine ⟨congrArg h_blocks,fun he => (heap_state_eq h₁ h₂).mpr ⟨?_,?_⟩⟩
+  · apply LawfulPartialMap.equiv_iff_eq.mp
+    intro l
+    apply Option.ext
+    intro v
+    have transport (h k : HeapState) (hk : h_blocks h = h_blocks k) (hv : h.h_heap !! l = some v) :
+        k.h_heap !! l = some v := by
+      have hb := (h_blocks_lookup_Some _ _ _).mpr ⟨lookup_heap_Some_elem_of_h_provs _ _ _ hv,rfl⟩
+      rw [hk,h_blocks_lookup_Some] at hb
+      rw [h_block_lookup2,← hb.2,← h_block_lookup2]
+      exact hv
+    exact ⟨transport _ _ he,transport _ _ he.symm⟩
+  rw [← h_blocks_dom,← h_blocks_dom h₂,he]
+
+/-! ## Zero-initialized blocks (696–758) -/
+
+@[rocq_alias dimsum.examples.rec.zero_block]
+def zero_block (n : Int) : GMap Int RecVal := FiniteMap.map_seqZ 0 (List.replicate n.toNat (ValNum 0))
+
+@[rocq_alias dimsum.examples.rec.zero_block_lookup_None]
+theorem zero_block_lookup_None (k i : Int) :
+    zero_block k !! i = none ↔ ¬ (0 ≤ i ∧ i < k) := by
+  rw [zero_block,lookup_map_seqZ_None,List.length_replicate]
+  omega
+
+@[rocq_alias dimsum.examples.rec.zero_block_lookup_Some]
+theorem zero_block_lookup_Some (k i : Int) (x : RecVal) :
+    zero_block k !! i = some x ↔ x = ValNum 0 ∧ 0 ≤ i ∧ i < k := by
+  rw [zero_block,lookup_map_seqZ_Some,List.getElem?_replicate]
+  split
+  · rw [Option.some.injEq]
+    grind
+  grind
+
+@[rocq_alias dimsum.examples.rec.zero_block_insert_zero]
+theorem zero_block_insert_zero (k i : Int) (h : 0 ≤ i ∧ i < k) :
+    <[i := ValNum 0]>(zero_block k) = zero_block k := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro j
+  by_cases he : i = j
+  · subst j
+    exact (get?_insert_eq rfl).trans ((zero_block_lookup_Some _ _ _).mpr ⟨rfl,h⟩).symm
+  exact get?_insert_ne he
+
+@[rocq_alias dimsum.examples.rec.zero_block_lookup_is_Some]
+theorem zero_block_lookup_is_Some (i k : Int) : (zero_block k !! i).isSome ↔ 0 ≤ i ∧ i < k := by
+  simp only [Option.isSome_iff_exists,zero_block_lookup_Some,exists_eq_left]
+
+@[rocq_alias dimsum.examples.rec.elem_of_dom_zero_block]
+theorem elem_of_dom_zero_block (i k : Int) :
+    i ∈ (FiniteMap.dom_set (zero_block k) : GSet Int) ↔ 0 ≤ i ∧ i < k := by
+  rw [mem_dom_set,zero_block_lookup_is_Some]
+
+private theorem zeroKeys (sz : Int) :
+    NoDupKeys ((seqZ 0 sz).map (fun x => (x,ValNum 0))) := by
+  simpa [NoDupKeys,List.map_map,Function.comp_def] using NoDup_seqZ 0 sz
+
+@[rocq_alias dimsum.examples.rec.zero_block_list]
+theorem zero_block_list (sz : Int) :
+    zero_block sz = ofList ((seqZ 0 sz).map fun x => (x,ValNum 0)) := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  apply Option.ext
+  intro x
+  rw [zero_block_lookup_Some,← mem_ofList (zeroKeys sz)]
+  simp only [List.mem_map,elem_of_seqZ,Prod.mk.injEq,Int.zero_add]
+  refine ⟨fun h => ⟨i,h.2,rfl,h.1.symm⟩,?_⟩
+  rintro ⟨_,hi,rfl,rfl⟩
+  exact ⟨rfl,hi⟩
+
+omit params in
+@[rocq_alias dimsum.examples.rec.map_seqZ_dom_eq]
+theorem map_seqZ_dom_eq {A : Type u} (z : Int) (vs vs' : List A) (hl : vs.length = vs'.length) :
+    (FiniteMap.dom_set (FiniteMap.map_seqZ z vs : GMap Int A) : GSet Int) =
+      FiniteMap.dom_set (FiniteMap.map_seqZ z vs' : GMap Int A) := by
+  induction vs generalizing z vs' with
+  | nil =>
+    cases vs' with
+    | nil => rfl
+    | cons => contradiction
+  | cons x xs ih =>
+    cases vs' with
+    | nil => contradiction
+    | cons y ys =>
+      have he := ih (z+1) ys (Nat.succ.inj hl)
+      apply LawfulSet.ext
+      intro i
+      rw [mem_dom_set,mem_dom_set,map_seqZ_cons,map_seqZ_cons,get?_insert,get?_insert]
+      split
+      · rfl
+      rw [← mem_dom_set (S := GSet Int),he,mem_dom_set]
+
+section Logic
+
+open Iris Iris.BI Iris.BI.BIBase BigSepM BigSepL
+local stepindex Nat
+variable {PROP : Type _} [BI PROP]
+local bi PROP
+
+@[rocq_alias dimsum.examples.rec.big_sepM_zero_block]
+theorem big_sepM_zero_block (n : Int) (Φ : Int → RecVal → PROP) :
+    ([∗map] k ↦ y ∈ zero_block n, Φ k y) ⊣⊢ ([∗list] k ∈ seqZ 0 n, Φ k (ValNum 0)) := by
+  rw [zero_block_list]
+  refine BiEntails.trans (bigSepM_ofList (zeroKeys n)) ?_
+  rw [bigSepL_map]
+  exact .rfl
+
+end Logic
+
+/-! ## Live locations, freshness and value updates (761–868) -/
+
+@[rocq_alias dimsum.examples.rec.heap_alive]
+def heap_alive (h : HeapState) (l : Loc) : Prop := (h.h_heap !! l).isSome
+
+@[rocq_alias dimsum.examples.rec.heap_range]
+def heap_range (h : HeapState) (l : Loc) (a : Int) : Prop :=
+  ∀ l' : Loc, l'.1 = l.1 → ((h.h_heap !! l').isSome ↔ l.2 ≤ l'.2 ∧ l'.2 < l.2 + a)
+
+@[rocq_alias dimsum.examples.rec.heap_is_fresh]
+def heap_is_fresh (h : HeapState) (l : Loc) : Prop :=
+  l.1 ∉ h.h_provs ∧ l.2 = 0 ∧ is_ProvBlock l.1
+
+@[rocq_alias dimsum.examples.rec.heap_fresh]
+def heap_fresh (bs : GSet block_id) (h : HeapState) : Loc :=
+  (ProvBlock (set_fresh (bs ∪ h_used_blocks h)),0)
+
+@[rocq_alias dimsum.examples.rec.heap_fresh_is_fresh]
+theorem heap_fresh_is_fresh (bs : GSet block_id) (h : HeapState) :
+    heap_is_fresh h (heap_fresh bs h) := by
+  refine ⟨?_,rfl,trivial⟩
+  intro hp
+  have hb := (h_provs_blocks _ h).mp hp
+  exact Infinite.is_fresh _ (FiniteSet.mem_toList.mpr (LawfulSet.mem_union.mpr (.inr hb)))
+
+@[rocq_alias dimsum.examples.rec.heap_fresh_not_in]
+theorem heap_fresh_not_in (bs : GSet block_id) (h : HeapState) (b : block_id)
+    (he : (heap_fresh bs h).1 = ProvBlock b) : b ∉ bs := by
+  obtain rfl := Prov.ProvBlock.inj he
+  intro hb
+  exact Infinite.is_fresh _ (FiniteSet.mem_toList.mpr (LawfulSet.mem_union.mpr (.inl hb)))
+
+attribute [irreducible] heap_fresh
+
+@[rocq_alias dimsum.examples.rec.heap_empty]
+instance heap_empty : EmptyCollection HeapState where
+  emptyCollection := Heap ∅ ∅ (by intro l; rw [get?_empty]; simp)
+
+@[rocq_alias dimsum.examples.rec.h_blocks_empty]
+theorem h_blocks_empty : h_blocks ∅ = ∅ := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro p
+  rw [get?_empty,h_blocks_lookup_None]
+  exact LawfulSet.mem_empty
+
+@[rocq_alias dimsum.examples.rec.heap_update]
+def heap_update (h : HeapState) (l : Loc) (v : RecVal) : HeapState :=
+  Heap (alter (fun _ => v) l h.h_heap) h.h_provs
+    (fun i hi => h.heap_wf i ((lookup_alter_is_Some _ _ _ _).mp hi))
+
+@[rocq_alias dimsum.examples.rec.h_static_provs_heap_update]
+theorem h_static_provs_heap_update (h : HeapState) (l : Loc) (v : RecVal) :
+    h_static_provs (heap_update h l v) = h_static_provs h := rfl
+
+@[rocq_alias dimsum.examples.rec.h_provs_heap_update]
+theorem h_provs_heap_update (h : HeapState) (l : Loc) (v : RecVal) :
+    (heap_update h l v).h_provs = h.h_provs := rfl
+
+@[rocq_alias dimsum.examples.rec.heap_alive_update]
+theorem heap_alive_update (h : HeapState) (l l' : Loc) (v : RecVal) :
+    heap_alive h l → heap_alive (heap_update h l' v) l :=
+  (lookup_alter_is_Some (fun _ => v) h.h_heap l' l).mpr
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_update]
+theorem h_block_heap_update (h : HeapState) (l : Loc) (v : RecVal) (p : Prov) :
+    h_block (heap_update h l v) p =
+      if p = l.1 then alter (fun _ => v) l.2 (h_block h p) else h_block h p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro z
+  rw [h_block_lookup]
+  dsimp only [heap_update]
+  rcases l with ⟨q,i⟩
+  dsimp only
+  by_cases hp : p = q
+  · subst q
+    rw [ite_eq_left rfl]
+    by_cases hi : i = z
+    · subst i
+      rw [lookup_alter_eq,lookup_alter_eq,h_block_lookup]
+    rw [lookup_alter_ne _ _ (by simp [hi]),lookup_alter_ne _ _ hi,h_block_lookup]
+  rw [ite_eq_right hp,lookup_alter_ne _ _ (by simp [Ne.symm hp]),h_block_lookup]
+
+private theorem h_blocks_alter (h h' : HeapState) (p : Prov) (f : GMap Int RecVal → GMap Int RecVal)
+    (hp : h'.h_provs = h.h_provs)
+    (he : ∀ q, h_block h' q = if q = p then f (h_block h q) else h_block h q) :
+    h_blocks h' = alter f p (h_blocks h) := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro q
+  by_cases hq : p = q
+  · subst q
+    rw [lookup_alter_eq]
+    apply Option.ext
+    intro b
+    simp only [h_blocks_lookup_Some,hp,he,ite_true,Option.map_eq_some_iff]
+    grind
+  rw [lookup_alter_ne _ _ hq]
+  apply Option.ext
+  intro b
+  rw [h_blocks_lookup_Some,h_blocks_lookup_Some,hp,he,ite_eq_right (Ne.symm hq)]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_update]
+theorem h_blocks_heap_update (h : HeapState) (l : Loc) (v : RecVal) :
+    h_blocks (heap_update h l v) = alter (fun b => alter (fun _ => v) l.2 b) l.1 (h_blocks h) :=
+  h_blocks_alter _ _ _ _ rfl (h_block_heap_update h l v)
+
+@[rocq_alias dimsum.examples.rec.heap_update_big]
+def heap_update_big (h : HeapState) (m : GMap Loc RecVal) : HeapState :=
+  Heap (map_union_weak m h.h_heap) h.h_provs (by
+    intro l hl
+    apply h.heap_wf
+    rw [map_union_weak,get?_bindAlter] at hl
+    cases he : h.h_heap !! l with
+    | none => rw [he] at hl; contradiction
+    | some => rfl)
+
+@[rocq_alias dimsum.examples.rec.heap_update_big_empty]
+theorem heap_update_big_empty (h : HeapState) : heap_update_big h ∅ = h :=
+  (heap_state_eq _ _).mpr ⟨map_union_weak_empty _,rfl⟩
+
+@[rocq_alias dimsum.examples.rec.heap_update_big_update]
+theorem heap_update_big_update (h : HeapState) (l : Loc) (v : RecVal) (m : GMap Loc RecVal) :
+    heap_update_big (heap_update h l v) m = heap_update_big h (m ∪ₘ <[l := v]>∅) := by
+  refine (heap_state_eq _ _).mpr ⟨?_,rfl⟩
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  dsimp only [heap_update_big,heap_update,map_union_weak]
+  rw [get?_bindAlter,get?_bindAlter,lookup_union]
+  by_cases he : l = i
+  · subst i
+    rw [lookup_alter_eq,get?_insert_eq rfl]
+    cases h.h_heap !! l <;> cases m !! l <;> rfl
+  rw [lookup_alter_ne _ _ he,get?_insert_ne he,get?_empty]
+  cases m !! i <;> rfl
+
+/-! ## Replacing and allocating blocks (869–986) -/
+
+theorem heap_filter_lookup (m : GMap Loc RecVal) (P : Prov → Prop) [DecidablePred P] (l : Loc) :
+    PartialMap.filter (fun k _ => decide (P k.1)) m !! l = if P l.1 then m !! l else none := by
+  rw [get?_filter]
+  by_cases hp : P l.1 <;> cases m !! l <;> simp [hp]
+
+@[rocq_alias dimsum.examples.rec.heap_update_block]
+def heap_update_block (h : HeapState) (p : Prov) (b : GMap Int RecVal) : HeapState :=
+  Heap (FiniteMap.kmap (Prod.mk p) b ∪ₘ PartialMap.filter (fun l _ => decide (l.1 ≠ p)) h.h_heap)
+    ({p} ∪ h.h_provs) (by
+      intro l
+      rw [lookup_union_is_Some,lookup_kmap_block,heap_filter_lookup _ (· ≠ p),mem_union,mem_singleton]
+      by_cases hp : p = l.1
+      · exact fun _ => .inl hp.symm
+      rw [ite_eq_right hp,ite_eq_left (Ne.symm hp)]
+      rintro (he | hm)
+      · contradiction
+      exact .inr (h.heap_wf l hm))
+
+@[rocq_alias dimsum.examples.rec.h_static_provs_update_block]
+theorem h_static_provs_update_block (h : HeapState) (p : Prov) (b : GMap Int RecVal) (hp : p ∈ h.h_provs) :
+    h_static_provs (heap_update_block h p b) = h_static_provs h := by
+  apply LawfulSet.ext
+  intro q
+  simp only [elem_of_h_static_provs,heap_update_block,mem_union,mem_singleton]
+  grind
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_update_block]
+theorem h_block_heap_update_block (h : HeapState) (p : Prov) (b : GMap Int RecVal) (q : Prov) :
+    h_block (heap_update_block h p b) q = if p = q then b else h_block h q := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro z
+  rw [h_block_lookup]
+  dsimp only [heap_update_block]
+  rw [lookup_union,lookup_kmap_block,heap_filter_lookup _ (· ≠ p)]
+  by_cases he : p = q
+  · subst q
+    simp
+  simp [he,Ne.symm he,h_block_lookup]
+
+private theorem h_blocks_put (h h' : HeapState) (p : Prov) (b : GMap Int RecVal)
+    (hp : ∀ q, q ∈ h'.h_provs ↔ q = p ∨ q ∈ h.h_provs)
+    (he : ∀ q, h_block h' q = if p = q then b else h_block h q) :
+    h_blocks h' = <[p := b]>(h_blocks h) := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro q
+  by_cases hq : p = q
+  · subst q
+    rw [get?_insert_eq rfl,h_blocks_lookup_Some,he,ite_eq_left rfl]
+    exact ⟨(hp p).mpr (.inl rfl),rfl⟩
+  rw [get?_insert_ne hq]
+  apply Option.ext
+  intro x
+  rw [h_blocks_lookup_Some,h_blocks_lookup_Some,hp,he,ite_eq_right hq,or_iff_right (Ne.symm hq)]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_update_block]
+theorem h_blocks_heap_update_block (h : HeapState) (p : Prov) (b : GMap Int RecVal) :
+    h_blocks (heap_update_block h p b) = <[p := b]>(h_blocks h) := by
+  apply h_blocks_put _ _ _ _ _ (h_block_heap_update_block h p b)
+  intro q
+  simp only [heap_update_block,mem_union,mem_singleton]
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_h]
+def heap_alloc_h (m : GMap Loc RecVal) (p : Prov) (n : Int) : GMap Loc RecVal :=
+  FiniteMap.kmap (Prod.mk p) (zero_block n) ∪ₘ m
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_h_lookup]
+theorem heap_alloc_h_lookup (m : GMap Loc RecVal) (n : Int) (p : Prov) (l : Loc)
+    (he : p = l.1) (hi : 0 ≤ l.2 ∧ l.2 < n) : heap_alloc_h m p n !! l = some (ValNum 0) := by
+  rw [heap_alloc_h,lookup_union_Some_raw,lookup_kmap_block,ite_eq_left he]
+  exact .inl ((zero_block_lookup_Some _ _ _).mpr ⟨rfl,hi⟩)
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_h_is_Some]
+theorem heap_alloc_h_is_Some (m : GMap Loc RecVal) (p : Prov) (n : Int) (l : Loc) :
+    (heap_alloc_h m p n !! l).isSome ↔ (m !! l).isSome ∨ l.1 = p ∧ 0 ≤ l.2 ∧ l.2 < n := by
+  rw [heap_alloc_h,lookup_union_is_Some,lookup_kmap_block,or_comm]
+  by_cases he : p = l.1
+  · simp [he,zero_block_lookup_is_Some]
+  simp [he,Ne.symm he]
+
+attribute [irreducible] heap_alloc_h
+
+@[rocq_alias dimsum.examples.rec.heap_alloc]
+def heap_alloc (h : HeapState) (l : Loc) (n : Int) : HeapState :=
+  Heap (heap_alloc_h h.h_heap l.1 n) ({l.1} ∪ h.h_provs) (by
+    intro k
+    rw [heap_alloc_h_is_Some,mem_union,mem_singleton]
+    exact fun hm => hm.elim (fun he => .inr (h.heap_wf k he)) (fun he => .inl he.1))
+
+@[rocq_alias dimsum.examples.rec.h_static_provs_heap_alloc]
+theorem h_static_provs_heap_alloc (h : HeapState) (l : Loc) (n : Int) (hb : is_ProvBlock l.1) :
+    h_static_provs (heap_alloc h l n) = h_static_provs h := by
+  apply LawfulSet.ext
+  intro p
+  simp only [elem_of_h_static_provs,heap_alloc,mem_union,mem_singleton]
+  constructor
+  · rintro ⟨hs,rfl | hp⟩
+    · cases hp' : l.1 <;> simp [hp',is_ProvBlock,is_ProvStatic] at hb hs
+    exact ⟨hs,hp⟩
+  exact fun ⟨hs,hp⟩ => ⟨hs,.inr hp⟩
+
+@[rocq_alias dimsum.examples.rec.h_provs_heap_alloc]
+theorem h_provs_heap_alloc (h : HeapState) (l : Loc) (n : Int) :
+    (heap_alloc h l n).h_provs = {l.1} ∪ h.h_provs := rfl
+
+@[rocq_alias dimsum.examples.rec.heap_alive_alloc]
+theorem heap_alive_alloc (h : HeapState) (l l' : Loc) (n : Int) (he : l.1 = l'.1)
+    (hi : 0 ≤ l.2 ∧ l.2 < n) : heap_alive (heap_alloc h l' n) l :=
+  (heap_alloc_h_is_Some _ _ _ _).mpr (.inr ⟨he,hi⟩)
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_alloc]
+theorem h_block_heap_alloc (h : HeapState) (l : Loc) (n : Int) (hf : heap_is_fresh h l) :
+    h_block (heap_alloc h l n) l.1 = zero_block n := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  rw [h_block_lookup]
+  dsimp only [heap_alloc]
+  unfold heap_alloc_h
+  rw [lookup_union_l _ _ _ (not_elem_of_h_provs_lookup_heap (l.1,i) h hf.1),lookup_kmap_block,ite_eq_left rfl]
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_alloc_ne]
+theorem h_block_heap_alloc_ne (h : HeapState) (l : Loc) (n : Int) (p : Prov) (hp : l.1 ≠ p) :
+    h_block (heap_alloc h l n) p = h_block h p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  rw [h_block_lookup,h_block_lookup]
+  dsimp only [heap_alloc]
+  unfold heap_alloc_h
+  rw [lookup_union_r _ _ _ (by rw [lookup_kmap_block,ite_eq_right hp])]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_alloc]
+theorem h_blocks_heap_alloc (h : HeapState) (l : Loc) (n : Int) (hf : heap_is_fresh h l) :
+    h_blocks (heap_alloc h l n) = <[l.1 := zero_block n]>(h_blocks h) := by
+  apply h_blocks_put
+  · intro q
+    rw [h_provs_heap_alloc,mem_union,mem_singleton]
+  intro q
+  split
+  · subst q
+    exact h_block_heap_alloc h l n hf
+  exact h_block_heap_alloc_ne h l n q (by assumption)
+
+/-! ## Adding and removing cells and provenances (988–1132) -/
+
+@[rocq_alias dimsum.examples.rec.heap_alloc_loc]
+def heap_alloc_loc (h : HeapState) (l : Loc) (v : RecVal) (hp : l.1 ∈ h.h_provs) : HeapState :=
+  Heap (<[l := v]>h.h_heap) h.h_provs (by
+    intro i
+    by_cases he : l = i
+    · subst i; exact fun _ => hp
+    rw [get?_insert_ne he]
+    exact h.heap_wf i)
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_alloc_loc]
+theorem h_block_heap_alloc_loc (h : HeapState) (p : Prov) (l : Loc) (v : RecVal) (hp : l.1 ∈ h.h_provs) :
+    h_block (heap_alloc_loc h l v hp) p =
+      if p = l.1 then <[l.2 := v]>(h_block h p) else h_block h p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  rw [h_block_lookup]
+  rcases l with ⟨q,j⟩
+  by_cases he : p = q
+  · subst q
+    simp [heap_alloc_loc,get?_insert,h_block_lookup]
+  simp [heap_alloc_loc,get?_insert,h_block_lookup,he,Ne.symm he]
+
+private theorem h_blocks_replace (h h' : HeapState) (p : Prov) (b : GMap Int RecVal)
+    (hm : p ∈ h.h_provs) (hp : h'.h_provs = h.h_provs)
+    (he : ∀ q, h_block h' q = if q = p then b else h_block h q) :
+    h_blocks h' = <[p := b]>(h_blocks h) := by
+  apply h_blocks_put
+  · intro q
+    rw [hp]
+    exact ⟨Or.inr,fun hq => hq.elim (fun h => h ▸ hm) id⟩
+  intro q
+  rw [he]
+  by_cases hq : p = q <;> simp [hq,Ne.symm]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_alloc_loc]
+theorem h_blocks_heap_alloc_loc (h : HeapState) (l : Loc) (v : RecVal) (b : GMap Int RecVal)
+    (hp : l.1 ∈ h.h_provs) (hb : h_blocks h !! l.1 = some b) :
+    h_blocks (heap_alloc_loc h l v hp) = <[l.1 := <[l.2 := v]>b]>(h_blocks h) := by
+  rw [(h_blocks_lookup_Some _ _ _).mp hb |>.2]
+  apply h_blocks_replace h (heap_alloc_loc h l v hp) _ _ hp rfl
+  intro q
+  rw [h_block_heap_alloc_loc]
+  split <;> grind
+
+@[rocq_alias dimsum.examples.rec.heap_add_blocks]
+def heap_add_blocks (h : HeapState) (blocks : GSet block_id) : HeapState :=
+  Heap h.h_heap (FiniteSet.map ProvBlock blocks ∪ h.h_provs)
+    (fun l hl => mem_union.mpr (.inr (h.heap_wf l hl)))
+
+@[rocq_alias dimsum.examples.rec.h_static_provs_heap_add_blocks]
+theorem h_static_provs_heap_add_blocks (h : HeapState) (ps : GSet block_id) :
+    h_static_provs (heap_add_blocks h ps) = h_static_provs h := by
+  apply LawfulSet.ext
+  intro p
+  simp only [elem_of_h_static_provs,heap_add_blocks,mem_union,FiniteSet.mem_map]
+  cases p <;> simp [is_ProvStatic]
+
+theorem heap_filter_wf (h : HeapState) (P : Prov → Prop) [DecidablePred P] (l : Loc)
+    (hl : (PartialMap.filter (fun k _ => decide (P k.1)) h.h_heap !! l).isSome) :
+    l.1 ∈ h.h_provs ∧ P l.1 := by
+  rw [heap_filter_lookup _ P] at hl
+  split at hl
+  · exact ⟨h.heap_wf _ hl,by assumption⟩
+  contradiction
+
+@[rocq_alias dimsum.examples.rec.heap_free]
+def heap_free (h : HeapState) (l : Loc) : HeapState :=
+  Heap (PartialMap.filter (fun k _ => decide (k.1 ≠ l.1)) h.h_heap) h.h_provs
+    (by
+      intro i hi
+      rw [heap_filter_lookup _ (· ≠ l.1)] at hi
+      split at hi
+      · exact h.heap_wf i hi
+      contradiction)
+
+@[rocq_alias dimsum.examples.rec.h_static_provs_heap_free]
+theorem h_static_provs_heap_free (h : HeapState) (l : Loc) :
+    h_static_provs (heap_free h l) = h_static_provs h := rfl
+
+@[rocq_alias dimsum.examples.rec.h_provs_heap_free]
+theorem h_provs_heap_free (h : HeapState) (l : Loc) : (heap_free h l).h_provs = h.h_provs := rfl
+
+@[rocq_alias dimsum.examples.rec.heap_free_update]
+theorem heap_free_update (h : HeapState) (l l' : Loc) (v : RecVal) (he : l'.1 = l.1) :
+    heap_free (heap_update h l' v) l = heap_free h l := by
+  refine (heap_state_eq _ _).mpr ⟨?_,rfl⟩
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  dsimp only [heap_free,heap_update]
+  rw [heap_filter_lookup _ (· ≠ l.1),heap_filter_lookup _ (· ≠ l.1)]
+  split
+  · rw [lookup_alter_ne _ _ (by grind)]
+  rfl
+
+@[rocq_alias dimsum.examples.rec.h_block_free]
+theorem h_block_free (h : HeapState) (l : Loc) (p : Prov) :
+    h_block (heap_free h l) p = if p = l.1 then ∅ else h_block h p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  rw [h_block_lookup]
+  dsimp only [heap_free]
+  rw [heap_filter_lookup _ (· ≠ l.1)]
+  by_cases hp : p = l.1 <;> simp [hp,get?_empty,h_block_lookup]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_free]
+theorem h_blocks_free (h : HeapState) (l : Loc) :
+    h_blocks (heap_free h l) = alter (fun _ => ∅) l.1 (h_blocks h) :=
+  h_blocks_alter _ _ _ _ rfl (h_block_free h l)
+
+@[rocq_alias dimsum.examples.rec.heap_remove_loc]
+def heap_remove_loc (h : HeapState) (l : Loc) : HeapState :=
+  Heap (delete h.h_heap l) h.h_provs (by
+    intro i
+    by_cases he : l = i
+    · rw [get?_delete_eq he]; simp
+    rw [get?_delete_ne he]
+    exact h.heap_wf i)
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_remove_loc]
+theorem h_block_heap_remove_loc (h : HeapState) (p : Prov) (l : Loc) :
+    h_block (heap_remove_loc h l) p = if p = l.1 then delete (h_block h p) l.2 else h_block h p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  rw [h_block_lookup]
+  rcases l with ⟨q,j⟩
+  by_cases he : p = q
+  · subst q
+    simp [heap_remove_loc,get?_delete,h_block_lookup]
+  simp [heap_remove_loc,get?_delete,h_block_lookup,he,Ne.symm he]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_remove_loc]
+theorem h_blocks_heap_remove_loc (h : HeapState) (l : Loc) (b : GMap Int RecVal)
+    (hb : h_blocks h !! l.1 = some b) :
+    h_blocks (heap_remove_loc h l) = <[l.1 := delete b l.2]>(h_blocks h) := by
+  obtain ⟨hm,rfl⟩ := (h_blocks_lookup_Some _ _ _).mp hb
+  apply h_blocks_replace h (heap_remove_loc h l) _ _ hm rfl
+  intro q
+  rw [h_block_heap_remove_loc]
+  split <;> grind
+
+@[rocq_alias dimsum.examples.rec.heap_remove_prov]
+def heap_remove_prov (h : HeapState) (p : Prov) : HeapState :=
+  Heap (PartialMap.filter (fun l _ => decide (l.1 ≠ p)) h.h_heap) (h.h_provs \ {p}) (by
+    intro l hl
+    rw [mem_diff,mem_singleton]
+    exact heap_filter_wf h (· ≠ p) l hl)
+
+@[rocq_alias dimsum.examples.rec.h_block_remove_prov]
+theorem h_block_remove_prov (h : HeapState) (p p' : Prov) :
+    h_block (heap_remove_prov h p') p = if p = p' then ∅ else h_block h p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro i
+  rw [h_block_lookup]
+  dsimp only [heap_remove_prov]
+  rw [heap_filter_lookup _ (· ≠ p')]
+  by_cases hp : p = p' <;> simp [hp,get?_empty,h_block_lookup]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_remove_prov]
+theorem h_blocks_heap_remove_prov (h : HeapState) (p : Prov) :
+    h_blocks (heap_remove_prov h p) = delete (h_blocks h) p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro q
+  apply Option.ext
+  intro b
+  rw [h_blocks_lookup_Some,get?_delete_some_iff,h_blocks_lookup_Some,h_block_remove_prov]
+  simp only [heap_remove_prov,mem_diff,mem_singleton]
+  grind
+
+/-! ## Merge, restriction and reconstruction (1133–1259) -/
+
+@[rocq_alias dimsum.examples.rec.heap_merge]
+def heap_merge (h₁ h₂ : HeapState) : HeapState :=
+  Heap (h₁.h_heap ∪ₘ h₂.h_heap) (h₁.h_provs ∪ h₂.h_provs) (by
+    intro l
+    rw [lookup_union_is_Some,mem_union]
+    exact Or.imp (h₁.heap_wf l) (h₂.heap_wf l))
+
+@[rocq_alias dimsum.examples.rec.h_static_provs_heap_merge]
+theorem h_static_provs_heap_merge (h₁ h₂ : HeapState) :
+    h_static_provs (heap_merge h₁ h₂) = h_static_provs h₁ ∪ h_static_provs h₂ := by
+  apply LawfulSet.ext
+  intro p
+  simp only [elem_of_h_static_provs,heap_merge,mem_union]
+  grind
+
+@[rocq_alias dimsum.examples.rec.h_provs_heap_merge]
+theorem h_provs_heap_merge (h₁ h₂ : HeapState) :
+    (heap_merge h₁ h₂).h_provs = h₁.h_provs ∪ h₂.h_provs := rfl
+
+@[rocq_alias dimsum.examples.rec.heap_merge_left_id]
+instance heap_merge_left_id : Std.LawfulLeftIdentity heap_merge ∅ where
+  left_id _ := (heap_state_eq _ _).mpr ⟨map_empty_union _,LawfulSet.union_empty_left⟩
+
+@[rocq_alias dimsum.examples.rec.heap_merge_right_id]
+instance heap_merge_right_id : Std.LawfulRightIdentity heap_merge ∅ where
+  right_id _ := (heap_state_eq _ _).mpr ⟨map_union_empty _,LawfulSet.union_empty_right⟩
+
+@[rocq_alias dimsum.examples.rec.heap_merge_assoc]
+instance heap_merge_assoc : Std.Associative heap_merge where
+  assoc _ _ _ := (heap_state_eq _ _).mpr ⟨(map_union_assoc _ _ _).symm,LawfulSet.union_assoc.symm⟩
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_merge]
+theorem h_block_heap_merge (h₁ h₂ : HeapState) (p : Prov) (hd : h₁.h_provs ## h₂.h_provs) :
+    h_block (heap_merge h₁ h₂) p = if p ∈ h₁.h_provs then h_block h₁ p else h_block h₂ p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro z
+  rw [h_block_lookup]
+  dsimp only [heap_merge]
+  split
+  · rename_i hp
+    rw [h_block_lookup]
+    exact lookup_union_l _ _ _ (not_elem_of_h_provs_lookup_heap _ _ (not_elem_of_disjoint _ _ _ hp hd))
+  · rename_i hp
+    rw [h_block_lookup]
+    exact lookup_union_r _ _ _ (not_elem_of_h_provs_lookup_heap _ _ hp)
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_merge]
+theorem h_blocks_heap_merge (h₁ h₂ : HeapState) (hd : h₁.h_provs ## h₂.h_provs) :
+    h_blocks (heap_merge h₁ h₂) = h_blocks h₁ ∪ₘ h_blocks h₂ := by
+  have hd' : h_blocks h₁ ##ₘ h_blocks h₂ := by
+    intro p
+    rw [h_blocks_lookup_is_Some,h_blocks_lookup_is_Some]
+    exact hd p
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro p
+  apply Option.ext
+  intro b
+  rw [h_blocks_lookup_Some,h_provs_heap_merge,h_block_heap_merge _ _ _ hd,mem_union,
+    lookup_union_Some _ _ _ _ hd',h_blocks_lookup_Some,h_blocks_lookup_Some]
+  specialize hd p
+  split <;> grind
+
+@[rocq_alias dimsum.examples.rec.heap_restrict]
+def heap_restrict (h : HeapState) (P : Prov → Prop) [DecidablePred P] : HeapState :=
+  Heap (PartialMap.filter (fun l _ => decide (P l.1)) h.h_heap) h.h_provs
+    (fun l hl => (heap_filter_wf h P l hl).1)
+
+@[rocq_alias dimsum.examples.rec.h_static_provs_heap_restrict]
+theorem h_static_provs_heap_restrict (h : HeapState) (P : Prov → Prop) [DecidablePred P] :
+    h_static_provs (heap_restrict h P) = h_static_provs h := rfl
+
+@[rocq_alias dimsum.examples.rec.h_provs_heap_restrict]
+theorem h_provs_heap_restrict (h : HeapState) (P : Prov → Prop) [DecidablePred P] :
+    (heap_restrict h P).h_provs = h.h_provs := rfl
+
+@[rocq_alias dimsum.examples.rec.heap_from_blocks]
+def heap_from_blocks (bs : GMap Prov (GMap Int RecVal)) : HeapState :=
+  Heap (map_uncurry bs) (FiniteMap.dom_set bs) (by
+    rintro ⟨p,z⟩
+    rw [lookup_map_uncurry,mem_dom_set]
+    dsimp only
+    cases bs !! p <;> simp)
+
+@[rocq_alias dimsum.examples.rec.h_static_provs_heap_from_blocks]
+theorem h_static_provs_heap_from_blocks (bs : GMap Prov (GMap Int RecVal)) :
+    h_static_provs (heap_from_blocks bs) =
+      FiniteSet.filter (fun p => decide (is_ProvStatic p)) (FiniteMap.dom_set bs) := rfl
+
+@[rocq_alias dimsum.examples.rec.h_provs_heap_from_blocks]
+theorem h_provs_heap_from_blocks (bs : GMap Prov (GMap Int RecVal)) :
+    (heap_from_blocks bs).h_provs = FiniteMap.dom_set bs := rfl
+
+@[rocq_alias dimsum.examples.rec.heap_from_blocks_empty]
+theorem heap_from_blocks_empty : heap_from_blocks ∅ = ∅ := by
+  refine (heap_state_eq _ _).mpr ⟨?_,?_⟩
+  · apply LawfulPartialMap.equiv_iff_eq.mp
+    rintro ⟨p,z⟩
+    change (map_uncurry (∅ : GMap Prov (GMap Int RecVal)) : GMap Loc RecVal) !! (p,z) =
+      (∅ : GMap Loc RecVal) !! (p,z)
+    rw [lookup_map_uncurry,get?_empty,get?_empty]
+    rfl
+  apply LawfulSet.ext
+  intro p
+  rw [h_provs_heap_from_blocks,mem_dom_set,get?_empty]
+  exact iff_of_false (by simp) mem_empty
+
+@[rocq_alias dimsum.examples.rec.heap_from_blocks_insert]
+theorem heap_from_blocks_insert (p : Prov) (b : GMap Int RecVal) (bs : GMap Prov (GMap Int RecVal))
+    (hp : bs !! p = none) :
+    heap_from_blocks (<[p := b]>bs) =
+      heap_merge (heap_from_blocks (<[p := b]>∅)) (heap_from_blocks bs) := by
+  refine (heap_state_eq _ _).mpr ⟨?_,?_⟩
+  · apply LawfulPartialMap.equiv_iff_eq.mp
+    rintro ⟨q,z⟩
+    dsimp only [heap_from_blocks,heap_merge]
+    rw [lookup_union,lookup_map_uncurry,lookup_map_uncurry,lookup_map_uncurry]
+    by_cases he : p = q
+    · subst q
+      rw [get?_insert_eq rfl,get?_insert_eq rfl,hp,Option.bind_some]
+      cases b !! z <;> rfl
+    rw [get?_insert_ne he,get?_insert_ne he,get?_empty]
+    rfl
+  apply LawfulSet.ext
+  intro q
+  simp only [h_provs_heap_merge,h_provs_heap_from_blocks,mem_union,mem_dom_set,get?_insert,get?_empty]
+  split <;> simp
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_from_blocks]
+theorem h_block_heap_from_blocks (bs : GMap Prov (GMap Int RecVal)) (p : Prov) :
+    h_block (heap_from_blocks bs) p = bs !!! p := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro z
+  rw [h_block_lookup]
+  dsimp only [heap_from_blocks,getD]
+  rw [lookup_map_uncurry]
+  cases bs !! p with
+  | none => exact (get?_empty z).symm
+  | some => rfl
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_from_blocks]
+theorem h_blocks_heap_from_blocks (bs : GMap Prov (GMap Int RecVal)) :
+    h_blocks (heap_from_blocks bs) = bs := by
+  apply LawfulPartialMap.equiv_iff_eq.mp
+  intro p
+  apply Option.ext
+  intro b
+  rw [h_blocks_lookup_Some,h_provs_heap_from_blocks,mem_dom_set,h_block_heap_from_blocks,getD]
+  cases bs !! p <;> simp [eq_comm]
+
+@[rocq_alias dimsum.examples.rec.heap_from_blocks_h_blocks]
+theorem heap_from_blocks_h_blocks (h : HeapState) : heap_from_blocks (h_blocks h) = h :=
+  (heap_state_blocks_eq _ _).mpr (h_blocks_heap_from_blocks _)
+
+private theorem singleton_prov (p q : Prov) (b : GMap Int RecVal) :
+    q ∈ (heap_from_blocks (<[p := b]>∅)).h_provs ↔ p = q := by
+  rw [h_provs_heap_from_blocks,mem_dom_set,get?_insert,get?_empty]
+  split <;> simp [*]
+
+@[rocq_alias dimsum.examples.rec.h_block_heap_merge_block]
+theorem h_block_heap_merge_block (p q : Prov) (b : GMap Int RecVal) (h : HeapState) (hp : p ∉ h.h_provs) :
+    h_block (heap_merge (heap_from_blocks (<[p := b]>∅)) h) q = if p = q then b else h_block h q := by
+  have hd : (heap_from_blocks (<[p := b]>∅)).h_provs ## h.h_provs := by
+    intro i hi
+    obtain rfl := (singleton_prov _ _ _).mp hi.1
+    exact hp hi.2
+  rw [h_block_heap_merge _ _ _ hd]
+  by_cases he : p = q
+  · subst q
+    rw [ite_eq_left ((singleton_prov p p b).mpr rfl),ite_eq_left rfl,h_block_heap_from_blocks,
+      getD,get?_insert_eq rfl]
+    rfl
+  rw [ite_eq_right (mt (singleton_prov p q b).mp he),ite_eq_right he]
+
+@[rocq_alias dimsum.examples.rec.h_blocks_heap_merge_block]
+theorem h_blocks_heap_merge_block (p : Prov) (b : GMap Int RecVal) (h : HeapState) (hp : p ∉ h.h_provs) :
+    h_blocks (heap_merge (heap_from_blocks (<[p := b]>∅)) h) = <[p := b]>(h_blocks h) := by
+  apply h_blocks_put
+  · intro q
+    rw [h_provs_heap_merge,mem_union,singleton_prov,eq_comm (a := q)]
+  exact fun q => h_block_heap_merge_block p q b h hp
 
 end Rec
 

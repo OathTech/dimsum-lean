@@ -48,7 +48,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
 
 33 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `heap_state` in `dimsum_examples/rec.v` line 554.
+are complete. Next is `heap_fresh_list` in `dimsum_examples/rec.v` line 1261.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1854,3 +1854,39 @@ the correspondence claims for `refines_meta.v`.
 * (4) Lines 331–348. `∪ₘ` names `PartialMap.union` explicitly.
   `Stdpp.Union` includes lookup and insert laws that rewrite on
   this operation even for a concrete tree map.
+
+### Heaps
+
+* Lines 553–693. `HeapState` carries the heap, its allocated
+  provenances and the same well-formedness obligation. `heap_state_eq`
+  drops the proof by proof irrelevance. `h_block` curries the cell map
+  and `h_blocks` indexes the result by allocated provenance. In
+  particular an allocated empty block is present.
+* Lines 696–868. `zero_block` uses a list of distinct integer offsets.
+  The list-to-map separation result gives `big_sepM_zero_block`, used
+  at `rec_to_asm2.v` lines 685 and 1007. Freshness excludes the heap's
+  used blocks and the additional set. The small update alters an
+  existing cell. The bulk update uses weak union.
+* Lines 869–1132. Block replacement uses a rekeyed map and a filter.
+  Allocation overlays a zero block. Freeing preserves the provenance,
+  `heap_remove_prov` removes it and `heap_remove_loc` drops one cell.
+  `h_blocks_lookup_Some` factors the block equations through insertion,
+  replacement and alteration. See `heapUR.v` lines 299 and 330 and
+  the separate free and removal cases in the Lean client.
+* Lines 1133–1259. Merge takes the left map first. Disjointness
+  excludes cells from the other heap in each contributing block.
+  Restriction retains the provenances. `map_uncurry` and block lookup
+  prove both inverse equations for `heap_from_blocks`. See `heapUR.v`
+  lines 758–761 and 861 and `rec_to_asm2.v` line 1123.
+
+### Encoding differences
+
+* (4) Lines 612–666 and 1214–1259. `Stdpp.Finite` supplies the missing
+  set option map, uncurrying and lookup laws, including the dependent
+  key lookup for `FiniteMap.ofSetWith`. Uncurrying uses two right folds
+  over enumerations as in std++. Iris-Lean's `mapFold` folds left.
+  Two applications of `map_list_ind` prove lookup.
+* (2) Lines 761–1259. `heap_fresh` and `heap_alloc_h` use Lean's
+  `irreducible` attribute to mirror opacity at simplification sites.
+  The identity and associativity instances use Lean's `Std` classes,
+  with associativity stated in the orientation of `Std.Associative`.

@@ -47,4 +47,39 @@ example (x : Ident) (v : RecVal) (e : RecExpr) :
 #print axioms DimSum.Examples.rec_expr_depth_subst
 #print axioms DimSum.Examples.fndef_eq
 
+-- Empty allocated blocks are observable in the provenance map even after free.
+example (h : HeapState) (bs : GSet block_id) (n : Int) :
+    let l := heap_fresh bs h
+    h_blocks (heap_free (heap_alloc h l n) l) !! l.1 = some ∅ := by
+  intro l
+  rw [h_blocks_free,lookup_alter_eq,h_blocks_heap_alloc _ _ _ (heap_fresh_is_fresh bs h),
+    get?_insert_eq rfl]
+  rfl
+
+example (h : HeapState) (p : Prov) :
+    h_blocks (heap_remove_prov h p) !! p = none := by
+  rw [h_blocks_heap_remove_prov,get?_delete_eq rfl]
+
+example (h : HeapState) (l : Loc) (v : RecVal) (hl : h.h_heap !! l = none) :
+    (heap_update h l v).h_heap !! l = none := by
+  dsimp only [heap_update]
+  rw [lookup_alter_eq,hl]
+  rfl
+
+example (b : GMap Prov (GMap Int RecVal)) :
+    heap_from_blocks (h_blocks (heap_from_blocks b)) = heap_from_blocks b :=
+  heap_from_blocks_h_blocks _
+
+#print axioms DimSum.lookup_map_uncurry
+#print axioms DimSum.Examples.heap_state_blocks_eq
+#print axioms DimSum.Examples.big_sepM_zero_block
+#print axioms DimSum.Examples.heap_update_big_update
+#print axioms DimSum.Examples.h_blocks_heap_update_block
+#print axioms DimSum.Examples.h_blocks_heap_alloc
+#print axioms DimSum.Examples.h_blocks_free
+#print axioms DimSum.Examples.h_blocks_heap_remove_prov
+#print axioms DimSum.Examples.h_blocks_heap_merge
+#print axioms DimSum.Examples.h_blocks_heap_from_blocks
+#print axioms DimSum.Examples.heap_from_blocks_h_blocks
+
 end DimSumTest.Rec
