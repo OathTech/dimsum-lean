@@ -56,9 +56,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/r2a_bij_vertical2.v | Examples.R2ABijVertical2 | `r2a_bij_vertical_N` with memory, heap and function-table resources |
 | dimsum_examples/compiler/monad.v | Examples.Compiler.Monad | `compiler_test.test_fn2` (299) |
 | dimsum_examples/compiler/linear_rec.v | Examples.Compiler.LinearRec | `linear_rec_mod` (113) |
+| dimsum_examples/compiler/ssa.v | Examples.Compiler.SSA | `cr2a_ssa.pass_fn_correct` (338) |
 
-43 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `ssa_var` in `dimsum_examples/compiler/ssa.v` line 13.
+44 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `tmp_var` in `dimsum_examples/compiler/linearize.v` line 14.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2698,3 +2699,40 @@ the correspondence claims for `refines_meta.v`.
   equality substitution on local hypotheses. The caller unfolds
   pass-specific definitions. Tactic syntax, hypothesis names and
   reduction heuristics are Lean-specific.
+## SSA renaming
+
+* `compiler/ssa.v` lines 13–85. `ssa_var_inj` uses the middle
+  separator lemma and the decimal digits theorem. `Stdpp.Pretty`
+  supplies the missing decimal injectivity instance by the equal
+  accumulator length induction from std++ `pretty.v` lines 13–102.
+  The pass threads a counter through `state_bind` on call arguments.
+  A let reserves its name before visiting either child.
+* Lines 87–179. `pass_state` gives the exact number of assigned
+  names. `pass_vars` uses it to shift the enumeration in later
+  children. `pass_correct` uses `static_expr_ind`. Its cases propagate
+  freshness with `pass_state`, use `subst_subst_map_delete` under
+  a let and invoke `rec_proof_call` after traversing the arguments
+  in `CallCtx`. Undefined variables still use `rec_step_Var_s`.
+* Lines 181–338. `pass_fn_vars` includes parameters, statics, locals
+  and lets. `pass_fn_correct` applies `rec_proof`, synchronizes
+  allocation, applies `pass_correct` and returns after both frees.
+  `initialRenames` uses `list_to_map_lookup_Some` at the first
+  occurrence and `pass_fn_args_NoDup` in the renamed map.
+  The tests check both aborted computations with `cbv`, including
+  repeated let names and the static that shadows a local.
+
+### Encoding differences
+
+* (2) Lines 29–66. As for `Rec`, the structurally recursive helper
+  for the nested argument list is identified with ordinary mapping by
+  `pass_mapArgs`. Lean's `List.mapIdx` uses zero-based natural indices.
+* (2) Lines 118–179 and 237–334. Separate private case lemmas package
+  the generalized induction hypotheses. The lookup proof shares the
+  three cases by joining lists of equal length with `List.zip_append`,
+  `list_to_map_app` and `map_union_assoc`. `initialBody` and
+  `allSubst` prove these rewrites preserve lookup priority, even with
+  duplicate original names. No source uniqueness condition is added.
+* (2) Lines 1–3. Lean module mode requires a public import of Rec
+  to expose its types in definitions. The Rocq file imports Rec and
+  exports proof techniques. Type and constructor names remain under
+  `DimSum.Examples`, pass names under `cr2a_ssa`.
