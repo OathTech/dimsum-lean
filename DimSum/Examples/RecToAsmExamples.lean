@@ -151,8 +151,9 @@ theorem asm_add_refines_rec_add :
     trivial
   · constructor
     · simp (disch := decide) only [readOther,readSame,he₁,he₂]
-    simp (disch := decide) only [map_preserved_insert_r_not_in,map_preserved_eq']
-  simpa (disch := decide) only [map_scramble_insert_r_in] using hsc
+    simplify_map_list
+  simplify_map_list
+  exact hsc
 
 private theorem wfClient : f2i_fns_ins_wf (<[ι"add_client" := 200]>(<[ι"add" := 100]>∅))
     (FiniteMap.dom_set rec_add_client_prog) (FiniteMap.dom_set asm_add_client) := by
@@ -295,12 +296,13 @@ theorem asm_add_client_refines_rec_add_client :
       rw [get?_insert_ne (by decide),get?_insert_eq rfl]
     · simp (disch := decide) only [readOther,readSame,asm_add_client,get?_insert_ne,get?_insert_eq]
       rfl
-    · simpa (disch := decide) only [map_scramble_insert_r_in] using hsc
+    · simplify_map_list
+      exact hsc
     iSatClear
     intro rs' sz' mem' av val h' rf' lr' hpc' hs hregs hsc'
     simp (disch := decide) only [readOther,readSame] at hpc'
     obtain ⟨hr₀,hpres⟩ := hregs
-    simp (disch := decide) only [map_preserved_insert_l_not_in,map_preserved_insert_l_in] at hpres
+    simplify_map_list
     obtain ⟨hsp,hpres⟩ := hpres
     tstep_i
     intro p hp
@@ -363,9 +365,9 @@ theorem asm_add_client_refines_rec_add_client :
       iframe
       iframe hv
     · exact ⟨by simp (disch := decide) only [readOther,hr₀],
-        by simpa (disch := decide) only [map_preserved_insert_r_not_in,map_preserved_insert_r_in,
-          _root_.true_and] using hpres⟩
-    simpa (disch := decide) only [map_scramble_insert_r_in] using hsc'
+        by simplify_map_list; exact hpres⟩
+    simplify_map_list
+    exact hsc'
 
 @[rocq_alias dimsum.examples.rec_to_asm_examples.full_add_stack]
 theorem full_add_stack :

@@ -102,6 +102,20 @@ example (m : NatMap Nat) (x : Nat) :
     map_preserved [1,1] (<[1 := x]> m) m ↔ m !!! 1 = x := by
   simplify_map_list
 
+example (m : NatMap Nat) (x : Nat) (h : map_list_included [1,2] m) :
+    map_list_included [1,2] (<[4 := x]> (<[1 := 0]> m)) := by
+  simplify_map_list
+  exact h
+
+example (m : NatMap Nat) (h : map_list_included [3,4] m)
+    (h' : map_list_included [1,2] m) : (m !! 2).isSome ∧ (m !! 4).isSome := by
+  constructor <;> simplify_map_list
+
+example (m : NatMap Nat) (h : map_list_included [3,4] m)
+    (k : Nat) (hk : k ∈ [3,4]) : (m !! k).isSome := by
+  fail_if_success solve | simplify_map_list
+  exact map_list_included_is_Some _ _ _ h hk
+
 -- Preservation uses total lookup. Neither map is required to contain the key.
 example (k : Nat) : map_preserved [k] (∅ : NatMap Nat) (<[k := 0]> ∅) := by
   rw [@map_preserved_insert_r_in Nat NatMap Nat Nat.decEq inferInstance inferInstance

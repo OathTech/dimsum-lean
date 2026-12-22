@@ -332,9 +332,12 @@ unavailable, while its full statement can be used for rewriting.
   irreducible after their rules. `map_list_included_iff` proves the
   source finite-set characterization for any domain instance.
   `simplify_map_list` rewrites closed insertions with decidable side
-  conditions. For inclusion and lookup goals use
-  `map_list_included_insert` and `map_list_included_is_Some` directly.
-  This leaves procedural Ltac search out of the public interface.
+  conditions and applies `map_list_included_insert` to inclusion
+  goals. For a successful lookup it searches the local inclusions
+  and proves membership by computation. The [Base tests](DimSumTest/Base.lean)
+  exercise both directions and use `map_list_included_is_Some`
+  directly when membership depends on a variable. Lean leaves
+  conjunctive hypotheses for explicit `obtain` patterns.
 * **Lean idiom (2), lines 376, 429 and 1421–1840.** The section-local
   specializations of `map_img` and `kmap` use implicit type arguments on
   `DimSum.map_img` and `Iris.Std.FiniteMap.kmap`. The big operators follow
@@ -2704,6 +2707,8 @@ the correspondence claims for `refines_meta.v`.
   singleton table rule. The continuation at 204 uses
   `r2a_mem_lookup`, restores SP, reconstructs the block and uses
   `r2a_mem_delete` and `r2a_heap_free` before returning.
+  Both proofs use `simplify_map_list` on the preserved and
+  scrambled register sets (110–111, 163, 174, 193–194).
 * Lines 197–220. `full_add_stack` chains
   `asm_syn_link_refines_link`, `asm_link_trefines` with both
   component proofs, `rec_to_asm_combine` and finally

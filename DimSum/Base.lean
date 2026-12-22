@@ -1470,12 +1470,31 @@ attribute [irreducible] map_list_included map_scramble map_preserved
 
 end RegisterLists
 
-/-- Simplify the closed register-list cases. Explicit rules also handle symbolic lists. -/
-macro "simplify_map_list" : tactic =>
-  `(tactic| simp (disch := decide) only [map_scramble_insert_r_in,
-    map_scramble_insert_r_not_in, map_scramble_insert_l_in, map_scramble_insert_l_not_in,
+meta section
+open Lean Meta Elab Tactic
+
+/-- Simplify register updates and use a concrete register list to justify a lookup. -/
+scoped elab "simplify_map_list" : tactic => focus do
+  while true do
+    let g ← instantiateMVars (← getMainTarget)
+    unless g.isAppOf ``map_list_included && g.appArg!.isAppOf ``Iris.Std.PartialMap.insert do break
+    evalTactic (← `(tactic| apply map_list_included_insert))
+  evalTactic (← `(tactic| simp (config := {failIfUnchanged := false}) (disch := decide) only [
+    map_scramble_insert_r_in, map_scramble_insert_r_not_in,
+    map_scramble_insert_l_in, map_scramble_insert_l_not_in,
     map_preserved_insert_r_not_in, map_preserved_insert_r_in, map_preserved_insert_l_not_in,
-    map_preserved_insert_l_in, map_scramble_eq', map_preserved_eq', and_true, true_and] at *)
+    map_preserved_insert_l_in, map_scramble_eq', map_preserved_eq', and_true, true_and] at *))
+  if (← getGoals).isEmpty then return
+  withMainContext do
+    let some (_,lhs,_) := (← getMainTarget).eq? | return
+    unless lhs.isAppOf ``Option.isSome do return
+    for d in ← getLCtx do
+      if d.isImplementationDetail || !d.type.isAppOf ``map_list_included then continue
+      let h ← Term.exprToSyntax d.toExpr
+      if ← tryTactic (evalTactic (← `(tactic| (apply map_list_included_is_Some _ _ _ $h; decide)))) then
+        return
+
+end
 
 /-! ## Linear monotonicity (1421–1482) -/
 
