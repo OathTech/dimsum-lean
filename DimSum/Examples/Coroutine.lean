@@ -256,15 +256,19 @@ theorem coro_regs_mem_n_insert (rs : Regs) (i : Nat) (v : Int) (r : Ident)
   · rw [ite_eq_left hj,ite_eq_left hj]
     by_cases hj' : (j - coro_state_addr).toNat < i
     · rw [ite_eq_left hj',ite_eq_left (by omega : (j - coro_state_addr).toNat < i+1)]
-      simp only [coro_get_regs,List.getElem?_map]
-      cases hx : coro_saved_regs[(j - coro_state_addr).toNat]? with
-      | none => rfl
-      | some x =>
-        have hne : r ≠ x := by
-          rintro rfl
-          have := (List.Nodup.getElem?_inj hlt saved_nodup).mp (hk.trans hx.symm)
-          omega
-        simp only [Option.map_some,read_ne hne]
+      congr 1
+      apply Option.ext
+      intro v'
+      rw [coro_get_regs_lookup_Some,coro_get_regs_lookup_Some]
+      apply _root_.exists_congr
+      intro x
+      apply _root_.and_congr_right
+      intro hx
+      have hne : r ≠ x := by
+        rintro rfl
+        have := (List.Nodup.getElem?_inj hlt saved_nodup).mp (hk.trans hx.symm)
+        omega
+      rw [read_ne hne]
     · rw [ite_eq_right hj',ite_eq_right (by omega : ¬ (j - coro_state_addr).toNat < i+1)]
   · rw [ite_eq_right hj,ite_eq_right hj]
 

@@ -117,7 +117,11 @@ theorem rhbv_proj_a_lookup_Some (inj inja injb : GMap Prov Loc) (X : GSet Prov) 
   have hf (i : Prov) (hi : (PartialMap.difference inj injb !! i).isSome) :
       F inj X !! i = some ((F inj X) !!! i) := by
     obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp hi
-    exact freshMiddleDefined _ _ _ (Option.isSome_of_eq_some ((lookup_difference_Some _ _ _ _).mp hv).1)
+    cases he : F inj X !! i with
+    | some x => rw [lookup_total_correct _ _ _ he]
+    | none =>
+      have hn := (fresh_map_lookup_None _ _ _).mp he
+      exact (hn (mem_dom_set.mpr (Option.isSome_of_eq_some ((lookup_difference_Some _ _ _ _).mp hv).1))).elim
   rw [rhbv_proj_a,lookup_union_Some_raw,lookup_kmap_Some_strong]
   · simp only [lookup_difference_Some]
     refine _root_.or_congr Iff.rfl (_root_.and_congr Iff.rfl ?_)
@@ -329,11 +333,6 @@ section Vertical
 variable {GF : BundledGFunctors.{v,v,v}} [SatG GF heap_bijUR]
 local bi (IProp GF)
 
-private theorem scalarPair (x y : RecVal) (h : ∀ l u t v, x = ValLoc l u → y = ValLoc t v → False) :
-    val_in_bij x y = iprop(⌜x = y⌝ : UPred heap_bijUR) := by
-  cases x <;> cases y <;> simp [val_in_bij]
-  exact (h _ _ _ _ rfl rfl).elim
-
 @[rocq_alias dimsum.examples.rec_heap_bij_vertical2.rhbv_combine_val]
 theorem rhbv_combine_val (inja injb : GMap Prov Loc) (γa γb γ : SatName heap_bijUR)
     (vi vm vs : RecVal) :
@@ -343,33 +342,29 @@ theorem rhbv_combine_val (inja injb : GMap Prov Loc) (γa γb γ : SatName heap_
       ⌈val_in_bij vi vm @ᵂ sat γa⌉ -∗ ⌈val_in_bij vm vs @ᵂ sat γb⌉ -∗
       ⌈val_in_bij vi vs @ᵂ sat γ⌉ := by
   iintro ha hb hc hu hv
-  by_cases hm : ∃ l t, vm = ValLoc l t
-  · obtain ⟨lm,t,rfl⟩ := hm
-    cases vi <;> simp only [val_in_bij]
-    all_goals try icases hu with %he; contradiction
-    cases vs <;> simp only
-    all_goals try icases hv with %he; contradiction
-    rename_i li ti ls ts
-    unfold loc_in_bij
-    icases hu with ⟨%a,%hi,hu⟩
-    icases hv with ⟨%b,%hm,hv⟩
-    subst li lm
-    ihave %he := heap_bij_shared_lookup _ _ _ $$ ha hu
-    ihave %hf := heap_bij_shared_lookup _ _ _ $$ hb hv
-    have hg := (rhbv_combine_lookup_Some inja injb ls.1 (a +ₗ b.2)).mpr ⟨b,a,hf,he,rfl⟩
-    ihave hg := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) hg $$ hc
-    iexists (a +ₗ b.2)
-    iframe hg
+  cases vi <;> cases vm <;> simp only [val_in_bij,(weak_embed_pure _ _).to_eq]
+  all_goals try (icases hu with %he; contradiction)
+  all_goals cases vs <;> simp only [(weak_embed_pure _ _).to_eq]
+  all_goals try (icases hv with %he; contradiction)
+  case ValNum.ValNum.ValNum | ValBool.ValBool.ValBool | ValFn.ValFn.ValFn =>
+    icases hu with %hi
+    icases hv with %hs
     ipureintro
-    rw [offset_loc_assoc]
-    rfl
-  simp only [scalarPair vi vm (fun _ _ t v _ he => hm ⟨t,v,he⟩),
-    scalarPair vm vs (fun l u _ _ he _ => hm ⟨l,u,he⟩)]
-  icases hu with %hi
-  icases hv with %hs
-  subst vi vs
-  rw [scalarPair vm vm (fun l u _ _ he _ => hm ⟨l,u,he⟩)]
+    exact hi.trans hs
+  rename_i li ti lm tm ls ts
+  unfold loc_in_bij
+  icases hu with ⟨%a,%hi,hu⟩
+  icases hv with ⟨%b,%hm,hv⟩
+  subst li lm
+  ihave %he := heap_bij_shared_lookup _ _ _ $$ ha hu
+  ihave %hf := heap_bij_shared_lookup _ _ _ $$ hb hv
+  have hg := (rhbv_combine_lookup_Some inja injb ls.1 (a +ₗ b.2)).mpr ⟨b,a,hf,he,rfl⟩
+  ihave hg := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) hg $$ hc
+  rw [(weak_embed_exist (sat γ) _ _).to_eq]
+  iexists (a +ₗ b.2)
+  iframe hg
   ipureintro
+  rw [offset_loc_assoc]
   rfl
 
 @[rocq_alias dimsum.examples.rec_heap_bij_vertical2.rhbv_combine_val_list]
@@ -438,34 +433,43 @@ theorem rhbv_split_val (inja injb : GMap Prov Loc) (γa γb γ : SatName heap_bi
       ⌈val_in_bij vi vs @ᵂ sat γ⌉ -∗
       ∃ vm, ⌈val_in_bij vi vm @ᵂ sat γa⌉ ∗ ⌈val_in_bij vm vs @ᵂ sat γb⌉ := by
   iintro ha hb hc hv
-  by_cases hp : ∃ li u ls t, vi = ValLoc li u ∧ vs = ValLoc ls t
-  · obtain ⟨li,u,ls,t,rfl,rfl⟩ := hp
-    simp only [val_in_bij,loc_in_bij]
-    icases hv with ⟨%l,%he,hv⟩
-    ihave %hl := heap_bij_shared_lookup _ _ _ $$ hc hv
-    obtain ⟨lm,a,hb',ha',rfl⟩ := (rhbv_combine_lookup_Some _ _ _ _).mp hl
-    subst li
-    ihave hu := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) ha' $$ ha
-    ihave hw := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) hb' $$ hb
-    iexists (ValLoc (lm +ₗ ls.2) ())
-    isplitl [hu]
-    · iexists a
-      rw [show (lm +ₗ ls.2).1 = lm.1 from rfl]
-      iframe hu
-      ipureintro
-      rw [offset_loc_assoc]
-      rfl
-    iexists lm
-    iframe hw
+  cases vi <;> cases vs <;> simp only [val_in_bij,(weak_embed_pure _ _).to_eq]
+  all_goals try (icases hv with %he; contradiction)
+  case ValNum.ValNum i j =>
+    icases hv with %he
+    iexists (ValNum j)
+    simp only
+    isplit <;> ipureintro <;> first | exact he | trivial
+  case ValBool.ValBool i j =>
+    icases hv with %he
+    iexists (ValBool j)
+    simp only
+    isplit <;> ipureintro <;> first | exact he | trivial
+  case ValFn.ValFn i j =>
+    icases hv with %he
+    iexists (ValFn j)
+    simp only
+    isplit <;> ipureintro <;> first | exact he | trivial
+  rename_i li ti ls ts
+  unfold loc_in_bij
+  icases hv with ⟨%l,%he,hv⟩
+  ihave %hl := heap_bij_shared_lookup _ _ _ $$ hc hv
+  obtain ⟨lm,a,hb',ha',rfl⟩ := (rhbv_combine_lookup_Some _ _ _ _).mp hl
+  subst li
+  ihave hu := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) ha' $$ ha
+  ihave hw := bigSepM_lookup (PROP := UPred heap_bijUR) (Φ := heap_bij_shared) hb' $$ hb
+  iexists (ValLoc (lm +ₗ ls.2) ())
+  isplitl [hu]
+  · iexists a
+    rw [show (lm +ₗ ls.2).1 = lm.1 from rfl]
+    iframe hu
     ipureintro
+    rw [offset_loc_assoc]
     rfl
-  have he := scalarPair vi vs (fun l t m u hi hs => hp ⟨l,t,m,u,hi,hs⟩)
-  simp only [he]
-  icases hv with %hi
-  subst vs
-  iexists vi
-  rw [he]
-  isplit <;> ipureintro <;> rfl
+  iexists lm
+  iframe hw
+  ipureintro
+  rfl
 
 @[rocq_alias dimsum.examples.rec_heap_bij_vertical2.rhbv_split_val_list]
 theorem rhbv_split_val_list (inja injb : GMap Prov Loc) (γa γb γ : SatName heap_bijUR)

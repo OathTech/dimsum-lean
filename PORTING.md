@@ -2812,13 +2812,19 @@ the correspondence claims for `refines_meta.v`.
   absent from the first map. Both cores filter the original maps.
   The projections keep old entries by left-biased union. The key
   map for `rhbv_proj_a` need only be injective on the difference.
-  `freshMiddleDefined` and `fresh_map_bij` prove exactly that.
+  The two missing-key cases contradict `fresh_map_lookup_None`.
+  `fresh_map_bij` handles two successful lookups. In the result
+  equivalence `freshMiddleDefined` uses `fresh_map_lookup_is_Some`
+  to recover the key chosen by total lookup.
 * Lines 108–279. `rhbv_combine_proj` handles the old pair, rules out
   each mixed pair by freshness, and identifies the two new keys.
   `rhbv_recombine_a` and `rhbv_recombine_b` replace just the cores.
   `rhbv_core_b_proj_fresh` identifies new zero-offset entries.
-* Lines 285–451. The single-value rules invert the shared lookups
-  and add offsets. `iinduction` generalizes the collections and
+* Lines 285–451. The single-value rules split by constructors,
+  rewrite `weak_embed_pure` and eliminate incompatible pairs.
+  The location case inverts the shared lookups, rewrites
+  `weak_embed_exist` and adds offsets via `offset_loc_assoc`.
+  `iinduction` generalizes the collections and
   the embedded resources. The proof recurses on the intermediate
   collection for composition and on the implementation
   collection for splitting. `rhbv_alloc_residual` allocates empty
@@ -4576,7 +4582,9 @@ for the same example.
   `heap_bij_inv_init` allocates both sets in a basic update. It uses
   `hb_shared_s_hb_update_const_i_big` and `hb_shared_s_empty` for
   disjointness, then the two bulk provenance laws to show that all
-  implementation blocks are present. The shared relation is empty.
+  implementation blocks are present. The shared assertion uses
+  `bigSepM_intro`. A lookup would give a shared entry by
+  `hb_shared_lookup_Some`, impossible by `initial_unshared`.
 * 1482–1701. The event wrapper, iteration, call and return
   obligations, `rec_heap_bij_proof` and `rec_heap_bij_combine`
   follow the same source derivation as the second wrapper,

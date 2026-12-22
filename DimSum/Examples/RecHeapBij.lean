@@ -181,8 +181,10 @@ theorem hb_shared_lookup_Some (bij : HeapBij) (ps pi : Prov) :
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_lookup_None]
 theorem hb_shared_lookup_None (bij : HeapBij) (ps : Prov) :
     hb_shared bij !! ps = none ↔ ∀ pi, hb_bij bij !! ps = some (HBShared pi) → False := by
-  simp only [← hb_shared_lookup_Some]
-  cases hb_shared bij !! ps <;> simp
+  rw [hb_shared_lookup]
+  cases hb_bij bij !! ps with
+  | none => simp
+  | some v => cases v <;> simp
 
 @[rocq_alias dimsum.examples.rec_heap_bij.hb_shared_rev]
 def hb_shared_rev (bij : HeapBij) : Rel :=
@@ -243,11 +245,11 @@ theorem hb_shared_i_static (p : Prov) (bij : HeapBij) (hp : is_ProvStatic p) :
   rw [elem_of_hb_shared_i,elem_of_hb_shared_s]
   constructor
   · rintro ⟨q,h⟩
-    have := hb_shared_static_eq_i _ _ _ h hp
+    have := same_prov_kind_static_l _ _ (hb_shared_prov _ _ _ h) hp
     subst q
     exact ⟨_,h⟩
   · rintro ⟨q,h⟩
-    have := hb_shared_static_eq_s _ _ _ h hp
+    have := same_prov_kind_static_r _ _ (hb_shared_prov _ _ _ h) hp
     subst q
     exact ⟨_,h⟩
 
@@ -2039,11 +2041,6 @@ theorem heap_bij_inv_init (bs : Blocks) :
   have pi : heap_preserved (hb_priv_i (heap_bij_init_bij bs)) (heap_from_blocks bs) := by
     rw [(initial_bij bs).2]
     exact preserved_from_blocks bs
-  have he : hb_shared (heap_bij_init_bij bs) = ∅ := by
-    apply equiv_iff_eq.mp
-    intro p
-    rw [get?_empty,hb_shared_lookup_None]
-    exact initial_unshared bs p
   refine satisfiable_bmono _ _ (heap_bij_init (h_static_provs (heap_from_blocks bs))) ?_
   iintro ⟨ha,#ht⟩
   imod heap_bij_alloc_const_i_big bs _ hd hd' $$ ha with ⟨ha,hi⟩
@@ -2052,12 +2049,14 @@ theorem heap_bij_inv_init (bs : Blocks) :
   unfold rec_heap_bij_init
   iframe hi hs
   have hk := inv_intro (heap_from_blocks bs) (heap_from_blocks bs) (heap_bij_init_bij bs) ds di ps pi
-  rw [he,bigSepM_empty.to_eq] at hk
   ihave ha' : (heap_bij_auth (heap_bij_init_bij bs)) $$ [ha]
   · unfold heap_bij_init_bij
     iexact ha
   iapply hk $$ [] ha' [] ht ht
-  · itrivial
+  · iapply bigSepM_intro (P := iprop(emp))
+    intro p q hp
+    exact (initial_unshared bs p q ((hb_shared_lookup_Some _ _ _).mp hp)).elim
+    itrivial
   unfold heap_in_bij
   iintro %p₁ %p₂ %o %hp
   exact (initial_unshared bs p₂ p₁ hp).elim

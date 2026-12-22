@@ -119,7 +119,11 @@ theorem r2av_proj_a_lookup_Some (inj inja : GMap Prov Int) (injb : GMap Prov Loc
   have hf (i : Prov) (hi : (PartialMap.difference inj (FiniteMap.ofSet 0 (FiniteMap.dom_set injb : GSet Prov)) !! i).isSome) :
       F inj X !! i = some ((F inj X) !!! i) := by
     obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp hi
-    exact freshMiddleDefined _ _ _ (Option.isSome_of_eq_some ((lookup_difference_Some _ _ _ _).mp hv).1)
+    cases he : F inj X !! i with
+    | some x => rw [lookup_total_correct _ _ _ he]
+    | none =>
+      have hn := (fresh_map_lookup_None _ _ _).mp he
+      exact (hn (mem_dom_set.mpr (Option.isSome_of_eq_some ((lookup_difference_Some _ _ _ _).mp hv).1))).elim
   rw [r2av_proj_a,lookup_union_Some_raw,lookup_kmap_Some_strong]
   · have hdom (i : Prov) :
         (FiniteMap.ofSet 0 (FiniteMap.dom_set injb : GSet Prov) : GMap Prov Int) !! i = none ↔
@@ -344,11 +348,6 @@ section Vertical
 variable {GF : BundledGFunctors.{v,v,v}} [SatG GF heap_bijUR] [SatG GF rec_to_asmUR]
 local bi (IProp GF)
 
-private theorem scalarPair (x y : RecVal) (h : ∀ l u t v, x = ValLoc l u → y = ValLoc t v → False) :
-    val_in_bij x y = iprop(⌜x = y⌝ : UPred heap_bijUR) := by
-  cases x <;> cases y <;> simp [val_in_bij]
-  exact (h _ _ _ _ rfl rfl).elim
-
 @[rocq_alias dimsum.examples.r2a_bij_vertical2.r2av_combine_val]
 theorem r2av_combine_val (inja : GMap Prov Int) (injb : GMap Prov Loc)
     (γa : SatName rec_to_asmUR) (γb : SatName heap_bijUR) (γ : SatName rec_to_asmUR)
@@ -361,35 +360,31 @@ theorem r2av_combine_val (inja : GMap Prov Int) (injb : GMap Prov Loc)
       ⌈r2a_val_rel vs vi @ᵂ sat γ⌉ := by
   iintro ht ha hb hc hu hv
   ihave ht := r2a_f2i_trader_switch _ _ $$ ht
-  by_cases hp : ∃ lm u ls t, vm = ValLoc lm u ∧ vs = ValLoc ls t
-  · obtain ⟨lm,u,ls,t,rfl,rfl⟩ := hp
-    simp only [r2a_val_rel,val_in_bij,loc_in_bij]
-    icases hu with ⟨%a,%hi,hu⟩
-    icases hv with ⟨%b,%hm,hv⟩
-    subst vi lm
-    ihave %he := r2a_shared_lookup _ _ _ $$ ha hu
-    ihave %hf := heap_bij_shared_lookup _ _ _ $$ hb hv
-    have hg := (r2av_combine_lookup_Some inja injb ls.1 (a + b.2)).mpr ⟨b,a,hf,he,rfl⟩
-    rw [(weak_embed_big_sepM _ _ _).to_eq]
-    ihave hg := bigSepM_lookup hg $$ hc
-    iexists (a + b.2)
-    iframe hg
-    ipureintro
-    exact (Int.add_assoc a b.2 ls.2).symm
-  have he := scalarPair vm vs (fun l t m u hi hs => hp ⟨l,t,m,u,hi,hs⟩)
-  simp only [he]
-  icases hv with %hm
-  subst vs
-  cases vm with
-  | ValFn f =>
-    simp only [r2a_val_rel]
+  cases vm <;> cases vs <;> simp only [r2a_val_rel,val_in_bij,(weak_embed_pure _ _).to_eq]
+  all_goals try (icases hv with %he; contradiction)
+  case ValNum.ValNum | ValBool.ValBool =>
+    icases hv with %he
+    subst_vars
+    iexact hu
+  case ValFn.ValFn =>
+    icases hv with %he
+    subst_vars
     iapply r2a_f2i_trade_incl _ _ _ _ $$ ht hu
-  | ValLoc l t => exact (hp ⟨l,t,l,t,rfl,rfl⟩).elim
-  | ValNum | ValBool =>
-    simp only [r2a_val_rel]
-    icases hu with %he
-    ipureintro
-    exact he
+  rename_i lm u ls t
+  unfold loc_in_bij
+  icases hu with ⟨%a,%hi,hu⟩
+  icases hv with ⟨%b,%hm,hv⟩
+  subst vi lm
+  ihave %he := r2a_shared_lookup _ _ _ $$ ha hu
+  ihave %hf := heap_bij_shared_lookup _ _ _ $$ hb hv
+  have hg := (r2av_combine_lookup_Some inja injb ls.1 (a + b.2)).mpr ⟨b,a,hf,he,rfl⟩
+  rw [(weak_embed_big_sepM _ _ _).to_eq]
+  ihave hg := bigSepM_lookup hg $$ hc
+  rw [(weak_embed_exist (sat γ) _ _).to_eq]
+  iexists (a + b.2)
+  iframe hg
+  ipureintro
+  exact (Int.add_assoc a b.2 ls.2).symm
 
 @[rocq_alias dimsum.examples.r2a_bij_vertical2.r2av_combine_val_list]
 theorem r2av_combine_val_list (inja : GMap Prov Int) (injb : GMap Prov Loc)
@@ -466,17 +461,17 @@ theorem r2av_split_val (inja : GMap Prov Int) (injb : GMap Prov Loc)
   cases vs with
   | ValNum z =>
     iexists (ValNum z)
-    simp only [r2a_val_rel,val_in_bij]
+    simp only [r2a_val_rel,val_in_bij,(weak_embed_pure _ _).to_eq]
     icases hv with %he
     isplit <;> ipureintro <;> first | exact he | trivial
   | ValBool b =>
     iexists (ValBool b)
-    simp only [r2a_val_rel,val_in_bij]
+    simp only [r2a_val_rel,val_in_bij,(weak_embed_pure _ _).to_eq]
     icases hv with %he
     isplit <;> ipureintro <;> first | exact he | trivial
   | ValFn f =>
     iexists (ValFn f)
-    simp only [r2a_val_rel,val_in_bij]
+    simp only [r2a_val_rel,val_in_bij,(weak_embed_pure _ _).to_eq]
     isplit
     · iapply r2a_f2i_trade_incl _ _ _ _ $$ ht hv
     ipureintro
