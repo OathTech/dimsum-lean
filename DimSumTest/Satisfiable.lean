@@ -53,6 +53,16 @@ example {N : Type _} [UCMRA N] (P : UPred M) (Q : UPred N)
   iintro h
   iexact h
 
+-- A local fact added before iSatMono can annotate the remaining target.
+example (P : UPred M) (hs : satisfiable P) (x y : Nat) (hne : x ≠ y) :
+    satisfiable iprop(P ∗ ⌜y ≠ x⌝) := by
+  have hy : y ≠ x := hne.symm
+  iSatMono hs
+  iintro hp
+  iframe
+  ipureintro
+  exact hy
+
 #print axioms DimSum.satisfiable_proper
 #print axioms DimSum.satisfiable_valid
 #print axioms DimSum.satisfiable_init

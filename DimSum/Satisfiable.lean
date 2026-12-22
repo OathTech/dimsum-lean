@@ -170,16 +170,21 @@ scoped elab "iSatAccu" : tactic => do
     unless ← isDefEq ctx.goal P do throwIPMError "cannot assign the proof-mode environment"
     g.assign (← mkAppM ``tac_sat_accu #[Δ,P,← mkEqRefl P])
 
+-- A rewritten continuation may carry source metadata around a premise.
+-- Ignore the outer annotation when inspecting the application spine.
+def satSpine (e : Expr) : MetaM Expr := do
+  return (← instantiateMVars e).consumeMData
+
 def selectSat (named : Option Ident) (M : Option Expr) : TacticM Expr := do
   if let some ident := named then
     let h ← getFVarId ident
-    unless (← instantiateMVars (← h.getType)).isAppOfArity ``satisfiable 3 do
+    unless (← satSpine (← h.getType)).isAppOfArity ``satisfiable 3 do
       throwErrorAt ident "expected a satisfiability hypothesis"
     return mkFVar h
   let mut found := none
   for decl in ← getLCtx do
     if decl.isImplementationDetail then continue
-    let ty ← instantiateMVars decl.type
+    let ty ← satSpine decl.type
     unless ty.isAppOfArity ``satisfiable 3 do continue
     if let some M := M then
       unless ← isDefEq M ty.getAppArgs[0]! do continue
@@ -190,10 +195,10 @@ def selectSat (named : Option Ident) (M : Option Expr) : TacticM Expr := do
 
 def applySat (rule : Name) (mono : Bool) (named : Option Ident) : TacticM Unit :=
     withMainContext do
-  let target ← instantiateMVars (← getMainTarget)
+  let target ← satSpine (← getMainTarget)
   if mono && !target.isAppOfArity ``satisfiable 3 then throwError "expected a satisfiability goal"
   let h ← selectSat named (if mono then some target.getAppArgs[0]! else none)
-  let P := (← instantiateMVars (← inferType h)).appArg!
+  let P := (← satSpine (← inferType h)).appArg!
   let pf ← mkAppM rule #[P,if mono then target.appArg! else target,h]
   liftMetaTactic fun g => do
     let [next] ← g.apply pf | throwError "expected a single entailment"
@@ -220,7 +225,7 @@ scoped elab "iSatStop" h:(colGt ident)? : tactic => withMainContext do
 scoped elab "iSatClear" : tactic => withMainContext do
   let mut g ← getMainGoal
   for decl in (← getLCtx).getFVarIds.reverse do
-    if (← instantiateMVars (← decl.getType)).isAppOfArity ``satisfiable 3 then
+    if (← satSpine (← decl.getType)).isAppOfArity ``satisfiable 3 then
       g ← g.clear decl
   replaceMainGoal [g]
 
