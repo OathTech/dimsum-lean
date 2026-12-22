@@ -371,4 +371,81 @@ example (h : P ⊢ Q) : P ⊢ Q := by
 
 end
 
+inductive Emits : Nat → Nat → Prop where
+  | next (n : Nat) : Emits n (n+1)
+
+example (i j k : Nat) (h : Emits i j) (h' : Emits j k) : k = i+2 := by
+  inv_all Emits
+  rfl
+
+example (i j k : Nat) (h : Emits i j) (h' : Emits j k) : Emits (i+1) k := by
+  inv_all (Emits i)
+  exact h'
+
+example (i j : Nat) (h : Emits i j) : j = i+1 := by
+  inv/= h
+
+example (P Q : Prop) (h : Q) : P ∨ Q := by
+  fail_if_success econs 0
+  fail_if_success econs 3
+  econs 2
+  exact h
+
+example (P Q : Prop) (h : P) : P ∨ Q := by
+  econs
+  exact h
+
+example (i j : Nat) (h : Emits i j) : j = i+1 ∧ Emits i j := by
+  constructor
+  inv_all_tac @Emits
+  rfl
+  exact h
+
+example (P Q R : Prop) (h : ∃ _ : Nat, (P ∧ Q) ∨ (P ∧ R)) : P := by
+  destruct! <;> assumption
+
+example (P : Nat → Prop) (i : Nat) (h : ∃ x, some i = some x ∧ P x) : P i := by
+  destruct!
+  assumption
+
+example (p q : Nat × Nat) (h : match p with | (i,j) => i = j) : p.1 = p.2 ∧ q = q := by
+  destruct!/=
+  guard_hyp q : Nat × Nat
+  constructor <;> rfl
+
+example (P Q : Prop) (h : P ∧ Q) : P ∧ Q := by
+  constructor
+  destruct_go (all_goals assumption)
+  exact h.2
+
+example (P : Prop) (h : P) : P := by
+  destruct_go skip
+  exact h
+
+example (P Q : Nat → Prop) (p q : Nat × Nat)
+    (h : match p with | (i,j) => P i ∧ Q j) : P p.1 ∧ q = q := by
+  destruct!
+  fail_if_success guard_hyp p : Nat × Nat
+  guard_hyp q : Nat × Nat
+  exact ⟨by assumption,rfl⟩
+
+example (P Q : Prop) (h : ∃ _ : Nat, (P ∨ P) ∧ Q) : Q ∧ P := by
+  constructor
+  destruct! <;> assumption
+  guard_hyp h : ∃ _ : Nat, (P ∨ P) ∧ Q
+  destruct! <;> assumption
+
+example (P Q : Prop) (h : P ∨ Q) (p : P → False) : Q := by
+  destruct_go (exfalso; apply p; assumption)
+  assumption
+
+example (P Q R : Prop) (h : ¬P) (hr : R) : (P ∧ Q) ∨ R := by
+  split!
+
+example (P Q R : Prop) (h : ¬P) (hr : R) : R ∨ (P ∧ Q) := by
+  split!
+
+example (P R : Prop) (h : P → False) (hr : R) : (∃ _ : Nat, P) ∨ R := by
+  split!
+
 end DimSumTest.Base

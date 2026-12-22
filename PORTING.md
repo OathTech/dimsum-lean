@@ -193,6 +193,22 @@ unavailable, while its full statement can be used for rewriting.
 
 ## dimsum/base.v
 
+* Lines 14–32 and 50–52. `inv_all_tac` repeatedly applies
+  `cases` to hypotheses with the selected head or partial application.
+  `inv_all/= @m_step` in [Filter](DimSum/Filter.lean) inverts the
+  filter step. The underlying module stays abstract and its step
+  supplies the visible-choice hypothesis. [ITreeMod](DimSum/ITreeMod.lean)
+  uses `inv_all @m_step`. `inv/= h` is the single-hypothesis form.
+  `econs` uses the first matching constructor and `econs n` uses
+  the one-based declaration order.
+* Lines 75–109. `destruct_go tac` opens pairs scrutinized by
+  matches in hypotheses, then existentials, conjunctions and
+  disjunctions. It simplifies equalities before calling `tac`.
+  `destruct!` and `destruct!/=` use failure and definitional
+  simplification as the last branch. `split_or` uses `destruct!`
+  when testing for a contradiction. Tests include a contradicted
+  conjunct, a matched pair beside an unrelated one and a callback
+  under a conjunction. See [Base](DimSumTest/Base.lean).
 * Lines 111–169. `split!` splits logical goals and revisits them
   after later equalities determine earlier existential witnesses.
   Use `split_step (tac)` to supply the last branch and `split_tac tac`
@@ -333,6 +349,15 @@ unavailable, while its full statement can be used for rewriting.
   that Rocq generalizes the identifier `Inj3` itself. The Lean theorem
   keeps that parameter. Lean cannot infer the arbitrary family from the
   conclusion, so only the first two rules participate in instance search.
+* **Lean idiom (2), lines 14–109.** The inversion forms use Lean's
+  `cases` and `casesRec`. They match the supplied prefix without
+  assigning the caller's metavariables and have no fixed trailing
+  arity. As with the source, use repeated inversion on relations
+  whose inversion terminates. For indices requiring nontrivial
+  equalities, generalize them before `cases`. The pair rule looks
+  for a local pair as the first discriminant of a matcher. Name
+  a compound expression first. The proof admission shorthand
+  at line 34 has no Lean analogue in the package.
 * **Lean idiom (2), lines 171–202.** Both simplifiers use Lean's
   `(disch := tac)` argument for side conditions. The default for
   `simplify_map_eq'` tries a local proof and computation. The `/=`
@@ -717,7 +742,8 @@ unavailable, while its full statement can be used for rewriting.
 
 * Lines 7–24. `FilterStep` requires silence on a silent input. A
   visible input can map to any optional output admitted by the
-  relation. `filter_vis_no_all` reduces a visible result to the input
+  relation. `filter_vis_no_all` inverts `@m_step` with `inv_all/=`
+  and reduces a visible result to the input
   module's visible singleton rule.
 * Lines 27–105. `trace_bind_mono` inducts on the subtrace derivation.
   `filtered_trace` branches universally over all admitted outputs.
@@ -3995,7 +4021,7 @@ and do not count toward the 79 sources.
   a predicate of successors for angelic choice. Each continuation
   precedes the state as in lines 16–36. [A positional call](DimSumTest/ITreeMod.lean)
   checks `@IDemonicS` including the reply type and witness.
-  `itree_mod` shrinks the initial tree. `itree_vis_no_all` uses the visible case alone.
+  `itree_mod` shrinks the initial tree. `itree_vis_no_all` uses `inv_all @m_step` to isolate the visible case.
 * 92–365. `steps_impl_itree_equiv_mono` and `steps_spec_itree_equiv_mono`
   use well-founded induction on their respective least fixed points.
   `stutter_ind` handles finite skips of the larger tree.

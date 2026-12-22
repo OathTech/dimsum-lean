@@ -19,6 +19,106 @@ namespace DimSum
 
 open Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap Iris.Std.LawfulFiniteMap
 
+/-! ## Inversion and construction (14–32, 50–52) -/
+
+meta section
+open Lean Meta Elab Tactic
+
+/-- Compare heads before trying to match a supplied prefix. Do not
+assign metavariables of the caller while searching for a hypothesis. -/
+scoped elab "inv_all_tac " f:term : tactic => withMainContext do
+  let p := (← elabTermForApply f false).consumeMData
+  liftMetaTactic fun g => g.casesRec fun d => do
+    if d.isImplementationDetail then return false
+    let t := (← instantiateMVars d.type).consumeMData
+    if p.getAppFn.constName? != t.getAppFn.constName? ||
+        (!p.getAppFn.isConst && p.getAppFn != t.getAppFn) then return false
+    if t.getAppNumArgs < p.getAppNumArgs then return false
+    withoutModifyingState do
+      isDefEq p (mkAppN t.getAppFn (t.getAppArgs.extract 0 p.getAppNumArgs))
+
+scoped elab "econs " idx:num : tactic => withMainContext do
+  liftMetaTactic fun g => do
+    let target ← g.getType'
+    let .const ind levels := target.getAppFn | throwError "expected an inductive goal"
+    let ctors := (← getConstInfoInduct ind).ctors
+    let n := idx.getNat
+    let some ctor := if n == 0 then none else ctors[n - 1]? |
+      throwError "constructor number {n} is outside 1 through {ctors.length}"
+    g.apply (mkConst ctor levels)
+
+end
+
+scoped macro "inv_all " f:term : tactic => `(tactic| inv_all_tac $f)
+scoped macro &"inv" "/= " h:ident : tactic =>
+  `(tactic| (cases $h:ident <;> injections <;> subst_vars <;>
+    (try dsimp only at *)))
+scoped macro "inv_all" "/= " f:term : tactic =>
+  `(tactic| (inv_all_tac $f <;> injections <;> subst_vars <;>
+    (try dsimp only at *)))
+scoped macro "econs" : tactic => `(tactic| constructor!)
+
+/-! ## Destructing hypotheses (75–91) -/
+
+meta section
+open Lean Meta Elab Tactic
+
+/-- A no-op must stop repetition. Keep sibling goals out of the callback. -/
+def withProgress (fallback : Syntax) : TacticM Unit := focus do
+  let g ← getMainGoal
+  let ty ← instantiateMVars (← g.getType)
+  evalTactic fallback
+  for next in ← getGoals do
+    if next == g then failure
+    if ty == (← instantiateMVars (← next.getType)) &&
+        (← g.getDecl).lctx.getFVarIds == (← next.getDecl).lctx.getFVarIds then failure
+
+/-- A pair can be hidden under a match in a hypothesis. Only split the
+scrutinee, and leave an unrelated product variable intact. -/
+def matchedPair? (e : Expr) : MetaM (Option FVarId) := do
+  let env ← getEnv
+  let lctx ← getLCtx
+  let pair? (a : Expr) := a.fvarId?.filter fun id =>
+    (lctx.find? id).any fun d => d.type.consumeMData.isAppOf ``Prod
+  let findPair (a : Expr) : Option FVarId := do
+    let some name := a.getAppFn.constName? | none
+    let info ← Meta.getMatcherInfoCore? env name
+    let i := info.getFirstDiscrPos
+    let x ← a.getAppArgs[i]?
+    pair? x.consumeMData
+  let some a := e.find? (fun a => (findPair a).isSome) | return none
+  return findPair a
+
+def destructOne : TacticM Unit := withMainContext do
+  let mut pairs := []
+  let mut existentials := []
+  let mut conjunctions := []
+  let mut disjunctions := []
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let t ← instantiateMVars d.type
+    if let some id ← matchedPair? t then pairs := id :: pairs
+    let t := (← whnfCore t).consumeMData
+    if t.isAppOf ``Exists then existentials := d.fvarId :: existentials
+    if t.isAppOf ``And then conjunctions := d.fvarId :: conjunctions
+    if t.isAppOf ``Or then disjunctions := d.fvarId :: disjunctions
+  for id in pairs ++ existentials ++ conjunctions ++ disjunctions do
+    if ← tryTactic (liftMetaTactic fun g => do return (← g.cases id).toList.map (·.mvarId)) then
+      return
+  failure
+
+scoped elab "destruct_step " tac:tactic : tactic => focus do
+  if ← tryTactic destructOne then return
+  if ← tryTactic (withProgress (← `(tactic| (injections; subst_vars)))) then return
+  withProgress tac
+
+end
+
+scoped macro "destruct_go " tac:tactic : tactic =>
+  `(tactic| focus repeat' destruct_step $tac:tactic)
+scoped macro "destruct!" : tactic => `(tactic| destruct_go fail)
+scoped macro "destruct!" "/=" : tactic => `(tactic| destruct_go (dsimp only at *))
+
 /-! ## Markers used by the splitting tactic (111–121) -/
 
 @[rocq_alias dimsum.core.base.SplitAssumeInj]
@@ -79,10 +179,24 @@ theorem SplitAssumeInj3.congr {A B C D : Type _} {f : A → B → C → D}
 theorem split_some {A : Type _} {o : Option A} {a b : A}
     (h : o = some a) (he : a = b) : o = some b := h.trans (congrArg some he)
 
+meta section
+open Lean Meta Elab Tactic
+
+/-- At a disjunction, a still undetermined witness cannot refute either branch. -/
+scoped elab "split_or_false" : tactic => withMainContext do
+  liftMetaTactic fun g => do
+    let mut ids := #[]
+    for d in ← getLCtx do
+      if (← instantiateMVars d.type).hasExprMVar then ids := ids.push d.fvarId
+    return [← g.tryClearMany ids]
+  evalTactic (← `(tactic| contradiction))
+
+end
+
 scoped macro "split_or" : tactic =>
   `(tactic| first
-    | (refine (or_iff_right ?_).mpr ?_; intro; contradiction)
-    | (refine (or_iff_left ?_).mpr ?_; intro; contradiction))
+    | (refine (or_iff_right ?_).mpr ?_; intro; destruct! <;> split_or_false)
+    | (refine (or_iff_left ?_).mpr ?_; intro; destruct! <;> split_or_false))
 
 meta section
 open Lean Meta Elab Tactic
@@ -111,16 +225,6 @@ scoped elab "split_step" : tactic => withMainContext do
     | apply SplitAssumeInj3.congr
     | apply SplitAssumeInj2.congr
     | apply SplitAssumeInj.congr))
-
-/-- A no-op must stop repetition. Keep sibling goals out of the callback. -/
-def withProgress (fallback : Syntax) : TacticM Unit := focus do
-  let g ← getMainGoal
-  let ty ← instantiateMVars (← g.getType)
-  evalTactic fallback
-  for next in ← getGoals do
-    if next == g then failure
-    if ty == (← instantiateMVars (← next.getType)) &&
-        (← g.getDecl).lctx.getFVarIds == (← next.getDecl).lctx.getFVarIds then failure
 
 def splitStep (tac : Syntax) : TacticM Unit := withMainContext do
   if ← tryTactic (evalTactic (← `(tactic| split_step))) then return

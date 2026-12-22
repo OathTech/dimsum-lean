@@ -24,3 +24,22 @@ Example partition : P ∗ Q ⊢ Q ∗ P.
 Proof. iIntros "h". Fail iSplit_step ltac:(iDestruct "h" as "[hp hq]"; iFrame).
   iDestruct "h" as "[hp hq]". iFrame. Qed.
 End spatial.
+
+Inductive emits : nat → nat → Prop := next n : emits n (S n).
+Example both i j k (h : emits i j) (h' : emits j k) : k = S (S i).
+Proof. inv_all emits. reflexivity. Qed.
+Example only_first i j k (h : emits i j) (h' : emits j k) : emits (S i) k.
+Proof. inv_all (emits i). exact h'. Qed.
+Example choose (P Q : Prop) (h : Q) : P ∨ Q.
+Proof. Fail econs 3. econs 2. exact h. Qed.
+
+Example matched (P Q : nat → Prop) (p q : nat * nat)
+    (h : match p with (i,j) => P i ∧ Q j end) : P p.1 ∧ q = q.
+Proof.
+  destruct!.
+  Fail pose proof p.
+  pose proof q.
+  split; [assumption|reflexivity].
+Qed.
+Example refute (P Q R : Prop) (h : ¬P) (hr : R) : (P ∧ Q) ∨ R.
+Proof. split!. Qed.

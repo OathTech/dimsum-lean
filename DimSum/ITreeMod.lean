@@ -65,8 +65,8 @@ def itree_trans (EV : Type e) (S : Type b) : ModTrans.{max (b+1) e,e} EV :=
 @[rocq_alias dimsum.core.itree_mod.itree_vis_no_all]
 instance itree_vis_no_all (EV : Type e) (S : Type b) : VisNoAng (itree_trans EV S) where
   vis_no_all _ _ _ hs := by
-    cases hs with
-    | IVisS => exact ⟨_,fun _ => Iff.rfl⟩
+    inv_all @m_step
+    exact ⟨_,fun _ => Iff.rfl⟩
 
 @[rocq_alias dimsum.core.itree_mod.itree_mod]
 abbrev itree_mod (t : itree (moduleE EV S) void) (s : S) : Module EV :=
