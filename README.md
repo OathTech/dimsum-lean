@@ -46,6 +46,9 @@ stack example. The second heap bijection wrapper has vertical composition
 with itself and with Rec-to-Asm, including iteration. The verified
 compiler passes cover SSA renaming, linearization, promotion of stack
 variables to let bindings in Linear Rec and assembly code generation.
+`compile_correct` composes all four passes and the wrappers for a
+single function. The compiler tests compare both complete instruction
+lists and prove refinement of the recursive sum example.
 The package has no dependency on the parent project.
 
 ```lean

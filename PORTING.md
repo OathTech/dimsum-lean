@@ -60,9 +60,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/linearize.v | Examples.Compiler.Linearize | `cr2a_linearize.pass_fn_correct` (455) |
 | dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
 | dimsum_examples/compiler/codegen.v | Examples.Compiler.Codegen | `cr2a_codegen.pass_fn_correct` (1769) |
+| dimsum_examples/compiler/compiler.v | Examples.Compiler.Compiler | `compile_correct` (93), `cr2a_test.test_sum` (189) |
 
-47 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `tmp_var_ne_ssa_var` in `dimsum_examples/compiler/compiler.v` line 11.
+48 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `fnsUR` in `dimsum_examples/iris/rec_basic.v` line 12.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2977,3 +2978,42 @@ the correspondence claims for `refines_meta.v`.
   inducts on the paired address and size evidence to do the two list
   calculations together. These private factors keep the pass premises
   and the resources carried by the continuations unchanged.
+
+## Rec-to-Asm compiler
+
+* `compiler/compiler.v` lines 11–45. `tmp_var_ne_ssa_var` compares
+  the last byte using `pretty_N_last` and `pretty_N_char_digits`.
+  `compile_ssa` first converts the static body. `compile_linear`
+  eliminates the empty error type, `compile_mem2reg` maps over that
+  result and `compile` binds it to code generation with `CodegenError`.
+* Lines 47–93. `compile_correct` requires compilation success, the
+  decoded code map, the function entry, the table condition,
+  nonnegative static sizes, the initial memory and the initial heap.
+  It decomposes success with all three monad inversion lemmas.
+  `cr2a_codegen.pass_fn_correct` uses `cr2a_mem2reg.NoDup_pass_fn`
+  and the linearizer and SSA layout lemmas. The first
+  `rec_to_asm_trefines` lifts `cr2a_mem2reg.pass_fn_correct`.
+  `r2a_bij_vertical_N` removes the iterated heap wrapper.
+  `fd_init_heap_ext` and `init_mem_statics_ext` transport the layout
+  along `cr2a_ssa.pass_fn_statics_eq_snd`. The second wrapper step
+  lifts `cr2a_linearize.pass_fn_correct` and `cr2a_ssa.pass_fn_correct`.
+  Freshness uses `cr2a_ssa.pass_fn_vars` and `tmp_var_ne_ssa_var`.
+  The last equality uses the static function round trip.
+* Lines 95–244. Both source functions are exported under `cr2a_test`.
+  The seven `test` lemmas end in `Abort`. The separate test module
+  checks the seven equalities with `cbv`, including every instruction
+  in the two outputs. Additional tests check an unknown callee and
+  apply `compile_correct` to the recursive sum with its concrete table.
+  `DimSumTest.Compiler.Pipeline.sum_refines` gets the nonempty code
+  range from the checked output equality.
+
+### Encoding differences
+
+* (1, 2) Lines 40–44. The Ltac helper returns an empty instruction
+  list on error. With an empty table, `test_fn_1` fails at the unknown
+  function `f`, so that helper erases the error and can silently
+  define an empty code map. The Lean `r2a_compile` is a term with
+  a success premise discharged by computation for concrete programs.
+  `r2a_compile_success` proves the projected code equals the successful
+  result. The compiler itself preserves every failure. Callers of
+  the helper must use `compile` to examine a failure.

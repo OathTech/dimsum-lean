@@ -47,5 +47,6 @@ public import DimSum.Examples.Compiler.SSA
 public import DimSum.Examples.Compiler.Linearize
 public import DimSum.Examples.Compiler.Mem2Reg
 public import DimSum.Examples.Compiler.Codegen
+public import DimSum.Examples.Compiler.Compiler
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/
