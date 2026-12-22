@@ -6,8 +6,9 @@ See [source correspondence](PORTING.md) for coverage, proof dependencies
 and differences. The package includes both directions of `sim_trefines`,
 the indexed proof rules, set-based refinement, filtering, parallel and sequential products,
 state transformations, the I/O discipline, linking, linear traces and
-demonic modules. The link laws
-include refinement, commutativity and associativity.
+demonic modules. It includes the linking laws, the refinement comparisons
+and their upstream counterexamples. The separate silent-loop test checks
+termination insensitivity.
 It has no dependency on the parent project.
 
 ```lean

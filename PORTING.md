@@ -29,9 +29,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/link.v | Link | link_mod_respectfulIO |
 | dimsum/lrefines.v | LRefines | lrefines_preorder |
 | dimsum/dem_module.v | DemModule | dem_refines_preorder |
+| dimsum/refinement_examples.v | RefinementExamples | mod_ang_comm_not_trefines |
+| dimsum/refines_meta.v | RefinesMeta | lrefines_not_trefines |
 
-16 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `mod1_step` at `dimsum/refinement_examples.v` line 12.
+18 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `satisfiable` at `dimsum/satisfiable.v` line 19.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -769,3 +771,84 @@ remains open. Comments and aborted proofs supply no results.
   retain their original types. `DimSum.Stdpp` supplies `SqSubsetEq`
   and `⊑` from std++ `base.v` lines 1499–1509. The source preorder
   has the same encoding as `lrefines_preorder`.
+## dimsum/refinement_examples.v
+
+* Lines 7–243. The eight small modules retain the original natural
+  states, labels and successor predicates, including the empty predicate
+  for undefined behavior. Set characterizations invert `shas_trace` and
+  construct the finite derivations. `mod1_ttraces` selects the two
+  branches of `tall Bool` using tree inversion and reconstructs them
+  with `thas_trace_all`.
+* Lines 245–362. The positive inclusions replay steps by inversion.
+  `mod12_ang_not_srefines_mod3'` uses the five-list predicate with
+  the two set characterizations. `mod12_ang_lrefines_mod3'` inverts
+  both successors to rule out a common nonempty word. No theorem
+  comes from `mod2_srefines_mod1`, aborted on line 319. A separate
+  [test](DimSumTest/RefinementExamples.lean) refutes that inclusion.
+* Lines 364–515. `mod_ang_comm1` makes its angelic choice after the
+  first visible event and `mod_ang_comm2` before it. Both set
+  characterizations feed `srefines_equiv_equiv`. The tree witness
+  against refinement from the second module to the first is
+  `tex Bool` choosing between 1 followed by 2 and 1 followed by 3.
+  The second module makes the choice silently and picks a matching
+  branch for each successor. The first must pick the branch before
+  event 1. `thas_trace_ex_inv`, `thas_trace_nil_inv` and two uses
+  of `thas_trace_cons_inv` leave one incompatible successor in each
+  case. The local `pre` proof shares the prefix inversions.
+  See `refines_meta.v` lines 181–186 and 350–355.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 1–3 and the transition packages at 15–16
+  through 397–398.** Public signatures mention `SRefines`, `TRefines`
+  and `LRefines`. Transition packages use abbreviations because
+  instance search cannot synthesize `OfNat mod1_trans.m_state 0` on
+  the unreduced projection, even with instance reducibility alone.
+
+## dimsum/refines_meta.v
+
+* Lines 7–186. `thas_trace_rel` has the three source constructors.
+  Monotonicity and the nil, cons and universal inversions feed
+  `shas_trace_thas_trace`. The forward proof selects a tree for
+  each successor by `AxChoice1` and combines them by `tex`. The
+  converse inducts over tree derivations. `trefines_srefines`
+  transfers the witness. `trace_to_set` is included, the attempted
+  equivalence aborted on line 179 is excluded. `srefines_not_trefines`
+  applies both commuting-choice results.
+* Lines 188–321. `shas_trace_dem_has_trace` uses `dem_trace_to_set`
+  and inverts the two possible embedded steps. `events_to_set`
+  yields a canonical predicate. `dem_trace_to_set_inj` recovers
+  equality or a prefix followed by `DUb`. In the latter case
+  `dem_has_trace_shas_trace` uses `dem_has_trace_app_inv`,
+  `dem_has_trace_ub_app_inv` and `dem_has_trace_trans`. The two
+  characterizations give the two directions between `dem_refines`
+  and `srefines`.
+* Lines 323–391. `lhas_trace_shas_trace` uses a predicate included
+  in `events_to_set` of the visible word. `lhas_trace_thas_trace`
+  uses a tree below `list_to_trace`. Both prove the backwards
+  direction by induction on the richer derivation. The two projections
+  transfer witnesses independently. `lrefines_not_trefines` uses
+  `lrefines_not_srefines` and `trefines_srefines`. The
+  [client](DimSumTest/RefinesMeta.lean) checks a concrete failed
+  converse and instantiates the comparisons at higher levels.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 1–3, 181–186, 274–305 and 350–391.**
+  Lean reexports modules needed in signatures. `List.IsPrefix`
+  (`<+:`) stores the append equality with the extended prefix on the
+  left. In each negated universal implication the event and state
+  levels are 0, the levels of the actual natural-number witnesses.
+  Lean has no cumulative promotion of these modules. The positive
+  projections retain independent state and event universe parameters.
+
+### Additional silent-loop client
+
+[Silent.lean](DimSumTest/Silent.lean) checks a module whose only step is
+a silent self-loop. `spin_refines` uses
+`inv_implies_trefines` with the true invariant and an empty trace.
+`spin_traces` inducts on the linear derivation. `spin_strict` uses
+`trefines_lrefines` and the upstream `T1S0` step. The singleton
+`PUnit` can live at the specification's state level. At level 0 it is
+`Unit`. This client counts toward neither the upstream inventory nor
+the correspondence claims for `refines_meta.v`.

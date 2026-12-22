@@ -16,5 +16,7 @@ public import DimSum.IOMod
 public import DimSum.Link
 public import DimSum.LRefines
 public import DimSum.DemModule
+public import DimSum.RefinementExamples
+public import DimSum.RefinesMeta
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

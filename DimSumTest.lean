@@ -14,5 +14,8 @@ import DimSumTest.IOMod
 import DimSumTest.Link
 import DimSumTest.LRefines
 import DimSumTest.DemModule
+import DimSumTest.RefinementExamples
+import DimSumTest.RefinesMeta
+import DimSumTest.Silent
 
 /-! Additional Lean clients of the translated modules. -/
