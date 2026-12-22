@@ -4015,10 +4015,14 @@ and do not count toward the 79 sources.
   `bi_loop_ind_fixed` at a variable postcondition. `sim_getc`
   and `sim_putc` bind the let contexts, pass the singleton array
   to the environment and use `heapUR_ptsto_uninit_block` before
-  freeing. `EchoProofs.open_cell` and `EchoProofs.close_cell` share
-  the block conversions. `EchoProofs.single_cell` applies
-  `big_sepM_kmap_intro`, `bigSepM_singleton` and `offset_loc_0`
-  to move in both directions between the array and its cell.
+  freeing. `zero_block_array` supplies the initial array.
+  `array_one_kmap` applies `big_sepM_kmap_intro`, `bigSepM_singleton`
+  and `offset_loc_0` to move in both directions between the array
+  and its cell. `EchoProofs.close_cell` packages the freeing step.
+  The other clients at `echo_rec_pseudo.v` 68, 87, 93, 111 and 226,
+  `echo_rec_speclang.v` 228 and `rec_src_linking_example.v`
+  149, 154, 211 and 223 use `EchoProofs.single_cell` for the rewrite
+  via `array_singleton`.
 * 447–602. `sim_getc_asm`, `sim_putc_asm` and `sim_read_asm`
   use instruction lookup, register learning and `sim_tgt_asm_Syscall`.
   The first two stop before the epilogue. The last follows `Aret`

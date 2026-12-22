@@ -382,6 +382,14 @@ theorem sim_echo (π : Target) :
     iapply ih $$ %() h
   iapply hw $$ %Φ
 
+omit [DimsumGS GF] in
+private theorem array_one_kmap (l : Loc) (v : RecVal) :
+    ([∗map] k ↦ w ∈ array l [v], k ↦ w) ⊣⊢ l ↦ v := by
+  rw [array,(big_sepM_kmap_intro _ _ _).to_eq,map_seqZ_cons,map_seqZ_nil]
+  refine bigSepM_singleton.trans ?_
+  rw [offset_loc_0]
+  exact .rfl
+
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_getc]
 theorem sim_getc (π : Target) :
     ⊢ ι"getc" ↪ some getc_rec -∗ getc_hoare π := by
@@ -398,7 +406,8 @@ theorem sim_getc (π : Target) :
   obtain ⟨l,rfl⟩ := List.length_eq_one_iff.mp hlen
   have hl := hz l (by simp)
   ihave hb := bigSepL2_singleton.mp $$ hb
-  icases open_cell l hl $$ hb with ⟨hd,hv⟩
+  icases zero_block_array l 1 hl $$ hb with ⟨hd,hv⟩
+  rw [show List.replicate (Int.toNat 1) (ValNum 0) = [ValNum 0] from rfl]
   simp only [List.map_cons,List.map_nil,subst_l,subst,subst_mapArgs,ite_true,
     ite_eq_left (show ι"l" ≠ ι"c" by decide)]
   iapply bind_let π
@@ -406,14 +415,13 @@ theorem sim_getc (π : Target) :
   iexists l,[ValNum 0]
   isplit
   · ipureintro; rfl
-  isplitl [hv]
-  · iapply (single_cell _ _).mpr $$ hv
+  iframe hv
   isplit
   · ipureintro; rfl
   iintro %v ⟨%zs,hv,%hs,hw⟩
   obtain ⟨z,rfl⟩ := List.length_eq_one_iff.mp (show zs.length = 1 by omega)
   simp only [List.map_cons,List.map_nil]
-  ihave hv := (single_cell _ _).mp $$ hv
+  ihave hv := (array_one_kmap _ _).mp $$ hv
   iapply sim_gen_rec_LetE π
   imodintro
   simp only [subst]
@@ -446,11 +454,13 @@ theorem sim_putc (π : Target) :
   obtain ⟨l,rfl⟩ := List.length_eq_one_iff.mp hlen
   have hl := hz l (by simp)
   ihave hb := bigSepL2_singleton.mp $$ hb
-  icases open_cell l hl $$ hb with ⟨hd,hv⟩
+  icases zero_block_array l 1 hl $$ hb with ⟨hd,hv⟩
+  rw [show List.replicate (Int.toNat 1) (ValNum 0) = [ValNum 0] from rfl]
   simp only [List.map_cons,List.map_nil,subst_l,subst,subst_mapArgs,ite_true,
     ite_eq_left (show ι"l" ≠ ι"_" by decide),ite_eq_left (show ι"c" ≠ ι"_" by decide),
     ite_eq_right (show ι"c" ≠ ι"l" by decide)]
   iapply bind_let π
+  ihave hv := (array_one_kmap _ _).mp $$ hv
   iapply sim_gen_rec_Store π _ l () (ValNum 0) (ValNum z) $$ hv
   iintro hv !>
   iapply sim_gen_rec_LetE π
@@ -462,10 +472,10 @@ theorem sim_putc (π : Target) :
   isplit
   · ipureintro; rfl
   isplitl [hv]
-  · iapply (single_cell _ _).mpr $$ hv
+  · iapply (array_one_kmap _ _).mpr $$ hv
   iintro %v ⟨%vs,hv,%he,hΦ⟩
   obtain ⟨v',rfl⟩ := List.length_eq_one_iff.mp he.symm
-  ihave hv := (single_cell _ _).mp $$ hv
+  ihave hv := (array_one_kmap _ _).mp $$ hv
   iapply sim_gen_rec_LetE π
   imodintro
   simp only [ite_self,subst]
