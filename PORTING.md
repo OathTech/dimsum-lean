@@ -2575,6 +2575,13 @@ the correspondence claims for `refines_meta.v`.
   `fold_constants_contextual` uses the resulting domain and static
   layout premises. `rec_link_comm` uses `link_comm` with opposite
   sides mapped over the stack.
+* [RecBehavior.lean](DimSumTest/Examples/RecBehavior.lean) checks
+  `rec_closed` and `rec_ctx_refines` at 2628–2704 from a second
+  direction. It exhibits a linear start/return trace and rules it
+  out for any other integer constant. `const_contextual` then uses
+  `trefines_lrefines` with the empty context and arbitrary label
+  parameters. `bad_fold` combines this with the positive theorem
+  for `10 + 11`. These are additional Lean tests.
 * Lines 3090–3234. `io_proof` uses separate sending and receiving
   invariants. Primitive inversion under the waiting context gives
   the incoming cases. Outgoing calls and returns restore that

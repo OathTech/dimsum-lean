@@ -36,6 +36,7 @@ public import DimSumTest.Iris.BiOwn
 public import DimSumTest.Iris.Iris
 public import DimSumTest.Examples.Asm
 public import DimSumTest.Examples.Rec
+public import DimSumTest.Examples.RecBehavior
 public import DimSumTest.Examples.HeapUR
 public import DimSumTest.Examples.MemUR
 public import DimSumTest.Examples.RecToAsm2

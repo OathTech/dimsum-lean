@@ -7,6 +7,28 @@ proof steps, downstream uses and remaining differences. Agreement on these
 clients and on the names used inside proofs cannot establish equivalence
 of the libraries.
 
+## A wrong result in Rec
+
+[Rec.lean](../DimSumTest/Examples/Rec.lean) proves a constant fold
+preserves contextual refinement. To check whether the observation
+would detect a bad replacement, [RecBehavior.lean](../DimSumTest/Examples/RecBehavior.lean)
+runs a nullary function through the closing filter. `returns` constructs
+a trace with `ERCStart f []` and `ERCEnd (ValNum z)`. `wrong_return`
+excludes that trace from a function returning a different integer.
+Both proofs allow arbitrary heaps and Rec label parameters.
+
+A single context suffices to refute the universal claim. Take the
+empty function table and project the resulting tree refinement to
+linear traces. `const_contextual` proves that one constant refines
+another exactly when their integer results agree. By composition
+with the positive fold, replacing `10 + 11` with any other integer
+fails contextual refinement.
+
+This observation is separate from termination. The
+[silent client](../DimSumTest/Silent.lean) proves that a loop which
+can only take silent steps refines every specification. The reverse
+fails for a module with a visible trace.
+
 ## Parsing and binding
 
 The type checker accepts both groupings of `P ∗ Q ∗/-∗{ts} R`.
