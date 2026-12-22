@@ -132,6 +132,24 @@ The proof-mode consumers matter here. Changing search also
 required `sim_norm` to ask explicitly for an inferred result in
 [Hotpot](../DimSum/Iris/ITree.lean).
 
+## Keeping or simplifying a modality
+
+[Modalities.v](Modalities.v) and [Modalities.lean](Modalities.lean)
+test competing results at `MakeWeakEmbed` and `MaybeIntoOrdLater`.
+Both libraries can keep the embedding around `emp`, or simplify it
+to `emp`. They can recover the source from an explicit embedded
+target. A bare `emp` does not determine the source. One draft
+incorrectly accepted the latter case by running the simplifying
+rules backwards. The negative example checks that they still
+require a known source.
+
+For an ordinal later the default search strips one layer.
+Asking to retain the layer must also work. The Lean classes use
+`semiOutParamIPM .out` to let ordinary search check a supplied
+result while keeping the output mode used inside Iris tactics.
+See the [framing](../DimSumTest/Iris/WeakEmbed.lean) and
+[modality introduction](../DimSumTest/Iris/OrdLater.lean) examples.
+
 ## The linearizer's error sort
 
 Rocq infers `Prop` for the empty inductive at

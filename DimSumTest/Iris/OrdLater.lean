@@ -23,6 +23,12 @@ local bi (IProp GF)
 section
 variable [OrdLaterGS GF]
 
+example (P : IProp GF) : MaybeIntoOrdLater iprop(▷ₒ P) P := inferInstance
+example (P : IProp GF) : MaybeIntoOrdLater iprop(▷ₒ P) iprop(▷ₒ P) := inferInstance
+example (P : IProp GF) : MaybeIntoOrdLater iprop(▷ₒ P) P := by
+  have h := (inferInstance : MaybeIntoOrdLater iprop(▷ₒ P) _)
+  exact h
+
 example (P Q : IProp GF) : ▷ₒ P ∗ Q ⊢ ▷ₒ (P ∗ Q) := by
   iintro ⟨hp,hq⟩
   imodintro

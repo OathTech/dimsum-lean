@@ -1233,6 +1233,12 @@ the correspondence claims for `refines_meta.v`.
 * (2) Lines 195–389. The pinned proof mode uses `CombineSepAs` without
   a progress flag (`ProofMode/Classes.lean` lines 345–352), obtains
   existential names from the pattern, and records input/output modes.
+  `semiOutParamIPM .out` lets ordinary search request the generic
+  embedding even if a simplifying instance applies. Proof mode still
+  asks for an output. When only the target is given, the default
+  instance can recover a source from `⌈P @ᵂ W⌉`. It cannot guess
+  one from `emp`. See [Modalities.v](review/Modalities.v) and
+  [Modalities.lean](review/Modalities.lean).
   The `as_emp_valid_weak_embed` instance alone disables Lean's ordinary
   `synthInstance.checkSynthOrder`, as in `ProofMode/InstancesEmbedding.lean`
   lines 25–33. Otherwise Lean rejects the destination BI as an
@@ -1620,6 +1626,9 @@ the correspondence claims for `refines_meta.v`.
   the index in the instance. The equivalence law uses equality.
   As in `iris/weak_embed.v` the mixin also proves the conjunction
   law even though Iris-Lean's `Modality` omits that field.
+  The paired modalities clients select the default `MaybeIntoOrdLater`
+  rule explicitly at `▷ₒ P` and check the higher priority rule
+  producing `P` when the output is omitted.
 
 ## dimsum/iris/sim.v
 

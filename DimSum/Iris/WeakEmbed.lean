@@ -10,6 +10,7 @@ module
 
 public import Iris.BI
 public import Iris.ProofMode
+public import DimSum.HintMode
 import DimSum.Base
 
 /-! Weak embeddings between separation logics, with token-threaded basic updates. -/
@@ -301,14 +302,14 @@ end homomorphisms
 open Iris.ProofMode
 
 @[ipm_class, rocq_alias dimsum.core.iris.weak_embed.MakeWeakEmbed]
-class MakeWeakEmbed (W : BiWeakEmbed A B) (P : A) (Q : outParam B) : Prop where
+class MakeWeakEmbed (W : BiWeakEmbed A B) (P : A) (Q : semiOutParamIPM .out B) : Prop where
   make_weak_embed : ⌈P @ᵂ W⌉ ⊣⊢ Q
 
 attribute [rocq_alias dimsum.core.iris.weak_embed.make_weak_embed] MakeWeakEmbed.make_weak_embed
 export MakeWeakEmbed (make_weak_embed)
 
 @[ipm_class, rocq_alias dimsum.core.iris.weak_embed.KnownMakeWeakEmbed]
-class KnownMakeWeakEmbed (W : BiWeakEmbed A B) (P : A) (Q : outParam B) : Prop
+class KnownMakeWeakEmbed (W : BiWeakEmbed A B) (P : A) (Q : semiOutParamIPM .out B) : Prop
     extends known_make_weak_embed : MakeWeakEmbed W P Q
 
 attribute [ipm_backtrack, rocq_alias dimsum.core.iris.weak_embed.known_make_weak_embed] KnownMakeWeakEmbed.known_make_weak_embed
@@ -333,11 +334,35 @@ instance (priority := low) make_weak_embed_default (P : A) :
 end make
 
 @[ipm_class, rocq_alias dimsum.core.iris.weak_embed.IntoWeakEmbed]
-class IntoWeakEmbed (p : Bool) (W : BiWeakEmbed A B) (P : B) (Q : outParam A) : Prop where
+class IntoWeakEmbed (p : Bool) (W : BiWeakEmbed A B) (P : B) (Q : semiOutParamIPM .out A) : Prop where
   into_weak_embed : □?p P ⊢ ⌈□?p Q @ᵂ W⌉
 
 attribute [rocq_alias dimsum.core.iris.weak_embed.into_weak_embed] IntoWeakEmbed.into_weak_embed
 export IntoWeakEmbed (into_weak_embed)
+
+section Inference
+variable {W : BiWeakEmbed A B} {P : A} {Q : B}
+
+instance [h : MakeWeakEmbed W P Q] : RuleResult (MakeWeakEmbed W P) Q := ⟨h⟩
+
+@[default_instance] theorem MakeWeakEmbed.bySource
+    [h : RuleResult (MakeWeakEmbed W P) Q] : MakeWeakEmbed W P Q := h.selected
+
+-- In reverse, the default rule can read the source off a visible
+-- embedding. The KnownMakeWeakEmbed rules need a given source.
+attribute [default_instance low] make_weak_embed_default
+
+instance [h : KnownMakeWeakEmbed W P Q] : RuleResult (KnownMakeWeakEmbed W P) Q := ⟨h⟩
+
+@[default_instance] theorem KnownMakeWeakEmbed.select
+    [h : RuleResult (KnownMakeWeakEmbed W P) Q] : KnownMakeWeakEmbed W P Q := h.selected
+
+instance {p : Bool} [h : IntoWeakEmbed p W Q P] : RuleResult (IntoWeakEmbed p W Q) P := ⟨h⟩
+
+@[default_instance] theorem IntoWeakEmbed.select {p : Bool}
+    [h : RuleResult (IntoWeakEmbed p W Q) P] : IntoWeakEmbed p W Q P := h.selected
+
+end Inference
 
 section instances
 variable (W : BiWeakEmbed A B)
