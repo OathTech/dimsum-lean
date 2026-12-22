@@ -352,9 +352,15 @@ unavailable, while its full statement can be used for rewriting.
 
 * **Lean idiom (2), lines 4–32.** The five Rocq assumptions follow
   from Lean foundations. The EqdepTheory functor is a standard library
-  import. Its projection used by `simplify_K` is available by name.
-  Lean's dependent `cases` already resolves the equalities that force
-  the extra inversion step at `ordinal.v` lines 33–38.
+  import. The scoped tactic `simplify_K` rewrites `Sigma.mk`
+  equalities with `UIPM.mk_eq`, derived from `UIPM.inj_pair2`.
+  It also reduces same-type heterogeneous equalities after Lean
+  `injection`, then substitutes variables. See `mstate_var_merge`
+  and `mstate_var_agree` at `iris/sim.v` 111 and 122. The
+  [test](DimSumTest/Axioms.lean) checks an equality chain and a
+  pair with different first projections. Lean's dependent `cases`
+  already resolves the equalities that force the extra inversion
+  step at `ordinal.v` lines 33–38.
 
 ## dimsum/universes.v
 

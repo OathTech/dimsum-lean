@@ -29,6 +29,16 @@ theorem UIPM.inj_pair2 (U : Type _) (Q : U → Type _) (p : U) (x y : Q p)
 
 export UIPM (inj_pair2)
 
+theorem UIPM.mk_eq {U : Type _} {Q : U → Type _} {p : U} {x y : Q p} :
+    Sigma.mk (β := Q) p x = ⟨p,y⟩ ↔ x = y :=
+  ⟨inj_pair2 U Q p x y, fun h => congrArg (Sigma.mk p) h⟩
+
+/-- Simplify dependent pair equalities whose first projections already agree. -/
+scoped macro "simplify_K" : tactic =>
+  `(tactic| (
+    simp (config := {failIfUnchanged := false}) only [UIPM.mk_eq,heq_eq_eq] at *
+    subst_vars))
+
 @[rocq_alias dimsum.core.axioms.AxChoice]
 theorem AxChoice (A B : Type _) (R : A → B → Prop) :
     (∀ x, ∃ y, R x y) → ∃ f : A → B, ∀ x, R x (f x) :=

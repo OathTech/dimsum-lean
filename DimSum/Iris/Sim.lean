@@ -133,13 +133,13 @@ theorem mstate_var_merge (γ : MName S) (σ₁ σ₂ : S) :
     ⊢ γ ⤳ σ₁ -∗ γ ⤳ σ₂ -∗ ⌜σ₁ = σ₂⌝ ∗ γ ⤳ - := by
   unfold mstate_var mstate_var_full
   iintro h₁ h₂
-  icombine h₁ h₂ gives %⟨-,h⟩
-  have e : σ₁ = σ₂ := eq_of_heq (MStateVarType.mk.inj h).2
-  subst σ₂
+  ihave %h := ghost_var_agree $$ h₁ h₂
+  injection h
+  simplify_K
   isplit
   · ipureintro
     rfl
-  iexists σ₁
+  iexists σ₂
   iframe
 
 @[rocq_alias dimsum.core.iris.sim.mstate_var_split]
@@ -155,8 +155,10 @@ theorem mstate_var_agree (γ : MName S) (σ₁ σ₂ : S) :
   unfold mstate_var
   iintro h₁ h₂
   icases ghost_var_agree $$ h₁ h₂ with %h
+  injection h
+  simplify_K
   ipureintro
-  exact eq_of_heq (MStateVarType.mk.inj h).2
+  rfl
 
 end mstate
 
