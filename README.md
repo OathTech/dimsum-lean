@@ -44,8 +44,8 @@ has a separate authority and trader for integer addresses.
 The Rec-to-Asm wrapper includes horizontal composition and the full
 stack example. The second heap bijection wrapper has vertical composition
 with itself and with Rec-to-Asm, including iteration. The verified
-compiler passes so far cover SSA renaming, linearization and promotion
-of stack variables to let bindings in Linear Rec.
+compiler passes cover SSA renaming, linearization, promotion of stack
+variables to let bindings in Linear Rec and assembly code generation.
 The package has no dependency on the parent project.
 
 ```lean

@@ -59,9 +59,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/ssa.v | Examples.Compiler.SSA | `cr2a_ssa.pass_fn_correct` (338) |
 | dimsum_examples/compiler/linearize.v | Examples.Compiler.Linearize | `cr2a_linearize.pass_fn_correct` (455) |
 | dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
+| dimsum_examples/compiler/codegen.v | Examples.Compiler.Codegen | `cr2a_codegen.pass_fn_correct` (1769) |
 
-46 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `cr2a_codegen.sim_intro` in `dimsum_examples/compiler/codegen.v` line 1467.
+47 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `tmp_var_ne_ssa_var` in `dimsum_examples/compiler/compiler.v` line 11.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2933,3 +2934,46 @@ the correspondence claims for `refines_meta.v`.
   continuation quantified over the actual branch flag and updated
   program counter. Both successors use the original induction
   hypotheses with the corresponding emitted code.
+
+## Code generation for a function
+
+* `compiler/codegen.v` lines 1467–1555. `sim_intro` instantiates
+  `ProofFixedValues` from registers, tables, call stack and base,
+  then opens satisfiability. `init_mem_statics_share` uses reverse
+  induction. `fd_init_heap_snoc` supplies the last zero block,
+  `init_mem_statics_app` splits off its address range and `r2a_share`
+  pairs them using the prefix offset. Earlier pointers are unchanged.
+* Lines 1557–1633. `pass_correct` applies `rec_to_asm_proof` to the
+  static sharing invariant. It checks the table against the singleton
+  function domain and uses `sim_intro`. `passBody` composes the
+  proofs for saving R30, assigning places, initializing arguments,
+  locals and statics, moving SP and translating the expression.
+  `passSubst` reorders the substitution maps with `map_union_comm`
+  only after showing the argument names disjoint from the rest.
+* Lines 1634–1683. `passCall` steps through the branch with link
+  and the Rec call. It supplies the call continuation with the
+  argument relation and retains the place invariant for the return.
+  `nextAfterCall` applies `deep_to_asm_instrs_subseteq_range`.
+  At the last address `deep_to_asm_instrs_lookup_nat` would decode
+  `Aret`, a one-operation instruction, where the call requires two.
+  The returned saved-register agreement restores SP and the places.
+* Lines 1685–1749. `passExit` moves SP back, uses
+  `restore_callee_save_registers_correct` and takes the `FreeA` step.
+  `r2a_heap_free_list_shared` recovers the local blocks.
+  `bigSepM_toList` and `bigSepL_filterMap` recover spilled slots.
+  `stack_slot_uninit_to_uninit` and `stackRanges` establish the
+  bounds and total length for `r2a_mem_delete_big`. `savedAtReturn`
+  checks the return value and both cases for callee-save registers.
+* Lines 1751–1769. `pass_fn_correct` uses
+  `compiler_success_fmap_success` and `pass_correct`. The client
+  checks axioms of both theorems and the static initialization proof.
+
+### Encoding differences
+
+* (2) Lines 1533 and 1557–1749. Reverse induction uses
+  `List.reverse_reverse` and induction on the reversed list.
+  `CallRule` and `ReturnRule` abbreviate the two continuation premises
+  of `rec_to_asm_proof` at the fixed parameters. `stackRanges`
+  inducts on the paired address and size evidence to do the two list
+  calculations together. These private factors keep the pass premises
+  and the resources carried by the continuations unchanged.
