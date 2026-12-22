@@ -11,7 +11,7 @@ public import Iris.Algebra.LocalUpdates
 public import Iris.Instances.IProp
 public import DimSum.Satisfiable
 public import DimSum.Iris.WeakEmbed
-public import DimSum.Iris.Adapter
+public import DimSum.Iris.Adapter.Constant
 import Iris.Algebra.HeapView
 import DimSum.Stdpp
 import DimSum.Axioms
@@ -348,11 +348,11 @@ instance view_core_cancelable {A B : Type _} [OFE A] [UCMRA B] (rel : ViewRel A 
 /-! ## Authoritative resource, name and embedding (306–338) -/
 
 open IrisAdapter Iris.BI
-universe u
+universe u v
 
 @[rocq_alias dimsum.core.iris.sat.satG]
-class SatG (GF : BundledGFunctors.{u,u,u}) (M : Type u) [UCMRA M] where
-  sat_inG : ElemG GF (constantRF (Auth M))
+class SatG (GF : BundledGFunctors.{v,v,v}) (M : Type u) [UCMRA M] where
+  sat_inG : ConstantG GF (Auth M)
 
 attribute [rocq_alias dimsum.core.iris.sat.SatG] SatG.mk
 attribute [rocq_alias dimsum.core.iris.sat.sat_inG] SatG.sat_inG
@@ -367,9 +367,17 @@ def «satΣ» (M : Type u) [UCMRA M] : GFunctors.{u} :=
 @[rocq_alias dimsum.core.iris.sat.«subG_satΣ»]
 instance «subG_satΣ» (GF : BundledGFunctors.{u,u,u}) (M : Type u) [UCMRA M]
     [h : SubG («satΣ» M) GF] : SatG GF M where
-  sat_inG :=
+  sat_inG := ConstantG.direct
     { τ := (h.in_subG ⟨0,Nat.zero_lt_succ 0⟩).val
       transp := (h.in_subG ⟨0,Nat.zero_lt_succ 0⟩).property.symm }
+
+/-- The same signature placed in a higher universe, e.g. next to the module-state package. -/
+def «satLiftΣ» (M : Type u) [UCMRA M] : GFunctors.{max u v} :=
+  [⟨constantRF (PUnit.{v+1} → Auth M)⟩]
+
+instance (priority := 900) «subG_satLiftΣ» (GF : BundledGFunctors.{max u v,max u v,max u v})
+    (M : Type u) [UCMRA M] [h : SubG («satLiftΣ».{u,v} M) GF] : SatG GF M where
+  sat_inG := ConstantG.lifted (A := Auth M) (h.get ⟨0,Nat.zero_lt_succ 0⟩)
 
 @[rocq_alias dimsum.core.iris.sat.sat_name]
 structure SatName (M : Type u) where
@@ -378,13 +386,13 @@ structure SatName (M : Type u) where
 attribute [rocq_alias dimsum.core.iris.sat.sat_name_name] SatName.sat_name_name
 export SatName (sat_name_name)
 
-variable {GF : BundledGFunctors.{u,u,u}} {M : Type u} [UCMRA M] [SatG GF M]
+variable {GF : BundledGFunctors.{v,v,v}} {M : Type u} [UCMRA M] [SatG GF M]
 local bi (IProp GF)
 
 @[rocq_alias dimsum.core.iris.sat.satI_def]
 def satI_def (γ : SatName M) (P : UPred M) : IProp GF :=
   iprop(∃ m : M, ⌜∀ hv, P.holds_unpacked 0 m hv⌝ ∗
-    (⌜m ≼ unit⌝ ∨ iOwn (F := constantRF (Auth M)) γ.sat_name_name (◯ m)))
+    (⌜m ≼ unit⌝ ∨ constantOwn (A := Auth M) γ.sat_name_name (◯ m)))
 
 @[rocq_alias dimsum.core.iris.sat.satI]
 def satI (γ : SatName M) (P : UPred M) : IProp GF := satI_def γ P
@@ -399,7 +407,7 @@ attribute [irreducible] satI
 def sat_embed (γ : SatName M) : WeakEmbed (UPred M) (IProp GF) where
   weak_embed P := satI γ P
   weak_embed_tok :=
-    iprop(∃ m : M, iOwn (F := constantRF (Auth M)) γ.sat_name_name (● m))
+    iprop(∃ m : M, constantOwn (A := Auth M) γ.sat_name_name (● m))
 
 /-! ## Relating the two UPred representations -/
 
@@ -422,10 +430,10 @@ section embedding
 variable (γ : SatName M)
 
 private theorem sat_resource_valid (m : M) :
-    (⌜m ≼ unit⌝ ∨ iOwn (F := constantRF (Auth M)) γ.sat_name_name (◯ m)) ⊢@{IProp GF}
+    (⌜m ≼ unit⌝ ∨ constantOwn (A := Auth M) γ.sat_name_name (◯ m)) ⊢@{IProp GF}
       ⌜✓{0} m⌝ := by
   refine or_elim (pure_mono fun h => h.validN unit_validN) ?_
-  exact iOwn_cmraValid.trans <|
+  exact constantOwn_cmraValid.trans <|
     (internalCmraValid_elim (◯ m)).trans (pure_mono Auth.frag_validN.mp)
 
 /-- The choice of a truth value on invalid resources is immaterial. Either
@@ -433,7 +441,7 @@ alternative in the resource condition already entails validity at zero. -/
 theorem satI_def_of_extension (P : UPred M) (H : M → Prop)
     (h : ∀ m hv, H m ↔ P.holds_unpacked 0 m hv) :
     satI_def (GF := GF) γ P =
-      iprop(∃ m : M, ⌜H m⌝ ∗ (⌜m ≼ unit⌝ ∨ iOwn (F := constantRF (Auth M)) γ.sat_name_name (◯ m))) := by
+      iprop(∃ m : M, ⌜H m⌝ ∗ (⌜m ≼ unit⌝ ∨ constantOwn (A := Auth M) γ.sat_name_name (◯ m))) := by
   apply BI.equiv_iff.mpr
   unfold satI_def
   refine exists_congr fun m => ?_
@@ -481,7 +489,7 @@ theorem sat_mono (P₁ P₂ : UPred M) (h : P₁ ⊢@{UPred M} P₂) :
       ipureintro
       exact inc_refl unit
   · icases hp with %hp
-    ihave #hv := iOwn_cmraValid $$ hm
+    ihave #hv := constantOwn_cmraValid $$ hm
     iexists m
     isplitr [hm]
     · rcases AxClassic (✓{0} m) with hv'|hv'
@@ -546,7 +554,7 @@ theorem sat_and_2 [ORA.Discrete M] (γ : SatName M) (P₁ P₂ : UPred M) :
       exact hholds m₂ (h₁.trans inc_unit) (inc_refl _)
     · iright
       iexact h₂
-  · refine iOwn_and_total.trans ?_
+  · refine constantOwn_and_total.trans ?_
     iintro ⟨%m,hm,hi₁,hi₂⟩
     icases hi₁ with %hi₁
     icases hi₂ with %hi₂
@@ -556,7 +564,7 @@ theorem sat_and_2 [ORA.Discrete M] (γ : SatName M) (P₁ P₂ : UPred M) :
       exact hholds (View.frag m) (view_frag_proj_included AuthViewRel _ _ hi₁)
         (view_frag_proj_included AuthViewRel _ _ hi₂)
     · iright
-      iapply iOwn_mono (view_frag_proj_frag_included AuthViewRel m) $$ hm
+      iapply constantOwn_mono (view_frag_proj_frag_included AuthViewRel m) $$ hm
 
 @[rocq_alias dimsum.core.iris.sat.sat_exist_2]
 theorem sat_exist_2 (C : Sort _) (P : C → UPred M) :
@@ -575,11 +583,11 @@ theorem sat_exist_2 (C : Sort _) (P : C → UPred M) :
   · iexact hr
 
 private theorem sat_own_frag_op (a b : M) :
-    iOwn (F := constantRF (Auth M)) γ.sat_name_name (◯ (a • b)) ⊣⊢
-      iOwn (F := constantRF (Auth M)) γ.sat_name_name (◯ a) ∗
-      iOwn (F := constantRF (Auth M)) γ.sat_name_name (◯ b) := by
+    constantOwn (A := Auth M) γ.sat_name_name (◯ (a • b)) ⊣⊢
+      constantOwn (A := Auth M) γ.sat_name_name (◯ a) ∗
+      constantOwn (A := Auth M) γ.sat_name_name (◯ b) := by
   rw [Auth.frag_op]
-  exact iOwn_op
+  exact constantOwn_op
 
 @[rocq_alias dimsum.core.iris.sat.sat_sep]
 theorem sat_sep [ORA.Discrete M] (γ : SatName M) (P₁ P₂ : UPred M) :
@@ -641,12 +649,12 @@ theorem sat_sep [ORA.Discrete M] (γ : SatName M) (P₁ P₂ : UPred M) :
         ipureintro
         exact h.trans hb'
       · iright
-        iapply iOwn_mono (GF := GF) (F := constantRF (Auth M)) (Auth.frag_inc_of_inc h) $$ hb'
+        iapply constantOwn_mono (GF := GF) (A := Auth M) (Auth.frag_inc_of_inc h) $$ hb'
     · iright
       icases hs with (hb'|hb')
       · icases hb' with %hb'
         have h : a • b ≼ a := by simpa only [unit_right_id] using op_mono_right a hb'
-        iapply iOwn_mono (GF := GF) (F := constantRF (Auth M)) (Auth.frag_inc_of_inc h) $$ ha'
+        iapply constantOwn_mono (GF := GF) (A := Auth M) (Auth.frag_inc_of_inc h) $$ ha'
       · iapply (sat_own_frag_op (GF := GF) γ a b).mpr
         iframe
 
@@ -670,7 +678,7 @@ theorem sat_persistently_1 (P : UPred M) :
       ileft
       ipureintro
       exact core_inc_self.trans hle
-    · ihave #hc := iOwn_mono (GF := GF) (F := constantRF (Auth M)) (Auth.frag_inc_of_inc (core_inc_self (x := m))) $$ hm
+    · ihave #hc := constantOwn_mono (GF := GF) (A := Auth M) (Auth.frag_inc_of_inc (core_inc_self (x := m))) $$ hm
       imodintro
       iright
       iexact hc
@@ -713,7 +721,7 @@ private theorem sat_update (P : UPred M) (ma mf : M)
   rw [← assoc']
   exact ((valid_iff_validN' 0).mpr hx).validN
 
-local notation "ownS" => iOwn (GF := GF) (F := constantRF (Auth M)) γ.sat_name_name
+local notation "ownS" => constantOwn (GF := GF) (A := Auth M) γ.sat_name_name
 
 @[rocq_alias dimsum.core.iris.sat.sat_bupd]
 theorem sat_bupd (P : UPred M) :
@@ -727,19 +735,18 @@ theorem sat_bupd (P : UPred M) :
   ihave >hf' : (|==> ownS (◯ mf)) $$ [hf]
   · icases hf with (hle|hf)
     · icases hle with %hle
-      haveI : IsUnit (◯ (unit : M)) := inferInstanceAs (IsUnit (unit : Auth M))
-      imod iOwn_unit (GF := GF) (F := constantRF (Auth M)) (ε := ◯ (unit : M))
+      imod constantOwn_unit (GF := GF) (A := Auth M)
         (γ := γ.sat_name_name) with h
       imodintro
-      iapply iOwn_mono (GF := GF) (F := constantRF (Auth M)) (Auth.frag_inc_of_inc hle) $$ h
+      iapply constantOwn_mono (GF := GF) (A := Auth M) (Auth.frag_inc_of_inc hle) $$ h
     · imodintro
       iexact hf
-  ihave h := (iOwn_op (GF := GF) (F := constantRF (Auth M))).mpr $$ [$ha $hf']
-  imod iOwn_updateP (GF := GF) (F := constantRF (Auth M)) (sat_update P ma mf hp) $$
+  ihave h := (constantOwn_op (GF := GF) (A := Auth M)).mpr $$ [$ha $hf']
+  imod constantOwn_updateP (GF := GF) (A := Auth M) (sat_update P ma mf hp) $$
     h with ⟨%k,hk,h⟩
   icases hk with %hk
   obtain ⟨ma',mf',rfl,hp'⟩ := hk
-  ihave ⟨ha,hf⟩ := (iOwn_op (GF := GF) (F := constantRF (Auth M))).mp $$ h
+  ihave ⟨ha,hf⟩ := (constantOwn_op (GF := GF) (A := Auth M)).mp $$ h
   imodintro
   isplitl [ha]
   · iexists ma'
@@ -772,8 +779,8 @@ theorem sat_alloc_open (P : UPred M) (h : satisfiable P) :
   obtain ⟨⟨x,hv⟩,hp⟩ := h
   have hv' : ✓ ((● x) • ◯ x) :=
     Auth.auth_both_valid_discrete.mpr ⟨inc_refl _,(valid_iff_validN' 0).mpr hv⟩
-  imod iOwn_alloc (GF := GF) (F := constantRF (Auth M)) ((● x) • ◯ x) hv' with ⟨%γ,h⟩
-  ihave ⟨ha,hf⟩ := (iOwn_op (GF := GF) (F := constantRF (Auth M))).mp $$ h
+  imod constantOwn_alloc (GF := GF) (A := Auth M) ((● x) • ◯ x) hv' with ⟨%γ,h⟩
+  ihave ⟨ha,hf⟩ := (constantOwn_op (GF := GF) (A := Auth M)).mp $$ h
   imodintro
   iexists (SatName.mk (M := M) γ)
   simp only [sat,sat_embed,satI_unseal,satI_def]
@@ -790,7 +797,7 @@ theorem sat_alloc_open (P : UPred M) (h : satisfiable P) :
 @[rocq_alias dimsum.core.iris.sat.sat_alloc_closed]
 theorem sat_alloc_closed (F : UPred M) :
     ⊢ |==> ∃ γ : SatName M, sat_closed (GF := GF) γ true F := by
-  imod iOwn_alloc (GF := GF) (F := constantRF (Auth M)) (● (unit : M))
+  imod constantOwn_alloc (GF := GF) (A := Auth M) (● (unit : M))
     (Auth.auth_valid.mpr unit_valid) with ⟨%γ,ha⟩
   imodintro
   iexists (SatName.mk (M := M) γ)
@@ -803,8 +810,8 @@ theorem sat_alloc_closed (F : UPred M) :
       rw [unit_right_id]
       exact (valid_iff_validN' 0).mpr hv
     rwa [unit_right_id] at hl
-  imod iOwn_update (GF := GF) (F := constantRF (Auth M)) hu $$ ha with h
-  ihave ⟨ha,hf⟩ := (iOwn_op (GF := GF) (F := constantRF (Auth M))).mp $$ h
+  imod constantOwn_update (GF := GF) (A := Auth M) hu $$ ha with h
+  ihave ⟨ha,hf⟩ := (constantOwn_op (GF := GF) (A := Auth M)).mp $$ h
   imodintro
   simp only [sat,sat_embed,satI_unseal,satI_def]
   isplitl [ha]
@@ -871,19 +878,19 @@ private theorem sat_close_update [∀ x : M, CoreCancelable x] (m f a b : M)
 
 omit [ORA.Discrete M] in
 private theorem sat_close_frag (γ : SatName M) (a m : M) :
-    (iOwn (F := constantRF (Auth M)) γ.sat_name_name (● a)) ∗
-      (⌜m ≼ unit⌝ ∨ iOwn (F := constantRF (Auth M)) γ.sat_name_name (◯ m)) ⊢
-    iOwn (F := constantRF (Auth M)) γ.sat_name_name (◯ m) ∗
-      iOwn (F := constantRF (Auth M)) γ.sat_name_name (● a) := by
+    (constantOwn (A := Auth M) γ.sat_name_name (● a)) ∗
+      (⌜m ≼ unit⌝ ∨ constantOwn (A := Auth M) γ.sat_name_name (◯ m)) ⊢
+    constantOwn (A := Auth M) γ.sat_name_name (◯ m) ∗
+      constantOwn (A := Auth M) γ.sat_name_name (● a) := by
   iintro ⟨ha,(hle|hm)⟩
   · icases hle with %hle
     have hu : ((◯ (unit : M)) • ● a) ≼ (● a) := by
       change (unit • (● a)) ≼ (● a)
       rw [unit_left_id]
-    ihave hu := iOwn_mono (GF := GF) (F := constantRF (Auth M)) hu $$ ha
-    ihave ⟨he,ha⟩ := (iOwn_op (GF := GF) (F := constantRF (Auth M))).mp $$ hu
+    ihave hu := constantOwn_mono (GF := GF) (A := Auth M) hu $$ ha
+    ihave ⟨he,ha⟩ := (constantOwn_op (GF := GF) (A := Auth M)).mp $$ hu
     iframe ha
-    iapply iOwn_mono (GF := GF) (F := constantRF (Auth M)) (Auth.frag_inc_of_inc hle) $$ he
+    iapply constantOwn_mono (GF := GF) (A := Auth M) (Auth.frag_inc_of_inc hle) $$ he
   · iframe
 
 @[rocq_alias dimsum.core.iris.sat.sat_close]
@@ -895,7 +902,7 @@ theorem sat_close (γ : SatName M) (P : UPred M) [∀ x : M, CoreCancelable x] :
   icases hp with %hp
   ihave ⟨hm,ha⟩ := sat_close_frag γ a m $$ [$ha $hr]
   ihave ⟨hv,h⟩ := persistent_entails_right
-    (iOwn_cmraValid_op (GF := GF) (F := constantRF (Auth M)) (γ := γ.sat_name_name)
+    (constantOwn_cmraValid_op (GF := GF) (A := Auth M) (γ := γ.sat_name_name)
       (a1 := ● a) (a2 := ◯ m)) $$ [$ha $hm]
   icases hv with %hv
   obtain ⟨⟨f,rfl⟩,hf⟩ := Auth.auth_both_valid_discrete.mp hv
@@ -918,8 +925,8 @@ theorem sat_close (γ : SatName M) (P : UPred M) [∀ x : M, CoreCancelable x] :
     have hxv := (valid_iff_validN' 0).mpr hx
     rw [heq,he₂] at hxv ⊢
     exact sat_close_update m f a₁ a₂' hxv
-  imod iOwn_update_op (GF := GF) (F := constantRF (Auth M)) hu $$ h with h
-  ihave ⟨ha,hf⟩ := (iOwn_op (GF := GF) (F := constantRF (Auth M))).mp $$ h
+  imod constantOwn_update_op (GF := GF) (A := Auth M) hu $$ h with h
+  ihave ⟨ha,hf⟩ := (constantOwn_op (GF := GF) (A := Auth M)).mp $$ h
   imodintro
   simp only [sat,sat_embed,satI_unseal,satI_def]
   isplitl [ha]

@@ -1,4 +1,5 @@
 import DimSum.Iris.Sim
+import DimSumTest.Iris.Sat
 import Iris.Instances.Lib.GhostVar
 import Iris.Instances.Lib.FUpd
 
@@ -27,5 +28,27 @@ example (GF : BundledGFunctors.{0,0,0}) [Iris.InvGpreS GF] :
     Iris.InvGpreS GF := by
   let _ := @Iris.fupd_finally_soundness GF
   infer_instance
+
+section mixed
+open DimSum.IrisAdapter Iris.BI Iris.ORA
+variable {M : Type} [UCMRA M]
+
+example : GFunctor.{2,2,2} := by
+  fail_if_success exact ⟨constantRF (Auth M)⟩
+  exact ⟨constantRF (PUnit.{3} → Auth M)⟩
+
+abbrev combined (M : Type) [UCMRA M] := toBundled («dimsumΣ».{1} ++ «satLiftΣ».{0,2} M)
+
+example : DimsumPreG (combined M) := inferInstance
+example : SatG (combined M) M := inferInstance
+
+theorem reopen [ORA.Discrete M] [∀ x : M, CoreCancelable x] (P : UPred M)
+    (hs : satisfiable P) :
+    ⊢@{IProp (combined M)} |==> ∃ γ : SatName M, ⌈{sat γ}⌉ ∗ ⌈P @ᵂ sat γ⌉ :=
+  DimSumTest.Sat.open_close_open P hs
+
+#print axioms reopen
+
+end mixed
 
 end DimSumTest.Stock

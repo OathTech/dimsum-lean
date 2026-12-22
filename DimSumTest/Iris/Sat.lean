@@ -5,7 +5,7 @@ namespace DimSumTest.Sat
 
 open DimSum DimSum.IrisAdapter Iris Iris.ORA Iris.BI
 local stepindex Nat
-universe u
+universe u v
 
 section signature
 variable {M N : Type u} [UCMRA M] [UCMRA N]
@@ -30,13 +30,13 @@ example (m : GMap Nat M) [∀ x : M, CoreCancelable x] : CoreCancelable m :=
 end signature
 
 section clients
-variable {GF : BundledGFunctors.{u,u,u}} {M : Type u} [UCMRA M] [SatG GF M]
+variable {GF : BundledGFunctors.{v,v,v}} {M : Type u} [UCMRA M] [SatG GF M]
 local bi (IProp GF)
 
 example (γ : SatName M) (P : UPred M) :
     satI_def (GF := GF) γ P =
       iprop(∃ m : M, ⌜∃ hv, P.holds_unpacked 0 m hv⌝ ∗
-        (⌜m ≼ unit⌝ ∨ iOwn (F := constantRF (Auth M)) (E := SatG.sat_inG)
+        (⌜m ≼ unit⌝ ∨ constantOwn (A := Auth M) (g := SatG.sat_inG)
           γ.sat_name_name (◯ m))) :=
   satI_def_of_extension γ P _ fun _ hv =>
     ⟨fun ⟨_,hp⟩ => hp, fun hp => ⟨hv,hp⟩⟩
@@ -70,6 +70,25 @@ example {M : Type 1} [UCMRA M] [ORA.Discrete M] [∀ x : M, CoreCancelable x]
     ⊢@{IProp (toBundled («satΣ» M))} |==> ∃ γ : SatName M,
       ⌈{sat γ}⌉ ∗ ⌈P @ᵂ sat γ⌉ :=
   open_close_open P hs
+
+/-! A direct slot reduces to ordinary ownership. The larger signature
+stores exactly the same authoritative element at the singleton. -/
+
+example {M : Type u} [UCMRA M] (γ : GName) (x : Auth M) :
+    let GF := toBundled («satΣ» M);
+    constantOwn (GF := GF) (g := SatG.sat_inG (M := M)) γ x =
+      iOwn (GF := GF) (F := constantRF (Auth M)) (E := (SatG.sat_inG (M := M)).elem) γ x := rfl
+
+example {M : Type} [UCMRA M] (γ : GName) (x : Auth M) :
+    let GF := toBundled («satLiftΣ».{0,2} M);
+    constantOwn (GF := GF) (g := SatG.sat_inG (M := M)) γ x =
+      iOwn (GF := GF) (F := constantRF (PUnit.{3} → Auth M))
+        (E := (SatG.sat_inG (M := M)).elem) γ (fun _ => x) := rfl
+
+#print axioms DimSum.IrisAdapter.ConstantG.store_updateP
+#print axioms DimSum.IrisAdapter.ConstantG.store_update
+#print axioms DimSum.IrisAdapter.constantOwn_and_total
+#print axioms DimSum.IrisAdapter.constantOwn_updateP
 
 #print axioms DimSum.view_updateP
 #print axioms DimSum.core_cancelable_op

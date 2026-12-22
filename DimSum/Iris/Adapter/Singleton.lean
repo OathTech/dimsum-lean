@@ -1,5 +1,5 @@
 /-
-Singleton lifting for invariant masks and credits.
+Singleton lifting for constant resources, invariant masks and credits.
 A function on a singleton carries the original resource at a larger universe.
 -/
 module
@@ -12,8 +12,8 @@ public import Iris.Algebra.Functions
 namespace DimSum.IrisAdapter
 open Iris Iris.ORA
 local stepindex Nat
-universe u
-variable {A : Type}
+universe u v
+variable {A : Type v}
 
 /-- Every function used as a frame is the constant function at its only value. -/
 theorem singleton_eta (f : PUnit.{u+1} → A) : (fun _ => f .unit) = f := by

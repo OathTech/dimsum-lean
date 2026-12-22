@@ -59,7 +59,7 @@ example {GF : BundledGFunctors.{1,1,1}} {M : Type 1} [UCMRA M] [SatG GF M]
     (P : UPred M) (γ : SatName M) :
     satI_def (GF := GF) γ P =
       iprop(∃ m : M, ⌜uPred_holds P 0 m⌝ ∗
-        (⌜m ≼ unit⌝ ∨ iOwn (F := constantRF (Auth M)) (E := SatG.sat_inG)
+        (⌜m ≼ unit⌝ ∨ constantOwn (A := Auth M) (g := SatG.sat_inG)
           γ.sat_name_name (◯ m))) :=
   satI_def_of_extension γ P _ (uPred_holds_valid P 0)
 

@@ -1052,10 +1052,31 @@ the correspondence claims for `refines_meta.v`.
   `X : Type 1`. `IrisAdapter.constantRF` uses the same constant action
   and identity maps at the common resource and `IProp` level.
   `constantRF_small` proves equality of the bundled functors at level
-  zero by reflexivity. This leaves the pinned dependency intact. The
-  result covers the satisfiability signature at any common level.
-  It does not establish the invariant or fancy-update soundness
-  requirements of `iris/sim.v`.
+  zero by reflexivity. The invariant and fancy-update soundness
+  requirements are treated separately under `iris/sim.v`.
+* (4) Lines 307–338, 340–474 and 539–641. A common level is too
+  restrictive for the prepost handler in `iris/combinators.v` lines
+  453–562. See `dimsum_examples/rec_to_asm2.v` lines 37–47 for the
+  product of small resource algebras and
+  `dimsum_examples/iris/echo/echo_asm_speclang.v` line 594 for its
+  joint signature with `dimsumΣ`. The [stock test](DimSumTest/Iris/Stock.lean)
+  rejects a direct constant functor for `Auth M` with `M : Type`
+  at signature level two, then closes and reopens that resource
+  using `satLiftΣ` alongside `dimsumΣ`. The Echo proof itself is
+  a separate client.
+* (4) [ConstantG](DimSum/Iris/Adapter/Constant.lean) packages an
+  isomorphism of unital algebras with `ElemG` for the stored carrier.
+  This is now the type of `SatG.sat_inG`. `satΣ` uses identity
+  storage. `satLiftΣ` stores a constant function from a singleton
+  to `Auth M`. [Tests](DimSumTest/Iris/Sat.lean) check both ownership
+  equations by reflexivity. `store_updateP` and `store_update`
+  transport arbitrary frames back and forth. The conjunction rule
+  reads the common upper bound obtained by `iOwn_and_total` and
+  reflects both inclusions at every index. The `constantOwn` laws
+  apply the corresponding Iris-Lean `iOwn` lemmas. The original
+  predicate type, authoritative and fragment elements, allocation,
+  closing updates and the pinned dependency are unchanged.
+
 ## dimsum/prepost.v
 
 * Lines 10–107. `pp_to_ex` uses conjunction and an existential.

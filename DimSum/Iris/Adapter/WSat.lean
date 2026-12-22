@@ -286,7 +286,7 @@ variable {GF : BundledGFunctors}
 
 private theorem disabled_alloc.{u} {P : Pos → Prop} (H : ∀ Y : PosSet, ∃ j, j ∉ Y ∧ P j) :
     (fun _ : PUnit.{u + 1} => valid (∅ : PosSet)) ~~>: fun Y => ∃ i, Y = (fun _ => valid {i}) ∧ P i := by
-  refine ((singleton_updateP.{u} _ (fun Y => ∃ i, Y = valid ({i} : PosSet) ∧ P i)).mpr
+  refine ((singleton_updateP.{u,0} _ (fun Y => ∃ i, Y = valid ({i} : PosSet) ∧ P i)).mpr
     (alloc_empty_updateP_strong' H)).weaken ?_
   rintro Y ⟨i,hi,hP⟩
   exact ⟨i,(singleton_eta Y).symm.trans (congrArg (fun v _ => v) hi),hP⟩
