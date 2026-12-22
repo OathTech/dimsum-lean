@@ -243,43 +243,36 @@ theorem reg_col_NoDup (regs : GMap Ident Int) (l : List Ident) :
 theorem asm_reg_auth_scramble_update (l : List Ident) (regs regs' : GMap Ident Int)
     (hs : map_scramble l regs regs') :
     ⊢ reg_col l regs -∗ asm_reg_auth regs ==∗ asm_reg_auth regs' ∗ reg_col l regs' := by
-  suffices step : ∀ rs a b, map_scramble rs a b → rs.Nodup →
-      ⊢ reg_col rs a -∗ asm_reg_auth a ==∗ asm_reg_auth b ∗ reg_col rs b by
-    iintro hl ha
-    ihave %hn := reg_col_NoDup _ _ $$ hl
-    iapply step l regs regs' hs hn $$ hl ha
-  clear hs
-  intro rs
-  induction rs with
+  iintro hl ha
+  ihave %hn := reg_col_NoDup _ _ $$ hl
+  change List.Pairwise (· ≠ ·) l at hn
+  iinduction hn generalizing %regs %regs' %hs hl ha with
   | nil =>
-    intro a b hab _
-    unfold map_scramble at hab
+    unfold map_scramble at hs
     simp only [reg_col,bigSepL_nil.to_eq]
-    iintro hl ha
     imodintro
     iframe
-    iapply asm_reg_auth_eq_total_lookup a b (fun i => hab i (by simp)) $$ ha
-  | cons r rs ih =>
-    intro a b hab hn
-    obtain ⟨hr,hn⟩ := List.nodup_cons.mp hn
-    have hscr := (map_scramble_insert_l_not_in rs a b r (b !!! r) hr).mpr ⟨rfl,hab⟩
+    iapply asm_reg_auth_eq_total_lookup regs regs' (fun i => hs i (by simp)) $$ ha
+  | @cons r rs hne hnd ih =>
+    have hr : r ∉ rs := fun h => hne r h rfl
+    have hscr := (map_scramble_insert_l_not_in rs regs regs' r (regs' !!! r) hr).mpr ⟨rfl,hs⟩
     have he (m : GMap Ident Int) :
         reg_col (GF := GF) (r :: rs) m ⊣⊢ r ↦ᵣ (m !!! r) ∗ reg_col rs m := by
       unfold reg_col
       rw [bigSepL_cons.to_eq]
       exact .rfl
-    have hm : reg_col rs a ⊢@{IProp GF} reg_col rs (<[r := b !!! r]>a) := by
+    have hm : reg_col rs regs ⊢@{IProp GF} reg_col rs (<[r := regs' !!! r]>regs) := by
       unfold reg_col
       apply bigSepL_mono
       intro k x hx
       have hne : r ≠ x := fun h => hr (h ▸ List.mem_iff_getElem?.mpr ⟨k,hx⟩)
       simp only [getD,get?_insert_ne hne]
       exact .rfl
-    rw [(he a).to_eq,(he b).to_eq]
-    iintro ⟨hr,hl⟩ ha
-    imod asm_reg_mapsto_update a r _ (b !!! r) $$ ha hr with ⟨ha,hr⟩
+    rw [(he regs).to_eq,(he regs').to_eq]
+    icases hl with ⟨hr,hl⟩
+    imod asm_reg_mapsto_update regs r _ (regs' !!! r) $$ ha hr with ⟨ha,hr⟩
     ihave hl := hm $$ hl
-    imod ih _ _ hscr hn $$ hl ha with ⟨ha,hl⟩
+    imod ih $$ %(<[r := regs' !!! r]>regs) %regs' %hscr hl ha with ⟨ha,hl⟩
     imodintro
     iframe
 
@@ -325,16 +318,16 @@ theorem asm_instrs_intro (a : Int) (instr : Option asm_instr) (instrs : GMap Int
 theorem asm_subseteq_instrs_big_intro (instrs' instrs : GMap Int asm_instr) (hs : instrs' ⊆ instrs) :
     asm_instrs_auth instrs ⊢@{IProp GF} ↪ₐ∗ instrs' := by
   unfold asm_instrs_mapsto_big
-  induction instrs' using LawfulFiniteMap.induction_on with
+  iintro #ht
+  iinduction instrs' using LawfulFiniteMap.induction_on generalizing %hs with
   | hemp =>
     rw [bigSepM_empty.to_eq]
-    exact affine
+    itrivial
   | hins a i m ha ih =>
     rw [(bigSepM_insert ha).to_eq]
-    iintro #ht
     isplit
     · iapply asm_instrs_intro a _ instrs (hs _ _ (get?_insert_eq rfl)) $$ ht
-    iapply ih (PartialMap.subset_trans (subset_insert ha) hs) $$ ht
+    iapply ih $$ %(PartialMap.subset_trans (subset_insert ha) hs)
 
 @[rocq_alias dimsum.examples.iris.asm.asm_instrs_big_intro]
 theorem asm_instrs_big_intro (instrs : GMap Int asm_instr) :
@@ -412,13 +405,13 @@ theorem learn_regs_reg (r : Ident) (v : Int) (P : GMap Ident Int → Prop) :
 theorem learn_regs_reg_col (P : GMap Ident Int → Prop) (rs : GMap Ident Int) (l : List Ident) :
     ⊢ reg_col l rs -∗ learn_regs P -∗ learn_regs (fun regs => map_preserved l rs regs ∧ P regs) := by
   unfold reg_col
-  induction l with
+  iintro hl hp
+  iinduction l generalizing hl hp with
   | nil =>
-    iintro _ hp
     iapply learn_regs_mono P _ (fun a h => ⟨map_preserved_nil rs a,h⟩) $$ hp
   | cons r l ih =>
     rw [bigSepL_cons.to_eq]
-    iintro ⟨hr,hl⟩ hp
+    icases hl with ⟨hr,hl⟩
     ihave hl := ih $$ hl hp
     ihave hs := learn_regs_reg r _ _ $$ hr hl
     iapply learn_regs_mono _ _ _ $$ hs
@@ -479,13 +472,13 @@ theorem reg_col_lookup (r : Ident) (regs regs' : GMap Ident Int) (l : List Ident
 @[rocq_alias dimsum.examples.iris.asm.reg_col_preserved]
 theorem reg_col_preserved (l : List Ident) (regs regs' : GMap Ident Int) :
     ⊢ asm_reg_auth regs' -∗ reg_col l regs -∗ ⌜map_preserved l regs regs'⌝ := by
-  induction l with
+  iintro ha hl
+  iinduction l generalizing ha hl with
   | nil =>
-    iintro _ _
     ipureintro; exact map_preserved_nil _ _
   | cons r l ih =>
     rw [(reg_col_cons r l regs).to_eq]
-    iintro ha ⟨hr,hl⟩
+    icases hl with ⟨hr,hl⟩
     ihave %he := asm_reg_mapsto_lookup _ _ _ $$ ha hr
     ihave %hp := ih $$ ha hl
     ipureintro

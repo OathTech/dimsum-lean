@@ -400,17 +400,17 @@ theorem stack_slot_uninit_to_uninit (slots : List Nat) (sz : Nat) :
     ⊢ stack_slot_uninit sz slots -∗
       ⌜∀ a ∈ adrs, pf_sp - (sz : Int) ≤ a ∧ a < pf_sp⌝ ∗
         [∗list] a ∈ adrs, ∃ v, a ↦m (some v) := by
-  induction slots with
+  dsimp only
+  iintro h
+  iinduction slots generalizing h with
   | nil =>
-    iintro h
     isplit
     · ipureintro; simp
     simp only [List.map_nil, bigSepL_nil.to_eq]
     itrivial
   | cons s slots ih =>
     simp only [stack_slot_uninit,List.map_cons,bigSepL_cons.to_eq,stack_slot]
-    iintro ⟨⟨%v,%hs,hv⟩,h⟩
-    simp only [stack_slot_uninit,stack_slot] at ih
+    icases h with ⟨⟨%v,%hs,hv⟩,h⟩
     ihave ⟨%ha,ht⟩ := ih $$ h
     isplit
     · ipureintro
@@ -921,7 +921,9 @@ theorem clear_mem_correct_inv (s s' : CGState) (p p' : List DeepAsmInstr) (r : I
       (by rw [cmap_S]; exact heq) $$ ha
     iintro %rs' %hs %hm ha
     iapply hc $$ %rs' %hs %_
-    · exact (map_scramble_insert_l_in _ _ _ _ _ (by simp)).mp hm
+    · refine Trans.trans (r := map_scramble [ι"PC"]) ?_ hm
+      rw [map_scramble_insert_r_in _ _ _ _ _ (by decide)]
+      exact map_scramble_eq _ _
     rw [h₁]
     iframe
 
@@ -947,9 +949,10 @@ theorem clear_mem_correct (s s' : CGState) (p p' : List DeepAsmInstr) (r : Ident
     (by rw [readNe _ _ _ _ (by decide),readEq]) hn $$ ha
   iintro %rs' %hs %hm ha
   iapply hc $$ %rs' %hs %_ ha
-  have hx := map_scramble_mono _ [ι"PC",ι"R1"] _ _ hm (by decide)
-  rwa [map_scramble_insert_l_in _ _ _ _ _ (by decide),
-    map_scramble_insert_l_in _ _ _ _ _ (by decide)] at hx
+  refine Trans.trans (r := map_scramble [ι"PC",ι"R1"]) ?_ (map_scramble_mono _ [ι"PC",ι"R1"] _ _ hm (by decide))
+  rw [map_scramble_insert_r_in _ _ _ _ _ (by decide),
+    map_scramble_insert_r_in _ _ _ _ _ (by decide)]
+  exact map_scramble_eq _ _
 
 end Stack
 
@@ -1350,9 +1353,10 @@ theorem allocate_places_correct (s : CGState) (ns vars : List Ident) (s' : CGSta
       · exact hs
       · refine map_list_included_cons _ _ _ ?_ hn'
         exact Option.isSome_of_eq_some (hm _ _ (get?_insert_eq rfl))
-      · rw [map_scramble_insert_l_in _ _ _ _ _ (by decide),
-          map_scramble_insert_l_in _ _ _ _ _ (by decide)] at hr
-        exact hr
+      · refine Trans.trans (r := map_scramble [ι"PC",ι"R17"]) ?_ hr
+        rw [map_scramble_insert_r_in _ _ _ _ _ (by decide),
+          map_scramble_insert_r_in _ _ _ _ _ (by decide)]
+        exact map_scramble_eq _ _
     | cons v vars =>
       rw [allocate_places] at hr
       simplify_crun_eq
@@ -1391,7 +1395,7 @@ theorem allocate_places_correct (s : CGState) (ns vars : List Ident) (s' : CGSta
         omega
       have hreg := variableTouched v hv
       have h17 : ι"R17" ≠ v := fun e => (by decide : ι"R17" ∉ variable_registers) (e.symm ▸ hv)
-      rw [readNe _ _ _ _ (Ne.symm hreg.2.2),readNe _ _ _ _ h17,readEq,insert_insert_same]
+      rw [readNe _ _ _ _ (Ne.symm hreg.2.2),readNe _ _ _ _ h17,readEq]
       iapply sim_mono_s _ _ _ _ _ st _ _ _
       iintro %lr %mem hi
       isplit
@@ -1400,7 +1404,9 @@ theorem allocate_places_correct (s : CGState) (ns vars : List Ident) (s' : CGSta
       · unfold cr2a_inv cr2a_regs_inv
         iexact hi
       iapply ih st vars s' q r _ heq hvs hn' hu' hd (next _) hlen $$ [hp hz] [hc]
-      · iapply addRegister s rs x v _ w hx hv (hn v List.mem_cons_self)
+      · iapply cr2a_places_inv_mono_rs (<[ι"PC" := pc]>(<[ι"R17" := w]>rs)) _ _ _ _ _
+          ((map_preserved_insert_r_not_in _ _ _ _ _ (by decide)).mpr (map_preserved_eq _ _))
+        iapply addRegister s rs x v pc w hx hv (hn v List.mem_cons_self)
           (fun u hk => hu v u hk List.mem_cons_self) $$ hp hz
       iintro %rs' %hm %hs %hn' %hz' %hr hp
       iapply sim_mono_b _ true _ _ _ _ _ _
@@ -1409,9 +1415,11 @@ theorem allocate_places_correct (s : CGState) (ns vars : List Ident) (s' : CGSta
       · exact fun _ h => hs (List.mem_cons_of_mem _ h)
       · refine map_list_included_cons _ _ _ ?_ hn'
         exact Option.isSome_of_eq_some (hm _ _ (get?_insert_eq rfl))
-      · rw [map_scramble_insert_l_in _ _ _ _ _ (by decide),
-          map_scramble_insert_l_in _ _ _ _ _ (by decide)] at hr
-        exact hr
+      · refine Trans.trans (r := map_scramble [ι"PC",ι"R17"]) ?_ hr
+        rw [map_scramble_insert_r_in _ _ _ _ _ (by decide),
+          map_scramble_insert_r_in _ _ _ _ _ (by decide),
+          map_scramble_insert_r_in _ _ _ _ _ (by decide)]
+        exact map_scramble_eq _ _
 
 end Allocation
 
@@ -2188,13 +2196,14 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
         sim n true p' (expr_fill K (Val v)) s' rs' h' h') -∗
       sim n true (p ++ p') e' s rs h h := by
   obtain ⟨rfl⟩ := hf
-  induction e generalizing vs s' p p' rs h res with
+  cases res
+  iintro #hi hp hc
+  iinduction e generalizing %vs %s' %p %p' %rs %h %hr hp hc with
   | LEnd op =>
     rw [translate_lexpr] at hr
     rw [lexpr_to_expr]
-    iintro #hi hp hc
     iapply translate_lexpr_op_correct s s' p p' n op
-      (expr_fill K (subst_map vs (lexpr_op_to_expr op))) rs vs res h K _ INV hr hcall
+      (expr_fill K (subst_map vs (lexpr_op_to_expr op))) rs vs () h K _ INV hr hcall
       ⟨[],List.nil_append _⟩ $$ hi hp
     iintro %rs' %av %v %h' %he %hs hv hp
     iapply hc $$ %rs' %vs %av %v %h' %he %hs hv hp
@@ -2203,7 +2212,6 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
     simplify_crun_eq
     rename_i s₁ q res₁ ho s₂ t res₂ y hw he
     change List DeepAsmInstr at q t y
-    iintro #hi hp hc
     simp only [emit_append,List.append_assoc,lexpr_to_expr,subst_map]
     let body := subst_map (delete vs x) (lexpr_to_expr e)
     let src := expr_fill K (LetE x (subst_map vs (lexpr_op_to_expr op)) body)
@@ -2224,18 +2232,17 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
     · iapply write_var_correct v _ _ t _ ι"R0" res₂ _ _ _ x _ _ vs _ _ _ hw hav $$ hp hv
       iintro %rs₂ %he %hm hp
       subst s₂
-      iapply ih s' y p' rs₂ _ res h₁ he $$ hi hp hc
+      iapply ih $$ %(<[x := v]>vs) %s' %y %p' %rs₂ %h₁ %he hp hc
     iunfold sim at hsim
     iapply hsim $$ %mem %lr %rf %hins hrf hf hi'
   | LIf op e₁ e₂ ih₁ ih₂ =>
     rw [translate_lexpr] at hr
     simplify_crun_eq
-    rename_i q res₁ a s₁ b s₂ s₀ ho ha hb
+    rename_i q res₁ a s₁ b s₂ s₀ ho ha hb _
     change List DeepAsmInstr at q
     rcases a with ⟨⟨⟩,xs⟩
     rcases b with ⟨⟨⟩,ys⟩
     change List DeepAsmInstr at xs ys
-    iintro #hi hp hc
     simp only [emit_append,emit_nil,List.append_assoc,List.nil_append,List.cons_append,
       lexpr_to_expr,subst_map]
     let ea := subst_map vs (lexpr_to_expr e₁)
@@ -2253,7 +2260,8 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
     cases flag with
     | true =>
       rw [ite_eq_left rfl,ite_eq_left rfl]
-      iapply ih₁ s₁ xs (Abranch false (ImmediateOp (1 + (ys.length : Int))) :: (ys ++ p')) _ vs () h₀ ha $$ hi hp
+      iapply ih₁ $$ %vs %s₁ %xs %(Abranch false (ImmediateOp (1 + (ys.length : Int))) :: (ys ++ p'))
+        %(<[ι"PC" := pc]>rs₀) %h₀ %ha hp
       iintro %rs₁ %vs' %av %v %h₁ %he %hs hv hp
       subst s₁
       iapply skipCode n ys p'
@@ -2264,7 +2272,7 @@ theorem translate_lexpr_correct (s s' : CGState) (p p' : List DeepAsmInstr) (n :
         ((map_preserved_insert_r_not_in _ _ _ _ _ (by decide)).mpr (map_preserved_eq _ _)) $$ hp
     | false =>
       simp only [Bool.false_eq_true,ite_false]
-      iapply ih₂ s₂ ys p' _ vs () h₀ hb $$ hi hp
+      iapply ih₂ $$ %vs %s₂ %ys %p' %(<[ι"PC" := pc]>rs₀) %h₀ %hb hp
       iintro %rs₂ %vs' %av %v %h₂ %he %hs hv hp
       subst s₂
       iapply hc $$ %rs₂ %vs' %av %v %h₂ %he %trivial hv hp
@@ -2287,12 +2295,12 @@ theorem restore_callee_save_registers_correct (s s' : CGState) (p p' : List Deep
   simp only [emit_append,emit_nil,List.append_nil,List.nil_append]
   generalize (0 : Nat) = j at hr
   generalize s.s_saved_registers = saved at hr hsub ⊢
-  induction saved generalizing rs q res j with
+  iintro hsr hc
+  iinduction saved generalizing %rs %q %res %j %hsub %hr hsr hc with
   | nil =>
     rw [cmap] at hr
     simplify_crun_eq
     simp only [emit_nil,List.nil_append,List.map_nil,stack_slot_uninit,bigSepL_nil.to_eq]
-    iintro - hc
     iapply hc $$ %rs %trivial %(map_scramble_eq _ _) %(map_preserved_nil _ _)
     itrivial
   | cons x saved ih =>
@@ -2308,19 +2316,20 @@ theorem restore_callee_save_registers_correct (s s' : CGState) (p p' : List Deep
       · subst r
         decide
       exact variableTouched _ hv
-    iintro ⟨hs,hsr⟩ hc
+    icases hsr with ⟨hs,hsr⟩
     iapply read_stack_correct _ _ t _ r value true n slot rs (pf_rsold !!! r) _ _ _ _ hw ht $$ hs
     iintro %he hs
     subst s₁
-    iapply ih _ vals y _ heq (fun _ h => hsub (List.mem_cons_of_mem _ h)) $$ hsr
+    iapply ih $$ %_ %y %vals %_ %(fun _ h => hsub (List.mem_cons_of_mem _ h)) %heq hsr
     iintro %rs' %he %hsc %hall hut
     iapply hc $$ %rs' %he %_ %_ [hs hut]
     · have hs := map_scramble_mono _ (ι"PC" :: r :: saved.map Prod.fst) _ _ hsc (by
         intro x hx
         simp only [List.mem_cons] at *
         exact hx.imp_right Or.inr)
-      rw [map_scramble_insert_l_in _ _ _ _ _ (by simp), map_scramble_insert_l_in _ _ _ _ _ (by simp)] at hs
-      exact hs
+      refine Trans.trans (r := map_scramble (ι"PC" :: r :: saved.map Prod.fst)) ?_ hs
+      rw [map_scramble_insert_r_in _ _ _ _ _ (by simp),map_scramble_insert_r_in _ _ _ _ _ (by simp)]
+      exact map_scramble_eq _ _
     · refine map_preserved_cons _ _ _ _ ?_ hall
       by_cases hr : r ∈ saved.map Prod.fst
       · exact map_preserved_elem_of_eq _ _ _ _ hr hall
@@ -2421,19 +2430,15 @@ theorem init_mem_statics_share (base : Int) (statics : List (Ident × Int)) (h :
       ([∗map] p ↦ b ∈ fd_init_heap f statics, p ↦∗h b) ==∗
       ([∗list] i ↦ p ∈ static_provs f statics, r2a_shared p (base + statics_offset statics i)) ∗
       r2a_heap_inv h := by
-  rw [← List.reverse_reverse statics] at hs ⊢
-  generalize statics.reverse = ls at hs ⊢
-  induction ls with
+  iintro hh hm hb
+  iinduction statics using FromMathlib.List.reverseRec generalizing %hs hh hm hb with
   | nil =>
-    iintro hh - -
+    iclear hm hb
     imodintro
     iframe
-    change ⊢@{UPred rec_to_asmUR} ([∗list] i ↦ p ∈ ([] : List Prov), r2a_shared p (base + statics_offset ([] : List (Ident × Int)) i))
-    simp only [bigSepL_nil.to_eq]
+    simp only [static_provs, List.mapIdx_nil, bigSepL_nil.to_eq]
     itrivial
-  | cons s ls ih =>
-    rw [List.reverse_cons] at hs ⊢
-    generalize ls.reverse = xs at hs ih ⊢
+  | append_singleton xs s ih =>
     have hs₁ : ∀ z ∈ xs.map Prod.snd, 0 ≤ z := fun z hz => hs z (by rw [List.map_append]; exact List.mem_append_left _ hz)
     have hs₂ : ∀ z ∈ [s].map Prod.snd, 0 ≤ z := fun z hz => hs z (by rw [List.map_append]; exact List.mem_append_right _ hz)
     have hn : fd_init_heap f xs !! ProvStatic f xs.length = none := by
@@ -2447,8 +2452,9 @@ theorem init_mem_statics_share (base : Int) (statics : List (Ident × Int)) (h :
     rw [static_provs_snoc,bigSepL_append.to_eq,bigSepL_singleton.to_eq,static_provs_length,
       Nat.zero_add,fd_init_heap_snoc,bigSepM_insert hn |>.to_eq,init_mem_statics_app _ _ _ hs₁ hs₂,
       (r2a_mem_map_union _ _ (init_mem_statics_disj _ _ _ _ (.inl (Int.le_refl _)))).to_eq]
-    iintro hh ⟨hm,hl⟩ ⟨hc,hb⟩
-    imod ih hs₁ $$ hh hm hb with ⟨hs,hh⟩
+    icases hm with ⟨hm,hl⟩
+    icases hb with ⟨hc,hb⟩
+    imod ih $$ %hs₁ hh hm hb with ⟨hs,hh⟩
     imod r2a_share (base + statics_offset (xs ++ [s]) xs.length) _ _ _ _ $$ hh hl hc [] with ⟨hr,hh⟩
     · iintro !> %z %v %hz
       obtain ⟨rfl,hz₀,hz₁⟩ := (zero_block_lookup_Some _ _ _).mp hz

@@ -811,7 +811,8 @@ private theorem localsRel (x : Ident) (k : Int) (vars : List (Ident × Int))
       (delete (ofList ((vars.map Prod.fst).zip
         (List.zipWith ValLoc ls ((vars.map Prod.snd).map (fun _ => ())))) : GMap Ident RecVal) x),
         val_in_bij u v := by
-  induction vars generalizing i li ls ti with
+  iintro h
+  iinduction vars generalizing %i %ls %li %ti %hs %ht %hl h with
   | nil => simp at hl
   | cons p vars ih =>
     rcases p with ⟨y,z⟩
@@ -823,7 +824,6 @@ private theorem localsRel (x : Ident) (k : Int) (vars : List (Ident × Int))
       cases hl
       simp only [List.map_cons, List.eraseIdx_cons_zero, List.zipWith_cons_cons, List.zip_cons_cons,
         ofList_cons, delete_insert]
-      iintro h
       ihave %he := bigSepL2_length $$ h
       iapply big_sepM2_delete_2 (fun _ => val_in_bij) _ _ _ (fun _ => inferInstance)
       iapply big_sepM2_list_to_map_2 _ _ val_in_bij inferInstance _
@@ -831,7 +831,6 @@ private theorem localsRel (x : Ident) (k : Int) (vars : List (Ident × Int))
       simp (disch := simp only [List.length_map, List.length_zipWith]; omega) only [List.map_snd_zip]
       iapply localsVal _ _ _ _ ht (by simp [hlen]) he $$ h
     | succ i =>
-      iintro h
       ihave %he := bigSepL2_length $$ h
       simp only [List.eraseIdx_cons_succ,List.length_cons] at he
       obtain _|⟨u,li⟩ := li
@@ -844,12 +843,12 @@ private theorem localsRel (x : Ident) (k : Int) (vars : List (Ident × Int))
       by_cases hy : y = x
       · subst y
         rw [delete_insert,delete_insert]
-        iapply ih i li ls ti hl hlen (Nat.succ.inj ht) $$ h
+        iapply ih $$ %i %ls %li %ti %hlen %(Nat.succ.inj ht) %hl h
       rw [delete_insert_of_ne hy,delete_insert_of_ne hy]
       iapply bigSepM2_insert_elim (Φ := fun _ => val_in_bij) (i := y) $$ [hu] [h]
       · simp only [val_in_bij]
         iexact hu
-      iapply ih i li ls ti hl hlen (Nat.succ.inj ht) $$ h
+      iapply ih $$ %i %ls %li %ti %hlen %(Nat.succ.inj ht) %hl h
 
 private def bindings (f : Ident) (args : List Ident) (statics vars : List (Ident × Int))
     (vs : List RecVal) (ls : List Loc) (ts : List label) : List (Ident × RecVal) :=

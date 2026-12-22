@@ -3030,7 +3030,8 @@ the correspondence claims for `refines_meta.v`.
   `rec_heap_bij_proof` with the static location invariant, binds zero
   and invokes `pass_correct` under both frees. `bindingDom` uses
   `delete_Permutation`. `envRel` distributes deletion over union and
-  `localsRel` follows the induction over stack variables.
+  `localsRel` uses `iinduction` on stack variables, generalizing the
+  selected index, both location lists, labels, lengths and lookup.
 * Lines 772–906. A successful run uses `pass_correct_refines` and
   both other cases use `rec_heap_bij_refl`. `pass_body_correct`
   composes one `rec_heap_bij_trefines` per input local, including
@@ -3093,7 +3094,9 @@ the correspondence claims for `refines_meta.v`.
   `r2a_mem_exists`, steps to a halted state on the guard page and
   calls `r2a_mem_alloc` only after an initialized read. Stack writes
   and `clear_mem_correct_inv` invoke `sim_Astore`. The induction
-  on mapped offsets uses `cmap_S`.
+  on mapped offsets uses `cmap_S`. Both clearing proofs compose the
+  register changes via `map_scramble_preorder` with
+  `map_scramble_insert_r_in` at each write.
 * Lines 786–936. `read_var_correct` uses `bigSepM_lookup_acc`.
   `write_var_correct` deletes the updated key and uses the injection
   condition on the remaining places. Both split registers from stack
@@ -3104,11 +3107,10 @@ the correspondence claims for `refines_meta.v`.
 
 ### Encoding differences
 
-* (2) Lines 436–454, 560–592 and 739–763. `map_scramble_insert_r_in`
-  is an equivalence in the port, so the reverse register step uses its
-  other direction. `simWriteReg` takes the exact decoded instruction
-  as a premise. The private equalities `emit_append` and `emit_nil`
-  expose the list monoid to the simplifier.
+* (2) Lines 560–592 and 739–763. `simWriteReg` takes the exact
+  decoded instruction as a premise. The private equalities
+  `emit_append` and `emit_nil` expose the list monoid to the
+  simplifier.
 
 ## Register allocation and initialization
 
@@ -3119,6 +3121,8 @@ the correspondence claims for `refines_meta.v`.
   `sim_mono_s` changes the assignment state before reapplying the
   induction hypothesis. `addSpill` and `addRegister` establish the
   two instances of the place invariant, including register uniqueness.
+  In the register case the two PC writes (allocation and store)
+  and the R17 write all occur in the scramble proof at 1031–1033.
 * Lines 1036–1104. `initialize_args_correct` uses `r2a_args_cons`,
   `write_var_correct` and `r2a_args_mono` for the unread suffix.
   `elem_of_drop` reduces noninterference to membership in the full
@@ -3185,8 +3189,9 @@ the correspondence claims for `refines_meta.v`.
 
 * `compiler/codegen.v` lines 1467–1555. `sim_intro` instantiates
   `ProofFixedValues` from registers, tables, call stack and base,
-  then opens satisfiability. `init_mem_statics_share` uses reverse
-  induction. `fd_init_heap_snoc` supplies the last zero block,
+  then opens satisfiability. `init_mem_statics_share` uses
+  `iinduction` with `FromMathlib.List.reverseRec` for `rev_ind`.
+  `fd_init_heap_snoc` supplies the last zero block,
   `init_mem_statics_app` splits off its address range and `r2a_share`
   pairs them using the prefix offset. Earlier pointers are unchanged.
 * Lines 1557–1633. `pass_correct` applies `rec_to_asm_proof` to the
@@ -3216,9 +3221,8 @@ the correspondence claims for `refines_meta.v`.
 
 ### Encoding differences
 
-* (2) Lines 1533 and 1557–1749. Reverse induction uses
-  `List.reverse_reverse` and induction on the reversed list.
-  `CallRule` and `ReturnRule` abbreviate the two continuation premises
+* (2) Lines 1557–1749. `CallRule` and `ReturnRule` abbreviate
+  the two continuation premises
   of `rec_to_asm_proof` at the fixed parameters. `stackRanges`
   inducts on the paired address and size evidence to do the two list
   calculations together. These private factors keep the pass premises
@@ -3578,7 +3582,8 @@ and do not count toward the 79 sources.
 * 9–165. Registers use full fragments of a ghost map under an
   existential submap with total lookup agreement. `reg_col_NoDup`
   deletes the two candidate occurrences and uses exclusivity.
-  `asm_reg_auth_scramble_update` updates each register once, using
+  `asm_reg_auth_scramble_update` uses `iinduction` on that
+  duplicate-freedom evidence (`List.Pairwise`). Each update uses
   `map_scramble_insert_l_not_in`. See `iris/rec_to_asm.v` 549, 588.
 * 166–429. The instruction table is persistent agreement as in
   `rec_basic.v`. The lookup proof for deeply embedded instructions uses
@@ -4225,8 +4230,10 @@ and do not count toward the 79 sources.
   including descending cells and the absence of zero. A nonzero
   read restores this invariant. A zero read invokes the callback
   via `sim_gen_expr_bind0` and `sim_gen_expr_wand_strong`.
-  `release_stack` uses `buffer_cells`, `reverse_seqZ` and the
-  full reversal permutation directly for `bigSepL_perm`, then
+  `buffer_cells` at 474 uses `iinduction` with
+  `FromMathlib.List.reverseRec` to account for the last stored cell.
+  `release_stack` uses it, `reverse_seqZ` and the full reversal
+  permutation directly for `bigSepL_perm`, then
   `asm_mem_stack_delete`. The final stack size is existential
   as at 493. The proof stops via the silent steps and `sim_gen_stop`.
 * 509–630. `buffer_example_refines_spec` permits any Rec domain

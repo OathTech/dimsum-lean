@@ -505,21 +505,21 @@ omit [DimsumGS GF] in
 private theorem buffer_cells (sp : Int) (bs : List Int) :
     ([∗list] i ↦ v ∈ bs, (sp - 2 - i) ↦ₐ v) ⊢
       [∗list] i ∈ seqZ 2 bs.length, ∃ v, (sp - i) ↦ₐ v := by
-  rw [← List.reverse_reverse bs]
-  generalize bs.reverse = xs
-  induction xs with
+  iintro h
+  iinduction bs using FromMathlib.List.reverseRec generalizing h with
   | nil =>
-    rw [List.reverse_nil,List.length_nil,seqZ_nil _ _ (by decide)]
-    exact BI.entails_refl
-  | cons b xs ih =>
-    rw [List.reverse_cons,List.length_append,List.length_cons,List.length_nil,Int.natCast_add,
+    rw [List.length_nil,seqZ_nil _ _ (by decide)]
+    simp only [bigSepL_nil.to_eq]
+    iexact h
+  | append_singleton bs b ih =>
+    rw [List.length_append,List.length_cons,List.length_nil,Int.natCast_add,
       Int.ofNat_one,seqZ_app _ _ _ (by omega) (by omega),bigSepL_append.to_eq,bigSepL_append.to_eq]
-    have hlast : seqZ (2 + (xs.reverse.length : Int)) 1 = [2 + (xs.reverse.length : Int)] := by
-      change [0 + (2 + (xs.reverse.length : Int))] = _
+    have hlast : seqZ (2 + (bs.length : Int)) 1 = [2 + (bs.length : Int)] := by
+      change [0 + (2 + (bs.length : Int))] = _
       rw [Int.zero_add]
     rw [hlast,bigSepL_singleton.to_eq,bigSepL_singleton.to_eq,Nat.zero_add,
-      show sp - (2 + (xs.reverse.length : Int)) = sp - 2 - xs.reverse.length by omega]
-    iintro ⟨h,hb⟩
+      show sp - (2 + (bs.length : Int)) = sp - 2 - bs.length by omega]
+    icases h with ⟨h,hb⟩
     isplitl [h]
     · iapply ih $$ h
     iexists b
