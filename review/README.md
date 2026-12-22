@@ -141,7 +141,19 @@ The latter have their own proof dependencies and clients.
 
 `--clients` compiles each paired Rocq and Lean example here.
 `--trust` runs [AxiomReport.lean](../AxiomReport.lean), which can also
-run separately with `lake env lean AxiomReport.lean`. It inspects all
-library and test entries and traces logical dependencies through imports.
-The output lists executable overrides separately. It does not replay
+run separately with `lake env lean AxiomReport.lean`. It scans every
+library and test entry. The same equation lemma can occur in several
+module files, so the report gives both raw and distinct counts.
+For example, a local copy of `val_to_bool.eq_2` in
+`DimSum.Examples.Compiler.Codegen` refers to a private match equation.
+The audit includes direct dependencies of each alternate body as
+well as the proof selected on import.
+
+The audit identifies unsafe implementations of `ctorIdx` by checking
+the index and its compiler mapping. Partial `_unsafe_rec` helpers must
+have a safe base in the same module to be counted as generated.
+The report lists other runtime annotations separately. The proof
+dependency walk follows types and bodies through imports. It rejects
+an unsafe or partial declaration there and permits only `propext`,
+`Classical.choice` and `Quot.sound` as axioms. It does not replay
 the kernel or follow native implementations as proofs.

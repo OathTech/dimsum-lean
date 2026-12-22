@@ -140,8 +140,10 @@ and DimSumTest modules for placeholders and collects axiom dependencies
 of safe entries. This catches holes introduced by elaboration, even
 without a placeholder in the source. The report follows types and bodies from
 every library and client theorem and every DimSum alias through imports.
-It reports any unsafe or partial declaration in that closure as an
-error. Interpret runtime annotations separately. The toolchain marks
+The [review guide](review/README.md#additional-checks) explains how
+it handles repeated equation lemmas and compiler-generated recursion
+helpers. It reports any unsafe or partial declaration in the logical
+closure as an error. Interpret runtime annotations separately. The toolchain marks
 operations on numbers, strings and arrays with `extern` or
 `implemented_by`. It also generates unsafe `ctorIdx._impl`
 implementations for inductive types. Kernel replay uses the logical

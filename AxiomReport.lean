@@ -9,6 +9,9 @@ all declarations in the imported package modules, including clients.
 
 open Lean
 
+private def standard (n : Name) : Bool :=
+  #[`Classical.choice,`propext,`Quot.sound].contains n
+
 /-- Inspect the complete logical closure of all theorem and upstream
 alias names, including imported code. Runtime overrides on these names
 are reported separately from the axioms used by the kernel. -/
@@ -22,7 +25,9 @@ private def logicalClosure (env : Environment) (roots : NameSet) : IO Unit := do
     let some ci := env.find? name | throw (IO.userError s!"missing {name}")
     if ci.isUnsafe || ci.isPartial then
       throw (IO.userError s!"unsafe or partial declaration in logical closure {name}")
-    if let .axiomInfo _ := ci then axs := axs.push name
+    if let .axiomInfo _ := ci then
+      unless standard name do throw (IO.userError s!"unexpected axiom {name} in logical closure")
+      axs := axs.push name
     if isExtern env name then runtime := runtime.push s!"extern {name}"
     if let some target := Compiler.getImplementedBy? env name then
       runtime := runtime.push s!"implemented_by {name} → {target}"
@@ -35,30 +40,66 @@ private def logicalClosure (env : Environment) (roots : NameSet) : IO Unit := do
   IO.println s!"Runtime annotations in closure ({runtime.size})"
   for line in runtime.qsort (· < ·) do IO.println line
 
+-- The compiler supplies a separate unsafe implementation of a safe
+-- constructor index. Check the compiler metadata in both directions.
+private def ctorPair (env : Environment) (index impl : Name) : Bool :=
+  (isCtorIdxCore? env index).isSome && impl == index.str "_impl" &&
+    Compiler.getImplementedBy? env index == some impl && (env.find? impl).any (·.isUnsafe)
+
 run_cmd do
   let env ← getEnv
-  let mut decls : Nat := 0
-  let mut thms : Nat := 0
+  let mut entries : Nat := 0
+  let mut names : NameSet := {}
+  let mut proofs : NameSet := {}
   let mut roots : NameSet := {}
-  let mut impls : Array Name := #[]
+  let mut aliases : NameSet := {}
+  let mut variants : Nat := 0
+  let mut ctors : Nat := 0
+  let mut recursive : Nat := 0
+  let mut other : Array String := #[]
   let mut found : Array Name := #[]
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless (`DimSum).isPrefixOf mod || (`DimSumTest).isPrefixOf mod do continue
     for info in data.constants do
-      decls := decls + 1
+      entries := entries + 1
+      let n := info.name
       if info.type.hasSorry || ((info.value? true).any Expr.hasSorry) then
-        logError m!"placeholder in {info.name}"
-      if info.isTheorem then thms := thms + 1
-      if info.isTheorem || (`Rocq.dimsum).isPrefixOf info.name then
-        roots := roots.insert info.name
+        logError m!"placeholder in {mod} at {n}"
+      -- Equation lemmas can be generated independently in several modules.
+      -- Check each body, including dependencies on module-private lemmas
+      -- that disappear from the version selected by a name lookup.
+      let some selected := env.find? n | throwError "missing {n} from {mod}"
+      unless info.type == selected.type do throwError "type mismatch for {n} in {mod}"
+      if info.value? true != selected.value? true then
+        variants := variants + 1
+        for dep in info.getUsedConstantsAsSet do roots := roots.insert dep
+      if names.contains n then continue
+      names := names.insert n
+      if info.isTheorem then proofs := proofs.insert n
+      if (`Rocq.dimsum).isPrefixOf n then aliases := aliases.insert n
+      if info.isTheorem || aliases.contains n then roots := roots.insert n
       if info.isUnsafe then
-        impls := impls.push info.name
+        if ctorPair env n.getPrefix n then ctors := ctors + 1
+        else other := other.push s!"unsafe {n}"
       else
-        for ax in ← collectAxioms info.name do
+        for ax in ← collectAxioms n do
           unless found.contains ax do found := found.push ax
-          unless #[`Classical.choice,`propext,`Quot.sound].contains ax do
-            logError m!"unexpected axiom {ax} in {info.name}"
-  unless thms > 0 && roots.size > thms do throwError "missing theorem or alias roots"
+          unless standard ax do logError m!"unexpected axiom {ax} in {n}"
+      if info.isPartial then
+        if let some base := Compiler.isUnsafeRecName? n then
+          if (env.getModuleIdxFor? base).any (fun i => env.header.moduleNames[i.toNat]! == mod) &&
+              (env.find? base).any (fun c => !c.isUnsafe && !c.isPartial) then
+            recursive := recursive + 1
+          else other := other.push s!"unpaired recursion helper {n}"
+        else other := other.push s!"partial {n}"
+      if isExtern env n then other := other.push s!"extern {n}"
+      if let some target := Compiler.getImplementedBy? env n then
+        unless ctorPair env n target do other := other.push s!"implemented_by {n} → {target}"
+  unless !proofs.isEmpty && !aliases.isEmpty do throwError "missing theorem or alias roots"
+  IO.println s!"{entries} module entries, {names.size} distinct names, {proofs.size} distinct theorem names"
+  IO.println s!"Bodies differing from the imported version of the same name {variants}"
+  IO.println s!"Compiler helpers in package modules, unsafe ctorIdx {ctors}, partial recursion {recursive}"
+  IO.println s!"Other package runtime annotations ({other.size})"
+  for line in other.qsort (· < ·) do IO.println line
+  IO.println s!"Axioms of safe package declarations {found}"
   logicalClosure env roots
-  logInfo m!"Unsafe compiled entries for review {impls}"
-  logInfo m!"{decls} compiled declarations, {thms} theorems, axioms {found}"
