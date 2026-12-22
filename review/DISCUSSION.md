@@ -7,6 +7,18 @@ proof steps, downstream uses and remaining differences. Agreement on these
 clients and on the names used inside proofs cannot establish equivalence
 of the libraries.
 
+## Generality of the witness lemmas
+
+`forall_to_ex1` and `forall_to_ex2` in `dimsum/proof_techniques.v`
+lines 686 and 723 conclude propositions. The trace proofs also use
+propositions in the intermediate families. This hid a restriction
+in the first translation. Ask Rocq for `About forall_to_ex2`. Its
+`P2` and `R` can return data at different universe levels.
+[Clients.v](Clients.v) and [Clients.lean](Clients.lean) specialize
+them to indexed types, use elements of both types to build a pair
+and conclude that the product is inhabited. The [Lean declarations](../DimSum/ProofTechniques.lean)
+now accept these uses through separate `Sort` parameters.
+
 ## Key encodings
 
 A round trip through `decode` and `encode` passed with two different

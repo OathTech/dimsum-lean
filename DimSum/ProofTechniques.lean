@@ -844,7 +844,7 @@ scoped elab "tsim_mirror " m:term:max σ:term:max : tactic => withMainContext do
 /-! ## Proving one refinement from another (684–797) -/
 
 @[rocq_alias dimsum.core.proof_techniques.forall_to_ex1]
-theorem forall_to_ex1 (A B : Type _) (P₁ : A → Prop) (P₂ : A → B → Prop) (Q : B → Prop) :
+theorem forall_to_ex1 (A B : Sort _) (P₁ : A → Prop) (P₂ : A → B → Sort _) (Q : B → Prop) :
     (∃ a, P₁ a ∧ ∀ y, P₂ a y → Q y) → ∀ y, (∀ a, P₁ a → P₂ a y) → Q y :=
   fun ⟨a,ha,h⟩ y hp => h y (hp a ha)
 
@@ -896,8 +896,8 @@ theorem trefines_implies_trefines (m₁ m₂ : Module EV) :
     exact thas_trace_mono' _ _ _ _ (thas_trace_all f ms t _ fun a => (hg a).2 t (hall a)) he
 
 @[rocq_alias dimsum.core.proof_techniques.forall_to_ex2]
-theorem forall_to_ex2 (A B₁ B₂ : Type _) (P₁ : A → Prop) (P₂ : A → B₁ → B₂ → Prop)
-    (Q R : B₁ → B₂ → Prop) :
+theorem forall_to_ex2 (A B₁ B₂ : Sort _) (P₁ : A → Prop) (P₂ : A → B₁ → B₂ → Sort _)
+    (Q : B₁ → B₂ → Prop) (R : B₁ → B₂ → Sort _) :
     (∃ a, P₁ a ∧ ∀ y₁ y₂, R y₁ y₂ → P₂ a y₁ y₂ → Q y₁ y₂) →
     ∀ y₁ y₂, R y₁ y₂ → (∀ a, P₁ a → P₂ a y₁ y₂) → Q y₁ y₂ :=
   fun ⟨a,ha,h⟩ y₁ y₂ hr hp => h y₁ y₂ hr (hp a ha)

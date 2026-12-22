@@ -638,6 +638,11 @@ unavailable, while its full statement can be used for rewriting.
   trace induction, then uses `forall_to_ex2` and the corresponding
   choice construction. The common suffix proof in the silent and
   visible cases is local to the step case. See `filter.v` line 119.
+  `About forall_to_ex1` and `About forall_to_ex2` show that Rocq
+  infers `Type` for the range of `P2` at lines 686 and 723 and
+  `R` at 723. The trace proofs instantiate each with predicates.
+  Independent `Sort` parameters also admit data as in the paired
+  [Rocq](review/Clients.v) and [Lean](review/Clients.lean) clients.
 
 ### Encoding differences
 

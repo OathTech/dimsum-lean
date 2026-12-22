@@ -124,6 +124,18 @@ example (m : ModTrans Nat) (x : m.m_state) (n : Ordinal) :
   exact TTraceStep (xs' := tnil) hp (fun u hu => TTraceEnd ⟨((),u),hu,rfl⟩ .nil)
     (by rw [tapp_tnil_r]; exact subtrace.refl _)
 
+-- Unlike the trace premises, both arguments below can return data.
+theorem dataPremises (X Y : Nat → Type _) (hx : ∀ i, X i) (hy : ∀ i, Y i) (i : Nat) :
+    Nonempty (X i × Y i) := by
+  refine forall_to_ex2 Unit Nat Nat (fun _ => True) (fun _ a _ => X a)
+    (fun a b => Nonempty (X a × Y b)) (fun _ b => Y b) ?_ i i (hy i) (fun _ _ => hx i)
+  refine ⟨(),trivial,fun a b y x => ?_⟩
+  exact forall_to_ex1 Unit Nat (fun _ => True) (fun _ c => X c × Y b)
+    (fun c => Nonempty (X c × Y b)) ⟨(),trivial,fun _ p => ⟨p⟩⟩ a (fun _ _ => (x,y))
+
+#print axioms dataPremises
+#print axioms DimSum.forall_to_ex1
+#print axioms DimSum.forall_to_ex2
 #print axioms DimSum.inv'_implies_trefines
 #print axioms DimSum.wp.unfold
 #print axioms DimSum.wp_implies_refines
