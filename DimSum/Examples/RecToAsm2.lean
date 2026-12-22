@@ -7,6 +7,7 @@ module
 public import DimSum.ProofTechniques
 public import DimSum.Stdpp.Submap
 public import DimSum.Stdpp.SeqZ
+public import DimSum.Stdpp.Imap
 public import DimSum.Stdpp.Locked
 public import DimSum.Prepost
 import DimSum.Link
@@ -1149,5 +1150,354 @@ theorem r2a_mem_swap_stack (sp₁ : Int) (ssz₁ : Nat) (sp₂ : Int) (ssz₂ : 
   unfold r2a_mem_inv
   iintro ⟨hs,hm⟩ ht
   iframe
+
+/-! ## Heap operations and shared allocations (949–1089) -/
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_alloc]
+theorem r2a_heap_alloc (h : HeapState) (l : Loc) (n : Int) (hf : heap_is_fresh h l) :
+    ⊢ r2a_heap_inv h ==∗ r2a_heap_inv (heap_alloc h l n) ∗ l.1 ↦∗h zero_block n := by
+  unfold r2a_heap_inv
+  iintro ⟨hh,hi⟩
+  imod heapUR_alloc r2a_heap h l n hf $$ hh with ⟨hh,hb⟩
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_update]
+theorem r2a_heap_update (h : HeapState) (l : Loc) (v v' : RecVal) :
+    ⊢ r2a_heap_inv h -∗ l ↦h v ==∗ r2a_heap_inv (heap_update h l v') ∗ l ↦h v' := by
+  unfold r2a_heap_inv
+  iintro ⟨hh,hi⟩ hl
+  imod heapUR_update r2a_heap v' h l v $$ hh hl with ⟨hh,hl⟩
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_free]
+theorem r2a_heap_free (h : HeapState) (l : Loc) (b : GMap Int RecVal) (_hp : is_ProvBlock l.1) :
+    ⊢ r2a_heap_inv h -∗ l.1 ↦∗h b ==∗ r2a_heap_inv (heap_free h l) := by
+  unfold r2a_heap_inv
+  iintro ⟨hh,hi⟩ hb
+  imod heapUR_free r2a_heap l h b $$ hh hb with ⟨hh,-⟩
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_lookup_shared]
+theorem r2a_heap_lookup_shared (h : HeapState) (l : Loc) (v : RecVal) (z : Int)
+    (mem : GMap Int (Option Int)) (ss : Int) (ssz : Nat) (he : h.h_heap !! l = some v) :
+    ⊢ r2a_heap_inv h -∗ r2a_mem_inv ss ssz mem -∗ r2a_shared l.1 z -∗
+      ∃ av, ⌜mem !! (z + l.2) = some (some av)⌝ ∗ r2a_val_rel v av := by
+  unfold r2a_heap_inv r2a_mem_inv
+  iintro ⟨hh,hi⟩ ⟨-,hm⟩ hs
+  iapply r2a_in_inj_lookup h mem l z v [] he (by simp) $$ hh hm hi hs
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_alloc_shared]
+theorem r2a_heap_alloc_shared (h : HeapState) (l : Loc) (a n : Int) (hf : heap_is_fresh h l) :
+    ⊢ r2a_heap_inv h -∗ ([∗list] i ∈ seqZ a n, i ↦m (some 0)) ==∗
+      r2a_shared l.1 a ∗ r2a_heap_inv (heap_alloc h l n) := by
+  iintro hi ha
+  imod r2a_heap_alloc h l n hf $$ hi with ⟨hi,hb⟩
+  unfold r2a_heap_inv
+  icases hi with ⟨hh,hi⟩
+  imod r2a_in_inj_share l.1 a [] (PartialMap.map (fun _ => 0) (zero_block n))
+    _ (by simp) $$ hi hb [ha] [] with ⟨hi,hs⟩
+  · unfold r2a_mem_map
+    rw [IrisAdapter.bigSepM_fmap,(big_sepM_kmap_intro (a + ·) _ _).to_eq,
+      IrisAdapter.bigSepM_fmap,(big_sepM_zero_block n _).to_eq]
+    rw [← show (seqZ 0 n).map (a + ·) = seqZ a n from fmap_add_seqZ0 a n,bigSepL_map]
+    iexact ha
+  · iapply (bigSepM2_map_left _ _ _ _).mpr
+    iapply bigSepM_bigSepM2_diag _ _
+    iapply bigSepM_intro (P := iprop(emp))
+    intro k v he
+    obtain ⟨rfl,_⟩ := (zero_block_lookup_Some _ _ _).mp he
+    exact pure_intro (show (0 : Int) = 0 from rfl)
+    itrivial
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_share]
+theorem r2a_share (a : Int) (h : HeapState) (m : GMap Int (Option Int)) (p : Prov)
+    (b : GMap Int RecVal) :
+    ⊢ r2a_heap_inv h -∗ r2a_mem_map m -∗ p ↦∗h b -∗
+      □ (∀ z v, ⌜b !! z = some v⌝ -∗
+        ∃ av, ⌜m !! (a + z) = some (some av)⌝ ∗ r2a_val_rel v av) ==∗
+      r2a_shared p a ∗ r2a_heap_inv h := by
+  unfold r2a_heap_inv
+  iintro ⟨hh,hi⟩ hm hb #hmap
+  ihave %hd : ⌜∀ z v, b !! z = some v → ∃ av, m !! (a + z) = some (some av)⌝ $$ []
+  · iintro %z %v %hz
+    ihave ⟨%av,%he,-⟩ := hmap $$ %z %v %hz
+    ipureintro
+    exact ⟨_,he⟩
+  let bi := map_imap (fun i _ => m !!! (a+i)) b
+  have he (i : Int) (v : RecVal) (hi : b !! i = some v) :
+      bi !! i = m !!! (a+i) := by
+    unfold bi
+    rw [map_lookup_imap,hi]
+    rfl
+  imod r2a_in_inj_share p a [] bi b (by simp) $$ hi hb [hm] [] with ⟨hi,hs⟩
+  · have sub : PartialMap.submap
+        (PartialMap.map some (FiniteMap.kmap (a + ·) bi : GMap Int Int)) m := by
+      intro j y hj
+      rw [get?_map,Option.map_eq_some_iff] at hj
+      obtain ⟨x,hx,rfl⟩ := hj
+      rw [lookup_kmap_Some_strong _ _ _ _ (fun i j _ _ e => by omega)] at hx
+      obtain ⟨i,rfl,hx⟩ := hx
+      unfold bi at hx
+      rw [map_lookup_imap,Option.bind_eq_some_iff] at hx
+      obtain ⟨v,hv,hx⟩ := hx
+      obtain ⟨av,hav⟩ := hd i v hv
+      rw [lookup_total_correct m _ _ hav] at hx
+      cases hx
+      exact hav
+    iapply bigSepM_subseteq sub $$ hm
+  · have dom : ∀ i, (bi !! i).isSome ↔ (b !! i).isSome := by
+      intro i
+      cases hb : b !! i with
+      | none =>
+        unfold bi
+        rw [map_lookup_imap,hb]
+        exact Iff.rfl
+      | some v =>
+        obtain ⟨x,hx⟩ := hd i v hb
+        rw [he i v hb,lookup_total_correct m _ _ hx]
+        exact Iff.rfl
+    iapply bigSepM2_intro (fun _ av v => r2a_val_rel v av) bi b dom
+    iintro !> %i %av %v %hi %hv
+    ihave ⟨%x,%hx,hv⟩ := hmap $$ %i %v %hv
+    rw [he i v hv,lookup_total_correct m _ _ hx] at hi
+    cases hi
+    iexact hv
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_free_shared]
+theorem r2a_heap_free_shared (h : HeapState) (l : Loc) (a n : Int)
+    (_hp : is_ProvBlock l.1) (hl : l.2 = 0) (hr : heap_range h l n) :
+    ⊢ r2a_heap_inv h -∗ r2a_shared l.1 a ==∗
+      r2a_mem_uninit a n ∗ r2a_heap_inv (heap_free h l) := by
+  unfold r2a_heap_inv
+  iintro ⟨hh,hi⟩ hs
+  imod r2a_in_inj_free h l a [] n (by simp) hl hr $$ hh hs hi with ⟨hi,hh,hm⟩
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_free_list_shared]
+theorem r2a_heap_free_list_shared (h : HeapState) (ls : List (Loc × Int)) (h' : HeapState)
+    (adrs : List Int) (hf : heap_free_list ls h h') (hl : ∀ l ∈ ls.map Prod.fst, l.2 = 0) :
+    ⊢ r2a_heap_inv h -∗ ([∗list] _k ↦ l;a ∈ ls.map Prod.fst;adrs, r2a_shared l.1 a) ==∗
+      ([∗list] a ∈ (List.zipWith seqZ adrs (ls.map Prod.snd)).flatten, ∃ v, a ↦m (some v)) ∗
+      r2a_heap_inv h' := by
+  induction ls generalizing h adrs with
+  | nil =>
+    change h' = h at hf
+    subst h'
+    simp only [List.map_nil]
+    iintro hh hs
+    ihave %he := bigSepL2_nil_inv_left $$ hs
+    subst adrs
+    simp only [List.zipWith_nil_left,List.flatten_nil]
+    imodintro
+    iframe
+    iapply bigSepL_nil.mpr
+    itrivial
+  | cons x ls ih =>
+    obtain ⟨l,n⟩ := x
+    obtain ⟨hp,hr,hf⟩ := hf
+    simp only [List.map_cons] at hl ⊢
+    cases adrs with
+    | nil =>
+      iintro - hs
+      ihave %he := bigSepL2_nil_inv_right $$ hs
+      cases he
+    | cons a adrs =>
+      rw [bigSepL2_cons.to_eq,List.zipWith_cons_cons,List.flatten_cons,bigSepL_append.to_eq]
+      iintro hh ⟨hs,ht⟩
+      imod r2a_heap_free_shared h l a n hp (hl l List.mem_cons_self) hr $$ hh hs with ⟨hm,hh⟩
+      imod ih _ adrs hf (fun x hx => hl x (List.mem_cons_of_mem _ hx)) $$ hh ht with ⟨hn,hh⟩
+      unfold r2a_mem_uninit
+      imodintro
+      iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_heap_update_shared]
+theorem r2a_heap_update_shared (h : HeapState) (l : Loc) (v : RecVal) (z : Int)
+    (mem : GMap Int (Option Int)) (ss av : Int) (ssz : Nat) (hl : heap_alive h l) :
+    ⊢ r2a_heap_inv h -∗ r2a_mem_inv ss ssz mem -∗ r2a_shared l.1 z -∗
+      r2a_val_rel v av ==∗ r2a_heap_inv (heap_update h l v) ∗
+      r2a_mem_inv ss ssz (<[z + l.2 := some av]>mem) := by
+  unfold r2a_heap_inv r2a_mem_inv
+  iintro ⟨hh,hi⟩ ⟨ht,hm⟩ hs hv
+  imod r2a_in_inj_update h mem l z v av [] (by simp) hl $$ hh hm hi hs hv with ⟨hh,hm,hi⟩
+  imodintro
+  iframe
+
+/-! ## Initial resources (1091–1142) -/
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_res_init']
+theorem r2a_res_init' (f2i : GMap Ident Int) :
+    satisfiable iprop(r2a_memUR_inv ∅ ∗ r2a_heapUR_inv ∅ ∗ r2a_shared_auth ∅ ∗ r2a_f2i_full f2i) := by
+  let sh := HeapView.Auth (.own 1) (PartialMap.map toAgree (∅ : GMap Prov Int))
+  refine satisfiable_init (sh,some (toAgree f2i),heapUR_init,memUR_init) _ ?_ ?_
+  · exact ⟨HeapView.auth_one_valid,Agree.toAgree_valid,heapUR_init_valid,memUR_init_valid⟩
+  rw [Prod.mk_split sh,(UPred.ownM_op _ _).to_eq,
+    Prod.mk_split (some (toAgree f2i)),Prod.mk_op_snd,(UPred.ownM_op _ _).to_eq,
+    Prod.mk_split heapUR_init,Prod.mk_op_snd,Prod.mk_op_snd,(UPred.ownM_op _ _).to_eq]
+  change (r2a_shared_auth_raw ∅ ∗ r2a_f2i_full f2i ∗ bi_own r2a_heap heapUR_init ∗
+    bi_own r2a_mem memUR_init) ⊢ _
+  iintro ⟨ha,hf,hh,hm⟩
+  imodintro
+  ihave hh := heapUR_init_own r2a_heap $$ hh
+  ihave hm := memUR_init_own r2a_mem $$ hm
+  unfold r2a_shared_auth
+  rw [bigSepM_empty.to_eq]
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_res_init]
+theorem r2a_res_init (mem : GMap Int (Option Int)) (h : HeapState) (f2i : GMap Ident Int) :
+    satisfiable iprop(r2a_memUR_inv mem ∗ ([∗map] a ↦ v ∈ mem, a ↦m v) ∗
+      r2a_heap_inv h ∗ ([∗map] p ↦ b ∈ h_blocks h, p ↦∗h b) ∗ r2a_f2i_full f2i) := by
+  refine satisfiable_bmono _ _ (r2a_res_init' f2i) ?_
+  iintro ⟨hm,hh,ha,hf⟩
+  ihave hi := r2a_in_inj_init $$ ha
+  imod memUR_alloc_big r2a_mem mem ∅ (disjoint_empty_right _) $$ hm with ⟨hm,hm'⟩
+  rw [map_union_empty]
+  imod heapUR_alloc_blocks r2a_heap (h_blocks h) ∅ LawfulSet.disjoint_empty_right $$ hh
+    with ⟨hh,hb⟩
+  rw [Std.LawfulRightIdentity.right_id (op := heap_merge),heap_from_blocks_h_blocks]
+  unfold r2a_heap_inv
+  imodintro
+  iframe
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_stack_mem]
+def r2a_mem_stack_mem (sp : Int) (ssz : Nat) : GMap Int (Option Int) :=
+  FiniteMap.map_seqZ (sp - ssz - GUARD_PAGE_SIZE)
+    (List.replicate (locked Int.toNat GUARD_PAGE_SIZE) none) ∪ₘ
+  FiniteMap.map_seqZ (sp - ssz) ((List.replicate ssz 0).map some)
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_stack_init]
+theorem r2a_mem_stack_init (ssz : Nat) (sp : Int) :
+    ⊢ r2a_mem_map (r2a_mem_stack_mem sp ssz) -∗ r2a_mem_stack sp ssz := by
+  have hd : (FiniteMap.map_seqZ (sp - ssz - GUARD_PAGE_SIZE)
+        (List.replicate (locked Int.toNat GUARD_PAGE_SIZE) none) : GMap Int (Option Int)) ##ₘ
+      FiniteMap.map_seqZ (sp - ssz) ((List.replicate ssz 0).map some) := by
+    intro k h
+    obtain ⟨x,hx⟩ := Option.isSome_iff_exists.mp h.1
+    obtain ⟨y,hy⟩ := Option.isSome_iff_exists.mp h.2
+    rw [lookup_map_seqZ_Some,List.getElem?_replicate,← lock Int.toNat] at hx
+    rw [lookup_map_seqZ_Some] at hy
+    split at hx
+    · unfold GUARD_PAGE_SIZE at *
+      omega
+    cases hx.2
+  unfold r2a_mem_stack_mem r2a_mem_stack r2a_guard_page
+  rw [(r2a_mem_map_union _ _ hd).to_eq]
+  iintro ⟨hg,hs⟩
+  iframe hg
+  have he := r2a_mem_uninit_alt2 (sp - ssz) (List.replicate ssz 0)
+  rw [List.length_replicate] at he
+  iapply he $$ hs
+
+/-! ## Passing arguments (1144–1208) -/
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_nil]
+theorem r2a_args_nil (o : Nat) (rs : GMap Ident Int) : r2a_args o [] rs ⊣⊢ True := by
+  unfold r2a_args
+  rw [bigSepL_nil.to_eq]
+  constructor <;> iintro - <;> itrivial
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_cons1]
+theorem r2a_args_cons1 (o : Nat) (v : RecVal) (vs : List RecVal) (rs : GMap Ident Int) :
+    r2a_args o (v::vs) rs ⊣⊢
+      (∃ r, ⌜args_registers[o]? = some r⌝ ∗ r2a_val_rel v (rs !!! r)) ∗
+      r2a_args (o+1) vs rs := by
+  unfold r2a_args
+  rw [bigSepL_cons.to_eq]
+  simp only [Nat.succ_add,Nat.add_succ,Nat.add_zero]
+  exact .rfl
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_cons]
+theorem r2a_args_cons (o : Nat) (v : RecVal) (vs : List RecVal) (rs : GMap Ident Int)
+    (r : Ident) (hr : args_registers[o]? = some r) :
+    r2a_args o (v::vs) rs ⊣⊢ r2a_val_rel v (rs !!! r) ∗ r2a_args (o+1) vs rs := by
+  refine (r2a_args_cons1 _ _ _ _).trans (sep_congr_left ?_)
+  constructor
+  · iintro ⟨%s,%hs,hv⟩
+    cases Option.some.inj (hr.symm.trans hs)
+    iexact hv
+  iintro hv
+  iexists r
+  iframe
+  ipureintro
+  exact hr
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_pure_mono]
+theorem r2a_args_pure_mono (o : Nat) (avs : List Int) (rs rs' : GMap Ident Int)
+    (hrs : map_preserved args_registers rs rs') (ha : r2a_args_pure o avs rs) :
+    r2a_args_pure o avs rs' := by
+  intro i v hi
+  obtain ⟨r,hr,hv⟩ := ha i v hi
+  exact ⟨r,hr,(map_preserved_elem_of_eq r _ _ _ (List.mem_iff_getElem?.mpr ⟨_,hr⟩) hrs).symm.trans hv⟩
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_mono]
+theorem r2a_args_mono (o : Nat) (vs : List RecVal) (rs rs' : GMap Ident Int)
+    (hpre : map_preserved (args_registers.drop o) rs rs') :
+    ⊢ r2a_args o vs rs -∗ r2a_args o vs rs' := by
+  unfold r2a_args
+  iintro ha
+  iapply bigSepL_impl $$ ha
+  iintro !> %i %v %_ ⟨%r,%hr,hv⟩
+  iexists r
+  have he := map_preserved_elem_of_eq r (args_registers.drop o) rs rs'
+    (List.mem_iff_getElem?.mpr ⟨i,by rw [List.getElem?_drop]; exact hr⟩) hpre
+  rw [he]
+  iframe
+  ipureintro
+  exact hr
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_intro]
+theorem r2a_args_intro (o : Nat) (vs : List RecVal) (avs : List Int) (rs : GMap Ident Int)
+    (hp : r2a_args_pure o avs rs) :
+    ⊢ ([∗list] _i ↦ v;av ∈ vs;avs, r2a_val_rel v av) -∗ r2a_args o vs rs := by
+  induction vs generalizing avs o with
+  | nil =>
+    rw [(r2a_args_nil _ _).to_eq]
+    iintro -
+    itrivial
+  | cons v vs ih =>
+    iintro hs
+    icases bigSepL2_cons_inv_left.mp $$ hs with ⟨%av,%avs',%he,hv,hs⟩
+    subst avs
+    obtain ⟨r,hr,hv'⟩ := hp 0 av rfl
+    have hp' : r2a_args_pure (o+1) avs' rs := by
+      intro i x hx
+      simpa only [Nat.succ_add,Nat.add_succ] using hp (i+1) x hx
+    rw [(r2a_args_cons o v vs rs r hr).to_eq,hv']
+    iframe hv
+    iapply ih (o+1) avs' hp' $$ hs
+
+@[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_elim]
+theorem r2a_args_elim (o : Nat) (vs : List RecVal) (rs : GMap Ident Int) :
+    ⊢ r2a_args o vs rs -∗ ∃ avs, ⌜r2a_args_pure o avs rs⌝ ∗
+      [∗list] _i ↦ v;av ∈ vs;avs, r2a_val_rel v av := by
+  induction vs generalizing o with
+  | nil =>
+    iintro -
+    iexists []
+    isplit
+    · ipureintro
+      simp [r2a_args_pure]
+    iapply bigSepL2_nil.mpr
+    itrivial
+  | cons v vs ih =>
+    rw [(r2a_args_cons1 _ _ _ _).to_eq]
+    iintro ⟨⟨%r,%hr,hv⟩,hs⟩
+    ihave ⟨%avs,%hp,hs⟩ := ih (o+1) $$ hs
+    iexists (rs !!! r)::avs
+    rw [bigSepL2_cons.to_eq]
+    iframe
+    ipureintro
+    intro i x hi
+    cases i with
+    | zero => exact ⟨r,hr,Option.some.inj hi⟩
+    | succ i => simpa only [Nat.succ_add,Nat.add_succ] using hp i x hi
 
 end DimSum.Examples

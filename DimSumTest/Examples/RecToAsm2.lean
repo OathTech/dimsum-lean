@@ -113,4 +113,32 @@ theorem alloc_delete (n sp : Int) (ssz : Nat) (mem : GMap Int (Option Int)) (v :
 
 end Stack
 
+section Initial
+local bi (UPred rec_to_asmUR)
+
+theorem args_roundtrip (o : Nat) (vs : List RecVal) (rs : GMap Ident Int) :
+    r2a_args o vs rs ⊣⊢
+      ∃ avs, ⌜r2a_args_pure o avs rs⌝ ∗ [∗list] _i ↦ v;av ∈ vs;avs, r2a_val_rel v av := by
+  refine ⟨wand_entails (r2a_args_elim o vs rs),?_⟩
+  iintro ⟨%avs,%hp,hv⟩
+  iapply r2a_args_intro o vs avs rs hp $$ hv
+
+-- Both resources allocated by the wrapper can be opened under the Hotpot embedding.
+theorem open_resources (mem : GMap Int (Option Int)) (h : HeapState) (f2i : GMap Ident Int) :
+    ⊢@{IProp sigR2A} |==> ∃ γ : SatName rec_to_asmUR, ⌈{sat γ}⌉ ∗
+      ⌈r2a_memUR_inv mem ∗ r2a_mem_map mem ∗ r2a_heap_inv h ∗
+        ([∗map] p ↦ b ∈ h_blocks h, p ↦∗h b) ∗ r2a_f2i_full f2i @ᵂ sat γ⌉ :=
+  reopen _ (r2a_res_init mem h f2i)
+
+#print axioms args_roundtrip
+#print axioms open_resources
+#print axioms DimSum.Examples.r2a_share
+#print axioms DimSum.Examples.r2a_heap_alloc_shared
+#print axioms DimSum.Examples.r2a_heap_free_list_shared
+#print axioms DimSum.Examples.r2a_heap_update_shared
+#print axioms DimSum.Examples.r2a_res_init
+#print axioms DimSum.Examples.r2a_mem_stack_init
+
+end Initial
+
 end DimSumTest.RecToAsm2

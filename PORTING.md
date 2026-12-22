@@ -51,7 +51,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
 
 36 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `r2a_heap_alloc` in `dimsum_examples/rec_to_asm2.v` line 949.
+are complete. Next is `rec_to_asm_stack_item` in `dimsum_examples/rec_to_asm2.v` line 1211.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2315,3 +2315,38 @@ the correspondence claims for `refines_meta.v`.
   stack interval first, then uses both `r2a_guard_page_lookup` and
   cell exclusivity for the same conclusion. Sizes in `N` use `Nat`
   with explicit integer coercions.
+
+### Shared heap and initial conditions
+
+* Lines 949–1089. Local heap operations frame the injection.
+  `r2a_heap_alloc_shared` uses a constant-zero image of `zero_block`,
+  the diagonal paired-map rule and `r2a_in_inj_share`. For
+  `r2a_share` the candidate block instead comes from the memory at
+  each translated offset. The mapping hypothesis proves both cell
+  inclusion and preservation of domains. The paired free-list proof
+  consumes `heap_free_list` in order and concatenates the resulting
+  address ranges. The two free rules retain their `is_ProvBlock`
+  premise even where the single-block proof does not need it.
+* Lines 1091–1142. `r2a_res_init'` constructs the full product,
+  proves validity of all four components and splits ownership by
+  `Prod.mk_split` and `UPred.ownM_op`. `r2a_res_init` uses
+  `satisfiable_bmono`, then `memUR_alloc_big`, `heapUR_alloc_blocks`
+  and `heap_from_blocks_h_blocks`. `open_resources` exercises the
+  result in the large signature. `r2a_mem_stack_init` proves the
+  guard and initial stack disjoint before using the list conversion.
+* Lines 1144–1208. The two monotonicity results retain their
+  respective whole-list and suffix preservation premises. The
+  introduction and elimination inductions use the head rules with
+  and without a specified register. `args_roundtrip` checks both
+  directions with arbitrary offsets.
+
+### Encoding differences
+
+* (2) Lines 1030–1045. [Imap](DimSum/Stdpp/Imap.lean) uses
+  `FiniteMap.toList` and a right fold, as for `map_curry`.
+  `map_lookup_imap` uses distinct keys to handle a dropped value.
+  `map_imap_eq_bindAlter` proves equality with the Iris operation.
+  Total lookups still require `lookup_total_correct` in `r2a_share`.
+* (2) Lines 1061–1073. `List.zipWith` followed by `flatten` keeps
+  the order of `mjoin`. Unary `Forall` uses the pointwise equivalent
+  throughout, including the address bounds at line 916.
