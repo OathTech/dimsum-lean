@@ -18,9 +18,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/universes.v | Universes | TypeOfe and level constraints |
 | dimsum/ordinal.v | Ordinal | o_lt_ind |
 | dimsum/module.v | Module | opponent |
+| dimsum/trefines.v | TRefines | steps_impl_submodule and trace tactics |
 
-5 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `trace` at `dimsum/trefines.v` line 11.
+6 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `mod_to_trace` at `dimsum/proof_techniques.v` line 9.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -276,3 +277,55 @@ remains open. Comments and aborted proofs supply no results.
   and `Module.mk`. The former infers the state type from the step.
   `VisNoAng.vis_no_all` is a class projection in place of a class
   definition reducible to the property.
+## dimsum/trefines.v
+
+* Lines 11–196. `Trace` has four constructors. Append recurses over
+  the first argument, distributing over both kinds of choice. The
+  six subtrace rules give the preorder by induction on the derivation
+  and case analysis or induction on the right tree. `tub` is empty
+  existential choice and `tnb` is empty universal choice.
+* Lines 200–343. `under_tall` preserves the surrounding universal
+  branches. `thas_trace_simple` omits the universal rule. In
+  `tnhas_trace` the bound on a step is a successor of a choice over
+  **all** successors satisfying the step predicate. The universal rule
+  needs the choice alone.
+* Lines 344–540. `thas_trace_inv` and `thas_trace_trans` induct on
+  derivations. The nil, cons, existential and universal inversion
+  families lead to `thas_trace_app_inv` by induction on the prefix.
+  See `proof_techniques.v` line 153. `thas_trace_post` splits
+  classically on whether every branch admits the false postcondition.
+* Lines 542–634. `tnhas_trace_inv` retains a bound for each successor.
+  `thas_trace_n_1` chooses those bounds with `AxChoice1` and the
+  universal family's bounds with `AxChoice`. `thas_trace_n_2` erases
+  them by induction. `trefines.tref_subset` sends every implementation
+  trace to a specification trace. `proof_techniques.v` lines 125 and
+  294 use the existential bound in that direction.
+* Lines 636–758. `steps_spec` uses the impredicative least fixed point.
+  The first implication of `steps_spec_has_trace` uses its induction
+  principle. The reverse uses simple trace induction via
+  `thas_trace_nil_inv` and `steps_spec_has_trace_elim`. See
+  `state_transform.v` lines 83–84.
+* Lines 760–887. `steps_impl` takes the fixed point on pairs with a
+  Boolean progress flag in the continuation. Composition, weakening,
+  `steps_impl_elim_n` and `steps_impl_submodule` all use
+  `prop_least_fixpoint_pair_ind`. The indexed elimination follows
+  `tnhas_trace_inv` under universal choice and bounds a selected silent
+  successor by the original choice. See `proof_techniques.v` lines
+  509 and 522, `product.v` line 356 and `io_mod.v` lines 90 and 104.
+  [Tests](DimSumTest/TRefines.lean) check delayed emission, strict
+  inclusion, empty choices and a choice indexed by small types.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 35–161, 231–233, 344–359, 542–557 and
+  629–634.** As for ordinals, `subtrace_rewrite` and Proper search
+  become named congruences and Lean order instances. Constructor
+  indices inferred from the premises or goal are implicit. The
+  implementation-step functional has no automatic simplification
+  attribute, corresponding to `simpl never` at line 775.
+* **Lean idiom (2), lines 326–342 and 889–913.** Scoped tactics
+  `tstep_None`, `tstep_Some`, `tstep`, `tend` and `thas_trace_inv`
+  use the same introductions and eliminations. The last tactic accepts
+  an explicit hypothesis or selects the latest syntactically matching
+  local declaration. It splits the cases with Lean patterns. Rocq's
+  Ltac backtracking and hypothesis naming conventions do not carry over.
