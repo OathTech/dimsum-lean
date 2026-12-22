@@ -578,7 +578,6 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
   spec_assoc πl
   iapply sim_gen_TVis
   simp only [ts_ord_later]
-  simp only [switch_recv]
   imod hL with hL
   spec_ret πl
   spec_assoc πl
@@ -626,7 +625,6 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
   spec_assoc πr
   iapply sim_gen_TVis
   simp only [ts_ord_later]
-  simp only [switch_recv]
   imod hL with hL
   spec_ret πr
   spec_assoc πr
@@ -660,7 +658,6 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
     iapply rec_link_recv_intro_Return_right (π := SPi γ) (γ := δ) $$ hr
     iintro hL !>
     iexists ERReturn v h'' ()
-    simp only [switch_recv]
     imod hL with hL
     iintro %w %h₁ %s %he
     cases he
@@ -670,6 +667,7 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
     spec_assoc πr
     iapply sim_src_TAssume
     iintro %he
+    dsimp only at he
     subst h''
     spec_assoc πr
     iapply sim_gen_expr_None
@@ -706,7 +704,6 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
     iapply rec_link_right_handler_Return_left (π := SPi γ) (γ := δ) $$ hL
     iintro hL !>
     iexists ERReturn (ValNum z) h₂ ()
-    simp only [switch_recv]
     imod hL with hL
     iintro %w %h₃ %s %he
     cases he

@@ -418,7 +418,11 @@ unavailable, while its full statement can be used for rewriting.
   branching silent choices and rule out the corresponding unrestricted
   visible transition.
 * Lines 43–63. `IOType` and `io_event` preserve polarity. `¡` means
-  outgoing and `¿` incoming. `Player` has decidable equality and
+  outgoing and `¿` incoming. Both expand directly to `some` of
+  the pair. Even an extra lambda application here blocks instance
+  search for `elim_modal_switch_recv_src` at the `TVis` step of
+  `src_linking_test_refinement`. The [simulation client](DimSumTest/Iris/Sim.lean)
+  uses explicit pairs on both the target and source. `Player` has decidable equality and
   `opponent` exchanges its two cases. The final three-player proposal
   is a comment.
 

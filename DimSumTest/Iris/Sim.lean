@@ -174,6 +174,29 @@ theorem adequate : trefines once once := by
 
 /-! The input discipline and switching rules at two different levels. -/
 
+-- TVis constructs the pair explicitly. The modal rule is written with ¿.
+section Receive
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] {EV : Type}
+  {m : ModTrans.{s,0} (io_event EV)}
+local bi (IProp GF)
+
+example (π : DSHandler (GF := GF) true Src m) (e : EV) (P : IProp GF) :
+    ⊢ (¿[e @ π]~> P) -∗ (|~[(some (Incoming,e)) @ π]~> P) := by
+  iintro h
+  imod h with h
+  iexact h
+
+example (π : DSHandler (GF := GF) true Tgt m) (e e' : EV) (P : IProp GF) :
+    ⊢ (¿[e' @ π]~> P) -∗ (|~[(some (Incoming,e)) @ π]~> (⌜e = e'⌝ ∗ P)) := by
+  iintro h
+  imod h with h
+  iintro %he
+  iframe
+  ipureintro
+  exact he
+
+end Receive
+
 instance : Inhabited Phase := ⟨ready⟩
 
 abbrev receiveOne : ModTrans.{1,0} (io_event Bool) :=

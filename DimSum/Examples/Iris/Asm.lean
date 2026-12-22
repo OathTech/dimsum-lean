@@ -1208,13 +1208,17 @@ theorem asm_link_waiting_intro_Jump {π : DSHandler (GF := GF) true ts ALink} {�
       by_cases hl : rs !!! PC ∈ addrs_l
       · simp only [ite_eq_left hl, Option.some.injEq] at hp
         subst p
-        ihave hs := hs $$ %rs %m %(Or.inl hl)
+        imod hs $$ %rs %m %(Or.inl hl) with hs
+        imodintro
+        imod hs with hs
         simp only [asm_link_recv_switch,ite_eq_left hl]
         iexact hs
       by_cases hr : rs !!! PC ∈ addrs_r
       · simp only [ite_eq_right hl,ite_eq_left hr,Option.some.injEq] at hp
         subst p
-        ihave hs := hs $$ %rs %m %(Or.inr hr)
+        imod hs $$ %rs %m %(Or.inr hr) with hs
+        imodintro
+        imod hs with hs
         simp only [asm_link_recv_switch,ite_eq_right hl,ite_eq_left hr]
         iexact hs
       simp only [ite_eq_right hl,ite_eq_right hr] at hp

@@ -52,8 +52,8 @@ attribute [rocq_alias dimsum.core.module.Incoming] IOType.Incoming
 attribute [rocq_alias dimsum.core.module.Outgoing] IOType.Outgoing
 export IOType (Incoming Outgoing)
 
-scoped prefix:75 "¡ " => fun e => some (Outgoing,e)
-scoped prefix:75 "¿ " => fun e => some (Incoming,e)
+scoped notation:75 "¡ " e:75 => some (Outgoing,e)
+scoped notation:75 "¿ " e:75 => some (Incoming,e)
 
 @[instance_reducible, rocq_alias dimsum.core.module.io_event]
 def io_event (EV : TypeEvent.{e}) : TypeEvent.{e} := IOType × EV

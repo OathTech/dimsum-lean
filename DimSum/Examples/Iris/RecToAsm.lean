@@ -855,9 +855,7 @@ theorem r2a_waiting_tgt_intro_Return {π : Target} (r30 : Int) (rs rs' : GMap Id
   iapply prepost_waiting_tgt_intro (γs := γs)
   iintro !> %e
   iapply switch_mod_bupd
-  iapply switch_mod_mono $$ [hs]
-  · iapply hs $$ %e
-  iintro ⟨%regs,%mem,%ssz,%ret,%retZ,%he,h0,hpc,hlr,htmp,hsaved,hm,ha,hstk,hex,hrel,hs⟩
+  imod hs $$ %e with ⟨%regs,%mem,%ssz,%ret,%retZ,%he,h0,hpc,hlr,htmp,hsaved,hm,ha,hstk,hex,hrel,hs⟩
   subst e
   imod hs with ⟨hx,hs⟩
   imod close_exchange γs mem $$ hex hm with ⟨%h,hh,hhw,hmw,ht,hγ⟩
@@ -920,9 +918,7 @@ theorem r2a_waiting_tgt_intro_Call {π : Target} (s : RecToAsmState) (x : UPred 
   imod hs with hs
   iintro %e
   iapply switch_mod_bupd
-  iapply switch_mod_mono $$ [hs]
-  · iapply hs $$ %e
-  iintro ⟨%regs,%mem,%ssz,%f,%vs,%avs,%pc,%r30,%he,%hargs,%hpin,%hlout,hpc,h0,hlr,
+  imod hs $$ %e with ⟨%regs,%mem,%ssz,%f,%vs,%avs,%pc,%r30,%he,%hargs,%hpin,%hlout,hpc,h0,hlr,
     hm,ha,htmp,hsaved,hex,hstk,hv,hf,hs⟩
   subst e
   imod hs with ⟨hx,hs⟩
@@ -986,15 +982,16 @@ theorem r2a_tgt_out_Call {π : Target} (s : RecToAsmState) (x : UPred rec_to_asm
   ieval (simp only [weak_embed_id,weak_embed_id_embed,id_eq]) at hm
   ihave hex := r2a_exchange_open γs $$ hbr hi hγ ht
   icases split_touched regs $$ hr with ⟨h0,htmp,hlr,hpc,hsaved⟩
-  iapply hk $$ %regs %mem %ssz %x' %hpc %hlr hpc h0 hlr hm ha htmp hsaved hstk hex [hv] hf hx
-  imodintro @ᵂ
-  iapply big_sepL2_const_sepL_l_1 _ vs avs
-  iapply bigSepL2_impl $$ hv
-  iintro !> %i %v %av %_ %h hrel
-  obtain ⟨r,hr,he⟩ := hargs i av h
-  rw [Nat.zero_add] at hr
-  simp only [hr,Option.getD_some,he]
-  iexact hrel
+  imod hk $$ %regs %mem %ssz %x' %hpc %hlr hpc h0 hlr hm ha htmp hsaved hstk hex [hv] hf hx with hk
+  · imodintro @ᵂ
+    iapply big_sepL2_const_sepL_l_1 _ vs avs
+    iapply bigSepL2_impl $$ hv
+    iintro !> %i %v %av %_ %h hrel
+    obtain ⟨r,hr,he⟩ := hargs i av h
+    rw [Nat.zero_add] at hr
+    simp only [hr,Option.getD_some,he]
+    iexact hrel
+  iexact hk
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.r2a_tgt_out_Return]
 theorem r2a_tgt_out_Return {π : Target} (regs' old_regs : GMap Ident Int) (r30 : Int)

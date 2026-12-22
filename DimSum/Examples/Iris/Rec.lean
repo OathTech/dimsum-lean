@@ -1198,7 +1198,7 @@ theorem sim_gen_rec_link_init {π : DSHandler (GF := GF) true ts RLink} {γ : Li
   cases ts <;> simp only [ts_all_ex,ts_wand_star]
   · iintro %e %c %cs' %e' %ok %hR
     imodintro
-    rw [← rec_link_recv_eq hR]
+    have hrecv := rec_link_recv_eq (π := π) (γ := γ) hR
     obtain ⟨rfl,_,he⟩ := hR
     cases e' with
     | ERReturn v h ς => exact nomatch he.1
@@ -1211,13 +1211,18 @@ theorem sim_gen_rec_link_init {π : DSHandler (GF := GF) true ts RLink} {γ : Li
         by_cases hr : f ∈ fs_r
         · exact .inr hr
         simp [hr] at hc
-      iapply hs $$ %f %vs %h %ς %hf
+      imod hs $$ %f %vs %h %ς %hf with hs
+      imod hs with hs
+      rw [← hrecv]
+      iexact hs
   · icases hs with ⟨%f,%vs,%h,%ς,%hf,hs⟩
     obtain ⟨c,hR⟩ := rec_link_call_choice [] vs h ς hf
     iexists ERCall f vs h ς,c,[none],ERCall f vs h ς,true
     isplit
     · ipureintro; exact hR
     imodintro
+    imod hs with hs
+    imod hs with hs
     rw [← rec_link_recv_eq hR]
     iexact hs
 
@@ -1324,6 +1329,8 @@ theorem src_rec_link_waiting_intro_Call {π : DSHandler (GF := GF) true Src RLin
   isplit
   · ipureintro; exact hR
   imodintro
+  imod hs with hs
+  imod hs with hs
   rw [← rec_link_recv_eq hR]
   iexact hs
 
