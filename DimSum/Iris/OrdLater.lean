@@ -123,60 +123,59 @@ macro_rules
 
 /-! ## Ordinal later laws (135–283) -/
 
+local macro "ord_unseal" : tactic =>
+  `(tactic| simp only [ord_later_eq,ord_later_def,ord_later_ctx_eq,ord_later_ctx_def,
+    ord_later_auth_eq,ord_later_auth_def,ord_later_ub_eq,ord_later_ub_def])
+
 section lemmas
 variable [H : OrdLaterGS GF]
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_auth_timeless]
 instance ord_later_auth_timeless (n : OrdinalMax.{s}) :
     Timeless (ord_later_auth (GF := GF) n) := by
-  rw [ord_later_auth_eq]
-  unfold ord_later_auth_def mono_ord_auth
+  ord_unseal
+  unfold mono_ord_auth
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ub_timeless]
 instance ord_later_ub_timeless (n : OrdinalMax.{s}) :
     Timeless (ord_later_ub (GF := GF) n) := by
-  rw [ord_later_ub_eq]
-  unfold ord_later_ub_def mono_ord_ub
+  ord_unseal
+  unfold mono_ord_ub
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ub_pers]
 instance ord_later_ub_pers (n : OrdinalMax.{s}) :
     Persistent (ord_later_ub (GF := GF) n) := by
-  rw [ord_later_ub_eq]
-  unfold ord_later_ub_def
+  ord_unseal
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ctx_timeless]
 instance ord_later_ctx_timeless : Timeless (ord_later_ctx (GF := GF)) := by
-  rw [ord_later_ctx_eq]
-  unfold ord_later_ctx_def
+  ord_unseal
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ctx_pers]
 instance ord_later_ctx_pers : Persistent (ord_later_ctx (GF := GF)) := by
-  rw [ord_later_ctx_eq]
-  unfold ord_later_ctx_def
+  ord_unseal
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ne]
 instance ord_later_ne : NonExpansive (ord_later (GF := GF)) where
   ne n P Q h := by
-    rw [ord_later_eq]
-    unfold ord_later_def
+    ord_unseal
     exact BI.wand_ne.ne .rfl (BI.exists_ne fun _ =>
       BI.sep_ne.ne .rfl (BI.forall_ne fun _ => BI.wand_ne.ne .rfl (BI.wand_ne.ne .rfl h)))
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_proper]
 theorem ord_later_proper (_n : Nat) {P Q : IProp GF} (h : P = Q) :
-    ord_later P = ord_later Q := congrArg ord_later h
+    ord_later P = ord_later Q := by
+  ord_unseal
+  rw [h]
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_intro]
 theorem ord_later_intro (P : IProp GF) : P ⊢ ▷ₒ P := by
-  rw [ord_later_eq]
-  unfold ord_later_def
-  rw [ord_later_ctx_eq]
-  unfold ord_later_ctx_def
+  ord_unseal
   iintro hp hctx
   iexists OrdMaxMax
   iframe hctx
@@ -186,8 +185,7 @@ theorem ord_later_intro (P : IProp GF) : P ⊢ ▷ₒ P := by
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_mono]
 theorem ord_later_mono (P₁ P₂ : IProp GF) :
     ⊢ ▷ₒ P₁ -∗ (P₁ -∗ P₂) -∗ ▷ₒ P₂ := by
-  rw [ord_later_eq]
-  unfold ord_later_def
+  ord_unseal
   iintro hl hp hctx
   icases hl $$ hctx with ⟨%n, hn, hl⟩
   iexists n
@@ -205,8 +203,7 @@ theorem ord_later_alloc [pre : OrdLaterPreG GF] (n : OrdinalMax.{s}) :
     (E := pre.ord_later_pre_inG) _ (mono_ord_auth_valid n) with ⟨%γ,ha⟩
   imodintro
   iexists OrdLaterGS.mk (GF := GF) γ
-  rw [@ord_later_auth_eq GF (OrdLaterGS.mk (GF := GF) γ)]
-  unfold ord_later_auth_def
+  ord_unseal
   iexact ha
 
 variable [H : OrdLaterGS GF]
@@ -214,47 +211,34 @@ variable [H : OrdLaterGS GF]
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ctx_alloc]
 theorem ord_later_ctx_alloc (n : OrdinalMax.{s}) :
     ord_later_auth (GF := GF) n ⊢ ord_later_ctx := by
-  rw [ord_later_auth_eq,ord_later_ctx_eq]
-  unfold ord_later_auth_def ord_later_ctx_def
-  rw [ord_later_ub_eq]
-  unfold ord_later_ub_def
+  ord_unseal
   apply iOwn_mono
   rw [mono_ord_auth_ub_op]
   exact inc_trans (mono_ord_ub_mono _ _ (by cases n <;> exact True.intro)) (inc_op_right _ _)
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ctx_intro]
 theorem ord_later_ctx_intro : ⊢ |==> ord_later_ctx (GF := GF) := by
-  rw [ord_later_ctx_eq]
-  unfold ord_later_ctx_def
-  rw [ord_later_ub_eq]
-  unfold ord_later_ub_def mono_ord_ub
+  ord_unseal
+  unfold mono_ord_ub
   exact iOwn_unit (GF := GF) (F := constantRF mono_ordR.{s}) (ε := (unit : mono_ord.{s}))
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_update]
 theorem ord_later_update (n n' : OrdinalMax.{s}) (h : n' ⊆ n) :
     ord_later_auth (GF := GF) n ⊢ |==> ord_later_auth n' := by
-  rw [ord_later_auth_eq]
-  unfold ord_later_auth_def
+  ord_unseal
   exact iOwn_update (mono_ord_update _ h)
-
-private theorem ord_later_ub_op (n₁ n₂ : OrdinalMax.{s}) :
-    ord_later_ub (GF := GF) n₁ ∗ ord_later_ub n₂ ⊢ ord_later_ub (ord_max_min n₁ n₂) := by
-  rw [ord_later_ub_eq]
-  unfold ord_later_ub_def
-  rw [← mono_ord_ub_op]
-  exact iOwn_op.mpr
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_sep]
 theorem ord_later_sep (P₁ P₂ : IProp GF) :
     ▷ₒ P₁ ∗ ▷ₒ P₂ ⊢ ▷ₒ (P₁ ∗ P₂) := by
-  rw [ord_later_eq]
-  unfold ord_later_def
+  ord_unseal
   iintro ⟨h₁,h₂⟩ #hctx
   icases h₁ $$ hctx with ⟨%n₁,hn₁,h₁⟩
   icases h₂ $$ hctx with ⟨%n₂,hn₂,h₂⟩
   iexists ord_max_min n₁ n₂
-  isplitl [hn₁ hn₂]
-  · iapply ord_later_ub_op n₁ n₂ $$ [$hn₁ $hn₂]
+  icombine hn₁ hn₂ as hn
+  rw [mono_ord_ub_op]
+  iframe hn
   iintro %n' %hlt #hn'
   isplitl [h₁]
   · iapply h₁ $$ %n' %(ord_max_lt_mono _ _ _ _ (Std.le_refl n') (ord_max_min_le_l n₁ n₂) hlt) hn'
@@ -262,8 +246,7 @@ theorem ord_later_sep (P₁ P₂ : IProp GF) :
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_pers]
 theorem ord_later_pers (P : IProp GF) : □ ▷ₒ P ⊢ ▷ₒ □ P := by
-  rw [ord_later_eq]
-  unfold ord_later_def
+  ord_unseal
   iintro #hp #hctx
   icases hp $$ hctx with ⟨%n,hn,hp'⟩
   iexists n
@@ -274,11 +257,12 @@ theorem ord_later_pers (P : IProp GF) : □ ▷ₒ P ⊢ ▷ₒ □ P := by
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_and]
 theorem ord_later_and (P Q : IProp GF) : ▷ₒ P ∧ ▷ₒ Q ⊢ ▷ₒ (P ∧ Q) := by
-  rw [ord_later_eq]
-  unfold ord_later_def
+  ord_unseal
   iintro hpq #hctx
+  let ub (n : OrdinalMax.{s}) : IProp GF :=
+    iOwn (F := constantRF mono_ordR.{s}) H.ord_later_name (mono_ord_ub n)
   let F (R : IProp GF) (n : OrdinalMax.{s}) :=
-    iprop(ord_later_ub n ∗ ∀ n', ⌜ord_max_lt n' n⌝ -∗ ord_later_ub n' -∗ R)
+    iprop(ub n ∗ ∀ n', ⌜ord_max_lt n' n⌝ -∗ ub n' -∗ R)
   ihave h : ((∃ n, F P n) ∧ (∃ m, F Q m)) $$ [hpq]
   · iapply and_parallel $$ hpq
     isplit
@@ -288,18 +272,17 @@ theorem ord_later_and (P Q : IProp GF) : ▷ₒ P ∧ ▷ₒ Q ⊢ ▷ₒ (P ∧
       iapply hq $$ hctx
   icases and_exists_left.mp $$ h with ⟨%m,h⟩
   icases and_exists_right.mp $$ h with ⟨%n,h⟩
-  ihave #hn : ord_later_ub n $$ [h]
+  ihave #hn : ub n $$ [h]
   · icases h with ⟨⟨hn,-⟩,-⟩
     iexact hn
-  ihave #hm : ord_later_ub m $$ [h]
+  ihave #hm : ub m $$ [h]
   · icases h with ⟨-,⟨hm,-⟩⟩
     iexact hm
   iexists ord_max_min n m
-  isplitr
-  · iapply ord_later_ub_op n m
-    isplit
-    · iexact hn
-    · iexact hm
+  unfold ub
+  icombine hn hm as hub
+  rw [mono_ord_ub_op]
+  iframe hub
   iintro %n' %hlt #hn'
   isplit
   · icases h with ⟨⟨-,hp⟩,-⟩
@@ -310,24 +293,21 @@ theorem ord_later_and (P Q : IProp GF) : ▷ₒ P ∧ ▷ₒ Q ⊢ ▷ₒ (P ∧
 @[rocq_alias dimsum.core.iris.ord_later.ord_loeb]
 theorem ord_loeb (P : IProp GF) :
     ⊢ ord_later_ctx -∗ □ (□ ▷ₒ P -∗ P) -∗ P := by
-  rw [ord_later_ctx_eq]
-  unfold ord_later_ctx_def
-  refine ord_max_lt_ind (fun n => ⊢ ord_later_ub n -∗ □ (□ ▷ₒ P -∗ P) -∗ P) ?_ OrdMaxMax
-  intro n ih
-  iintro #hn #hl
-  iapply hl
-  imodintro
-  rw [ord_later_eq]
-  unfold ord_later_def
-  iintro -
-  iexists n
-  iframe hn
-  iintro %n' %hlt #hn'
-  rw [ord_later_eq] at ih
-  unfold ord_later_def at ih
-  iapply ih n' hlt $$ hn'
-  imodintro
-  iexact hl
+  ord_unseal
+  iintro #hub #hl
+  ihave he : (∃ n, iOwn (F := constantRF mono_ordR.{s}) H.ord_later_name (mono_ord_ub n)) $$ []
+  · iexists OrdMaxMax
+    iexact hub
+  icases he with ⟨%n,#hn⟩
+  iinduction n using ord_max_lt_ind generalizing hn with
+  | _ n ih =>
+    iapply hl
+    imodintro
+    iintro -
+    iexists n
+    iframe hn
+    iintro %n' %hlt #hn'
+    iapply ih $$ %n' %hlt hn'
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_sep_pers]
 theorem ord_later_sep_pers (P₁ P₂ : IProp GF) :
@@ -350,20 +330,13 @@ theorem ord_later_elim (P Q : IProp GF) (n : OrdinalMax.{s}) :
         (ord_later_auth n' -∗ P ==∗ Q)) -∗ |==> Q := by
   iintro hp ha hwand
   ihave #hctx := ord_later_ctx_alloc n $$ ha
-  rw [ord_later_eq]
-  unfold ord_later_def
+  ord_unseal
   icases hp $$ hctx with ⟨%m,hm,hp⟩
-  rw [ord_later_auth_eq, ord_later_ub_eq]
-  unfold ord_later_auth_def ord_later_ub_def
   icombine ha hm gives %hv
   have h := (mono_ord_both_valid n m).mp hv
   imod hwand $$ ha with ⟨%n',%hlt,ha,hwand⟩
-  have split : ord_later_auth_def (GF := GF) n' ⊢
-      ord_later_auth_def n' ∗ ord_later_ub_def n' := by
-    unfold ord_later_auth_def ord_later_ub_def
-    rw [← iOwn_op.to_eq, ← mono_ord_auth_ub_op]
-  unfold ord_later_auth_def ord_later_ub_def at split
-  icases split $$ ha with ⟨ha,hn'⟩
+  ieval (rewrite [mono_ord_auth_ub_op]) at ha
+  icases iOwn_op $$ ha with ⟨ha,hn'⟩
   ihave hp := hp $$ %n' %(ord_max_lt_mono _ _ _ _ (Std.le_refl n') h hlt) hn'
   iapply hwand $$ ha hp
 

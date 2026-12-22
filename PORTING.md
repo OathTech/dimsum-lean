@@ -1432,7 +1432,9 @@ the correspondence claims for `refines_meta.v`.
   adds its name. Four opaque witnesses pair the sealed operations
   with their unsealing equations. `▷ₒ P` asks for the top fragment,
   gives an upper bound and consumes a new fragment under a strictly
-  smaller bound. Lines 8–77 are a comment on possible alternatives.
+  smaller bound. The local `ord_unseal` tactic applies the four
+  equations and definitions in the order of `unseal` at 126–131.
+  Lines 8–77 are a comment on possible alternatives.
 * Lines 135–195. The ownership instances give timelessness and
   persistence. `ord_later_alloc` allocates a valid authority and
   packages the name. `ord_later_ctx_alloc` projects its fragment
@@ -1442,14 +1444,17 @@ the correspondence claims for `refines_meta.v`.
 * Lines 196–265. Both `ord_later_sep` and `ord_later_and` use the
   minimum, fragment composition and strict-order transport. The
   latter first applies `and_parallel`, distributes the existentials
-  and saves both persistent bounds. `ord_loeb` uses `ord_max_lt_ind`
-  from the top fragment. See `bi_loop_coind` at `iris/sim.v` line
-  232. Only the persistent variant splits a later of a conjunction
+  and saves both persistent bounds. Both combine their two ownership
+  assertions with `icombine` and rewrite `mono_ord_ub_op`.
+  `ord_loeb` packages the top fragment existentially, then applies
+  `iinduction` with `ord_max_lt_ind`, generalizing the bound.
+  See `bi_loop_coind` at `iris/sim.v` line 232. Only the persistent variant splits a later of a conjunction
   of separate resources here.
 * Lines 267–283. `ord_later_elim` keeps the authority, establishes
   the context, obtains the bound by validity and passes ownership to
-  the supplied update. Splitting the new authority then unlocks the
-  continuation. See the target elimination in `iris/sim.v` line 911.
+  the supplied update. Rewriting `mono_ord_auth_ub_op` in just the
+  new authority and splitting it by `iOwn_op` unlocks the continuation.
+  See the target elimination in `iris/sim.v` line 911.
 * Lines 285–330. `elim_modal_ord_later` and `from_modal_ord_later`
   support elimination and introduction in IPM. The transformation
   strips one ordinal later when present and otherwise introduces it.
