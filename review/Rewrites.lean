@@ -22,6 +22,14 @@ example (t : spec Nat Unit void) :
     SpecTStep true (STau t) (STau t) ∧ SpecTStep true (STau t) t := by
   letI : SpecTStep true (STau t) (STau t) := ⟨spec_equiv_equiv.refl _⟩
   exact ⟨inferInstance,inferInstance⟩
+
+example (x y z : spec Nat Nat Nat) (h : x ≈ y) (k : y ≈ z) :
+    x ≈ z ∧ y ≈ z := by
+  constructor
+  clear_spec
+  have _ : SpecEq x z := inferInstance
+  exact k
+  exact k
 end
 
 open DimSum.ITree
@@ -51,4 +59,25 @@ example : ITreeTStep true (ITree.bind (ITree.bind (Ret a) l) r)
 example : ITreeTStepEq true (ITree.bind (ITree.bind (Ret a) l) r) (ITree.bind (l a) r) := inferInstance
 example : ITreeTStepEq true (ITree.bind (ITree.bind (Ret a) l) r)
     (ITree.bind (Ret a) (fun v => ITree.bind (l v) r)) := inferInstance
+
+example (t : itree E Nat) (x y : SmallITree.itree E Nat)
+    (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) (h' : y ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t)))
+    (Q : (y ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) → Prop)
+    (hq : Q h') : x ⊒ ↓ᵢt ∧ Q h' := by
+  fail_if_success itree_step_hyp h'
+  itree_step
+  exact ⟨h,hq⟩
+
+example (t : itree E Nat) (x y : SmallITree.itree E Nat)
+    (h : x ⊒ y) (k : y ⊒ ↓ᵢt) : x ⊒ ↓ᵢt := by
+  clear_itree
+  have _ : ITreeModEq x t := inferInstance
+  exact k
+
+example (t : itree E Nat) (x : SmallITree.itree E Nat)
+    (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) : x ⊒ ↓ᵢt := by
+  clear_itree
+  itree_step_hyp h
+  fail_if_success have : ITreeModEq x (ITree.bind (Ret ()) (fun _ => t)) := inferInstance
+  exact h
 end

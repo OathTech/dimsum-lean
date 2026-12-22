@@ -39,6 +39,13 @@ example : crun 0 (show M_test Int from do
     let _ ← cscope (do let _ ← cput 5; cappend [2]; cerror (R := Unit) (Ident.ofString "a"))
     pure 4) = CResult 5 [1] (CError (Ident.ofString "a")) := by rfl
 
+-- The impossible branch closes only this goal.
+example (h : crun 0 (cerror (Ident.ofString "a") : M_test Int) = CResult 0 [] (CSuccess 1)) :
+    False ∧ crun 0 (cerror (Ident.ofString "a") : M_test Int) = CResult 0 [] (CSuccess 1) := by
+  constructor
+  simplify_crun_eq
+  exact h
+
 theorem step (f : M_test Int) (s s' : Int) (p : List Int) (r : Int)
     (h : crun s ((do
       let _ ← cput (s+1)

@@ -7,6 +7,7 @@ module
 public import DimSum.ProofTechniques
 public import DimSum.Spec
 import DimSum.Axioms
+public meta import DimSum.RelationHints
 
 /-! Module semantics, congruence and step rules for specifications. -/
 
@@ -818,13 +819,19 @@ theorem spec_rel_tsim_r {m : ModTrans EV} {n : Ordinal} {b : Bool} {p : Trace EV
   intro t he
   exact (tsim_spec_r_proper EV S m n b rfl rfl (σ := (t,σ.2)) (τ := σ) ⟨he,rfl⟩).mpr h
 
-scoped macro "clear_spec" : tactic =>
-  `(tactic| (
-    first
-    | apply spec_rel_tsim_l
-    | apply spec_rel_tsim_r
-    | (unfold spec_rel; intro t ht; haveI : SpecEq t _ := ⟨ht⟩)
-    | skip))
+theorem chainSpec {x y z : spec EV S R}
+    (h : x ≈ y) (k : y ≈ z) : x ≈ z := spec_equiv_equiv.trans h k
+
+open Lean Elab Tactic in
+scoped elab "clear_spec" : tactic => focus do
+  if (← getMainTarget).headBeta.isAppOf ``spec_rel then
+    evalTactic (← `(tactic| first
+      | apply spec_rel_tsim_l
+      | apply spec_rel_tsim_r
+      | intro t ht))
+  liftMetaTactic fun g => do
+    return [← RelationHints.refresh g
+      ⟨``HasEquiv.Equiv, ``spec_equiv, ``chainSpec, ``SpecEq.mk, none⟩ true]
 
 namespace spec_test
 

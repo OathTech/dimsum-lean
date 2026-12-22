@@ -149,7 +149,7 @@ def sharedLookup? (ty : Expr) : Option (Expr × Expr × Expr) := do
   return (bij,pi,ps)
 
 /-- Use uniqueness in each shared fiber, retaining its first lookup. -/
-scoped elab "simplify_bij" : tactic => do
+scoped elab "simplify_bij" : tactic => focus do
   evalTactic (← `(tactic| subst_vars))
   while !(← getGoals).isEmpty do
     let some (h,id) ← withMainContext do

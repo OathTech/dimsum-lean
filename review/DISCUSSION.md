@@ -203,6 +203,23 @@ confirms that the body must stay intact. `sort_map_insert` in
 in scope. Equal keys maintain their relative order. Besides the
 tests, see `print_asm_refines_spec` and `yield_asm_refines_spec`.
 
+## Clearing relations and choosing a hypothesis
+
+In `itree_mod.v` lines 969–981 the first candidate can itself
+admit a step and still be ineligible. If a proof depends on that
+hypothesis, `clear` fails. Rocq tries the next candidate. The
+original Lean `replace` could keep the old proof and stop. It also
+found the wrong hypothesis when two binders had the same name.
+
+The [Rocq](Rewrites.v) and [Lean](Rewrites.lean) tests require
+the explicit step to fail on the dependent proof and the automatic
+one to find the alternative. They also check composition through
+a removable variable on both kinds of tree. A negative search
+after a step checks that the old relation has left the context.
+[RelationHints](../DimSum/RelationHints.lean) uses local assertions.
+A first version using local definitions kept a dependency that
+blocked simplification of a conditional in [IntPtrCast](../DimSum/Examples/IntPtrCast.lean).
+
 ## The linearizer's error sort
 
 Rocq infers `Prop` for the empty inductive at

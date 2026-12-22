@@ -16,6 +16,15 @@ example (b : HeapBij) (i s₁ s₂ s₃ : Prov)
   simplify_bij
   rfl
 
+example (b : HeapBij) (i s t : Prov)
+    (h₁ : hb_bij b !! s = some (HBShared i))
+    (h₂ : hb_bij b !! t = some (HBShared i)) :
+    s = t ∧ hb_bij b !! t = some (HBShared i) := by
+  constructor
+  simplify_bij
+  rfl
+  exact h₂
+
 example (a b : HeapBij) (i s t : Prov)
     (h₁ : hb_bij a !! s = some (HBShared i))
     (h₂ : hb_bij b !! t = some (HBShared i)) :

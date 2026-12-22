@@ -9,6 +9,7 @@ public import DimSum.ITree.Events
 public import DimSum.ITree.SmallITree
 public import DimSum.ProofTechniques
 import DimSum.Axioms
+public meta import DimSum.RelationHints
 
 /-! Interaction-tree module semantics, trace transport and step rules. -/
 
@@ -378,8 +379,19 @@ export ITreeModEq (itree_mod_eq_proof)
 instance (priority := 50) ITreeModEq_refl [ShrinkEvents.{u,v,b,w} E] (t : itree E R) :
     ITreeModEq (↓ᵢt) t := ⟨Std.Refl.refl _⟩
 
-scoped macro "clear_itree" : tactic =>
-  `(tactic| (try (unfold itree_mod_rel; intro t ht; haveI : ITreeModEq t _ := ⟨ht⟩)))
+theorem chainSmallTree [ShrinkEvents.{u,v,b,w} E] {x y z : SmallITree.itree E R}
+    (h : x ⊒ y) (k : y ⊒ z) : x ⊒ z := Trans.trans h k
+
+meta def smallTreeHints : RelationHints.Rules :=
+  ⟨``sqsupseteq, ``SmallITree.SmallITree_supseteq, ``chainSmallTree,
+   ``ITreeModEq.mk, some ``SmallITree.from_itree⟩
+
+open Lean Elab Tactic in
+scoped elab "clear_itree" : tactic => focus do
+  if (← getMainTarget).headBeta.isAppOf ``itree_mod_rel then
+    evalTactic (← `(tactic| intro t ht))
+  liftMetaTactic fun g => do
+    return [← RelationHints.refresh g smallTreeHints true]
 
 @[rocq_alias dimsum.core.itree_mod.ITreeTStep]
 class ITreeTStep (cont : Bool) (t : itree E R) (t' : semiOutParam (itree E R)) : Prop where
@@ -1017,20 +1029,34 @@ theorem tac_itree_step_auto [ShrinkEvents.{u,v,b,w} E] {t t' : itree E R} {x : S
     (hx : x ⊒ ↓ᵢt) [ht : ITreeTStep true t t'] : x ⊒ ↓ᵢt' :=
   tac_itree_step t t' x hx ht
 
-scoped macro "itree_step_hyp " h:ident : tactic =>
-  `(tactic| (
-    replace $h := tac_itree_step_auto $h
-    haveI : ITreeModEq _ _ := ⟨$h⟩))
+meta section
+open Lean Meta Elab Tactic
 
-open Lean Elab Tactic in
+/-- Identify the hypothesis by its local declaration, even when a later
+binder shadows its name. A dependent use prevents the clear, so the
+caller can try the next candidate just as in the upstream match. -/
+def stepSmallTree (v : FVarId) : TacticM Unit := withoutRecover do
+  let decl ← v.getDecl
+  let name ← RelationHints.retainedName decl
+  let arg ← Term.exprToSyntax decl.toExpr
+  let proof ← elabTerm (← `(tac_itree_step_auto $arg)) none
+  let g ← getMainGoal
+  let (_,g) ← g.note name proof
+  let g ← g.clear v
+  replaceMainGoal [← RelationHints.refresh g smallTreeHints false]
+
+scoped elab "itree_step_hyp " h:ident : tactic => withMainContext do
+  stepSmallTree (← getFVarId h)
+
 scoped elab &"itree_step" : tactic => withMainContext do
   for v in (← getLCtx).getFVarIds.reverse do
     let decl ← v.getDecl
     let type ← instantiateMVars decl.type
     if !decl.isImplementationDetail && type.consumeMData.isAppOf ``sqsupseteq then
-      let h := mkIdent decl.userName
-      if ← tryTactic (evalTactic (← `(tactic| itree_step_hyp $h))) then return
+      if ← tryTactic (stepSmallTree v) then return
   throwError "no small tree hypothesis admits another silent rewrite"
+
+end
 
 end StepClasses
 

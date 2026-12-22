@@ -27,7 +27,7 @@ theorem test_itree_self : trefines (itree_mod test_itree 0) (itree_mod test_itre
   refine ⟨rfl,?_⟩
   clear_itree
   tstep_s; clear_itree
-  tstep_i; clear_itree
+  tstep_i
 
 abbrev E := moduleE Nat Nat
 
@@ -40,6 +40,47 @@ example (t : SmallITree.itree E void) (k : Nat → itree E void) (s x : Nat)
 example (P : SmallITree.itree E Nat × Bool → Prop) (x : SmallITree.itree E Nat × Bool)
     (h : @itree_mod_rel E Nat Bool inferInstance P x) : P x :=
   h _ (Std.Refl.refl _)
+
+-- A stuck later hypothesis can have the same user name.
+example (t : itree E Nat) (x y : SmallITree.itree E Nat)
+    (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) (h : y ⊒ ↓ᵢt) : x ⊒ ↓ᵢt ∧ y ⊒ ↓ᵢt := by
+  itree_step
+  exact ⟨by assumption,h⟩
+
+-- Clear the intermediate tree and make the composed proof available to search.
+example (t : itree E Nat) (x y : SmallITree.itree E Nat)
+    (h : x ⊒ y) (k : y ⊒ ↓ᵢt) : x ⊒ ↓ᵢt := by
+  clear_itree
+  have _ : ITreeModEq x t := inferInstance
+  exact k
+
+-- Replacing a proof modifies only the first goal.
+example (t : itree E Nat) (x : SmallITree.itree E Nat)
+    (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) :
+    x ⊒ ↓ᵢt ∧ x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t)) := by
+  constructor
+  clear_itree
+  have _ : ITreeModEq x (ITree.bind (Ret ()) (fun _ => t)) := inferInstance
+  itree_step
+  have _ : ITreeModEq x t := inferInstance
+  exact h
+  exact h
+
+example (t : itree E Nat) (x : SmallITree.itree E Nat)
+    (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) : x ⊒ ↓ᵢt := by
+  clear_itree
+  itree_step_hyp h
+  fail_if_success have : ITreeModEq x (ITree.bind (Ret ()) (fun _ => t)) := inferInstance
+  exact h
+
+-- A dependent proof blocks the first candidate.
+example (t : itree E Nat) (x y : SmallITree.itree E Nat)
+    (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) (h' : y ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t)))
+    (Q : (y ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) → Prop)
+    (hq : Q h') : x ⊒ ↓ᵢt ∧ Q h' := by
+  fail_if_success itree_step_hyp h'
+  itree_step
+  exact ⟨h,hq⟩
 
 theorem step_ret (t : itree E Nat) (x : SmallITree.itree E Nat)
     (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) : x ⊒ ↓ᵢt := by

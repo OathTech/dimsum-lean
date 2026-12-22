@@ -326,7 +326,7 @@ def runRule? (ty : Expr) : Option Name := do
    (``cassert, ``cassert_success), (``cassert_opt, ``cassert_opt_success), (``cget, ``cget_success),
    (``cput, ``cput_success), (``cappend, ``cappend_success), (``cscope, ``cscope_success)].lookup fn
 
-scoped elab "simplify_crun_eq" : tactic => do
+scoped elab "simplify_crun_eq" : tactic => focus do
   while !(← getGoals).isEmpty do
     let some (fvarId, rule) ← withMainContext do
         for decl in ← getLCtx do

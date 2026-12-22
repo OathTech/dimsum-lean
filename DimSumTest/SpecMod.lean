@@ -27,7 +27,15 @@ theorem test_spec_self : trefines (spec_mod test_spec 0) (spec_mod test_spec 0) 
   refine ⟨rfl,?_⟩
   clear_spec
   tstep_s; clear_spec
-  tstep_i; clear_spec
+  tstep_i
+
+example (x y z : spec Nat Nat Nat) (h : x ≈ y) (k : y ≈ z) :
+    x ≈ z ∧ y ≈ z := by
+  constructor
+  clear_spec
+  have _ : SpecEq x z := inferInstance
+  exact k
+  exact k
 
 theorem no_silent_transition : ¬ ∃ Q, spec_step Nat Nat (STau TNb,0) none Q := by
   rintro ⟨Q,h⟩

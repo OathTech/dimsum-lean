@@ -23,6 +23,14 @@ Local Instance same : SpecTStep true (STau t) (STau t).
 Proof. constructor. reflexivity. Qed.
 Example rewrites : SpecTStep true (STau t) (STau t) /\ SpecTStep true (STau t) t.
 Proof. split; typeclasses eauto. Qed.
+
+Example chain_spec (x y z : spec nat nat nat) (h : x ≡ y) (hz : y ≡ z) :
+    x ≡ z /\ y ≡ z.
+Proof.
+  split.
+  - clear_spec. assert (SpecEq x z) by typeclasses eauto. exact hz.
+  - exact hz.
+Qed.
 End SpecChoices.
 
 From dimsum.core Require Import itree_mod.
@@ -58,4 +66,30 @@ Proof. typeclasses eauto. Qed.
 Example outer_eq : ITreeTStepEq true (ITree.bind (ITree.bind (Ret a) l) r)
     (ITree.bind (Ret a) (fun v => ITree.bind (l v) r)).
 Proof. typeclasses eauto. Qed.
+
+Example backtrack (t : itree E nat) (x y : SmallITree.itree E nat)
+    (h : x ⊒ ↓ᵢ (ITree.bind (Ret tt) (fun _ => t)))
+    (h' : y ⊒ ↓ᵢ (ITree.bind (Ret tt) (fun _ => t)))
+    (Q : (y ⊒ ↓ᵢ (ITree.bind (Ret tt) (fun _ => t))) -> Prop) (hq : Q h') :
+    x ⊒ ↓ᵢ t /\ Q h'.
+Proof.
+  Fail itree_step_hyp h'.
+  itree_step. split; [exact h|exact hq].
+Qed.
+
+Example chain (t : itree E nat) (x y : SmallITree.itree E nat)
+    (h : x ⊒ y) (hz : y ⊒ ↓ᵢ t) : x ⊒ ↓ᵢ t.
+Proof.
+  clear_itree.
+  assert (ITreeModEq x t) by typeclasses eauto.
+  exact hz.
+Qed.
+
+Example replace_hint (t : itree E nat) (x : SmallITree.itree E nat)
+    (h : x ⊒ ↓ᵢ (ITree.bind (Ret tt) (fun _ => t))) : x ⊒ ↓ᵢ t.
+Proof.
+  clear_itree. itree_step_hyp h.
+  Fail assert (ITreeModEq x (ITree.bind (Ret tt) (fun _ => t))) by typeclasses eauto.
+  exact h.
+Qed.
 End ITreeChoices.

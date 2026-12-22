@@ -3196,6 +3196,8 @@ the correspondence claims for `refines_meta.v`.
   `cmap_S` shifts the index by extensionality. `simplify_crun_eq`
   consumes the success equivalences and keeps opaque runs available
   for induction. The test `step` uses it around an arbitrary computation.
+  An impossible successful run of `cerror` closes the focused goal and
+  leaves the other conjunct intact.
   The three computations at 259–299 end in `Abort`. Anonymous Lean tests
   check all three by reduction and exercise a failure inside a scope.
 * `compiler/linear_rec.v` lines 6–113. Both forms of lookup feed
@@ -3816,8 +3818,12 @@ and do not count toward the 79 sources.
   `specStateRel` and the pointwise iff `SpecPredRel`. For a simulation,
   `clear_spec` applies the appropriate `tsim` congruence at the point
   where an equivalent successor is introduced. Other continuations
-  retain the relation as a local `SpecEq` instance. It does not scan
-  unrelated hypotheses for redundant equality chains.
+  retain the relation as a local `SpecEq` instance. At 205–210,
+  [RelationHints](DimSum/RelationHints.lean) clears unused variables,
+  composes `x ≈ y` and `y ≈ z` when `y` can be removed and registers
+  the remaining proofs for search. `chainSpec` uses `spec_equiv_equiv`.
+  See the paired [Rocq](review/Rewrites.v) and [Lean](review/Rewrites.lean)
+  clients for two goals sharing these hypotheses.
 * (2) 229–559. `semiOutParam` checks a supplied result during
   search. `RuleResult` and `RuleResults` infer omitted results for
   these classes, as for the trace rules. The first `SpecTStepS`
@@ -4133,10 +4139,15 @@ and do not count toward the 79 sources.
 * (2) 471–476, 498–520, 963–981. Local `ITreeModEq` instances
   carry the directed hypothesis after `clear_itree` or `itree_step_hyp`.
   Lean typeclass search cannot run a Rocq `eassumption` hint.
-  The original hypothesis remains available. For a hand-introduced
-  `h : x ⊒ ↓ᵢt` use `haveI : ITreeModEq x t := ⟨h⟩`.
-  `step_pair` checks that `itree_step` can skip a stuck hypothesis
-  and reduce a nested bind repeatedly.
+  For a hand-introduced `h : x ⊒ ↓ᵢt` use `clear_itree` or
+  `haveI : ITreeModEq x t := ⟨h⟩`. As for `clear_spec`, the tactic
+  clears unused variables, uses `chainSmallTree` to compose through a
+  removable variable and refreshes the hints. Here their right endpoint
+  must have the form `↓ᵢt`. It keeps independent instances supplied by
+  the user. `itree_step` follows the most recent eligible hypothesis by
+  local declaration, including a shadowed binder. It backtracks on
+  failure to clear the old one. [Tests](DimSumTest/ITreeMod.lean)
+  include `step_pair`, a dependent proof and an obsolete hint.
 
 ## dimsum/iris/itree.v → Iris.ITree
 
@@ -4970,7 +4981,8 @@ for the same example.
   lookup (145), insertion of missing shared blocks (884, 889)
   and the forward direction of `same_shared` for updates and frees.
   The [client](DimSumTest/Examples/RecHeapBij.lean) checks a chain of
-  equalities and lookups in two different bijections.
+  equalities, a second goal retaining the original lookup and lookups
+  in two different bijections.
   The namespace keeps both files' identically named declarations
   available together. The compiler still uses the second one.
 
