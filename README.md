@@ -54,7 +54,10 @@ lists and prove refinement of the recursive sum example.
 The interaction-tree modules include strong and weak bisimulation,
 translation, recursive calls and the guarded interpreter used by DimSum.
 The state, choice and visible events include shrinking into small trees
-with a strong round-trip theorem.
+with a strong round-trip theorem. The independent program-logic
+interface records the current thread and whether a step can yield.
+The pinned `irefines.v` has imports only. Its proposed refinement
+relation and correspondence are commented out.
 `DimSum.Spec` provides the smaller specification language and proves
 its weak equivalence and sequencing laws via interaction trees.
 `DimSum.SpecMod` connects it to traces and the two step tactics.

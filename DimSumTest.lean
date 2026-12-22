@@ -77,5 +77,6 @@ import DimSumTest.Examples.CoroutineExample
 import DimSumTest.Examples.IntPtrCast
 import DimSumTest.Examples.Memmove
 import DimSumTest.Examples.RecHeapBij
+import DimSumTest.ITree.ProgramLogic.Language
 
 /-! Additional Lean clients of the translated modules. -/

@@ -88,9 +88,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/int_ptr_cast.v | Examples.IntPtrCast | complete_refinement (447–480) |
 | dimsum_examples/memmove.v | Examples.Memmove | complete_refinement (755–842) |
 | dimsum_examples/rec_heap_bij.v | Examples.RecHeapBij | bij_alloc_ctx_refines (2083–2089) |
+| dimsum/irefines.v | IRefines | imports only (1–3) |
+| dimsum/itree/program_logic/language.v | ITree.ProgramLogic.Language | pure_steps_tp (347) |
 
-75 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is the imports in `dimsum/irefines.v` lines 1–3.
+77 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `set_asm_run_state` in `dimsum/itree/asm.v` line 8.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -4257,3 +4259,58 @@ for the same example.
   become explicit `hb_iff` applications or `same_shared`.
   The namespace keeps both files' identically named declarations
   available together. The compiler still uses the second one.
+
+## Interaction-tree refinement imports (`dimsum/irefines.v`)
+
+* 1–3. `IRefines` locally imports `Module`, `TRefines`, `ITree.Upstream`
+  and `ITree.Events` and opens `DimSum.ITree`. The two blocks at
+  6–43 and 46–185 are comments. In particular, `ihas_trace`,
+  `irefines`, `mod_to_itree` and `irefines_trefines` supply no
+  declarations. The `Admitted` at 173 is also inside the comment.
+  There is no theorem or axiom from this file to test.
+
+## Yielding languages (`dimsum/itree/program_logic/language.v`)
+
+* 7–65. `LanguageMixin` and `Language` package the expression, value,
+  state and observation types with both conversions, the seven-argument
+  primitive step and its laws. `LanguageCtx` preserves and inverts
+  that step. `stuckness_to_atomicity` maps `MaybeStuck` to strong
+  atomicity and `NotStuck` to weak atomicity.
+* 72–139. `Atomic` permits a non-yielding reduction without either
+  postcondition. `step_atomic` looks up the current index, replaces
+  the expression with `List.set` and appends the forked expressions.
+  It constrains the next index only on non-yielding steps. In
+  particular there is no additional bound on the next index.
+  `erased_steps_nsteps` uses head induction on reflexive transitive
+  closure and induction on the counted derivation in reverse.
+* 141–199. `of_val_inj` uses the `Inj` class from `DimSum.Stdpp`.
+  `strongly_atomic_atomic` uses value irreducibility in the yielding
+  case. Both reducibility predicates have context introduction and
+  inversion laws. `not_stuck_fill_inv` splits on `to_val`.
+* 235–304, 343–347. `PureStep` requires safety with no observations,
+  unchanged state, determinacy, no forks and a yield. `pure_step_ctx`
+  obtains the non-value condition for inversion from safety.
+  `pure_exec_ctx` uses the counted context lemma. `as_vals_of_val`
+  uses `Iris.Std.TCForall`. `rtc_pure_step_val` excludes a first
+  pure step using the inhabited state. The permutation, insertion
+  and thread-pool commutation attempts at 201–234 and 315–339
+  are commented out.
+* No active file consumes this interface. The separate Lean test
+  `DimSumTest.ITree.ProgramLogic.Language` proves that a first
+  non-yielding step with observation 7 must retain the current
+  thread. A second, pure yielding step permits any index. The test
+  derives the erased execution and checks both instances.
+
+### Encoding differences
+
+* (2) Lines 23–46, 132, 241–273 and 343–347. Use field projections,
+  `DiscreteO`, `FromMathlib.Relation.ReflTransGen` and
+  `Relation.Iterate`. The source defines `pure_steps_tp` twice in
+  different scopes with the same expansion. One Lean abbreviation
+  suffices. `PureExec` has output parameters for the side condition,
+  count and result, following the hint mode. The ordinary
+  `Iris.ProgramLogic.Language` has neither the yield argument of
+  `prim_step` nor the configuration index at 109–117. DimSum's
+  record and both step relations remain separate. The excluded
+  `itree_lang.v` lines 21–50 illustrate why the distinction matters
+  for the silent and yielding cases.

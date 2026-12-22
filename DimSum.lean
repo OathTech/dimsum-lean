@@ -79,5 +79,7 @@ public import DimSum.Examples.CoroutineExample
 public import DimSum.Examples.IntPtrCast
 public import DimSum.Examples.Memmove
 public import DimSum.Examples.RecHeapBij
+public import DimSum.IRefines
+public import DimSum.ITree.ProgramLogic.Language
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/
