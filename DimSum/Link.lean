@@ -221,7 +221,7 @@ theorem link_mod_trefines (R : LinkRel EV S) (m₁ m₂ m₁' m₂' : Module.{ma
 /-! ## Operational rules (155–338) -/
 
 @[rocq_alias dimsum.core.link.link_trans_step_left_i]
-instance (priority := 980) link_trans_step_left_i (R : LinkRel EV S)
+theorem link_trans_step_left_i (R : LinkRel EV S)
     (m₁ m₂ : ModTrans (io_event EV)) (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (P) [h : TStepI m₁ σ₁ P] :
     TStepI (link_trans R m₁ m₂) (((MLFRun (some SPLeft),s),σ₁),σ₂) (fun G => P (fun b κ Q =>
@@ -260,7 +260,7 @@ instance (priority := 980) link_trans_step_left_i (R : LinkRel EV S)
           exact ⟨(((link_to_case ok p' a',s'),y),σ₂),⟨_,link_state_trans_next R m₁ m₂ p' a' ok s' _ _,hq y hy⟩,h'⟩
 
 @[rocq_alias dimsum.core.link.link_trans_step_right_i]
-instance (priority := 980) link_trans_step_right_i (R : LinkRel EV S)
+theorem link_trans_step_right_i (R : LinkRel EV S)
     (m₁ m₂ : ModTrans (io_event EV)) (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (P) [h : TStepI m₂ σ₂ P] :
     TStepI (link_trans R m₁ m₂) (((MLFRun (some SPRight),s),σ₁),σ₂) (fun G => P (fun b κ Q =>
@@ -299,7 +299,7 @@ instance (priority := 980) link_trans_step_right_i (R : LinkRel EV S)
           exact ⟨(((link_to_case ok p' a',s'),σ₁),y),⟨_,link_state_trans_next R m₁ m₂ p' a' ok s' _ _,hq y hy⟩,h'⟩
 
 @[rocq_alias dimsum.core.link.link_trans_step_left_recv_i]
-instance (priority := 980) link_trans_step_left_recv_i (R : LinkRel EV S)
+theorem link_trans_step_left_recv_i (R : LinkRel EV S)
     (m₁ m₂ : ModTrans (io_event EV)) (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (e : EV) (P) [h : TStepI m₁ σ₁ P] :
     TStepI (link_trans R m₁ m₂) (((MLFRecv SPLeft e,s),σ₁),σ₂) (fun G => P (fun b κ Q =>
@@ -335,7 +335,7 @@ instance (priority := 980) link_trans_step_left_recv_i (R : LinkRel EV S)
         exact ⟨(((MLFRun (some SPLeft),s),y),σ₂),⟨_,rfl,hq y hy⟩,h'⟩
 
 @[rocq_alias dimsum.core.link.link_trans_step_right_recv_i]
-instance (priority := 980) link_trans_step_right_recv_i (R : LinkRel EV S)
+theorem link_trans_step_right_recv_i (R : LinkRel EV S)
     (m₁ m₂ : ModTrans (io_event EV)) (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (e : EV) (P) [h : TStepI m₂ σ₂ P] :
     TStepI (link_trans R m₁ m₂) (((MLFRecv SPRight e,s),σ₁),σ₂) (fun G => P (fun b κ Q =>
@@ -371,7 +371,7 @@ instance (priority := 980) link_trans_step_right_recv_i (R : LinkRel EV S)
         exact ⟨(((MLFRun (some SPRight),s),σ₁),y),⟨_,rfl,hq y hy⟩,h'⟩
 
 @[rocq_alias dimsum.core.link.link_trans_step_none_i]
-instance (priority := 980) link_trans_step_none_i (R : LinkRel EV S)
+theorem link_trans_step_none_i (R : LinkRel EV S)
     (m₁ : ModTrans.{s,e} (io_event EV)) (m₂ : ModTrans.{v,e} (io_event EV))
     (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state) :
     TStepI (link_trans R m₁ m₂) (((MLFRun none,s),σ₁),σ₂) (fun G =>
@@ -406,7 +406,7 @@ instance (priority := 980) link_trans_step_none_i (R : LinkRel EV S)
                 exact ⟨_,⟨_,link_state_trans_next R m₁ m₂ (some p') e' ok s' σ₁ σ₂,rfl,rfl⟩,hw⟩
 
 @[rocq_alias dimsum.core.link.link_trans_step_left_s]
-instance (priority := 980) link_trans_step_left_s (R : LinkRel EV S)
+theorem link_trans_step_left_s (R : LinkRel EV S)
     (m₁ : ModTrans.{s,e} (io_event EV)) (m₂ : ModTrans.{v,e} (io_event EV))
     (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (P) [h : TStepS m₁ σ₁ P] :
@@ -448,7 +448,7 @@ instance (priority := 980) link_trans_step_left_s (R : LinkRel EV S)
       exact hy
 
 @[rocq_alias dimsum.core.link.link_trans_step_right_s]
-instance (priority := 980) link_trans_step_right_s (R : LinkRel EV S)
+theorem link_trans_step_right_s (R : LinkRel EV S)
     (m₁ : ModTrans.{s,e} (io_event EV)) (m₂ : ModTrans.{v,e} (io_event EV))
     (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (P) [h : TStepS m₂ σ₂ P] :
@@ -490,7 +490,7 @@ instance (priority := 980) link_trans_step_right_s (R : LinkRel EV S)
       exact hy
 
 @[rocq_alias dimsum.core.link.link_trans_step_left_recv_s]
-instance (priority := 980) link_trans_step_left_recv_s (R : LinkRel EV S)
+theorem link_trans_step_left_recv_s (R : LinkRel EV S)
     (m₁ : ModTrans.{s,e} (io_event EV)) (m₂ : ModTrans.{v,e} (io_event EV))
     (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (e : EV) (P) [h : TStepS m₁ σ₁ P] :
@@ -528,7 +528,7 @@ instance (priority := 980) link_trans_step_left_recv_s (R : LinkRel EV S)
     · exact False.elim hg
 
 @[rocq_alias dimsum.core.link.link_trans_step_right_recv_s]
-instance (priority := 980) link_trans_step_right_recv_s (R : LinkRel EV S)
+theorem link_trans_step_right_recv_s (R : LinkRel EV S)
     (m₁ : ModTrans.{s,e} (io_event EV)) (m₂ : ModTrans.{v,e} (io_event EV))
     (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (e : EV) (P) [h : TStepS m₂ σ₂ P] :
@@ -566,7 +566,7 @@ instance (priority := 980) link_trans_step_right_recv_s (R : LinkRel EV S)
     · exact False.elim hg
 
 @[rocq_alias dimsum.core.link.link_trans_step_none_s]
-instance (priority := 980) link_trans_step_none_s (R : LinkRel EV S)
+theorem link_trans_step_none_s (R : LinkRel EV S)
     (m₁ : ModTrans.{s,e} (io_event EV)) (m₂ : ModTrans.{v,e} (io_event EV))
     (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state) :
     TStepS (link_trans R m₁ m₂) (((MLFRun none,s),σ₁),σ₂) (fun G =>
@@ -590,21 +590,20 @@ instance (priority := 980) link_trans_step_none_s (R : LinkRel EV S)
     exact hw
 
 @[rocq_alias dimsum.core.link.link_trans_step_ub_s]
-instance (priority := 980) link_trans_step_ub_s (R : LinkRel EV S)
+theorem link_trans_step_ub_s (R : LinkRel EV S)
     (m₁ m₂ : ModTrans (io_event EV)) (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (sp : SeqProductCase) :
     TStepS (link_trans R m₁ m₂) (((MLFUb sp,s),σ₁),σ₂) (fun G => G none (fun _ => True)) where
   tsteps_proof _ hg := by
     refine ⟨_,_,hg,?_⟩
     intro W _
-    have rule := state_transform_tstep_s
-      (map_trans (seq_product_trans m₁ m₂) (link_filter R))
-      (link_state_trans R m₁ m₂) (((MLFUb sp,s),σ₁),σ₂) _ (h :=
-        map_trans_ub_s (seq_product_trans m₁ m₂) (link_filter R) ((sp,σ₁),σ₂) (MLFUb sp,s))
-    exact steps_spec_tstep_s _ _ _ _ (h := rule) ⟨rfl,trivial⟩
+    haveI := map_trans_ub_s (seq_product_trans m₁ m₂) (link_filter R) ((sp,σ₁),σ₂) (MLFUb sp,s)
+    unfold link_trans
+    tstep_s
+    exact ⟨rfl,trivial⟩
 
 @[rocq_alias dimsum.core.link.link_trans_step_link_to_case_s]
-instance (priority := 970) link_trans_step_link_to_case_s (R : LinkRel EV S)
+theorem link_trans_step_link_to_case_s (R : LinkRel EV S)
     (m₁ m₂ : ModTrans (io_event EV)) (s : S) (σ₁ : m₁.m_state) (σ₂ : m₂.m_state)
     (sp : SeqProductCase) (P : Prop) [Decidable P] (a : EV) :
     TStepS (link_trans R m₁ m₂) (((link_to_case (decide P) sp a,s),σ₁),σ₂)
@@ -617,8 +616,18 @@ instance (priority := 970) link_trans_step_link_to_case_s (R : LinkRel EV S)
       exact steps_spec_end _ _ _ (hw h)
     · rw [decide_eq_false h]
       change (((MLFUb sp,s),σ₁),σ₂) -{link_trans R m₁ m₂,none}->ₛ W
+      haveI := map_trans_ub_s (seq_product_trans m₁ m₂) (link_filter R) ((sp,σ₁),σ₂) (MLFUb sp,s)
+      unfold link_trans
       tstep_s
       exact ⟨rfl,trivial⟩
+
+attribute [instance 980]
+  link_trans_step_left_i link_trans_step_right_i
+  link_trans_step_left_recv_i link_trans_step_right_recv_i link_trans_step_none_i
+  link_trans_step_left_s link_trans_step_right_s
+  link_trans_step_left_recv_s link_trans_step_right_recv_s link_trans_step_none_s
+  link_trans_step_ub_s
+attribute [instance 970] link_trans_step_link_to_case_s
 
 @[rocq_alias dimsum.core.link.LinkingFunctional]
 class LinkingFunctional (R : LinkRel EV S) where

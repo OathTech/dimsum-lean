@@ -316,9 +316,12 @@ variable (K : Λ.expr → Λ.expr) [ctx : LanguageCtx K]
 
 @[rocq_alias dimsum.core.itree.program_logic.language.pure_step_ctx]
 theorem pure_step_ctx (e₁ e₂ : Λ.expr) (h : PureStep e₁ e₂) : PureStep (K e₁) (K e₂) where
-  pure_step_safe σ := reducible_no_obs_fill _ _ (h.pure_step_safe σ)
+  pure_step_safe σ := by
+    obtain ⟨e,σ',efs,yld,hs⟩ := h.pure_step_safe σ
+    exact ⟨K e,σ',efs,yld,ctx.fill_step _ _ _ _ _ _ _ hs⟩
   pure_step_det σ₁ κ e₂' σ₂ efs yld hs := by
-    have hv := reducible_not_val _ _ (reducible_no_obs_reducible _ _ (h.pure_step_safe σ₁))
+    obtain ⟨_,_,_,_,ht⟩ := h.pure_step_safe σ₁
+    have hv := val_stuck _ _ _ _ _ _ _ ht
     obtain ⟨e,rfl,hs'⟩ := ctx.fill_step_inv _ _ _ _ _ _ _ hv hs
     obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := h.pure_step_det _ _ _ _ _ _ hs'
     exact ⟨rfl,rfl,rfl,rfl,rfl⟩
@@ -367,7 +370,7 @@ instance as_vals_of_val (vs : List Λ.val) : Iris.Std.TCForall AsVal (vs.map Λ.
 
 @[rocq_alias dimsum.core.itree.program_logic.language.as_val_is_Some]
 theorem as_val_is_Some (e : Λ.expr) : (∃ v, Λ.of_val v = e) → (Λ.to_val e).isSome :=
-  fun ⟨v,hv⟩ => Option.isSome_of_eq_some (of_to_val_flip v e hv)
+  fun ⟨v,hv⟩ => by rw [← hv,to_of_val]; rfl
 
 @[rocq_alias dimsum.core.itree.program_logic.language.prim_step_not_stuck]
 theorem prim_step_not_stuck (e : Λ.expr) (σ κ e' σ' efs yld) (h : Λ.prim_step e σ κ e' σ' efs yld) :
@@ -378,7 +381,8 @@ theorem rtc_pure_step_val [Inhabited Λ.state] (v : Λ.val) (e : Λ.expr)
     (h : Relation.ReflTransGen PureStep (Λ.of_val v) e) : Λ.to_val e = some v := by
   rcases h.cases_head with rfl | ⟨e',hs,_⟩
   · exact to_of_val v
-  · have hv := reducible_not_val _ _ (reducible_no_obs_reducible _ _ (hs.pure_step_safe default))
+  · obtain ⟨_,_,_,_,ht⟩ := hs.pure_step_safe default
+    have hv := val_stuck _ _ _ _ _ _ _ ht
     rw [to_of_val] at hv
     contradiction
 

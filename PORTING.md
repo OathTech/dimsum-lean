@@ -825,9 +825,10 @@ unavailable, while its full statement can be used for rewriting.
   each side use `steps_impl_submodule` and the mapped-product
   inversions. The environment rule inverts the idle step directly.
   The specification rules compose the state, map and sequential
-  instances as in `seq_product.v`. `link_trans_step_ub_s` uses
-  `map_trans_ub_s`. The conditional rule discharges a negative decision
-  that way and uses `steps_spec_end` on the positive branch.
+  instances as in `seq_product.v`. Both `link_trans_step_ub_s` and
+  the negative decision in `link_trans_step_link_to_case_s` reach
+  `state_transform_tstep_s` and `map_trans_ub_s` through `tstep_s`.
+  A positive decision uses `steps_spec_end`.
 * Lines 340–409. `LinkingFunctional` gives the partial routing function
   and its graph condition. See `asm_linking_det` in `asm.v` and
   `rec_linking_det` in `rec.v`. `link_comm` remembers the exchanged
@@ -872,8 +873,13 @@ unavailable, while its full statement can be used for rewriting.
   `max s e t` left a universe constraint unsolved in `link_comm` when
   the second linker's state contributed another level. The silent
   product and sequential lemmas can lift `tnil` at the destination
-  level directly by their original induction. The link instances use
-  priorities 980 and 970, preserving the source ordering.
+  level directly by their original induction. The link rules become
+  instances after both undefined-behavior proofs, with priorities
+  980 and 970 as ordered at 323–338. If the first rule is registered
+  immediately, the second proof uses it before the upstream hint
+  exists. Both proofs give search the reduced pair for `map_trans_ub_s`
+  locally. Otherwise search at `link_state_trans` selects the generic
+  fallback with an existential event.
 * **Lean idiom (2), lines 744–771.** `link_init_respectfulIO` registers
   the same proof on the expanded initial state at lower priority.
   Otherwise `inferInstance` succeeds on variable modules but reports
@@ -3772,8 +3778,10 @@ and do not count toward the 79 sources.
   `interp_translate` (InteractionTrees 5.2.1, `InterpFacts.v` 295–310)
   and `interp_trigger_h_ge`.
 * 695–1007. Both sides use the source choice polarities, including
-  empty choices and option failure. The inversion helpers use
-  `moduleE_eq_itree_inv`. `DimSumTest.ITreeMod.test_itree_self`
+  empty choices and option failure. The specification proofs for
+  `UB`, `assume` and `assert` use `steps_spec_step_end` with
+  `IAngelicS` or `IDemonicS` after unfolding the trigger. The
+  inversion helpers use `moduleE_eq_itree_inv`. `DimSumTest.ITreeMod.test_itree_self`
   completes the tactic sequence for the aborted goal separately.
 
 ### Encoding differences
@@ -4622,7 +4630,8 @@ for the same example.
   inversion laws. `not_stuck_fill_inv` splits on `to_val`.
 * 235–304, 343–347. `PureStep` requires safety with no observations,
   unchanged state, determinacy, no forks and a yield. `pure_step_ctx`
-  obtains the non-value condition for inversion from safety.
+  uses `fill_step` and obtains the non-value condition for
+  `fill_step_inv` by applying `val_stuck` to the step from safety.
   `pure_exec_ctx` uses the counted context lemma. `as_vals_of_val`
   uses `Iris.Std.TCForall`. `rtc_pure_step_val` excludes a first
   pure step using the inhabited state. The permutation, insertion

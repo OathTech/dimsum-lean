@@ -395,9 +395,15 @@ instance spec_tstep_bind (A : Type t) (B : Type u) (h : B → spec EV S void)
     SpecTStep cont (Spec.bind (Spec.bind t k) h) (Spec.bind t (fun r => Spec.bind (k r) h)) :=
   ⟨bind_bind _ _ _⟩
 
+-- Setoid rewriting of a bind at a constructor, with the inner return exposed as well.
+theorem spec_bind_sgo (p : spec' EV S R) (k : R → spec EV S void) :
+    Spec.bind (sgo p) k ≈ Spec.bindBody k p := by
+  have h := unfold_bind k (sgo p)
+  rwa [bind_,sobserve_sgo] at h
+
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_ret]
 instance spec_tstep_ret (R : Type r) (h : R → spec EV S void) (x : R) (cont : Bool) :
-    SpecTStep cont (Spec.bind (TRet x) h) (h x) := ⟨bind_ret_l _ _⟩
+    SpecTStep cont (Spec.bind (TRet x) h) (h x) := ⟨spec_bind_sgo (SRetF x) h⟩
 
 @[rocq_alias dimsum.core.spec_mod.spec_tstep_forever]
 instance spec_tstep_forever (EV : Type e) (S : Type b) (R : Type r) (t : spec EV S R) :
@@ -486,12 +492,6 @@ theorem spec_step_inv_Put {s' : S} {t : spec EV S void}
     simp only [spec_equiv_,sobserve_sgo,specView] at hv
 
 end inversions
-
--- Setoid rewriting of a bind at a constructor, with the inner return exposed as well.
-theorem spec_bind_sgo (p : spec' EV S R) (k : R → spec EV S void) :
-    Spec.bind (sgo p) k ≈ Spec.bindBody k p := by
-  have h := unfold_bind k (sgo p)
-  rwa [bind_,sobserve_sgo] at h
 
 theorem spec_bind_vis (e : EV) (k : Unit → spec EV S void) :
     Spec.bind (TVis e) k ≈ SVis e (k ()) := by
@@ -712,8 +712,11 @@ instance spec_step_AssumeOpt_s (o : Option R) (k : R → spec EV S void) (s : S)
   spec_tsteps_proof G h := by
     cases o with
     | some x =>
-      exact steps_spec_end _ _ _ fun t he => h x rfl t (spec_equiv_equiv.trans he (bind_ret_l x k))
-    | none => exact (spec_step_Ub_s EV S R k s).spec_tsteps_proof G trivial
+      exact steps_spec_end _ _ _ fun t he => h x rfl t (spec_equiv_equiv.trans he (spec_bind_sgo (SRetF x) k))
+    | none =>
+      refine steps_spec_step_end _ _ _ _ _ (SAllS _ _ s (spec_bind_ub k)) ?_
+      rintro _ ⟨x,_⟩
+      nomatch x
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_AssumeOpt_i]
 instance spec_step_AssumeOpt_i (o : Option R) (k : R → spec EV S void) (s : S) :
@@ -726,7 +729,7 @@ instance spec_step_AssumeOpt_i (o : Option R) (k : R → spec EV S void) (s : S)
       refine ⟨_,_,h,id,?_⟩
       rintro G' ⟨_,he,hg⟩
       cases he
-      exact ⟨_,_,_,rfl,bind_ret_l x k,hg⟩
+      exact ⟨_,_,_,rfl,spec_bind_sgo (SRetF x) k,hg⟩
     | none =>
       apply steps_impl_step_end
       intro κ Q hs
@@ -740,7 +743,7 @@ instance spec_step_AssertOpt_s (o : Option R) (k : R → spec EV S void) (s : S)
     SpecTStepS (Spec.bind (TAssertOpt o) k) s none (fun G => ∃ x, o = some x ∧ G (k x) s) where
   spec_tsteps_proof G h := by
     obtain ⟨x,rfl,hx⟩ := h
-    exact steps_spec_end _ _ _ fun t he => hx t (spec_equiv_equiv.trans he (bind_ret_l x k))
+    exact steps_spec_end _ _ _ fun t he => hx t (spec_equiv_equiv.trans he (spec_bind_sgo (SRetF x) k))
 
 @[rocq_alias dimsum.core.spec_mod.spec_step_AssertOpt_i]
 instance spec_step_AssertOpt_i (o : Option R) (k : R → spec EV S void) (s : S) :
@@ -750,7 +753,7 @@ instance spec_step_AssertOpt_i (o : Option R) (k : R → spec EV S void) (s : S)
     cases o with
     | some x =>
       apply steps_impl_end
-      exact ⟨_,_,h _ rfl,id,fun _ hg => ⟨_,_,_,rfl,bind_ret_l x k,hg⟩⟩
+      exact ⟨_,_,h _ rfl,id,fun _ hg => ⟨_,_,_,rfl,spec_bind_sgo (SRetF x) k,hg⟩⟩
     | none =>
       apply steps_impl_step_end
       intro κ Q hs

@@ -814,8 +814,10 @@ instance itree_step_Ub_s (T : Type r) (k : T → Tree) (s : S) :
     ITreeTStepS (ITree.bind UB k) s none (fun _ => True) where
   itree_tsteps_proof G _ := by
     rw [UB,ITree.bind_bind]
-    apply (itree_step_All_s EV S _ _ _).itree_tsteps_proof
-    intro x
+    unfold angelic send
+    rw [bind_trigger]
+    refine steps_spec_step_end _ _ _ _ _ (IAngelicS PEmpty _ _ s (Std.Refl.refl _)) ?_
+    rintro _ ⟨x,_⟩
     nomatch x
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Ub_end_s]
@@ -823,8 +825,10 @@ instance itree_step_Ub_end_s (s : S) :
     ITreeTStepS (UB : Tree) s none (fun _ => True) where
   itree_tsteps_proof G _ := by
     unfold UB
-    apply (itree_step_All_s EV S _ _ _).itree_tsteps_proof
-    intro x
+    unfold angelic send
+    rw [bind_trigger]
+    refine steps_spec_step_end _ _ _ _ _ (IAngelicS PEmpty _ _ s (Std.Refl.refl _)) ?_
+    rintro _ ⟨x,_⟩
     nomatch x
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Nb_i]
@@ -853,8 +857,11 @@ instance itree_step_Assume_s (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :
   itree_tsteps_proof G h := by
     rw [assume,ITree.bind_bind]
     simp only [ITree.bind_ret_l]
-    apply (itree_step_All_s EV S _ _ _).itree_tsteps_proof
-    exact fun x => h x.down.down
+    unfold angelic send
+    rw [bind_trigger]
+    refine steps_spec_step_end _ _ _ _ _ (IAngelicS (ULift (PLift P)) _ (fun _ => k .unit) s (Std.Refl.refl _)) ?_
+    rintro _ ⟨x,rfl⟩
+    exact h x.down.down
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Assume_i]
 instance itree_step_Assume_i (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :
@@ -873,8 +880,12 @@ instance itree_step_Assert_s (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :
   itree_tsteps_proof G h := by
     rw [assert,ITree.bind_bind]
     simp only [ITree.bind_ret_l]
-    apply (itree_step_Exist_s EV S _ _ _).itree_tsteps_proof
-    exact ⟨⟨⟨h.1⟩⟩,h.2⟩
+    unfold demonic send
+    rw [bind_trigger]
+    refine steps_spec_step_end _ _ _ _ _
+      (IDemonicS (ULift (PLift P)) ⟨⟨h.1⟩⟩ _ (fun _ => k .unit) s (Std.Refl.refl _)) ?_
+    rintro _ rfl
+    exact h.2
 
 @[rocq_alias dimsum.core.itree_mod.itree_step_Assert_i]
 instance itree_step_Assert_i (P : Prop) (k : PUnit.{b+1} → Tree) (s : S) :

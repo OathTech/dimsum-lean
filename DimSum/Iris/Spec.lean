@@ -421,7 +421,8 @@ theorem sim_src_TAssert (k : Unit → spec EV S void) (π : Source) (Φ : Post) 
 theorem sim_tgt_TAssumeOpt (o : Option R) (x : R) (k : R → spec EV S void) (π : Target)
     (Φ : Post) (he : o = some x) :
     ⊢ TGT (k x) @ π {{ Φ }} -∗ TGT (Spec.bind (TAssumeOpt o) k) @ π {{ Φ }} := by
-  rw [he,TAssumeOpt,← TRet,(sim_gen_expr_spec_proper π (bind_ret_l x k) (Φ := Φ) rfl).to_eq]
+  rw [he,TAssumeOpt,(sim_gen_expr_spec_proper π (spec_bind_sgo (SRetF x) k) (Φ := Φ) rfl).to_eq,
+    Spec.bindBody]
   iintro h
   iexact h
 
@@ -432,7 +433,8 @@ theorem sim_src_TAssumeOpt (k : R → spec EV S void) (o : Option R) (π : Sourc
   iintro h
   cases o with
   | some x =>
-    rw [TAssumeOpt,← TRet,(sim_gen_expr_spec_proper π (bind_ret_l x k) (Φ := Φ) rfl).to_eq]
+    rw [TAssumeOpt,(sim_gen_expr_spec_proper π (spec_bind_sgo (SRetF x) k) (Φ := Φ) rfl).to_eq,
+      Spec.bindBody]
     iapply h $$ %x %rfl
   | none => rw [TAssumeOpt]; iapply sim_src_TUb R k π Φ
 
@@ -443,7 +445,8 @@ theorem sim_tgt_TAssertOpt (o : Option R) (k : R → spec EV S void) (π : Targe
   iintro h
   cases o with
   | some x =>
-    rw [TAssertOpt,← TRet,(sim_gen_expr_spec_proper π (bind_ret_l x k) (Φ := Φ) rfl).to_eq]
+    rw [TAssertOpt,(sim_gen_expr_spec_proper π (spec_bind_sgo (SRetF x) k) (Φ := Φ) rfl).to_eq,
+      Spec.bindBody]
     iapply h $$ %x %rfl
   | none => rw [TAssertOpt]; iapply sim_tgt_TNb R k π Φ
 
@@ -451,7 +454,8 @@ theorem sim_tgt_TAssertOpt (o : Option R) (k : R → spec EV S void) (π : Targe
 theorem sim_src_TAssertOpt (o : Option R) (x : R) (k : R → spec EV S void) (π : Source)
     (Φ : Post) (he : o = some x) :
     ⊢ SRC (k x) @ π {{ Φ }} -∗ SRC (Spec.bind (TAssertOpt o) k) @ π {{ Φ }} := by
-  rw [he,TAssertOpt,← TRet,(sim_gen_expr_spec_proper π (bind_ret_l x k) (Φ := Φ) rfl).to_eq]
+  rw [he,TAssertOpt,(sim_gen_expr_spec_proper π (spec_bind_sgo (SRetF x) k) (Φ := Φ) rfl).to_eq,
+    Spec.bindBody]
   iintro h
   iexact h
 
