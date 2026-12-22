@@ -28,5 +28,7 @@ import DimSumTest.Iris.Sim
 import DimSumTest.Iris.Stock
 import DimSumTest.Iris.Expr
 import DimSumTest.Iris.Combinators
+import DimSumTest.FilterSRefines
+import DimSumTest.ProductSRefines
 
 /-! Additional Lean clients of the translated modules. -/

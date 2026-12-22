@@ -28,5 +28,7 @@ public import DimSum.Iris.OrdLater
 public import DimSum.Iris.Sim
 public import DimSum.Iris.Expr
 public import DimSum.Iris.Combinators
+public import DimSum.FilterSRefines
+public import DimSum.ProductSRefines
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/

@@ -41,9 +41,11 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/sim.v | Iris.Sim | sim_io_adequacy and final opacity declarations |
 | dimsum/iris/expr.v | Iris.Expr | elim_modal_switch_mod_all_None_sim_gen_expr and opacity of sim_gen_expr |
 | dimsum/iris/combinators.v | Iris.Combinators | simple_link_right_to_env |
+| dimsum/filter_srefines.v | FilterSRefines | mod_filter_srefines |
+| dimsum/product_srefines.v | ProductSRefines | failed_product_proof_attempts.mod_product_rel2 |
 
-28 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `dimsum/filter_srefines.v`.
+30 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `dimsum/iris/biown.v`.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1660,3 +1662,49 @@ the correspondence claims for `refines_meta.v`.
   destination and success, including `ds_handler_continue` for
   a rejected target transfer to the environment. `[irreducible]`
   enforces the handler unfolding convention during elaboration.
+## dimsum/filter_srefines.v
+
+* Lines 7–144. The two `filter_example` characterizations invert
+  `STraceStep`, `FilterStep` and the respective angelic communication
+  steps, then rebuild both branches. The second allows independent
+  choices of the first label. Choosing 4 before 2 and 5 before 3
+  separates the two filtered modules with the seven lists at
+  lines 134–136. The [Lean test](DimSumTest/FilterSRefines.lean)
+  also uses `mod_ang_comm_sequiv` to check the unfiltered direction.
+* Lines 147–176. `filter_trace_rel` preserves termination, allows
+  erasure and relates `[Ub]` to any list. `mod_filter_to_mod` uses
+  `shas_trace_mono` after inverting each filter step.
+* Lines 178–237. `mod_to_mod_filter` gets the image of a visible
+  event from its singleton trace. Functionality forces the same
+  image for all extensions. `mod_filter_srefines` transports the
+  predicate on lists through these two lemmas and `sref_subset`.
+
+### Encoding differences
+
+* (2) Lines 13–125. The local `state` notation ascribes the filtered
+  state type to a numeral through the identity function. Without
+  it Lean's dependent inversion on `shas_trace` fails to recognize
+  the state index. The three private equivalences give the
+  reductions of `test_filter` used after inversion.
+
+## dimsum/product_srefines.v
+
+* Lines 101–207. Both products use the same `filterR`, hiding
+  synchronization on 10 and 11. `prod_mod1_srefines_prod_mod`
+  starts with `ProductStepR`, then matches the two branches by
+  `PMAS11` or `PMAS12` between joint steps. The
+  [Lean client](DimSumTest/ProductSRefines.lean) applies this
+  completed positive result to the list predicate at 213–214.
+* Lines 209–332. `prod_mod1_not_refines_prod_mod'`,
+  `mod_product_to_mod_1` and `mod_product_to_mods` abort at
+  235, 265 and 331 respectively. They contribute no theorem.
+  The declarations in `failed_product_proof_attempts` do count.
+  `mod_product_rel1` has the two base constructors, and
+  `mod_product_rel2` is empty. The apparent constructors after
+  line 268 are comments.
+
+### Encoding differences
+
+* (2) Lines 7–236 and 241–332. Lean namespaces preserve the two
+  Rocq module paths inside the source file. The reduction of
+  `filterR` uses explicit unfolding in each step.

@@ -7,7 +7,8 @@ and differences. The package includes both directions of `sim_trefines`,
 the indexed proof rules, set-based refinement, filtering, parallel and sequential products,
 state transformations, the I/O discipline, linking, linear traces and
 demonic modules. It includes the linking laws, the refinement comparisons
-and their upstream counterexamples. The separate silent-loop test checks
+and their upstream counterexamples, including the failure of set
+refinement preservation under nondeterministic filtering. The separate silent-loop test checks
 termination insensitivity. The satisfiability module includes proof-mode
 tactics for saving and resuming resource contexts. Weak embeddings support
 token-threaded basic updates and proofs in either logic. The Iris
