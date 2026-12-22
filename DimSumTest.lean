@@ -46,5 +46,6 @@ import DimSumTest.Examples.Compiler.LinearRec
 import DimSumTest.Examples.Compiler.SSA
 import DimSumTest.Examples.Compiler.Linearize
 import DimSumTest.Examples.Compiler.Mem2Reg
+import DimSumTest.Examples.Compiler.Codegen
 
 /-! Additional Lean clients of the translated modules. -/

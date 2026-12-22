@@ -61,7 +61,7 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
 
 46 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `cr2a_codegen.error` in `dimsum_examples/compiler/codegen.v` line 15.
+are complete. Next is `cr2a_codegen.stack_slot` in `dimsum_examples/compiler/codegen.v` line 391.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -2807,3 +2807,30 @@ the correspondence claims for `refines_meta.v`.
   and `localsVal` big-separation proofs for the two matching subgoals.
   The exported types do not depend on these helpers. `Stdpp.Deletion`
   gives the list and map identities for Lean's `eraseIdx` and `delete`.
+
+## Generating instructions
+
+* `compiler/codegen.v` lines 15–85. `statics_offset` is the sum
+  over a prefix. `s_stack_places_insert` filters the permutation
+  returned by `LawfulFiniteMap.toList_insert`. `Stdpp.Dedup`
+  implements the last-occurrence rule of std++ `list_basics.v`
+  lines 145–149 and the membership and uniqueness proofs from
+  `list_relations.v` lines 155–164.
+* Lines 88–295. `pass` saves R30, allocates registers and stack
+  places, initializes the arguments before the locals and statics
+  and brackets the body with stack pointer changes. `alloc_stack`
+  probes memory and checks the guard size. `translate_lexpr` scopes
+  both branches, restores the state after each and uses their lengths
+  for relative jumps.
+* Lines 297–385. All three `test` proofs end in `Abort`. The client
+  checks every instruction and result of each with `cbv`, plus
+  five error cases, last occurrence and spilling after one register.
+  `ProofFixedValues` is the class of ambient parameters for the proof.
+
+### Encoding differences
+
+* (2) Lines 63–72 and 88–295. Lean has record update syntax for
+  `CGState` and definitional structure eta. This replaces the
+  `Settable` instance. Binary naturals use Lean's `Nat` with explicit
+  casts at integer instructions. `cput` results are bound to a
+  wildcard as they return the old state.
