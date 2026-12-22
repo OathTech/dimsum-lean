@@ -133,10 +133,13 @@ instance (priority := 960) io_trans_step_Outside_i (m : ModTrans (io_event EV))
     (σ : m.m_state) :
     TStepI (io_trans m) (IOOutside,σ) (fun G => ∀ e, G true none (fun G' => G' (IORecv e,σ))) where
   tstepi_proof _ hg := by
+    tstep_i
     apply steps_impl_step_end
     intro k Q hs
     cases hs with
-    | @IOOutsideS e _ => exact ⟨true,_,hg e,id,fun _ h => ⟨_,rfl,h⟩⟩
+    | @IOOutsideS e _ =>
+      intro b R hb
+      exact ⟨(IORecv e,σ),rfl,fun h => ⟨true,_,hg e,hb,fun _ h' => ⟨_,h,h'⟩⟩⟩
 
 @[rocq_alias dimsum.core.io_mod.io_trans_step_Recv_i]
 instance (priority := 960) io_trans_step_Recv_i (m : ModTrans (io_event EV))

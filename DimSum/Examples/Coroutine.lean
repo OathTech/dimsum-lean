@@ -1001,19 +1001,19 @@ private theorem initial_call (d : Layout) (l r : RT) (x : l.m_state) (y : r.m_st
       cases heq
     intro f ha hi hl rx hsat
     tstep_s
-
     refine ⟨ERCall f vs h (),SPLeft,(CPFLeft,some finit),_,decide (f ∈ d.fns₁),
       ⟨f,vs,h,(),rfl,rfl,rfl,rfl,rfl⟩,rfl,?_⟩
-    by_cases hfn : f ∈ d.fns₁
-    case neg =>
-      simp only [decide_eq_false hfn,link_to_case,Bool.false_eq_true,ite_false]
-      tstep_s
-    simp only [decide_eq_true hfn,link_to_case,ite_true]
-    rw [init_res,hsplit.to_eq] at hsat
+    tstep_s
+    intro hfn
+    simp only [link_to_case,ite_true]
+    iSatStart hsat
+    rw [init_res,hsplit.to_eq]
+    iintro ⟨⟨hm₀,-,⟨hy,#ht⟩,#ht'⟩,hpre,hx⟩
+    iSatStop hsat
     have hlpc : rs !!! PC ∈ d.ins₁ := by
       iSatStart hsat
-      iintro ⟨⟨-,-,⟨-,ht⟩,-⟩,⟨-,ht',-⟩,-⟩
-      ihave %hc := f2i_fns_ins_wf_in_fns d.ft₁ _ _ f _ d.hw₁ hfn $$ ht ht'
+      icases hpre with ⟨-,hcall,-⟩
+      ihave %hc := f2i_fns_ins_wf_in_fns d.ft₁ _ _ f _ d.hw₁ hfn $$ ht hcall
       iSatStop
       exact hc
     have hu : rs !!! PC ∈ d.ins₁ ∪ d.ins₂ := LawfulSet.mem_union.mpr (.inl hlpc)
@@ -1035,7 +1035,7 @@ private theorem initial_call (d : Layout) (l r : RT) (x : l.m_state) (y : r.m_st
     · exact fun h => hl (LawfulSet.mem_union.mpr (.inl (LawfulSet.mem_union.mpr (.inr h))))
     · iSatMono hsat
       rw [saved_mem,(r2a_mem_map_union _ _ hm).to_eq]
-      iintro ⟨⟨⟨hs,hc⟩,-,⟨hy,#ht⟩,#ht'⟩,hpre,hx⟩
+      icases hm₀ with ⟨hs,hc⟩
       ihave hs' := r2a_mem_stack_init _ _ $$ hs
       unfold init_res active r2a_mem_map
       simp only [bigSepM_empty.to_eq,emp_sep.to_eq]
@@ -1562,11 +1562,9 @@ private theorem enter_again (d : Layout) (l r : RT) (n : Ordinal.{1})
     tstep_s
     refine ⟨ERCall f vs h (),SPLeft,(CPFLeft,finit),_,decide (f ∈ d.fns₁),
       ⟨f,vs,h,(),rfl,rfl,rfl,rfl,rfl⟩,rfl,?_⟩
-    by_cases hfn : f ∈ d.fns₁
-    case neg =>
-      simp only [decide_eq_false hfn,link_to_case,Bool.false_eq_true,ite_false]
-      tstep_s
-    simp only [decide_eq_true hfn,link_to_case,ite_true]
+    tstep_s
+    intro hfn
+    simp only [link_to_case,ite_true]
     have hpc : rs !!! PC ∈ d.ins₁ := by
       iSatStart hs
       iintro ⟨⟨-,ht₁,-⟩,⟨-,ht',-⟩,-⟩
@@ -1734,17 +1732,16 @@ private theorem run_left (d : Layout) (l r : RT) [VisNoAng l] (n : Ordinal.{1})
         steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro w' hw'
       cases (hw _).mp hw'
-      by_cases hlen : vs.length = 1
-      · simp only [decide_eq_true hlen,link_to_case,ite_true]
-        cases finit with
-        | none =>
-          exact yield_to_right d l r j w y yt yr none cret cregs lr lr₁ lr₂ cs₂
-            ssz rx₂ rx vs h ht hret hsc hc.1 hy hc.2 hlen (resume_mono loop hj)
-        | some f =>
-          exact yield_to_right d l r j w y yt yr (some f) cret cregs lr lr₁ lr₂ cs₂
-            ssz rx₂ rx vs h ht hret hsc hc.1 hy hc.2 hlen (resume_mono loop hj)
-      · simp only [decide_eq_false hlen,link_to_case,Bool.false_eq_true,ite_false]
-        tstep_s
+      tstep_s
+      intro hlen
+      simp only [link_to_case,ite_true]
+      cases finit with
+      | none =>
+        exact yield_to_right d l r j w y yt yr none cret cregs lr lr₁ lr₂ cs₂
+          ssz rx₂ rx vs h ht hret hsc hc.1 hy hc.2 hlen (resume_mono loop hj)
+      | some f =>
+        exact yield_to_right d l r j w y yt yr (some f) cret cregs lr lr₁ lr₂ cs₂
+          ssz rx₂ rx vs h ht hret hsc hc.1 hy hc.2 hlen (resume_mono loop hj)
     · refine ⟨(if f ∈ d.fns₂ then some SPRight else none),(CPFLeft,finit),ERCall f vs h (),
         decide (f ∉ d.fns₂),⟨rfl,by simp only [ite_eq_right he, _root_.and_true]⟩,
         steps_spec_step_end _ _ _ _ _ hs ?_⟩
@@ -1802,12 +1799,11 @@ private theorem run_right (d : Layout) (l r : RT) [VisNoAng r] (n : Ordinal.{1})
         steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro w' hw'
       cases (hw _).mp hw'
-      by_cases hlen : vs.length = 1
-      · simp only [decide_eq_true hlen,link_to_case,ite_true]
-        exact yield_to_left d l r j x w yt yr cret cregs lr lr₁ lr₂ regs₁ ret₂ regs₂
-          ssz rx₁ rx vs h ht hret hsc hc hy hlen (resume_mono loop hj)
-      · simp only [decide_eq_false hlen,link_to_case,Bool.false_eq_true,ite_false]
-        tstep_s
+      tstep_s
+      intro hlen
+      simp only [link_to_case,ite_true]
+      exact yield_to_left d l r j x w yt yr cret cregs lr lr₁ lr₂ regs₁ ret₂ regs₂
+        ssz rx₁ rx vs h ht hret hsc hc hy hlen (resume_mono loop hj)
     · refine ⟨(if f ∈ d.fns₁ then some SPLeft else none),(CPFRight,finit),ERCall f vs h (),
         decide (f ∉ d.fns₁),⟨rfl,by simp only [ite_eq_right he, _root_.and_true]⟩,
         steps_spec_step_end _ _ _ _ _ hs ?_⟩

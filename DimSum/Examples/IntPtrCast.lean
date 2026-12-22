@@ -177,7 +177,7 @@ theorem int_to_ptr_asm_refines_spec :
     iintro ⟨hr,⟨⟨hm,hh,hv⟩,-⟩,he⟩
     ihave ⟨ht,#hps⟩ := hP $$ hr
     ihave hv := r2a_args_intro 0 _ _ _ ha $$ hv
-    rw [(r2a_args_cons 0 _ _ _ R0 rfl).to_eq,r2a_val_rel]
+    rw [(r2a_args_cons 0 _ _ _ R0 rfl).to_eq,(r2a_args_nil _ _).to_eq,r2a_val_rel]
     icases hv with ⟨%hr,-⟩
     ihave #hloc := bigSepM_lookup hp $$ hps
     iSatStop hs'
@@ -224,7 +224,7 @@ theorem int_to_ptr_asm_refines_spec :
     iintro ⟨hr,⟨⟨hm,hh,hv⟩,-⟩,he⟩
     ihave ⟨ht,#hps⟩ := hP $$ hr
     ihave hv := r2a_args_intro 0 _ _ _ ha $$ hv
-    rw [(r2a_args_cons 0 _ _ _ R0 rfl).to_eq,r2a_val_rel]
+    rw [(r2a_args_cons 0 _ _ _ R0 rfl).to_eq,(r2a_args_nil _ _).to_eq,r2a_val_rel]
     icases hv with ⟨⟨%z,%hr,#hz⟩,-⟩
     ihave %heq := r2a_shared_agree_big _ _ _ $$ hps hz
     iSatStop hs'
@@ -419,6 +419,7 @@ theorem main_int_to_ptr_refines_spec :
     simpl_rec
     tstep_i
     simpl_rec
+    rw [show [Val (ValNum (z + l.2))] = [ValNum (z + l.2)].map Val from rfl]
     external_call
     tstep_i
     clear_itree
@@ -724,19 +725,15 @@ theorem top_level_refines_spec :
     clear_itree
     tstep_i
     intro _ rs' m' sz' avs ha hi _ _ rest hs
-    have hpre : rs' !!! PC = 100 ∧ rs' !!! R0 = 1 := by
-      iSatStart hs
-      iintro ⟨-,⟨⟨-,-,hv⟩,hc,-⟩,ht⟩
-      ihave %he := r2a_f2i_full_singleton _ _ _ _ $$ ht hc
-      ihave hv := r2a_args_intro 0 _ _ _ ha $$ hv
-      simp only [vals_of_event,(r2a_args_cons 0 _ _ _ R0 rfl).to_eq,r2a_val_rel]
-      icases hv with ⟨%hv,-⟩
-      iSatStop
-      rw [main_f2i,get?_insert_ne (by decide),get?_insert_eq rfl] at he
-      exact ⟨(Option.some.inj he).symm,hv⟩
+    iSatStart hs
+    iintro ⟨-,⟨⟨-,-,hv⟩,hc,-⟩,ht⟩
+    ihave %he := r2a_f2i_full_singleton _ _ _ _ $$ ht hc
+    rw [main_f2i,get?_insert_ne (by decide),get?_insert_eq rfl] at he
+    have hpc := (Option.some.inj he).symm
+    iSatStop hs
     rintro side s e ok ⟨he,rfl,_,rfl,hside,_⟩ _
     subst e
-    rw [ite_eq_right hi,hpre.1,ite_eq_left in_exit] at hside
+    rw [ite_eq_right hi,hpc,ite_eq_left in_exit] at hside
     subst side
     simp only [link_to_case,ite_true]
     tstep_i
@@ -748,7 +745,7 @@ theorem top_level_refines_spec :
     cases he
     clear_itree
     tstep_i
-    refine ⟨hpre.1,?_⟩
+    refine ⟨hpc,?_⟩
     clear_itree
     tstep_i
     intro args
@@ -776,7 +773,13 @@ theorem top_level_refines_spec :
     refine ⟨hlen,?_⟩
     clear_itree
     tstep_s
-    refine ⟨hpre.2 ▸ hzero,?_⟩
+    refine ⟨?_,?_⟩
+    · iSatStart hs
+      ihave hv := r2a_args_intro 0 _ _ _ ha $$ hv
+      simp only [vals_of_event,(r2a_args_cons 0 _ _ _ R0 rfl).to_eq,r2a_val_rel]
+      icases hv with ⟨%hv,-⟩
+      iSatStop
+      exact hv ▸ hzero
     clear_itree
     tstep_s
     refine ⟨heighth,?_⟩

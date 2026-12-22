@@ -771,7 +771,10 @@ unavailable, while its full statement can be used for rewriting.
   phases a silent step retains the phase. `io_mod_nil_recv` and
   `io_mod_nil_inside` induct on traces, using `subtrace_all_nil_inv`.
 * Lines 75–157. The two outside rules quantify over the event with
-  opposite polarities. Receive and inside rules lift implementation
+  opposite polarities. In `io_trans_step_Outside_i` (79–81), `tstep_i`
+  applies `steps_impl_tstep_i` with `tstep_i_generic` before
+  `steps_impl_step_end` inverts the outside transition.
+  Receive and inside rules lift implementation
   steps using `steps_impl_submodule` and specification steps using
   the silent prefix lemmas and `steps_spec_has_trace_elim`.
 * Lines 160–261. `RespectfulIO` asks for refinement by the wrapped
@@ -2677,7 +2680,10 @@ the correspondence claims for `refines_meta.v`.
   `bijResource` remembers equality up to BI equivalence when
   required and the right to extract and restore the invariant.
   `tsim_remember'` carries `bijBody` across internal calls and
-  calls to the environment.
+  calls to the environment. At each length check (881, 909, 917),
+  `iSatStart` and `bigSepL2_length` recover an equality. `iSatStop`
+  saves the resources and `iSatMono` reopens them in the next
+  proof obligation.
 * Lines 934–985. `rec_heap_bij_combine` invokes `prepost_link`.
   Crossing the link uses `bigSepL2_length` and
   `vals_of_event_event_set_vals_heap`. The initial resources
@@ -4189,8 +4195,12 @@ and do not count toward the 79 sources.
   inside the proof. `asm_link_trefines` first uses the assembly
   yield proof. `table_split` applies `r2a_f2i_incl_union` twice,
   first for the second component and then for yield. `initial_call`
-  checks the PC using `f2i_fns_ins_wf_in_fns` and allocates the
-  stack with `r2a_mem_stack_init`.
+  reopens the saved table split to check the PC using
+  `f2i_fns_ins_wf_in_fns` and to allocate the stack with
+  `r2a_mem_stack_init`. The initial entry (565), subsequent entry
+  (827) and both yields (676, 854) use `tstep_s` with
+  `link_trans_step_link_to_case_s`. The membership or length check
+  becomes a hypothesis in the successful branch.
 * 605–671. `run_coro` uses `tsim_remember` with `coro_inv`.
   It tracks all three shrunken assertions, the two component
   states, saved PC, control, call stacks, register conditions and
@@ -4251,9 +4261,10 @@ and do not count toward the 79 sources.
   reserved memory. `top_level_refines_spec` uses
   `PrintProofs.print_step` twice. Each step derives the call
   address from `r2a_f2i_full_singleton`, reads R0 via
-  `r2a_args_intro`, follows `print_spec` through the linker and
+  `r2a_args_intro`, `r2a_args_cons` and `r2a_args_nil`, saves the
+  wrapper resources with `iSatStop`, follows `print_spec` and
   uses the unchanged-memory assumption before transferring the
-  resources back. At the final external jump the proof extracts
+  resources back via `iSatMono`. At the final external jump the proof extracts
   2 via `bigSepL2_cons_inv_left`. The shared helpers also cover
   the corresponding sequences in `memmove.v` (599–746). Both files
   import [PrintProofs](DimSum/Examples/PrintProofs.lean) privately.
@@ -4283,7 +4294,9 @@ and do not count toward the 79 sources.
   verifies the lookup by subtraction and recovers the stored 1
   through `heap_alloc_h_lookup`. The prose at 160–170 suggests
   casting the adjusted number. The actual argument at 180 is `z`.
-  `main_rec` retains the unused binding `z'` and casts `z`.
+  `main_rec` retains the unused binding `z'` and casts `z`. At 235
+  the singleton argument list is expressed as `List.map Val` so
+  the next call uses `as_vals_fmap`.
 * 259–277. `main_asm_refines_rec` applies `compile_correct`.
   The compiler input uses static base 100 and entry 200.
   `compiled_length` evaluates the success equation with a variable
@@ -4297,6 +4310,7 @@ and do not count toward the 79 sources.
 * 354–480. `top_level_refines_spec` supplies the initial stack
   from `r2a_res_init` and uses `r2a_f2i_full_singleton` and
   `r2a_args_intro` for the jump to exit and syscall argument 1.
+  The second check (436–437) reopens the saved context from 411.
   `complete_refinement` uses both syntactic links, assembly
   congruence, `rec_to_asm_combine` with the smaller cast table,
   `rec_to_asm_trefines` with the Rec result, `table_union`,
@@ -4438,7 +4452,9 @@ for the same example.
   follow the same source derivation as the second wrapper,
   instantiated with this invariant. `bijBody` records the
   allocation expression and the induction invariant across
-  calls. The combination proof uses `prepost_link`.
+  calls. As in the second wrapper, `iSatStop` saves the context
+  after each argument length check. The combination proof uses
+  `prepost_link`.
 * 1703–1923. Argument binding and structural simulation use the
   original load and store rules. The store and list-free cases use
   ordinary satisfiability elimination. `rec_heap_bij_refl` uses

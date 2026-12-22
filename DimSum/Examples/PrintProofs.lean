@@ -114,35 +114,6 @@ private theorem after_value (rs : Regs) (a : Int) :
     map_preserved_insert_r_not_in _ _ _ _ _ (by decide)]
   exact map_preserved_eq _ _
 
-private theorem print_pre {ft : GMap Ident Int} {rs : Regs} {m : Mem} {sz : Nat} {h : HeapState}
-    {z : Int} {avs : List Int} {rest : Res}
-    (hf : ft !! PRINT = some print_addr) (ha : r2a_args_pure 0 avs rs)
-    (hs : satisfiable iprop(rest ∗ call_res PRINT rs m sz h [ValNum z] avs ∗ r2a_f2i_full ft)) :
-    rs !!! PC = print_addr ∧ rs !!! R0 = z := by
-  unfold call_res payload at hs
-  iSatStart hs
-  iintro ⟨-,⟨⟨-,-,hv⟩,hc,-⟩,ht⟩
-  ihave %hp := r2a_f2i_full_singleton _ _ _ _ $$ ht hc
-  ihave hv := r2a_args_intro 0 _ _ _ ha $$ hv
-  rw [(r2a_args_cons _ _ _ _ R0 rfl).to_eq,r2a_val_rel]
-  icases hv with ⟨%hv,-⟩
-  iSatStop
-  exact ⟨Option.some.inj (hp.symm.trans hf),hv⟩
-
-private theorem print_return {ft : GMap Ident Int} {rs : Regs} {m : Mem} {sz : Nat} {h : HeapState}
-    {z : Int} {avs : List Int} {rest : Res} (a : Int)
-    (hs : satisfiable iprop(rest ∗ call_res PRINT rs m sz h [ValNum z] avs ∗ r2a_f2i_full ft)) :
-    satisfiable iprop(rest ∗ (payload (after_print rs a) m sz h [ValNum a] [a] ∗ True) ∗
-      r2a_f2i_full ft) := by
-  unfold call_res payload at *
-  rw [after_print,read_ne (by decide : PC ≠ SP),read_ne (by decide : R0 ≠ SP),
-    read_ne (by decide : R8 ≠ SP),bigSepL2_cons.to_eq,bigSepL2_nil.to_eq,r2a_val_rel]
-  iSatMono hs
-  iintro ⟨hr,⟨⟨hm,hh,-⟩,-⟩,ht⟩
-  iframe
-  ipureintro
-  exact ⟨rfl,trivial⟩
-
 theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
     (cs : List RecToAsmStackItem) (lr : Regs) (t : RT) (p : AT) (z : Int) (h : HeapState)
     (P : RecEvent → Prop) (k : RecEvent → RT) (next : AT)
@@ -161,8 +132,16 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
   clear_spec
   tstep_i
   intro _ rs m sz avs ha hi hl _ rest hs
-  have sat : satisfiable iprop(rest ∗ call_res PRINT rs m sz h [ValNum z] avs ∗ r2a_f2i_full ft) := hs
-  obtain ⟨hpc,harg⟩ := print_pre hf ha sat
+  change satisfiable iprop(rest ∗ call_res PRINT rs m sz h [ValNum z] avs ∗ r2a_f2i_full ft) at hs
+  unfold call_res payload at hs
+  iSatStart hs
+  iintro ⟨hr,⟨⟨hm,hh,hv⟩,hc,-⟩,#hfull⟩
+  ihave %hpc := r2a_f2i_full_singleton _ _ _ _ $$ hfull hc
+  ihave hv := r2a_args_intro 0 _ _ _ ha $$ hv
+  rw [(r2a_args_cons _ _ _ _ R0 rfl).to_eq,(r2a_args_nil _ _).to_eq,r2a_val_rel]
+  icases hv with ⟨%harg,-⟩
+  iSatStop hs
+  have hpc := Option.some.inj (hpc.symm.trans hf)
   rintro side s e ok ⟨he,rfl,_,rfl,hside,_⟩ _
   subst e
   rw [ite_eq_right hi,hpc,ite_eq_left print_addr_mem] at hside
@@ -250,8 +229,18 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
     cases he
     tstep_i
     refine ⟨false,h,sz,[ValNum ret],[ret],_,_,⟨rfl,rfl⟩,rs,cs,?_,after_value rs ret,
-      r2a_f2i_full ft,print_return ret sat,?_⟩
+      r2a_f2i_full ft,?_,?_⟩
     · rw [read_same]
+    · change satisfiable iprop(rest ∗
+        (payload (after_print rs ret) m sz h [ValNum ret] [ret] ∗ True) ∗ r2a_f2i_full ft)
+      unfold payload
+      rw [after_print,read_ne (by decide : PC ≠ SP),read_ne (by decide : R0 ≠ SP),
+        read_ne (by decide : R8 ≠ SP),bigSepL2_cons.to_eq,bigSepL2_nil.to_eq,r2a_val_rel]
+      iSatMono hs
+      iframe
+      iframe hfull
+      ipureintro
+      exact ⟨rfl,trivial⟩
     iSatClear
     tstep_i
     intro e
@@ -264,7 +253,6 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
     refine ⟨hok ret,?_⟩
     intro t' ht'
     exact resume _ _ _ ret ht' hp'
-
 
 abbrev entry (body : HeapState → RT) : RT :=
   Spec.bind (TReceive (fun x : (Ident × List RecVal) × HeapState =>

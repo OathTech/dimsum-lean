@@ -1098,12 +1098,10 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
   · exact fun _ _ _ _ h => ⟨trivial,h.2⟩
   rintro n Ki Ks f fn₁ vs₁ h₁ ⟨⟩ ⟨⟩ r₁ ⟨_,hstat⟩ hf₁ vs₂ h₂ rf hsat
   simp only [vals_of_event,heap_of_event] at hsat
-  have hvs : vs₁.length = vs₂.length := by
-    iSatStart hsat
-    iintro ⟨-,⟨⟨-,hv⟩,-⟩,-⟩
-    ihave %he := bigSepL2_length $$ hv
-    iSatStop
-    exact he
+  iSatStart hsat
+  iintro ⟨hr,⟨⟨hb,hv⟩,-⟩,hrf⟩
+  ihave %hvs := bigSepL2_length $$ hv
+  iSatStop hsat
   obtain ⟨fn₂,hf₂,hl,_⟩ := hlen _ _ hf₁
   refine ⟨vs₂,h₂,(),(),fn₂,rfl,hf₂,by trivial,?_⟩
   intro hl₂
@@ -1115,7 +1113,6 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
     refine ⟨Ki,Ks,f,vs₁,vs₂,fn₁,fn₂,iprop(INV -∗ r₁),rf,rfl,rfl,rfl,hf₁,hf₂,rfl,rfl,
       hl₁,rfl,rfl,?_,?_⟩
     · iSatMono hsat
-      iintro ⟨hr,⟨⟨hb,hv⟩,-⟩,hrf⟩
       dsimp only at hstat
       ihave ⟨hi,hk⟩ := hstat $$ hr
       iframe
@@ -1135,16 +1132,13 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
   subst fi fs
   obtain ⟨gs',hg,hlg,_⟩ := hlen g gi hgi
   cases Option.some.inj (hgs.symm.trans hg)
-  have hw : wi.length = ws.length := by
-    iSatStart hsat
-    iintro ⟨-,hv,-⟩
-    ihave %h := bigSepL2_length $$ hv
-    iSatStop
-    exact h
+  iSatStart hsat
+  iintro ⟨hb,hv,hi,hr,hrf⟩
+  ihave %hw := bigSepL2_length $$ hv
+  iSatStop hsat
   refine hfn n' Li Ls g gi gs wi ws hi hs r rf' hgi hgs hwi (hw.symm.trans (hwi.trans hlg))
     ?_ ?_ hk
   · iSatMono hsat
-    iintro ⟨hb,hv,hi,hr,hrf⟩
     iframe
   iSatClear
   rintro m g' _ _ Ki' Ks' es₁ es₂ wi' ws' hi' hs' b r' rf'' ⟨rfl⟩ ⟨rfl⟩ hm hai has hsat hk'
@@ -1166,19 +1160,16 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
     refine .inl ⟨gs',(),hgs',by trivial,?_⟩
     intro hslen
     tend
-    have hw' : wi'.length = ws'.length := by
-      iSatStart hsat
-      iintro ⟨-,hv,-⟩
-      ihave %h := bigSepL2_length $$ hv
-      iSatStop
-      exact h
+    iSatStart hsat
+    iintro ⟨hb,hv,hi,hr,hrf⟩
+    ihave %hw' := bigSepL2_length $$ hv
+    iSatStop hsat
     have hilen := hw'.trans (hslen.trans hlen'.symm)
     refine ⟨hilen,?_⟩
     apply loop _ _ _ hm
     intro k hkm
     refine ⟨Ki',Ks',g',wi',ws',gi',gs',r',rf'',rfl,rfl,rfl,hg,hgs',rfl,rfl,hilen,rfl,rfl,?_,?_⟩
     · iSatMono hsat
-      iintro ⟨hb,hv,hi,hr,hrf⟩
       iframe
     intro k' u v i s rf b hk₁ ht
     exact tsim_mono_to_true _ _ _ _ _ _ (hk' u v i s rf ht) (o_le.trans (o_le.S_S hk₁) hkm)
