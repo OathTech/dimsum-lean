@@ -68,5 +68,6 @@ import DimSumTest.Examples.Iris.Echo.EchoProgs
 import DimSumTest.Examples.Iris.Echo.EchoRecSpeclang
 import DimSumTest.Examples.Iris.Echo.EchoRecPseudo
 import DimSumTest.Examples.Iris.Echo.EchoAsmSpeclang
+import DimSumTest.Examples.Iris.RecSrcLinkingExample
 
 /-! Additional Lean clients of the translated modules. -/

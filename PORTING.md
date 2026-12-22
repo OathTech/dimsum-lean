@@ -79,9 +79,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/echo/echo_rec_speclang.v | Examples.Iris.Echo.EchoRecSpeclang | full_rec_trefines_echo_rw_buf (533) |
 | dimsum_examples/iris/echo/echo_rec_pseudo.v | Examples.Iris.Echo.EchoRecPseudo | naive_putc_trefines_naive_spec (470) |
 | dimsum_examples/iris/echo/echo_asm_speclang.v | Examples.Iris.Echo.EchoAsmSpeclang | echo_getc_linked_read_putc_trefines_echo_syscall (600) |
+| dimsum_examples/iris/rec_src_linking_example.v | Examples.Iris.RecSrcLinkingExample | src_linking_test_refinement (266) |
 
-66 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `TCallRetSel` in `dimsum_examples/iris/rec_src_linking_example.v` line 10.
+67 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `test_rec` in `dimsum_examples/iris/wrapper_test.v` line 14.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3830,3 +3831,24 @@ and do not count toward the 79 sources.
   linked target with `dimsumΣ`, `recΣ`, `asmΣ` and the lifted
   satisfiability signature for `rec_to_asmUR`. The Lean client
   checks the concrete two-entry address set and code domains.
+## Source linking (`dimsum_examples/iris/rec_src_linking_example.v`)
+
+* 10–94. `TCallRetSel` retains the assertion between the event
+  choice and its receipt. The source chooses an event satisfying
+  the selector. A call leads to `TUb`. The target must establish
+  the return shape for every event admitted by the selector.
+* 95–234. `getc_refines` and `putc_refines` use `ord_loeb` and
+  `sim_tgt_rec_init`, allocate the incoming heap, use `sim_getc`
+  or `sim_putc` and discharge the external `read` or `write`
+  contract via `sim_src_TCallRet`. The read takes a heap update,
+  the write uses a lookup. Each resumes on the next input.
+* 235–383. `src_linking_test_refinement` allocates three distinct
+  Spec states. `ready_spec` factors the two uses of
+  `sim_suspended_intro` and `sim_gen_expr_elim` at 306–311.
+  `sim_gen_rec_link_init_waiting` supplies the initial empty
+  stack. The proof enters `foo` on the left, calls `getc` on
+  the right and calls out to `read`. `sim_tgt_TCallRetSel` and
+  `exercise_sel` force a return. The proof uses the right receive,
+  right-to-left return and external left return rules in order
+  before invoking the ordinal induction hypothesis. All three
+  results are I/O simulations with the upstream `RecPreGS` parameter.
