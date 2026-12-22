@@ -71,9 +71,35 @@ example {A : Type} {B : Type 1} [BI A] [BI B] (W : BiWeakEmbed A B) (P Q : A) :
     ⌈P @ᵂ W⌉ ∗ ⌈Q @ᵂ W⌉ ⊢ ⌈P ∗ Q @ᵂ W⌉ := by
   iintro ⟨hp,hq⟩
   fail_if_success imodintro
+  imodintro @ᵂ
   isplitl [hp]
   · iexact hp
   · iexact hq
+
+example {A : Type 2} {B : Type} [BI A] [BIAffine A] [BI B] [BIAffine B] (W : BiWeakEmbed A B)
+    (P Q : A) [Persistent P] :
+    ⌈P @ᵂ W⌉ ∗ ⌈Q @ᵂ W⌉ ⊢ ⌈Q ∗ P @ᵂ W⌉ := by
+  iintro ⟨#hp,hq⟩
+  imodintro @ᵂ
+  iframe hq
+  iexact hp
+
+example {A : Type u} {B : Type v} [BI A] [BI B] (W : BiWeakEmbed A B) :
+    ⊢ ⌈emp @ᵂ W⌉ := by
+  imodintro @ᵂ
+  itrivial
+
+example {A : Type} {B : Type 1} [BI A] [BI B] (W : BiWeakEmbed A B) (Q : B) :
+    Q ⊢ ⌈True @ᵂ W⌉ := by
+  iintro h
+  fail_if_success imodintro @ᵂ
+  rw [(weak_embed_pure W True).to_eq]
+  itrivial
+
+example {B : Type 1} [BI B] (Q : B) : Q ⊢ Q := by
+  iintro h
+  fail_if_success imodintro @ᵂ
+  iexact h
 
 #print axioms DimSum.weak_embed_exist
 #print axioms DimSum.weak_embed_sep_homomorphism

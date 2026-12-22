@@ -1,8 +1,9 @@
 /-
 DimSum, dimsum/iris/weak_embed.v at be5a4cc.
 Copyright: developers and contributors. See LICENSE.
-Portions adapted from Iris-Lean, BI/Embedding.lean and ProofMode/InstancesEmbedding.lean.
-Copyright (c) The Iris-Lean Contributors. Authors: Haokun Li, Alvin Tang.
+Portions adapted from Iris-Lean, BI/Embedding.lean, ProofMode/InstancesEmbedding.lean
+and ProofMode/Tactics/ModIntro.lean.
+Copyright (c) The Iris-Lean Contributors. Authors: Haokun Li, Alvin Tang, Michael Sammler.
 See LICENSE.iris-lean and NOTICE.iris-lean.
 -/
 module
@@ -480,6 +481,43 @@ instance from_modal_weak_embed io (P : X) :
 
 end modality
 
+/- The two BI carriers can lie at different universe levels. The pin's
+`ModalityAction` requires a common level. Apply just the transformation
+action of `modality_weak_embed_mixin` to an IPM context across levels. -/
+meta section
+open Lean Meta Elab Tactic Qq
+
+def weakEmbedAction {a : Q(Type u)} {b : Q(Type v)}
+    {ba : Q(BI $a)} {bb : Q(BI $b)} {e}
+    (W : Q(BiWeakEmbed $a $b)) (Δ : @Hyps v b bb e) :
+    ProofModeM ((x : Q($a)) × Hyps ba x × Q($e ⊢ ($W).weak_embed $x)) :=
+  match Δ with
+  | .emp _ => return ⟨_, .mkEmp ba, q((modality_weak_embed_mixin $W).2.1)⟩
+  | .hyp _ name ivar p P _ => do
+    let Q ← mkFreshExprMVarQ q($a)
+    let .some h ← ProofModeM.trySynthInstanceQ q(IntoWeakEmbed $p $W $P $Q)
+      | throwIPMError "cannot transform {name} : {P} through {W}"
+    return ⟨_, .mkHyp ba name ivar p Q, q((modality_weak_embed_mixin $W).1 $p $P $Q $h)⟩
+  | .sep _ _ _ _ l r => do
+    let ⟨x,l',hl⟩ ← weakEmbedAction W l
+    let ⟨y,r',hr⟩ ← weakEmbedAction W r
+    return ⟨_, .mkSep l' r',
+      q((sep_mono $hl $hr).trans ((modality_weak_embed_mixin $W).2.2.2.1 $x $y))⟩
+
+/-- Introduce a weak embedding, including between different BI universes. -/
+scoped elab "imodintro " "@ᵂ" : tactic => do
+  ProofModeM.runTactic `imodintro fun g {prop, bi, hyps, goal, ..} => do
+    let u ← mkFreshLevelMVar
+    let a ← mkFreshExprMVarQ q(Type u)
+    let ba ← mkFreshExprMVarQ q(BI $a)
+    let W ← mkFreshExprMVarQ q(@BiWeakEmbed $a $prop $ba $bi)
+    let P ← mkFreshExprMVarQ q($a)
+    unless ← isDefEq goal q(($W).weak_embed $P) do throwIPMError "expected a weak embedding"
+    let ⟨_,Δ,h⟩ ← weakEmbedAction W hyps
+    let hp ← addBIGoal Δ P
+    g.assign q(Entails.trans $h ((modality_weak_embed_mixin $W).2.2.1 $hp))
+end
+
 /-! ## Basic updates (343–432) -/
 
 section updates
@@ -574,10 +612,11 @@ theorem big_sepL_impl_weak_bupd_frame {V : Type _}
   · iintro !> %k %v %hv ⟨hp,htok⟩ hv'
     iapply weak_embed_bupd_elim W $$ htok
     imod himpl $$ %k %v %hv hp hv' with ⟨hp,hv'⟩
+    iframe hp hv'
     imodintro
     iintro htok
     imodintro
-    iframe
+    iexact htok
   imodintro
   iframe
 
@@ -594,10 +633,11 @@ theorem big_sepM_impl_weak_bupd_frame {K V : Type _} {M : Type _ → Type _} [La
   · iintro !> %k %v %hv ⟨hp,htok⟩ hv'
     iapply weak_embed_bupd_elim W $$ htok
     imod himpl $$ %k %v %hv hp hv' with ⟨hp,hv'⟩
+    iframe hp hv'
     imodintro
     iintro htok
     imodintro
-    iframe
+    iexact htok
   imodintro
   iframe
 

@@ -333,8 +333,8 @@ theorem memUR_mem_trader_equalize [BIUpdate PROP] [BIAffine PROP]
       rw [insert_id _ _ _ ha]
       iapply ih $$ [$hm $hb] hm₂
   · iintro ht hm₂
-    imodintro
     iframe
+    itrivial
 
 @[rocq_alias dimsum.examples.memUR.memUR_ptsto_trader_trade]
 theorem memUR_ptsto_trader_trade [BIAffine PROP] (a : Int) (v : Option Int) :
@@ -357,9 +357,11 @@ theorem memUR_trader_init [BIAffine PROP] (mem : GMap Int (Option Int)) :
   iexists mem
   iframe hm
   rw [(weak_embed_big_sepM W₂ _ _).to_eq]
-  iapply (bigSepM_mono (fun _ => ?_)) $$ hb
+  iapply bigSepM_impl $$ hb
+  iintro !> %a %v %_ ha
   unfold memUR_ptsto_trader
-  exact or_intro_r
+  iright
+  iexact ha
 
 section Trade
 variable [BIUpdate PROP] [BIAffine PROP] [BiWeakEmbedBUpd W₁] [BiWeakEmbedBUpd W₂]
@@ -376,12 +378,10 @@ theorem memUR_trade_ptsto (mem : GMap Int (Option Int)) (a : Int) (v : Option In
   icases ht with ⟨hm₁,hbs⟩
   ihave %he := memUR_lookup O₂ _ _ _ _ $$ hm ha
   icases (bigSepM_lookup_acc he).mp $$ hbs with ⟨hv,hc⟩
-  ihave ⟨hv,ha⟩ := memUR_ptsto_trader_trade W₁ W₂ O₁ O₂ a v $$ ha hv
+  ihave ⟨hv,$⟩ := memUR_ptsto_trader_trade W₁ W₂ O₁ O₂ a v $$ ha hv
   ihave hbs := hc $$ hv
-  imodintro
-  iframe hm ha
-  iexists mem
   iframe
+  itrivial
 
 @[rocq_alias dimsum.examples.memUR.memUR_trade_ptsto_big]
 theorem memUR_trade_ptsto_big (mem : GMap Int (Option Int)) (m : GMap Int (Option Int)) :
@@ -389,20 +389,20 @@ theorem memUR_trade_ptsto_big (mem : GMap Int (Option Int)) (m : GMap Int (Optio
       ⌈[∗map] a ↦ v ∈ m, a ↦[O₂]ₘ v @ᵂ W₂⌉ ==∗⌈W₁⌉
       memUR_trader W₁ W₂ O₁ O₂ ∗ ⌈memUR_inv O₂ mem @ᵂ W₂⌉ ∗
       ⌈[∗map] a ↦ v ∈ m, a ↦[O₁]ₘ v @ᵂ W₁⌉ := by
-  induction m using LawfulFiniteMap.induction_on with
+  iintro ht hm hms
+  iinduction m using LawfulFiniteMap.induction_on generalizing ht hm hms with
   | hemp =>
-    iintro ht hm _
+    iclear hms
     imodintro
     iframe
-    rw [bigSepM_empty.to_eq,bigSepM_empty.to_eq,(weak_embed_emp W₁).to_eq]
+    imodintro @ᵂ
+    rw [bigSepM_empty.to_eq]
     itrivial
   | hins a v m ha ih =>
     rw [(bigSepM_insert ha).to_eq,(bigSepM_insert ha).to_eq]
-    iintro ht hm ⟨hv,hms⟩
-    imod memUR_trade_ptsto W₁ W₂ O₁ O₂ mem a v $$ ht hm hv with ⟨ht,hm,hv⟩
-    imod ih $$ ht hm hms with ⟨ht,hm,hms⟩
-    imodintro
-    iframe
+    icases hms with ⟨hv,hms⟩
+    imod memUR_trade_ptsto W₁ W₂ O₁ O₂ mem a v $$ ht hm hv with ⟨ht,hm,$⟩
+    iapply ih $$ ht hm hms
 
 @[rocq_alias dimsum.examples.memUR.r2a_memUR_trade_uninit]
 theorem r2a_memUR_trade_uninit (mem : GMap Int (Option Int)) (l : List Int) :
@@ -410,22 +410,20 @@ theorem r2a_memUR_trade_uninit (mem : GMap Int (Option Int)) (l : List Int) :
       ⌈[∗list] a ∈ l, ∃ v, a ↦[O₂]ₘ (some v) @ᵂ W₂⌉ ==∗⌈W₁⌉
       memUR_trader W₁ W₂ O₁ O₂ ∗ ⌈memUR_inv O₂ mem @ᵂ W₂⌉ ∗
       ⌈[∗list] a ∈ l, ∃ v, a ↦[O₁]ₘ (some v) @ᵂ W₁⌉ := by
-  induction l with
+  iintro ht hm hl
+  iinduction l generalizing ht hm hl with
   | nil =>
-    iintro ht hm -
+    iclear hl
     imodintro
     iframe
-    rw [bigSepL_nil.to_eq,(weak_embed_emp W₁).to_eq]
+    imodintro @ᵂ
+    rw [bigSepL_nil.to_eq]
     itrivial
   | cons a l ih =>
     rw [bigSepL_cons.to_eq,bigSepL_cons.to_eq]
-    iintro ht hm ⟨⟨%v,ha⟩,hl⟩
-    imod memUR_trade_ptsto W₁ W₂ O₁ O₂ mem a (some v) $$ ht hm ha with ⟨ht,hm,ha⟩
-    imod ih $$ ht hm hl with ⟨ht,hm,hl⟩
-    imodintro
-    iframe ht hm hl
-    iexists v
-    iexact ha
+    icases hl with ⟨⟨%v,ha⟩,hl⟩
+    imod memUR_trade_ptsto W₁ W₂ O₁ O₂ mem a (some v) $$ ht hm ha with ⟨ht,hm,$⟩
+    iapply ih $$ ht hm hl
 
 end Trade
 

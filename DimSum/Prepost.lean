@@ -147,35 +147,30 @@ theorem pp_to_ex_bi_to_ex (W : BiWeakEmbed (UPred M) PROP)
     (pp : Prepost R M) (Q : R → PROP) [BIAffine PROP] :
     ⊢ pp_to_ex_bi W pp Q -∗
       ∃ x y, ⌜pp_to_ex pp (fun x' y' => x = x' ∧ y = y')⌝ ∗ ⌈y @ᵂ W⌉ ∗ Q x := by
-  induction pp with
+  iintro hp
+  iinduction pp generalizing hp with
   | pp_end x =>
     simp only [pp_to_ex_bi, pp_to_ex]
-    iintro hq
     iexists x,(iprop(True) : UPred M)
     isplitr
     · ipureintro
       exact ⟨rfl,rfl⟩
     isplitr
-    · iapply weak_embed_True W
-      ipureintro
-      trivial
-    · iexact hq
+    · itrivial
+    · iexact hp
   | pp_prop _ pp ih =>
     simp only [pp_to_ex_bi,pp_to_ex]
-    iintro ⟨hp,h⟩
-    icases hp with %hp
-    ihave ⟨%x,%y,he,hy,hq⟩ := ih $$ h
-    icases he with %he
+    icases hp with ⟨%hp,h⟩
+    ihave ⟨%x,%y,%he,hy,hq⟩ := ih $$ h
     iexists x,y
     isplitr
     · ipureintro
       exact ⟨hp,he⟩
     iframe
-  | pp_quant pp ih =>
+  | pp_quant _ pp ih =>
     simp only [pp_to_ex_bi,pp_to_ex]
-    iintro ⟨%t,h⟩
-    ihave ⟨%x,%y,he,hy,hq⟩ := ih t $$ h
-    icases he with %he
+    icases hp with ⟨%t,h⟩
+    ihave ⟨%x,%y,%he,hy,hq⟩ := ih $$ %t h
     iexists x,y
     isplitr
     · ipureintro
@@ -183,19 +178,15 @@ theorem pp_to_ex_bi_to_ex (W : BiWeakEmbed (UPred M) PROP)
     iframe
   | pp_star P pp ih =>
     simp only [pp_to_ex_bi,pp_to_ex]
-    iintro ⟨hp,h⟩
-    ihave ⟨%x,%y,he,hy,hq⟩ := ih $$ h
-    icases he with %he
+    icases hp with ⟨hp,h⟩
+    ihave ⟨%x,%y,%he,hy,hq⟩ := ih $$ h
     iexists x,iprop(P ∗ y)
     isplitr
     · ipureintro
       apply pp_to_ex_mono pp _ _ he
       rintro _ _ ⟨rfl,rfl⟩
       exact ⟨rfl,rfl⟩
-    isplitr [hq]
-    · iapply (weak_embed_sep W P y).mpr
-      iframe
-    · iexact hq
+    iframe
 
 end prepost
 
@@ -1276,7 +1267,7 @@ theorem mod_prepost_combine_bi
     icases hx₁ with ⟨hx₁',hx₁⟩
     icases hx₂ with ⟨hx₂',hx₂⟩
     imod hw' $$ ht₁ ht₂ ht hx₁' hx₂' with ⟨hi,hy,ht₁,ht₂,ht⟩
-    ihave hpair := (weak_embed_sep (sat (GF := GF) γ) y x').mpr $$ [$hy $hx']
+    icombine hy hx' as hpair
     ihave ⟨%x₀,hs₀,hc⟩ := sat_close (GF := GF) γ iprop(y ∗ x') $$ hpair ht
     icases hs₀ with %hs₀
     imodintro
@@ -1305,7 +1296,7 @@ theorem mod_prepost_combine_bi
     apply pp_to_ex_mono _ _ _ he₁
     rintro _ _ ⟨rfl,rfl⟩
     iSatStart hs'
-    ihave h₁ := (weak_embed_sep (sat (GF := GF) γ₁) u₁ y₁).mpr $$ [$hu₁ $hy₁]
+    icombine hu₁ hy₁ as h₁
     ihave ⟨%x₁',hs₁,hc₁⟩ := sat_close (GF := GF) γ₁ iprop(u₁ ∗ y₁) $$ h₁ ht₁
     icases hs₁ with %hs₁
     iSatStop hs'
@@ -1313,7 +1304,7 @@ theorem mod_prepost_combine_bi
     apply pp_to_ex_mono _ _ _ he₂
     rintro _ _ ⟨rfl,rfl⟩
     iSatStart hs'
-    ihave h₂ := (weak_embed_sep (sat (GF := GF) γ₂) u₂ y₂).mpr $$ [$hu₂ $hy₂]
+    icombine hu₂ hy₂ as h₂
     ihave ⟨%x₂',hs₂,hc₂⟩ := sat_close (GF := GF) γ₂ iprop(u₂ ∗ y₂) $$ h₂ ht₂
     icases hs₂ with %hs₂
     iSatStop hs'
@@ -1345,7 +1336,7 @@ theorem mod_prepost_combine_bi
     apply pp_to_ex_mono _ _ _ he
     rintro _ _ ⟨rfl,rfl⟩
     iSatStart hs'
-    ihave hpair := (weak_embed_sep (sat (GF := GF) γ) u y).mpr $$ [$hu $hy]
+    icombine hu hy as hpair
     ihave ⟨%x',hs,hc⟩ := sat_close (GF := GF) γ iprop(u ∗ y) $$ hpair ht
     icases hs with %hs
     iSatStop hs'

@@ -1122,8 +1122,19 @@ the correspondence claims for `refines_meta.v`.
   its `FromModal` instance require a common level because
   `ProofMode.Modality.{u}` takes two `Type u` arguments. The client
   checks `imodintro` at a common level and its failure from `Type` to
-  `Type 1`, where the separation rules still work. No pinned use is
-  known to require different levels for that tactic.
+  `Type 1`. The mismatch occurs in the translation of
+  `dimsum_examples/iris/rec_to_asm.v` lines 53, 90, 124, 203 and 557.
+  Here `sat γ` embeds `UPred rec_to_asmUR` in `IProp GF`, whose level
+  is a parameter and reaches two in the linking proofs.
+  `imodintro @ᵂ` applies the same `modality_weak_embed_mixin` across
+  levels. Its `weakEmbedAction` traverses the pinned proof mode's
+  `Hyps` tree and uses `IntoWeakEmbed` with the original persistent
+  or spatial flag at each hypothesis. It fails if a hypothesis cannot
+  be transformed. This is just the transformation action from
+  `ProofMode/Tactics/ModIntro.lean`, lines 113–166. It adds no
+  cross-level instance of Iris-Lean's single-level `FromModal`.
+  The [client](DimSumTest/Iris/WeakEmbed.lean) also tests the opposite
+  universe order, empty contexts and rejection of unrelated goals.
 
 ## dimsum/iris/sat.v
 
@@ -1239,8 +1250,9 @@ the correspondence claims for `refines_meta.v`.
   `pp_to_ex_exists` in the star case. The monotonicity rules and
   `pp_to_all_ex` use those characterizations. `pp_to_ex_bi_to_ex`
   extracts witnesses under an arbitrary weak embedding, with the
-  opposite orientation of the two equalities. The star case uses
-  `pp_to_ex_mono` and `weak_embed_sep`.
+  opposite orientation of the two equalities. It uses `iinduction`
+  on the prepost. The star case uses `pp_to_ex_mono` and frames
+  through `weak_embed_sep` by `frame_weak_embed`.
 * Lines 111–197. `Shrink` contains a carrier and both inverse laws.
   The product witness acts componentwise. The identity witness is
   available only on request through `solve_shrink` or
@@ -1289,8 +1301,9 @@ the correspondence claims for `refines_meta.v`.
 * Lines 724–841. `mod_prepost_combine_bi` allocates three closed names
   under `satisfiable_bmono` and instantiates `mod_prepost_combine` with
   satisfiability of the Iris invariant and the appropriate open and
-  closed resources. The initial update opens all three and closes the
-  combined one. The environment proof uses `pp_to_ex_bi_to_ex` twice
+  closed resources. Each of the four calls to `sat_close` follows
+  `icombine` through `maybe_combine_sep_as_weak_embed`. The initial
+  update opens all three and closes the combined one. The environment proof uses `pp_to_ex_bi_to_ex` twice
   and `sat_close` twice, saving and restoring the remaining context.
   The program proof reopens the two resources, extracts one prepost
   and closes the combined resource. See `r2a_bij_vertical2.v` lines
@@ -2343,8 +2356,8 @@ the correspondence claims for `refines_meta.v`.
   a contradiction by exclusivity. The `update_redeem` client takes
   `weak_embed_id` on `IProp` and `sat` on an arbitrary discrete
   resource with heap ownership. It combines the same two rules as
-  `iris/rec_to_asm.v` lines 118–119. The test leaves the wrapper
-  resource abstract pending the Rec-to-Asm definition.
+  `iris/rec_to_asm.v` lines 118–119. In the actual wrapper,
+  `r2a_exchange_mem_ptsto` specializes them to `rec_to_asmUR`.
 
 ### Encoding differences for the trader and broker
 
@@ -2358,11 +2371,14 @@ the correspondence claims for `refines_meta.v`.
   key map and the unchanged-insertion law.
 * (2) Lines 1209–1247 and 1280–1292. Iris-Lean's `bigSepL_lookup_acc`
   allows the element to be replaced. `List.set_getElem_self` restores
-  the original list when changing just the owned value. The two access
-  rules follow `weak_embed_big_sepL` so their restoration functions
-  operate in the destination BI. `List.nodup_iff_eq_of_getElem_eq`
-  supplies the index characterization, with `pure_forall` as above.
-  No equality between the universes of the two BIs is assumed.
+  the original list when changing just the owned value.
+  `bigSepL_lookup_acc_impl` quantifies over the new predicate
+  inside the BI. Both accessors specialize the universal with
+  `forall_elim` in `PROP₁`. The block update uses `imodintro @ᵂ`
+  on the embedded restoration condition at 1246–1247.
+  `List.nodup_iff_eq_of_getElem_eq` supplies the index
+  characterization, with `pure_forall` as above. No equality
+  between the universes of the two BIs is assumed.
 
 ## dimsum_examples/memUR.v
 
@@ -2383,8 +2399,10 @@ the correspondence claims for `refines_meta.v`.
   with `map_equalize_ind`. In the replacement case it checks which
   embedding holds the point before deciding whether to update.
   `memUR_trade_ptsto` opens the equalized map and uses exclusivity.
-  Both the map rule and `r2a_memUR_trade_uninit` induct using that
-  single-point transfer. Despite its name, the latter transfers a
+  The map rule and `r2a_memUR_trade_uninit` use `iinduction`.
+  They frame each transferred point under the weak update and
+  enter the source BI by `imodintro @ᵂ` on the empty collection
+  (also `heapUR.v` 906–921). Despite its name, the latter transfers a
   list of existentially quantified `some z` cells. `trade_switch`
   combines it with `memUR_trader_switch`, following
   `iris/rec_to_asm.v` lines 294–295 with `sat` and the identity
@@ -3594,7 +3612,11 @@ and do not count toward the 79 sources.
   leave the other blocks unchanged. Allocation excludes all borrowed
   blocks when selecting a fresh provenance. Free requires that none of
   the loans mention that provenance. Both use `memUR_trade_ptsto_big`.
-  See `iris/buffer.v` 695 and 746.
+  See `iris/buffer.v` 695 and 746. `r2a_exchange_close` performs
+  `iinduction` on the borrowed list under `sat γ`. It destructs the
+  embedded block at each head, returns it via `r2a_in_inj_return0`
+  and passes the shorter list's uniqueness proof to the induction
+  hypothesis.
 * 254–435. `probe_stack` and `release_stack` perform the memory trades
   inside the expression proofs. On success the prologue uses
   `sim_gen_stop` to restore the state interpretation before applying

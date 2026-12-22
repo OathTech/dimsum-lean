@@ -52,22 +52,6 @@ private theorem exchange_others (ls ls' : List Loc) (rem : List Prov) (i : Nat)
   iintro hcell %hk
   iapply hcell $$ %(h j p _ hj hne hk)
 
-private theorem exchange_pawn_cells (ls : List Loc) (l : Loc) (z : Int)
-    (bi : GMap Int Int) (v : Int) (hv : bi !! l.2 = some v) (hl : l ∉ ls) :
-    exchange_cells ls l.1 z bi ⊢ (z + l.2) ↦m some v ∗ exchange_cells (l :: ls) l.1 z bi := by
-  unfold exchange_cells
-  iintro hm
-  icases (bigSepM_delete hv).mp $$ hm with ⟨hv,hm⟩
-  isplitl [hv]
-  · iapply hv $$ %hl
-  iapply big_sepM_impl_strong' $$ hm
-  iintro !> %k %y hd %hy %hk
-  have hn : l.2 ≠ k := by
-    rintro rfl
-    exact hk (List.mem_cons_self ..)
-  simp only [get?_delete_ne hn,hy,Option.elim]
-  iapply hd $$ %(fun h => hk (List.mem_cons_of_mem l h))
-
 private theorem exchange_redeem_cells (ls : List Loc) (l : Loc) (z : Int)
     (bi : GMap Int Int) (v : Int) :
     ⊢ (z + l.2) ↦m some v -∗ exchange_cells (l :: ls) l.1 z bi -∗
@@ -96,18 +80,6 @@ private theorem cells_full (ls : List Loc) (p : Prov) (z : Int) (bi : GMap Int I
   iapply h $$ []
   ipureintro
   exact fun hm => hl _ hm rfl
-
-private theorem close_blocks (rem : List Prov) :
-    ⊢ r2a_in_inj rem -∗ ([∗list] p ∈ rem, exchange_block [] p) -∗ r2a_in_inj [] := by
-  induction rem with
-  | nil => iintro hi _; iexact hi
-  | cons p rem ih =>
-    rw [bigSepL_cons.to_eq]
-    unfold exchange_block
-    iintro hi ⟨⟨%bs,%bi,%z,hs,hb,hv,hm⟩,hl⟩
-    iapply ih $$ [hi hs hb hv hm] hl
-    iapply r2a_in_inj_return0 p bi bs z rem $$ hi hs hb [hm] hv
-    iapply cells_full [] p z bi (by simp) $$ hm
 
 end Inner
 
@@ -154,12 +126,12 @@ theorem r2a_exchange_rem_include {γ : SatName rec_to_asmUR} (z : Int) (p : Prov
   · ipureintro; exact List.nodup_cons.mpr ⟨hp,hn⟩
   unfold exchange_block
   iexists bs,bi,z
+  iframe hs
+  imodintro @ᵂ
   iframe
-  isplitr
-  · iexact hs
   unfold r2a_mem_map exchange_cells
   rw [IrisAdapter.bigSepM_fmap,(big_sepM_kmap_intro (z + ·) _ _).to_eq]
-  iapply weak_embed_mono (sat γ) (bigSepM_mono (fun _ => ?_)) $$ hm
+  iapply (bigSepM_mono (fun _ => ?_)) $$ hm
   iintro h _
   iexact h
 
@@ -189,7 +161,11 @@ theorem r2a_exchange_heap_ptsto {γ : SatName rec_to_asmUR} (l : Loc) (ls : List
   obtain ⟨a,ha⟩ : ∃ a, bi !! l.2 = some a := by
     have hd : dom bi l.2 := hdom.symm ▸ Option.isSome_of_eq_some hbs
     exact Option.isSome_iff_exists.mp hd
-  ihave ⟨ha,hcells⟩ := weak_embed_mono (sat γ) (exchange_pawn_cells ls l z bi a ha hl) $$ hcells
+  ieval (unfold exchange_cells) at hcells
+  icases (bigSepM_delete (PROP := UPred rec_to_asmUR) ha).mp $$ hcells with ⟨ha,hcells⟩
+  ihave ha := ha $$ []
+  · ipureintro
+    exact hl
   iapply weak_embed_bupd_elim (sat γ) $$ hγ
   imod memUR_trader_switch (sat γ) weak_embed_id r2a_mem asm_mem_own mem $$ ht [hm] with ⟨ht,hm⟩
   · simp only [weak_embed_id,weak_embed_id_embed,id_eq]
@@ -220,8 +196,16 @@ theorem r2a_exchange_heap_ptsto {γ : SatName rec_to_asmUR} (l : Loc) (ls : List
   isplitl [hb hv hcells]
   · unfold exchange_block
     iexists bs,bi,z
-    iframe
-    iexact hs
+    iframe hs hb hv
+    unfold exchange_cells
+    iapply big_sepM_impl_strong' (PROP := UPred rec_to_asmUR) $$ hcells
+    imodintro @ᵂ
+    iintro !> %k %y hd %hy %hk
+    have hne : l.2 ≠ k := by
+      rintro rfl
+      exact hk (List.mem_cons_self ..)
+    simp only [get?_delete_ne hne,hy,Option.elim]
+    iapply hd $$ %(fun h => hk (List.mem_cons_of_mem l h))
   iapply weak_embed_mono (sat γ) (exchange_others ls (l::ls) rem i ?_) $$ hblocks
   exact fun _ _ _ _ _ h hp => h (.tail _ hp)
 
@@ -266,7 +250,9 @@ theorem r2a_exchange_mem_ptsto {γ : SatName rec_to_asmUR} (z : Int) (v' : RecVa
   isplitl [hb hv ha hcells]
   · unfold exchange_block
     iexists <[l.2 := v']>bs,<[l.2 := v]>bi,z
-    iframe hs hb
+    iframe hs
+    imodintro @ᵂ
+    iframe hb
     isplitl [hv]
     · iapply bigSepM2_insert_elim (Φ := fun _ av v => r2a_val_rel v av) $$ hrel hv
     iapply exchange_redeem_cells ls l z bi v $$ ha hcells
@@ -377,6 +363,7 @@ theorem r2a_exchange_free {γ : SatName rec_to_asmUR} (z : Int) (bs : GMap Int R
   · unfold exchange_block exchange_cells
     iexists ∅,∅,z
     iframe hs hb
+    imodintro @ᵂ
     rw [(bigSepM2_empty _).to_eq,bigSepM_empty.to_eq]
     isplit <;> itrivial
   iexact hblocks
@@ -389,7 +376,7 @@ theorem r2a_exchange_open (γ : SatName rec_to_asmUR) :
   unfold r2a_exchange r2a_exchange_rem
   iexists []
   iframe
-  rw [bigSepL_nil.to_eq,(weak_embed_emp (sat γ)).to_eq]
+  rw [bigSepL_nil.to_eq]
   isplitr
   · ipureintro; simp
   isplitr
@@ -402,9 +389,18 @@ theorem r2a_exchange_close (γ : SatName rec_to_asmUR) :
       heapUR_broker weak_embed_id (sat γ) rec_heap_own r2a_heap [] ∗ ⌈r2a_in_inj [] @ᵂ sat γ⌉ ∗
       memUR_trader (sat γ) weak_embed_id r2a_mem asm_mem_own ∗ ⌈{sat γ}⌉ := by
   unfold r2a_exchange r2a_exchange_rem
-  iintro ⟨%rem,-,-,hbr,hi,ht,hγ,hl⟩
+  iintro ⟨%rem,-,%hn,hbr,hi,ht,hγ,hl⟩
   iframe hbr ht hγ
-  iapply close_blocks rem $$ hi hl
+  iinduction rem generalizing %hn hi hl with
+  | nil => iexact hi
+  | cons p rem ih =>
+    obtain ⟨_,hn⟩ := List.nodup_cons.mp hn
+    rw [bigSepL_cons.to_eq]
+    unfold exchange_block
+    icases hl with ⟨⟨%bs,%bi,%z,hs,hb,hv,hm⟩,hl⟩
+    iapply ih $$ %hn [hi hs hb hv hm] hl
+    iapply r2a_in_inj_return0 p bi bs z rem $$ hi hs hb [hm] hv
+    iapply cells_full [] p z bi (by simp) $$ hm
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.r2a_exchange_init]
 theorem r2a_exchange_init (γ : SatName rec_to_asmUR) (mem : GMap Int (Option Int)) :
@@ -414,7 +410,7 @@ theorem r2a_exchange_init (γ : SatName rec_to_asmUR) (mem : GMap Int (Option In
   iintro hh hm hγ hi hhw hmw
   ihave ht := memUR_trader_init weak_embed_id (sat γ) asm_mem_own r2a_mem ∅ $$ [hm] []
   · simp only [weak_embed_id,weak_embed_id_embed,id_eq]; iexact hm
-  · rw [bigSepM_empty.to_eq,(weak_embed_emp (sat γ)).to_eq]
+  · rw [bigSepM_empty.to_eq]
     itrivial
   ihave hbr := heapUR_broker_open weak_embed_id (sat γ) rec_heap_own r2a_heap ∅ $$ [hh] hhw
   · simp only [weak_embed_id,weak_embed_id_embed,id_eq]; iexact hh
@@ -958,17 +954,6 @@ theorem r2a_waiting_tgt_intro_Call {π : Target} (s : RecToAsmState) (x : UPred 
   unfold reg_col
   iexact htmp
 
-private theorem arguments_of_call (vs : List RecVal) (avs : List Int) (regs : GMap Ident Int)
-    (hargs : r2a_args_pure 0 avs regs) :
-    ([∗list] _i ↦ v;av ∈ vs;avs, r2a_val_rel v av) ⊢@{UPred rec_to_asmUR} [∗list] i ↦ v ∈ vs, r2a_val_rel v (regs !!! (args_registers[i]?.getD default)) := by
-  refine Entails.trans ?_ (big_sepL2_const_sepL_l_1 _ vs avs)
-  apply bigSepL2_mono
-  intro i v av _ h
-  obtain ⟨r,hr,he⟩ := hargs i av h
-  rw [Nat.zero_add] at hr
-  simp only [hr,Option.getD_some,he]
-  exact .rfl
-
 @[rocq_alias dimsum.examples.iris.rec_to_asm.r2a_tgt_out_Call]
 theorem r2a_tgt_out_Call {π : Target} (s : RecToAsmState) (x : UPred rec_to_asmUR)
     (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) :
@@ -1002,7 +987,14 @@ theorem r2a_tgt_out_Call {π : Target} (s : RecToAsmState) (x : UPred rec_to_asm
   ihave hex := r2a_exchange_open γs $$ hbr hi hγ ht
   icases split_touched regs $$ hr with ⟨h0,htmp,hlr,hpc,hsaved⟩
   iapply hk $$ %regs %mem %ssz %x' %hpc %hlr hpc h0 hlr hm ha htmp hsaved hstk hex [hv] hf hx
-  iapply weak_embed_mono (sat γs) (arguments_of_call vs avs regs hargs) $$ hv
+  imodintro @ᵂ
+  iapply big_sepL2_const_sepL_l_1 _ vs avs
+  iapply bigSepL2_impl $$ hv
+  iintro !> %i %v %av %_ %h hrel
+  obtain ⟨r,hr,he⟩ := hargs i av h
+  rw [Nat.zero_add] at hr
+  simp only [hr,Option.getD_some,he]
+  iexact hrel
 
 @[rocq_alias dimsum.examples.iris.rec_to_asm.r2a_tgt_out_Return]
 theorem r2a_tgt_out_Return {π : Target} (regs' old_regs : GMap Ident Int) (r30 : Int)

@@ -1164,8 +1164,8 @@ theorem heapUR_heap_trader_equalize [BiWeakEmbedBUpd W₂] (h₁ h₂ : HeapStat
     obtain rfl := (heap_state_blocks_eq _ _).mpr he
     unfold equalizeGoal
     iintro ht hh
-    imodintro
     iframe
+    itrivial
 
 end Equalize
 
@@ -1204,8 +1204,8 @@ theorem heapUR_trader_init_blocks [BIAffine PROP] (hinit : GMap Prov (GMap Int R
   iexists (heap_from_blocks hinit)
   iframe hh
   rw [h_blocks_heap_from_blocks,(weak_embed_big_sepM W₂ _ _).to_eq]
-  iapply (bigSepM_mono (fun _ => ?_)) $$ hb
-  iintro hb
+  iapply bigSepM_impl $$ hb
+  iintro !> %p %b %_ hb
   iright
   iexact hb
 
@@ -1230,13 +1230,11 @@ theorem heapUR_trade_ptsto (h : HeapState) (l : Loc) (v : RecVal) :
   have hlook : (FiniteMap.kmap (Prod.mk l.1) (h_block h l.1) : GMap Loc RecVal) !! l = some v := by
     rw [lookup_kmap_block,ite_eq_left rfl,← h_block_lookup2,he]
   icases (bigSepM_lookup_acc hlook).mp $$ hls with ⟨hv,hc'⟩
-  ihave ⟨hv,hl⟩ := heapUR_ptsto_trader_trade W₁ W₂ O₁ O₂ l v $$ hl hv
+  ihave ⟨hv,$⟩ := heapUR_ptsto_trader_trade W₁ W₂ O₁ O₂ l v $$ hl hv
   ihave hls := hc' $$ hv
   ihave hbs := hc $$ [$hd $hls]
-  imodintro
-  iframe hh hl
-  iexists h
   iframe
+  itrivial
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_trade_dom]
 theorem heapUR_trade_dom (h : HeapState) (p : Prov) (d : GSet Int) :
@@ -1255,12 +1253,10 @@ theorem heapUR_trade_dom (h : HeapState) (p : Prov) (d : GSet Int) :
   icases (bigSepM_lookup_acc hb).mp $$ hbs with ⟨hb,hc⟩
   unfold heapUR_block_trader
   icases hb with ⟨hp,hls⟩
-  ihave ⟨hp,hd⟩ := heapUR_dom_trader_trade W₁ W₂ O₁ O₂ p _ $$ hd hp
+  ihave ⟨hp,$⟩ := heapUR_dom_trader_trade W₁ W₂ O₁ O₂ p _ $$ hd hp
   ihave hbs := hc $$ [$hp $hls]
-  imodintro
-  iframe hh hd
-  iexists h
   iframe
+  itrivial
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_trade_ptsto_big]
 theorem heapUR_trade_ptsto_big (h : HeapState) (m : GMap Loc RecVal) :
@@ -1268,20 +1264,20 @@ theorem heapUR_trade_ptsto_big (h : HeapState) (m : GMap Loc RecVal) :
       ⌈[∗map] l ↦ v ∈ m, l ↦[O₂] v @ᵂ W₂⌉ ==∗⌈W₁⌉
       heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗
       ⌈[∗map] l ↦ v ∈ m, l ↦[O₁] v @ᵂ W₁⌉ := by
-  induction m using LawfulFiniteMap.induction_on with
+  iintro ht hh hm
+  iinduction m using LawfulFiniteMap.induction_on generalizing ht hh hm with
   | hemp =>
-    iintro ht hh _
+    iclear hm
     imodintro
     iframe
-    rw [bigSepM_empty.to_eq,bigSepM_empty.to_eq,(weak_embed_emp W₁).to_eq]
+    imodintro @ᵂ
+    rw [bigSepM_empty.to_eq]
     itrivial
   | hins l v m hl ih =>
     rw [(bigSepM_insert hl).to_eq,(bigSepM_insert hl).to_eq]
-    iintro ht hh ⟨hv,hm⟩
-    imod heapUR_trade_ptsto W₁ W₂ O₁ O₂ h l v $$ ht hh hv with ⟨ht,hh,hv⟩
-    imod ih $$ ht hh hm with ⟨ht,hh,hm⟩
-    imodintro
-    iframe
+    icases hm with ⟨hv,hm⟩
+    imod heapUR_trade_ptsto W₁ W₂ O₁ O₂ h l v $$ ht hh hv with ⟨ht,hh,$⟩
+    iapply ih $$ ht hh hm
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_trade_block]
 theorem heapUR_trade_block (h : HeapState) (p : Prov) (b : GMap Int RecVal) :
@@ -1290,10 +1286,9 @@ theorem heapUR_trade_block (h : HeapState) (p : Prov) (b : GMap Int RecVal) :
       heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉ ∗ ⌈p ↦∗[O₁] b @ᵂ W₁⌉ := by
   unfold heapUR_block
   iintro ht hh ⟨hd,hl⟩
-  imod heapUR_trade_dom W₁ W₂ O₁ O₂ h p _ $$ ht hh hd with ⟨ht,hh,hd⟩
-  imod heapUR_trade_ptsto_big W₁ W₂ O₁ O₂ h _ $$ ht hh hl with ⟨ht,hh,hl⟩
-  imodintro
-  iframe
+  imod heapUR_trade_dom W₁ W₂ O₁ O₂ h p _ $$ ht hh hd with ⟨ht,hh,$⟩
+  imod heapUR_trade_ptsto_big W₁ W₂ O₁ O₂ h _ $$ ht hh hl with $
+  itrivial
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_trade_block_big]
 theorem heapUR_trade_block_big (h : HeapState) (bs : GMap Prov (GMap Int RecVal)) :
@@ -1305,13 +1300,12 @@ theorem heapUR_trade_block_big (h : HeapState) (bs : GMap Prov (GMap Int RecVal)
   iintro ht hh hbs
   imod big_sepM_impl_weak_bupd_frame W₁ _ (fun p b => iprop(⌈p ↦∗[O₁] b @ᵂ W₁⌉)) bs
     iprop(heapUR_trader W₁ W₂ O₁ O₂ ∗ ⌈heapUR_inv O₂ h @ᵂ W₂⌉)
-    $$ hbs [] [$ht $hh] with ⟨hbs,ht,hh⟩
+    $$ hbs [] [$ht $hh] with ⟨$,hinv⟩
   · iintro !> %p %b %_ ⟨ht,hh⟩ hb
-    imod heapUR_trade_block W₁ W₂ O₁ O₂ h p b $$ ht hh hb with ⟨ht,hh,hb⟩
-    imodintro
-    iframe
+    imod heapUR_trade_block W₁ W₂ O₁ O₂ h p b $$ ht hh hb with ⟨$,$,$⟩
+    itrivial
   imodintro
-  iframe
+  iexact hinv
 
 end Trade
 
@@ -1408,10 +1402,7 @@ theorem heapUR_broker_pawn [BIUpdate PROP] [BIAffine PROP] [BIAffine PROP₁]
   iexists h
   iframe hh₁ hh₂
   rw [bigSepL_cons.to_eq]
-  isplitl [hp₁]
-  · iexists v'
-    iexact hp₁
-  iexact hs
+  iframe hp₁ hs
 
 @[rocq_alias dimsum.examples.heapUR.heapUR_broker_pawn_against_block]
 theorem heapUR_broker_pawn_against_block [BIUpdate PROP] [BIAffine PROP] [BIAffine PROP₁]
@@ -1430,10 +1421,7 @@ theorem heapUR_broker_pawn_against_block [BIUpdate PROP] [BIAffine PROP] [BIAffi
   iexists h
   iframe hh₁ hh₂
   rw [bigSepL_cons.to_eq]
-  isplitl [hp₁]
-  · iexists v
-    iexact hp₁
-  iexact hs
+  iframe hp₁ hs
 
 section Update
 variable [BIUpdate PROP] [BIAffine PROP] [BiWeakEmbedBUpd W₁] [BiWeakEmbedBUpd W₂]
@@ -1449,8 +1437,8 @@ theorem heapUR_broker_update [BIAffine PROP₁] (p : Loc) (b b' : RecVal) (ps : 
   imod heapUR_update O₂ b' h p b $$ hh₂ hp with ⟨hh₂,hp₂⟩
   imodintro
   iintro ht₂
-  rw [(weak_embed_big_sepL W₁ _ _).to_eq]
-  icases (bigSepL_lookup_acc hi).mp $$ hs with ⟨⟨%v,hv⟩,hs⟩
+  icases (bigSepL_lookup_acc (PROP := PROP₁) hi).mp.trans (sep_mono_right (forall_elim p))
+    $$ hs with ⟨⟨%v,hv⟩,hs⟩
   iapply weak_embed_bupd_elim W₁ $$ ht₁
   imod heapUR_update O₁ b' h p v $$ hh₁ hv with ⟨hh₁,hp₁⟩
   imodintro
@@ -1459,8 +1447,7 @@ theorem heapUR_broker_update [BIAffine PROP₁] (p : Loc) (b b' : RecVal) (ps : 
   iframe hp₂ ht₁ ht₂
   iexists (heap_update h p b')
   iframe hh₁ hh₂
-  ihave hs := hs $$ %p [hp₁]
-  · iexists b'; iexact hp₁
+  ihave hs := hs $$ [$hp₁]
   obtain ⟨hlt,he⟩ := List.getElem_of_getElem? hi
   rw [← he,List.set_getElem_self hlt]
   iexact hs
@@ -1472,9 +1459,10 @@ theorem heapUR_broker_update_in_block [BIAffine PROP₁] (v' : RecVal) (b : GMap
       heapUR_broker W₁ W₂ O₁ O₂ ls ∗ ⌈l.1 ↦∗[O₂] (<[l.2 := v']>b) @ᵂ W₂⌉ ∗ ⌈{W₁}⌉ ∗ ⌈{W₂}⌉ := by
   obtain ⟨i,hi⟩ := List.mem_iff_getElem?.mp hl
   unfold heapUR_broker
-  rw [(weak_embed_big_sepL W₁ _ _).to_eq]
   iintro ht₁ ht₂ ⟨%h,hh₁,hh₂,hs⟩ hp
-  icases bigSepL_lookup_acc_impl hi $$ hs with ⟨⟨%v,hv⟩,hs⟩
+  icases (bigSepL_lookup_acc_impl (PROP := PROP₁) hi).trans
+    (sep_mono_right (forall_elim (fun (_ : Nat) (k : Loc) => iprop(∃ w, k ↦[O₁] w))))
+    $$ hs with ⟨⟨%v,hv⟩,hs⟩
   ihave %he := heapUR_lookup O₁ h l _ v $$ hh₁ hv
   iapply weak_embed_bupd_elim W₂ $$ ht₂
   imod heapUR_update_in_block O₂ v' h l b (Option.isSome_of_eq_some he) $$ hh₂ hp with ⟨hh₂,hp₂⟩
@@ -1488,11 +1476,12 @@ theorem heapUR_broker_update_in_block [BIAffine PROP₁] (v' : RecVal) (b : GMap
   iframe hp₂ ht₁ ht₂
   iexists (heap_update h l v')
   iframe hh₁ hh₂
-  iapply hs $$ %(fun (_ : Nat) (k : Loc) => iprop(⌈∃ w, k ↦[O₁] w @ᵂ W₁⌉)) [] [hp₁]
-  · iintro !> %k %y %_ %_ hy
+  iapply hs $$ [] [hp₁]
+  · imodintro @ᵂ
+    iintro !> %k %y %_ %_ hy
     iexact hy
-  iexists v'
-  iexact hp₁
+  dsimp only
+  iframe hp₁
 
 end Update
 
@@ -1548,7 +1537,8 @@ theorem heapUR_broker_NoDup [BIAffine PROP] [BIAffine PROP₁] (ls : List Loc) :
   have hj' := (List.getElem?_eq_getElem hj).trans (congrArg some he.symm)
   icases (bigSepL_delete (PROP := PROP₁) hi').mp $$ hs with ⟨⟨%v,hp⟩,hs⟩
   icases (bigSepL_delete (PROP := PROP₁) hj').mp $$ hs with ⟨hq,-⟩
-  ihave ⟨%w,hq⟩ := weak_embed_mono W₁ (pure_imp_elim e) $$ hq
+  ihave ⟨%w,hq⟩ := hq $$ []
+  · ipureintro; exact e
   ihave %hf := heapUR_ptsto_excl O₁ _ v w $$ hp hq
   exact hf.elim
 
