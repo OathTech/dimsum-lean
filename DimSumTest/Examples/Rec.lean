@@ -165,12 +165,22 @@ example (v : RecVal) (es : List RecExpr) (e : RecExpr) (x : Ident) :
     RecExprFill (Call (Val v) (Val v :: Store e (Var x) :: es))
       [StoreLCtx (Var x),CallCtx v [v] es] e := inferInstance
 
+-- With the call frame exposed, both searches match the requested output.
 example (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
     (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) :
     TStepI rec_trans.{1}
       (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,BinOp (Val (ValNum a)) AddOp (Val (ValNum b))])) h ς fns)
       (fun G => G true none (fun G' =>
-        G' (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,Val (ValNum (a + b))])) h ς fns))) := inferInstance
+        G' (Rec (expr_fill (([] ++ [CallCtx (ValFn f) [v] []]) ++ K) (Val (ValNum (a + b)))) h ς fns))) := inferInstance
+
+-- With it filled back in, eauto_tstep must first compute the output.
+example (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
+    (fns : GMap Ident FnDef) (h : HeapState) (ς : label_state) :
+    TStepI rec_trans.{1}
+      (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,BinOp (Val (ValNum a)) AddOp (Val (ValNum b))])) h ς fns)
+      (fun G => G true none (fun G' =>
+        G' (Rec (expr_fill K (Call (Val (ValFn f)) [Val v,Val (ValNum (a + b))])) h ς fns))) := by
+  eauto_tstep
 
 example (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) :
     Rec (Call (Val (ValFn f)) (vs.map Val)) h ς ∅ -{rec_trans.{0}, ¡ERCall f vs h ς}->ₛ

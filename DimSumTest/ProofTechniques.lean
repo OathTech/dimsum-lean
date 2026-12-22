@@ -72,6 +72,9 @@ local instance : TStepS two true (fun G => G (some 7) (fun Q => Q true)) where
   tsteps_proof _ h := ⟨some 7,_,h,fun Q hq =>
     steps_spec_step_end two true Q _ _ emit fun _ he => he ▸ hq⟩
 
+example : TStepS two true
+    (fun G => ∃ k, G k (fun Q => true -{two,k}->ₛ Q)) := inferInstance
+
 example : true -{two, some 7}->ₛ (true = ·) := by
   tstep_s
   exact ⟨rfl,rfl⟩
@@ -123,6 +126,13 @@ example (m : ModTrans Nat) (x : m.m_state) (n : Ordinal) :
   rintro ⟨_,v⟩ _ _ k rfl ⟨P,hp,rfl⟩
   exact TTraceStep (xs' := tnil) hp (fun u hu => TTraceEnd ⟨((),u),hu,rfl⟩ .nil)
     (by rw [tapp_tnil_r]; exact subtrace.refl _)
+
+-- Like the library's transition constructors, expose the state type
+-- when matching a concrete pair against the generic rule's state.
+attribute [local instance_reducible] wrap in
+example (m : ModTrans Nat) (x : m.m_state) :
+    TStepI (wrap m) ((),x) (fun G => ((),x) -{wrap m}->
+      (fun b k Q => G b k (fun R => ∃ y, Q y ∧ R y))) := inferInstance
 
 -- Unlike the trace premises, both arguments below can return data.
 theorem dataPremises (X Y : Nat → Type _) (hx : ∀ i, X i) (hy : ∀ i, Y i) (i : Nat) :

@@ -670,10 +670,15 @@ unavailable, while its full statement can be used for rewriting.
   `sim.unfold` identifies the generated body with `simF`. `sim.coinduct` supplies the post-fixed relation principle
   used for the guarded Rocq proof.
 * **Lean idiom (2), lines 395–405, 497–616 and 647–681.** `Trans`
-  carries the transitivity hypotheses. `outParam` and low-priority
-  generic instances implement the step classes' output modes and
-  hint order. The scoped tactics use Lean instance synthesis and
-  definitional simplification. The mirror tactic abstracts the chosen
+  carries the transitivity hypotheses. A specified `TStepI` or
+  `TStepS` postcondition constrains search via `semiOutParam`.
+  With it omitted, the default instance asks for an output and
+  tries specialized rules before `tstep_i_generic` or `tstep_s_generic`.
+  The scoped tactics use `refine` so Lean can fill this default.
+  Use `eauto_tstep` for a postcondition given up to simplification,
+  as in [the nested call](review/Steps.lean). Lean's `inferInstance`
+  alone uses narrower transparency than ordinary elaboration.
+  The mirror tactic abstracts the chosen
   module and state with Lean's `kabstract` and leaves silent and
   visible cases, with Lean-generated local names.
 

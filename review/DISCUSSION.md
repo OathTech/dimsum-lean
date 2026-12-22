@@ -78,6 +78,26 @@ to find the root entry after the second was registered. The new
 either field alone produces the same invariant assertion as specifying
 both. A singleton still works with neither field specified.
 
+## Step rules with a given result
+
+The [Rocq](Steps.v) and [Lean](Steps.lean) clients add local
+zero-step rules for both sides. With an unknown postcondition the
+tactics should choose these rules. With the generic postcondition
+specified, search should still find `tstep_i_generic` and
+`tstep_s_generic`. Initially Lean only found the local rules. Both
+clients also check that changing the event or claiming progress
+does not produce a rule.
+
+There is a second choice of when to compare results. For addition in
+the second argument of a call, both clients find `rec_step_BinopAdd_i`
+when its postcondition includes the inferred `CallCtx` frame.
+Writing the definitionally equal expression with the call already
+reconstructed makes `eauto_tstep` fail at the pin. Lean's
+`inferInstance` also fails on that statement. The Lean
+[`eauto_tstep`](../DimSum/ProofTechniques.lean) can infer the step
+before comparing the result, retaining this use of the nested rule.
+The Rocq client uses the first result directly to check conversion.
+
 ## The linearizer's error sort
 
 Rocq infers `Prop` for the empty inductive at

@@ -619,7 +619,7 @@ end Step
 
 @[rocq_alias dimsum.core.proof_techniques.TStepI]
 class TStepI (mi : ModTrans EV) (i : mi.m_state)
-    (P : outParam ((Bool → Option EV → ((mi.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
+    (P : semiOutParam ((Bool → Option EV → ((mi.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
   tstepi_proof (G : Bool → Option EV → ((mi.m_state → Prop) → Prop) → Prop) :
     P G → i -{mi}-> (fun b κ Q => ∃ b' P', G b' κ P' ∧ (b' → b) ∧
       ∀ G', P' G' → ∃ x, Q x ∧ G' x)
@@ -665,7 +665,7 @@ theorem tsim_tstep_both (mi : ModTrans EV) (i : mi.m_state) (P) [h : TStepI mi i
 
 @[rocq_alias dimsum.core.proof_techniques.TStepS]
 class TStepS (ms : ModTrans EV) (t : ms.m_state)
-    (P : outParam ((Option EV → ((ms.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
+    (P : semiOutParam ((Option EV → ((ms.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
   tsteps_proof (G : Option EV → ((ms.m_state → Prop) → Prop) → Prop) :
     P G → ∃ κ P', G κ P' ∧ ∀ G', P' G' → t -{ms, κ}->ₛ G'
 
@@ -735,21 +735,49 @@ theorem steps_impl_tstep_i (m : ModTrans EV) (σ : m.m_state)
   obtain ⟨x,hx,hp'⟩ := hg _ (hq b R hb)
   exact hp' hx
 
-scoped macro "eauto_tstep" : tactic => `(tactic| exact inferInstance)
+-- A fixed postcondition participates in search, even when a higher-priority
+-- step for this state would produce a different one. With no postcondition,
+-- retry the same search with a fresh output (Rocq's final "-" mode).
+-- Package m and σ together so the retry need not unfold m to match the
+-- type of σ before looking for a specialised rule.
+class TStepI.Auto (s : Σ m : ModTrans EV, m.m_state)
+    (P : outParam ((Bool → Option EV → ((s.1.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
+  selected : TStepI s.1 s.2 P
+
+instance {s : Σ m : ModTrans EV, m.m_state} {P} [h : TStepI s.1 s.2 P] :
+    TStepI.Auto s P := ⟨h⟩
+
+@[default_instance] theorem TStepI.select {mi : ModTrans EV} {i : mi.m_state} {P}
+    [h : TStepI.Auto ⟨mi,i⟩ P] : TStepI mi i P := h.selected
+
+class TStepS.Auto (s : Σ m : ModTrans EV, m.m_state)
+    (P : outParam ((Option EV → ((s.1.m_state → Prop) → Prop) → Prop) → Prop)) : Prop where
+  selected : TStepS s.1 s.2 P
+
+instance {s : Σ m : ModTrans EV, m.m_state} {P} [h : TStepS s.1 s.2 P] :
+    TStepS.Auto s P := ⟨h⟩
+
+@[default_instance] theorem TStepS.select {ms : ModTrans EV} {t : ms.m_state} {P}
+    [h : TStepS.Auto ⟨ms,t⟩ P] : TStepS ms t P := h.selected
+
+-- If the caller has simplified the postcondition, infer the preferred
+-- step first and compare its output at ordinary elaboration transparency.
+scoped macro "eauto_tstep" : tactic =>
+  `(tactic| first | exact inferInstance | exact TStepI.select | exact TStepS.select)
 scoped macro "tstep_s" : tactic =>
   `(tactic| (
     first
-      | apply tsim_tstep_s
-      | apply thas_trace_tstep_s
-      | apply steps_spec_tstep_s
+      | refine tsim_tstep_s _ _ _ _ _ _ _ _ ?_
+      | refine thas_trace_tstep_s _ _ _ _ ?_
+      | refine steps_spec_tstep_s _ _ _ _ ?_
     try dsimp only))
 scoped macro "tstep_i" : tactic =>
   `(tactic| (
     first
-      | apply tsim_tstep_i
-      | apply steps_impl_tstep_i
+      | refine tsim_tstep_i _ _ _ _ _ _ _ ?_
+      | refine steps_impl_tstep_i _ _ _ ?_
     try dsimp only))
-scoped macro "tstep_both" : tactic => `(tactic| (apply tsim_tstep_both; try dsimp only))
+scoped macro "tstep_both" : tactic => `(tactic| (refine tsim_tstep_both _ _ _ _ _ _ _ ?_; try dsimp only))
 
 @[rocq_alias dimsum.core.proof_techniques.tstep_i_generic]
 theorem tstep_i_generic (EV : Type e) (m : ModTrans EV) (σ : m.m_state) :
