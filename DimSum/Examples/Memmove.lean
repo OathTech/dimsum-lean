@@ -618,6 +618,9 @@ private theorem lookup_copy : CopyProg !! COPY = some memcpy_rec := by
   rw [memmove_prog,memcpy_prog,lookup_union,get?_insert_ne (by decide),get?_empty,get?_insert_eq rfl]
   rfl
 
+private theorem backward_ne_forward : ValNum (-1) ≠ ValNum 1 :=
+  fun he => (by decide : (-1 : Int) ≠ 1) (RecVal.ValNum.inj he)
+
 @[rocq_alias dimsum.examples.memmove.memcpy_spec]
 theorem memcpy_spec (n₀ : Ordinal.{1}) (d s d' s' : Loc) (n : Int) (o : RecVal)
     (K : List ExprEctx) (e : RecExpr) (h : HeapState) (m : ModTrans.{1,0} rec_event)
@@ -697,8 +700,8 @@ theorem memcpy_spec (n₀ : Ordinal.{1}) (d s d' s' : Loc) (n : Int) (o : RecVal
         apply tsim_mono_to_tiS
         intro j' hj
         refine ih j' hj (d +ₗ 1) (s +ₗ 1) (d +ₗ 1) (s +ₗ 1) xs.length
-          ([FreeACtx []] ++ K) _ _ false xs rfl (.inl rfl) rfl rfl ?_ ?_ ?_ ?_
-
+          ([FreeACtx []] ++ K) _ _ false xs rfl (.inl rfl)
+          (ite_eq_left rfl).symm (ite_eq_left rfl).symm ?_ ?_ ?_ ?_
         · simpa only [ite_true,offset_loc,Int.add_le_add_iff_right] using hle
         · intro i x hx
           have hne : d ≠ s +ₗ 1 +ₗ (i : Int) := by
@@ -720,7 +723,7 @@ theorem memcpy_spec (n₀ : Ordinal.{1}) (d s d' s' : Loc) (n : Int) (o : RecVal
           refine ⟨_,(),rfl,?_,?_⟩
           · trivial
           exact tsim_mono _ _ _ _ _ _ cont (o_lt_impl_le _ _ hj)
-    · simp (config := { decide := true }) only [ite_false] at hd hs hle
+    · simp only [ite_eq_right backward_ne_forward] at hd hs hle
       subst d' s'
       rcases snoc_inv hvs with rfl | ⟨v,xs,rfl⟩
       · simp at hn
@@ -751,13 +754,13 @@ theorem memcpy_spec (n₀ : Ordinal.{1}) (d s d' s' : Loc) (n : Int) (o : RecVal
       intro j' hj
       refine ih j' hj (d +ₗ -1) (s +ₗ -1) (d +ₗ (-(xs.length : Int))) (s +ₗ (-(xs.length : Int)))
         xs.length ([FreeACtx []] ++ K) _ _ false xs rfl (.inr rfl) ?_ ?_ ?_ ?_ ?_ ?_
-      · rw [ite_eq_right (by decide),offset_loc_assoc]
+      · rw [ite_eq_right backward_ne_forward,offset_loc_assoc]
         congr 1
         omega
-      · rw [ite_eq_right (by decide),offset_loc_assoc]
+      · rw [ite_eq_right backward_ne_forward,offset_loc_assoc]
         congr 1
         omega
-      · simpa (config := { decide := true }) only [ite_false,offset_loc,Int.add_le_add_iff_right] using hle
+      · simpa only [ite_eq_right backward_ne_forward,offset_loc,Int.add_le_add_iff_right] using hle
       · intro i x hx
         have hi : i < xs.length := (List.getElem?_eq_some_iff.mp hx).1
         have hne : d ≠ s +ₗ (-(xs.length : Int)) +ₗ (i : Int) := by
@@ -937,7 +940,7 @@ theorem memmove_refines_spec :
     case true =>
       simpl_rec
       refine memcpy_spec j d s d s n (ValNum 1) _ _ h _ _ _ true _ xs
-        hn (.inl rfl) rfl rfl ?_ hv ha ?_
+        hn (.inl rfl) (ite_eq_left rfl).symm (ite_eq_left rfl).symm ?_ hv ha ?_
       · rw [ite_eq_left rfl]
         exact fun he => of_decide_eq_true (heq he).symm
       simpl_rec
@@ -967,9 +970,9 @@ theorem memmove_refines_spec :
       simpl_rec
       refine memcpy_spec j (d +ₗ (n + -1)) (s +ₗ (n + -1)) d s n (ValNum (-1))
         _ _ h _ _ _ true _ xs hn (.inr rfl) ?_ ?_ ?_ hv ha ?_
-      · rw [ite_eq_right (by decide),offset_loc_add_sub _ _ _ (by omega)]
-      · rw [ite_eq_right (by decide),offset_loc_add_sub _ _ _ (by omega)]
-      · rw [ite_eq_right (by decide)]
+      · rw [ite_eq_right backward_ne_forward,offset_loc_add_sub _ _ _ (by omega)]
+      · rw [ite_eq_right backward_ne_forward,offset_loc_add_sub _ _ _ (by omega)]
+      · rw [ite_eq_right backward_ne_forward]
         intro he
         have hlt := of_decide_eq_false (heq he).symm
         simp only [offset_loc]

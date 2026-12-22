@@ -38,8 +38,8 @@ abbrev heap_bijUR :=
 -- Prepost takes a UCMRA. Typeclass search exposes this product as a UORA.
 instance heap_bijUR_camera : UCMRA heap_bijUR := UCMRA.ofIsInc
 
-@[rocq_alias dimsum.examples.rec_heap_bij2.heap_bijUR_shrink]
-instance heap_bijUR_shrink : Shrink.{0,0} heap_bijUR := by solve_shrink
+@[instance, rocq_alias dimsum.examples.rec_heap_bij2.heap_bijUR_shrink]
+opaque heap_bijUR_shrink : Shrink.{0,0} heap_bijUR := by solve_shrink
 
 @[rocq_alias dimsum.examples.rec_heap_bij2.heap_bijUR_discrete]
 instance heap_bijUR_discrete : ORA.Discrete heap_bijUR :=

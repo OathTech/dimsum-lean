@@ -66,10 +66,11 @@ attribute [reducible,instance 900] RecPreGS.rec_heapUR_preG RecPreGS.rec_fn_preG
 def «recΣ» : GFunctors.{v} :=
   [⟨constantRF (PUnit.{v+1} → heapUR)⟩, ⟨constantRF (Agree (ULift.{v} (GMap Ident FnDef)))⟩]
 
-@[rocq_alias dimsum.examples.iris.rec_basic.«subG_recΣ»]
-instance «subG_recΣ» (GF : BundledGFunctors.{v,v,v}) [h : SubG «recΣ» GF] : RecPreGS GF where
+@[instance, rocq_alias dimsum.examples.iris.rec_basic.«subG_recΣ»]
+opaque «subG_recΣ» (GF : BundledGFunctors.{v,v,v}) [h : SubG «recΣ» GF] : RecPreGS GF := {
   rec_heapUR_preG := ConstantG.lifted (A := heapUR) (h.get ⟨0,Nat.zero_lt_succ _⟩)
   rec_fn_preG := h.get ⟨1,Nat.lt_succ_self _⟩
+}
 
 @[reducible] def rec_heap_own {GF : BundledGFunctors.{v,v,v}} [RecGS GF] : BiOwn (IProp GF) heapUR :=
   bi_own_own (rec_heap_name GF)

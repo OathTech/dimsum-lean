@@ -73,8 +73,8 @@ instance heap_bijUR_camera : UCMRA heap_bijUR := UCMRA.ofIsInc
 instance : ORA.Discrete heap_bijUR :=
   inferInstanceAs (ORA.Discrete (Option (Agree PS) × SharedView × PrivView))
 
-@[rocq_alias dimsum.examples.rec_heap_bij.heap_bijUR_shrink]
-instance heap_bijUR_shrink : Shrink.{0,0} heap_bijUR := by solve_shrink
+@[instance, rocq_alias dimsum.examples.rec_heap_bij.heap_bijUR_shrink]
+opaque heap_bijUR_shrink : Shrink.{0,0} heap_bijUR := by solve_shrink
 
 @[rocq_alias dimsum.examples.rec_heap_bij.heap_bijUR_s_inj]
 def heap_bijUR_s_inj (r : SharedView) : heap_bijUR := (none,r,unit)

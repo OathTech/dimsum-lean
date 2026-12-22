@@ -85,10 +85,11 @@ attribute [reducible, instance] MStateG.mstate_ghost_varG
 @[rocq_alias dimsum.core.iris.sim.«mstateΣ»]
 def «mstateΣ» : GFunctors.{s+1} := «ghost_varΣ» MStateVarType.{s}
 
-@[rocq_alias dimsum.core.iris.sim.«subG_mstateΣ»]
-instance «subG_mstateΣ» (GF : BundledGFunctors.{s+1,s+1,s+1})
-    [h : SubG «mstateΣ» GF] : MStateG GF where
+@[instance, rocq_alias dimsum.core.iris.sim.«subG_mstateΣ»]
+opaque «subG_mstateΣ» (GF : BundledGFunctors.{s+1,s+1,s+1})
+    [h : SubG «mstateΣ» GF] : MStateG GF := {
   mstate_ghost_varG := «subG_ghost_varΣ» _ _ (h := h)
+}
 
 @[rocq_alias dimsum.core.iris.sim.mname]
 structure MName (S : Type s) where
@@ -337,12 +338,13 @@ attribute [reducible, instance] DimsumGS.dimsum_invGS DimsumGS.dimsum_ord_laterG
 @[rocq_alias dimsum.core.iris.sim.«dimsumΣ»]
 def «dimsumΣ» : GFunctors.{s+1} := «ord_laterΣ» ++ «invΣ» ++ «mstateΣ»
 
-@[rocq_alias dimsum.core.iris.sim.«subG_dimsumΣ»]
-instance «subG_dimsumΣ» (GF : BundledGFunctors.{s+1,s+1,s+1})
-    [h : SubG «dimsumΣ» GF] : DimsumPreG GF where
+@[instance, rocq_alias dimsum.core.iris.sim.«subG_dimsumΣ»]
+opaque «subG_dimsumΣ» (GF : BundledGFunctors.{s+1,s+1,s+1})
+    [h : SubG «dimsumΣ» GF] : DimsumPreG GF := {
   dimsum_pre_invG := «subG_invΣ» GF (h := h.left.right)
   dimsum_pre_ord_laterG := «subG_ord_laterΣ» GF (h := h.left.left)
   dimsum_pre_mstateG := «subG_mstateΣ» GF (h := h.right)
+}
 
 @[rocq_alias dimsum.core.iris.sim.tgt_src]
 inductive TgtSrc where

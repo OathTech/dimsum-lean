@@ -67,8 +67,8 @@ attribute [rocq_alias dimsum.core.module.Prog] Player.Prog
 attribute [rocq_alias dimsum.core.module.Env] Player.Env
 export Player (Prog Env)
 
-@[rocq_alias dimsum.core.module.player_eq_dec]
-instance player_eq_dec : DecidableEq Player := fun x y => by
+@[instance, rocq_alias dimsum.core.module.player_eq_dec]
+opaque player_eq_dec : DecidableEq Player := fun x y => by
   cases x <;> cases y
   · exact isTrue rfl
   · exact isFalse (by intro h; cases h)

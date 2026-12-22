@@ -31,8 +31,8 @@ instance : OFE.Discrete Int := ⟨fun h => h⟩
 @[rocq_alias dimsum.examples.memUR.memUR]
 abbrev memUR := HeapView Int (Agree (Option Int)) (GMap Int)
 
-@[rocq_alias dimsum.examples.memUR.memUR_shrink]
-instance memUR_shrink : Shrink.{0,0} memUR := by solve_shrink
+@[instance, rocq_alias dimsum.examples.memUR.memUR_shrink]
+opaque memUR_shrink : Shrink.{0,0} memUR := by solve_shrink
 
 section Memory
 variable {PROP : Type _} [BI PROP] [BIUpdate PROP] (O : BiOwn PROP memUR)

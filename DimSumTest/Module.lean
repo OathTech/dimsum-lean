@@ -22,6 +22,11 @@ example : ¬VisNoAng visible := by
 example (x : Nat) : (¡ x : Option (io_event Nat)) = some (Outgoing,x) := rfl
 example (x : Nat) : (¿ x : Option (io_event Nat)) = some (Incoming,x) := rfl
 
+-- The decision procedure is opaque, as it is after Qed.
+example : decide (Prog = Env) = false := by
+  fail_if_success with_unfolding_all rfl
+  exact decide_eq_false (by intro h; cases h)
+
 -- The state type itself may have elements that are types.
 example : Module.{1,0} Nat := ⟨⟨fun (_ : Type) _ _ => False⟩, Nat⟩
 

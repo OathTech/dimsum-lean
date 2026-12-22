@@ -229,12 +229,12 @@ theorem small_to_type_bij (X : TypeOfe.{u}) [Shrink.{u,b} X] (x : X) :
 scoped macro "solve_shrink_direct" : tactic =>
   `(tactic| exact Shrink.mk _ (fun x => x) (fun x => x) (fun _ => rfl) (fun _ => rfl))
 
-@[rocq_alias dimsum.core.prepost.unitUR_shrink]
-instance unitUR_shrink : Shrink.{0,0} Unit := by solve_shrink_direct
+@[instance, rocq_alias dimsum.core.prepost.unitUR_shrink]
+opaque unitUR_shrink : Shrink.{0,0} Unit := by solve_shrink_direct
 
-@[rocq_alias dimsum.core.prepost.prod_shrink]
-instance prod_shrink (X Y : Type _) [Shrink.{_,b} X] [Shrink.{_,b} Y] :
-    Shrink.{_,b} (X × Y) where
+@[instance, rocq_alias dimsum.core.prepost.prod_shrink]
+opaque prod_shrink (X Y : Type _) [Shrink.{_,b} X] [Shrink.{_,b} Y] :
+    Shrink.{_,b} (X × Y) := {
   small_car := small_car X × small_car Y
   type_to_small x := (type_to_small X x.1, type_to_small Y x.2)
   small_to_type x := (small_to_type X x.1, small_to_type Y x.2)
@@ -244,6 +244,7 @@ instance prod_shrink (X Y : Type _) [Shrink.{_,b} X] [Shrink.{_,b} Y] :
   small_to_type_bij x := by
     cases x
     simp only [small_to_type_bij]
+}
 
 scoped syntax "solve_shrink" : tactic
 macro_rules

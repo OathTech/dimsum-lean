@@ -114,6 +114,16 @@ ownership seals (`iris/rec_basic.v` 142–146 and `iris/asm.v` 50–54,
 `itree_test`. `Local Instance` scopes the registration. A name like
 `default_rec_label_params` remains available to opt in locally.
 
+Rocq `Qed` instances with data, such as `player_eq_dec`, the Rec
+decisions, `Shrink`, `ShrinkEvents` and signature inclusions, use
+`@[instance] opaque`. The two cases where a Lean instance also
+packages operations are described under `iris/sat.v` and
+`iris/mono_ord.v`. For proofs in `Prop` the Lean form is `theorem`,
+including the projected seal equations, rewrite witnesses,
+`min_ord_op_min` and the generated `wp_ind`. Lean identifies proofs
+of the same proposition definitionally. Unfolding a proof body is
+unavailable, while its full statement can be used for rewriting.
+
 ## dimsum/base.v
 
 * Lines 111–121 and 261–277. `SplitAssumeInj` and its higher arities mark
@@ -1111,7 +1121,10 @@ the correspondence claims for `refines_meta.v`.
   natural numbers. `toBundled_get` proves lookup on every source index.
   Unused indices carry the trivial function algebra. `SubG` supplies
   the target indices and equalities of functors, including for either
-  side of an append. `«subG_satΣ»` builds `ElemG` from this witness.
+  side of an append. `SatG.ofSubG` builds the opaque `ElemG` from
+  this witness. `«subG_satΣ»` applies `ConstantG.direct` to it.
+  Making the whole instance opaque also hid the storage type from
+  the direct ownership check below. Only this adapter reduces.
   The opaque local seal `satI_aux` is a protected subtype value carrying
   the function and its equation. `satI` projects the function and
   `satI_unseal` projects the equation before specialization, as in
@@ -1330,9 +1343,16 @@ the correspondence claims for `refines_meta.v`.
   operation, so those two proofs precede inclusion. The mixin then
   uses `CMRA.ofDiscreteTotal`, the pinned `ra_total_mixin`, with the
   identity core. `min_ordR` and `min_ordUR` are carrier abbreviations
-  with corresponding `CMRA` and `UCMRA` instances. The tests recover
-  each local operation from these instances by reflexivity, for any
-  `SIdx SI`.
+  with corresponding `CMRA` and `UCMRA` instances. Rocq's
+  `RAMixin` packages laws about separate operations. The pinned
+  `CMRA.ofDiscreteTotal` (`Algebra/CMRA.lean` 4018–4033) returns
+  the operations together with their laws. `min_ord_ra_mixin`
+  therefore reduces for instance search. An opaque result already
+  blocks `min_ord_cmra_discrete` because its indexed validity would
+  no longer be `min_ord_validN_instance`. `min_ord_ucmra_mixin` proves
+  the three `Unital` laws separately. `UORA.ofUCMRAData` pairs these
+  with `min_ord_unit_instance`. [Tests](DimSumTest/Iris/MonoOrd.lean)
+  recover all five local operations by reflexivity for any `SIdx SI`.
 * (4) Lines 159–186 and 191–285. The pinned `Algebra/LocalUpdates.lean`
   and `Algebra/Auth.lean` set `local stepindex Nat`. The local update,
   the authority and its laws therefore use that index. All uses in
@@ -1896,11 +1916,14 @@ the correspondence claims for `refines_meta.v`.
   by function and offset. `prov_countable` encodes through a sum,
   `prov_infinite` uses `inj_infinite` with `prov_to_block`, and
   `fresh_map_is_Block` inverts a zip before induction on `fresh_list`.
-  The static provenance lookup equivalence is used in
+  `prov_eq_dec` and `prov_inhabited` are opaque, like the two
+  `Qed` instances at 18–22. The static provenance lookup equivalence is used in
   `rec_heap_bij2.v` lines 719–722 and `compiler/codegen.v` line 1540.
 * Lines 141–267. `RecLabelParams` retains the separate countable
   value labels, state, allocation, free and call relations, and
-  static labels. `expr_ind` handles the nested list in `Call`.
+  static labels. As at 172–173 and 1841–1842, `val_eq_dec`
+  and `static_val_eqdec` are opaque decisions by constructor cases.
+  `expr_ind` handles the nested list in `Call`.
   `assigned_vars` traverses it in order as required by
   `compiler/ssa.v` lines 89–100 and `compiler/linearize.v` lines 311–323.
 * Lines 269–356. `subst_map_subst` removes a binding under `LetE`.
@@ -4256,7 +4279,10 @@ and do not count toward the 79 sources.
   states and routes the hidden call to `locle_spec`. The Boolean
   result supplies the corresponding conditional ordering needed
   by each application of `memcpy_spec`, including when the
-  provenances differ. `bind_ret_l` restores the source loop.
+  provenances differ. At 438–451 both directions rewrite the
+  decision about `o = ValNum 1`. `backward_ne_forward` uses
+  constructor injectivity to distinguish the two values without
+  reducing `val_eq_dec`. `bind_ret_l` restores the source loop.
 * 460–595. `main_refines_spec` allocates three cells. The two
   stores give `before_values` and `before_alive`. The call moves
   two cells from offset 0 to offset 1. `after_values` reads the

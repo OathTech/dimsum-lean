@@ -76,12 +76,13 @@ def «asmΣ» : GFunctors.{v} :=
    ⟨constantRF (PUnit.{v+1} → GhostMap.Carrier Ident Int (GMap Ident))⟩,
    ⟨constantRF (Agree (ULift.{v} (GMap Int asm_instr)))⟩]
 
-@[rocq_alias dimsum.examples.iris.asm.«subG_asmΣ»]
-instance «subG_asmΣ» (GF : BundledGFunctors.{v,v,v}) [h : SubG «asmΣ» GF] : AsmPreGS GF where
+@[instance, rocq_alias dimsum.examples.iris.asm.«subG_asmΣ»]
+opaque «subG_asmΣ» (GF : BundledGFunctors.{v,v,v}) [h : SubG «asmΣ» GF] : AsmPreGS GF := {
   asm_memUR_preG := ConstantG.lifted (A := memUR) (h.get ⟨0,Nat.zero_lt_succ _⟩)
   asm_reg_mapsto_ghost_map_preG := ConstantG.lifted (A := GhostMap.Carrier Ident Int (GMap Ident))
     (h.get ⟨1,by decide⟩)
   asm_instrs_preG := h.get ⟨2,Nat.lt_succ_self _⟩
+}
 
 @[reducible] def asm_mem_own {GF : BundledGFunctors.{v,v,v}} [AsmGS GF] : BiOwn (IProp GF) memUR :=
   bi_own_own (asm_mem_name GF)

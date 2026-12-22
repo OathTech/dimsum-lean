@@ -282,9 +282,8 @@ instance min_ord_cmra_discrete : ORA.Discrete min_ordR where
 instance min_ord_cmra_total : IsTotal min_ordR where
   total x := ⟨x,rfl⟩
 
-@[instance_reducible, rocq_alias dimsum.core.iris.mono_ord.min_ord_ucmra_mixin]
-def min_ord_ucmra_mixin : UCMRAData min_ord where
-  toHasUnit := min_ord_unit_instance
+@[rocq_alias dimsum.core.iris.mono_ord.min_ord_ucmra_mixin]
+theorem min_ord_ucmra_mixin : Unital min_ord where
   unit_valid := trivial
   unit_left_id {x} := Quotient.inductionOn x fun _ => rfl
   pcore_unit := rfl
@@ -292,7 +291,8 @@ def min_ord_ucmra_mixin : UCMRAData min_ord where
 @[rocq_alias dimsum.core.iris.mono_ord.min_ordUR]
 abbrev min_ordUR := min_ord
 
-instance : UCMRA min_ordUR := UORA.ofUCMRAData min_ord_ucmra_mixin
+instance : UCMRA min_ordUR :=
+  UORA.ofUCMRAData { toHasUnit := min_ord_unit_instance, toUnital := min_ord_ucmra_mixin }
 
 end Minimum
 

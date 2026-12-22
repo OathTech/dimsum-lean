@@ -319,8 +319,8 @@ attribute [rocq_alias dimsum.core.itree.events.ESetState_shrink] stateE_shrink.E
 attribute [rocq_alias dimsum.core.itree.events.EYield_shrink] stateE_shrink.EYield_shrink
 export stateE_shrink (EGetState_shrink ESetState_shrink EYield_shrink)
 
-@[rocq_alias dimsum.core.itree.events.shrink_stateE]
-instance shrink_stateE (S : Type b) : ShrinkEvents (stateE S) where
+@[instance, rocq_alias dimsum.core.itree.events.shrink_stateE]
+opaque shrink_stateE (S : Type b) : ShrinkEvents (stateE S) := {
   small_events := stateE_shrink S
   small_events_to_type T _ := T
   small_events_to_event _ e := match e with
@@ -335,6 +335,7 @@ instance shrink_stateE (S : Type b) : ShrinkEvents (stateE S) where
     | EYield_shrink => EYield
   small_events_from_back _ _ := id
   small_events_roundtrip _ e := by cases e <;> rfl
+}
 
 @[rocq_alias dimsum.core.itree.events.choiceE_shrink]
 inductive choiceE_shrink : Type b → Type (b+1) where
@@ -345,8 +346,8 @@ attribute [rocq_alias dimsum.core.itree.events.EDemonic_shrink] choiceE_shrink.E
 attribute [rocq_alias dimsum.core.itree.events.EAngelic_shrink] choiceE_shrink.EAngelic_shrink
 export choiceE_shrink (EDemonic_shrink EAngelic_shrink)
 
-@[rocq_alias dimsum.core.itree.events.shrink_choiceE]
-instance shrink_choiceE : ShrinkEvents choiceE.{b} where
+@[instance, rocq_alias dimsum.core.itree.events.shrink_choiceE]
+opaque shrink_choiceE : ShrinkEvents choiceE.{b} := {
   small_events := choiceE_shrink
   small_events_to_type T _ := T
   small_events_to_event _ e := match e with
@@ -359,6 +360,7 @@ instance shrink_choiceE : ShrinkEvents choiceE.{b} where
     | EAngelic_shrink _ => EAngelic _
   small_events_from_back _ _ := id
   small_events_roundtrip _ e := by cases e <;> rfl
+}
 
 @[rocq_alias dimsum.core.itree.events.visibleE_shrink]
 inductive visibleE_shrink (EV : Type e) : Type b → Type (max (b+1) e) where
@@ -367,8 +369,8 @@ inductive visibleE_shrink (EV : Type e) : Type b → Type (max (b+1) e) where
 attribute [rocq_alias dimsum.core.itree.events.EVisible_shrink] visibleE_shrink.EVisible_shrink
 export visibleE_shrink (EVisible_shrink)
 
-@[rocq_alias dimsum.core.itree.events.shrink_visibleE]
-instance shrink_visibleE (EV : Type e) : ShrinkEvents (visibleE.{b,e} EV) where
+@[instance, rocq_alias dimsum.core.itree.events.shrink_visibleE]
+opaque shrink_visibleE (EV : Type e) : ShrinkEvents (visibleE.{b,e} EV) := {
   small_events := visibleE_shrink EV
   small_events_to_type T _ := T
   small_events_to_event _ e := match e with
@@ -379,6 +381,7 @@ instance shrink_visibleE (EV : Type e) : ShrinkEvents (visibleE.{b,e} EV) where
     | EVisible_shrink e => EVisible e
   small_events_from_back _ _ := id
   small_events_roundtrip _ e := by cases e; rfl
+}
 
 @[rocq_alias dimsum.core.itree.events.sum1_shrink]
 inductive sum1_shrink (E₁ : Type b → Type v) (E₂ : Type b → Type w) (X : Type b) where
@@ -389,10 +392,10 @@ attribute [rocq_alias dimsum.core.itree.events.inl1_shrink] sum1_shrink.inl1_shr
 attribute [rocq_alias dimsum.core.itree.events.inr1_shrink] sum1_shrink.inr1_shrink
 export sum1_shrink (inl1_shrink inr1_shrink)
 
-@[rocq_alias dimsum.core.itree.events.shrink_sumE]
-instance shrink_sumE (E₁ : Type u → Type v) (E₂ : Type u → Type w)
+@[instance, rocq_alias dimsum.core.itree.events.shrink_sumE]
+opaque shrink_sumE (E₁ : Type u → Type v) (E₂ : Type u → Type w)
     [ShrinkEvents.{u,v,b,r} E₁] [ShrinkEvents.{u,w,b,s} E₂] :
-    ShrinkEvents.{u,max v w,b,max r s} (E₁ +' E₂) where
+    ShrinkEvents.{u,max v w,b,max r s} (E₁ +' E₂) := {
   small_events := sum1_shrink (small_events E₁) (small_events E₂)
   small_events_to_type T e := match e with
     | inl1 e => small_events_to_type T e
@@ -424,6 +427,7 @@ instance shrink_sumE (E₁ : Type u → Type v) (E₂ : Type u → Type w)
     | inr1 e =>
       exact congrArg (fun p : EventReply E₂ T => (⟨p.1,inr1 p.2.1,p.2.2⟩ : EventReply (E₁ +' E₂) T))
         (small_events_roundtrip T e)
+}
 
 end Shrinking
 

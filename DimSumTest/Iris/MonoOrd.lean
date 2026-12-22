@@ -59,6 +59,7 @@ example (n m : OrdinalMax) : IsOp .merge (MinOrd (ord_max_min n m)) (MinOrd n) (
 
 #print axioms DimSum.ord_max_lt_ind
 #print axioms DimSum.min_ord_ra_mixin
+#print axioms DimSum.min_ord_ucmra_mixin
 #print axioms DimSum.min_ord_included
 #print axioms DimSum.mono_ord_auth_frac_op_valid
 #print axioms DimSum.mono_ord_both_valid

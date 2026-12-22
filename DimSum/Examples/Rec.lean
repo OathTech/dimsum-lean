@@ -35,7 +35,6 @@ abbrev block_id := Int
 inductive Prov where
   | ProvBlock (z : block_id)
   | ProvStatic (f : Ident) (i : Int)
-  deriving DecidableEq
 
 attribute [rocq_alias dimsum.examples.rec.ProvBlock] Prov.ProvBlock
 attribute [rocq_alias dimsum.examples.rec.ProvStatic] Prov.ProvStatic
@@ -44,10 +43,15 @@ export Prov (ProvBlock ProvStatic)
 @[rocq_alias dimsum.examples.rec.loc]
 abbrev Loc := Prov × Int
 
-attribute [rocq_alias dimsum.examples.rec.prov_eq_dec] instDecidableEqProv
+@[instance, rocq_alias dimsum.examples.rec.prov_eq_dec]
+opaque prov_eq_dec : DecidableEq Prov := by
+  intro x y
+  cases x <;> cases y <;>
+    simp only [reduceCtorEq,Prov.ProvBlock.injEq,Prov.ProvStatic.injEq] <;>
+    infer_instance
 
-@[rocq_alias dimsum.examples.rec.prov_inhabited]
-instance prov_inhabited : Inhabited Prov := ⟨ProvBlock 0⟩
+@[instance, rocq_alias dimsum.examples.rec.prov_inhabited]
+opaque prov_inhabited : Inhabited Prov := ⟨ProvBlock 0⟩
 
 @[rocq_alias dimsum.examples.rec.prov_countable]
 instance prov_countable : Pos.Countable Prov :=
@@ -250,7 +254,6 @@ inductive RecVal where
   | ValBool (b : Bool)
   | ValFn (f : Ident)
   | ValLoc (l : Loc) (ι : label)
-  deriving DecidableEq
 
 attribute [rocq_alias dimsum.examples.rec.ValNum] RecVal.ValNum
 attribute [rocq_alias dimsum.examples.rec.ValBool] RecVal.ValBool
@@ -262,7 +265,12 @@ export RecVal (ValNum ValBool ValFn ValLoc)
 instance val_inhabited : Inhabited RecVal := ⟨ValNum 0⟩
 instance : Coe Int RecVal := ⟨ValNum⟩
 
-attribute [rocq_alias dimsum.examples.rec.val_eq_dec] instDecidableEqRecVal
+@[instance, rocq_alias dimsum.examples.rec.val_eq_dec]
+opaque val_eq_dec : DecidableEq RecVal := by
+  intro x y
+  cases x <;> cases y <;>
+    simp only [reduceCtorEq,RecVal.ValNum.injEq,RecVal.ValBool.injEq,RecVal.ValFn.injEq,RecVal.ValLoc.injEq] <;>
+    infer_instance
 
 @[rocq_alias dimsum.examples.rec.val_to_Z]
 def val_to_Z : RecVal → Option Int
@@ -2378,14 +2386,18 @@ inductive StaticVal where
   | StaticValNum (z : Int)
   | StaticValBool (b : Bool)
   | StaticValFn (f : Ident)
-  deriving DecidableEq
 
 attribute [rocq_alias dimsum.examples.rec.StaticValNum] StaticVal.StaticValNum
 attribute [rocq_alias dimsum.examples.rec.StaticValBool] StaticVal.StaticValBool
 attribute [rocq_alias dimsum.examples.rec.StaticValFn] StaticVal.StaticValFn
 export StaticVal (StaticValNum StaticValBool StaticValFn)
 
-attribute [rocq_alias dimsum.examples.rec.static_val_eqdec] instDecidableEqStaticVal
+@[instance, rocq_alias dimsum.examples.rec.static_val_eqdec]
+opaque static_val_eqdec : DecidableEq StaticVal := by
+  intro x y
+  cases x <;> cases y <;>
+    simp only [reduceCtorEq,StaticVal.StaticValNum.injEq,StaticVal.StaticValBool.injEq,StaticVal.StaticValFn.injEq] <;>
+    infer_instance
 
 @[rocq_alias dimsum.examples.rec.static_val_to_val]
 def static_val_to_val : StaticVal → RecVal

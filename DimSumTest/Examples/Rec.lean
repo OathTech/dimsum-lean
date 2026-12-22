@@ -4,6 +4,10 @@ namespace DimSumTest.Rec
 
 open DimSum DimSum.Examples Iris.Std Iris.Std.PartialMap Iris.Std.LawfulPartialMap
 
+example : decide (ProvBlock 0 = ProvStatic [] 0) = false := by
+  fail_if_success with_unfolding_all rfl
+  exact decide_eq_false (by intro h; cases h)
+
 example (f : Ident) : static_provs f [true,false] = [ProvStatic f 0,ProvStatic f 1] := by
   rw [show [true,false] = [true] ++ [false] from rfl,static_provs_snoc]
   rfl

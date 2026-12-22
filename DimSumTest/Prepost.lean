@@ -42,6 +42,12 @@ example : Shrink.{0,0} (Option Nat) := by
   fail_if_success infer_instance
   solve_shrink
 
+-- A client uses the inverse law without reducing the shrink witness.
+example (x : Unit × Unit) :
+    small_to_type _ (type_to_small (Unit × Unit) x) = x := by
+  fail_if_success with_unfolding_all rfl
+  exact small_to_type_bij _ x
+
 example : Shrink.{1,0} ((PUnit.{2} → Unit) × Unit) := inferInstance
 
 example : Shrink.{1,0} ((PUnit.{2} → Unit) × Option Nat) := by solve_shrink

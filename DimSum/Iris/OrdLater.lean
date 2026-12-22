@@ -43,12 +43,13 @@ export OrdLaterGS (ord_later_inG ord_later_name)
 @[rocq_alias dimsum.core.iris.ord_later.«ord_laterΣ»]
 def «ord_laterΣ» : GFunctors.{s+1} := [⟨constantRF mono_ordR.{s}⟩]
 
-@[rocq_alias dimsum.core.iris.ord_later.«subG_ord_laterΣ»]
-instance «subG_ord_laterΣ» (GF : BundledGFunctors.{s+1,s+1,s+1})
-    [h : SubG «ord_laterΣ» GF] : OrdLaterPreG GF where
+@[instance, rocq_alias dimsum.core.iris.ord_later.«subG_ord_laterΣ»]
+opaque «subG_ord_laterΣ» (GF : BundledGFunctors.{s+1,s+1,s+1})
+    [h : SubG «ord_laterΣ» GF] : OrdLaterPreG GF := {
   ord_later_pre_inG :=
     { τ := (h.in_subG ⟨0,Nat.zero_lt_succ 0⟩).val
       transp := (h.in_subG ⟨0,Nat.zero_lt_succ 0⟩).property.symm }
+}
 
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}}
 local bi (IProp GF)
