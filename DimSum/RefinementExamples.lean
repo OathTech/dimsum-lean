@@ -43,8 +43,9 @@ theorem mod1_straces (K : List (Event Nat) → Prop) :
     cases ht with
     | STraceEnd _ he => exact .inl he
     | STraceStep hs ht he =>
-      cases hs
-      cases ht 1 rfl with
+      inv_all @m_step
+      specialize_hyps
+      cases ht with
       | STraceEnd _ hx => exact .inr ⟨he.1,he.2,hx.2⟩
       | STraceStep hs => cases hs
   · rintro (he | ⟨h,hv,hn⟩)
@@ -62,10 +63,10 @@ theorem mod1_ttraces (xs : Trace Nat) :
     refine subtrace_under_tall _ _ _ (thas_trace_inv _ _ _ _ ht) ?_
     rintro ys (⟨he,_⟩ | ⟨k,zs,Q,hs,ht,he⟩)
     · exact .all_l true he
-    cases hs
+    inv_all @m_step
+    specialize_hyps
     refine .all_l false (subtrace.trans (.cons ?_) he)
-    have h := ht 1 rfl
-    thas_trace_inv h
+    thas_trace_inv ht
     · assumption
     · contradiction
   · intro he
@@ -104,12 +105,14 @@ theorem mod2_straces (K : List (Event Nat) → Prop) :
     cases ht with
     | STraceEnd _ he => exact .inl he
     | STraceStep hs ht he =>
-      cases hs
-      cases ht 1 rfl with
+      inv_all @m_step
+      specialize_hyps
+      cases ht with
       | STraceEnd _ h => exact .inr (.inl ⟨he.1,he.2,h.2⟩)
       | STraceStep hs ht' h =>
-        cases hs
-        cases ht' 2 rfl with
+        inv_all @m_step
+        specialize_hyps
+        cases ht' with
         | STraceEnd _ h' => exact .inr (.inr ⟨he.1,he.2,h.2,h'.2⟩)
         | STraceStep hs => cases hs
   · rintro (he | ⟨h,hv,hn⟩ | ⟨h,hv,hv',hn⟩)
@@ -162,8 +165,9 @@ theorem mod3'_straces (K : List (Event Nat) → Prop) :
     cases ht with
     | STraceEnd _ he => exact .inl he
     | STraceStep hs ht he =>
-      cases hs
-      cases ht 1 rfl with
+      inv_all @m_step
+      specialize_hyps
+      cases ht with
       | STraceEnd _ hx => exact .inr ⟨he.1,he.2,hx.2⟩
       | STraceStep hs => cases hs
   · rintro (he | ⟨h,hv,hn⟩)
@@ -195,8 +199,9 @@ theorem mod1ub_straces (K : List (Event Nat) → Prop) :
     cases ht with
     | STraceEnd _ he => exact .inl he
     | STraceStep hs ht he =>
-      cases hs
-      cases ht 1 rfl with
+      inv_all @m_step
+      specialize_hyps
+      cases ht with
       | STraceEnd _ => exact .inr he
       | STraceStep hs => cases hs; exact .inr he
   · rintro (he | ⟨h,hv⟩)

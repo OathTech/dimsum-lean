@@ -164,7 +164,9 @@ theorem rhbv_proj_b_subseteq (inj inja injb : GMap Prov Loc) (X : GSet Prov) :
 private theorem freshMiddleOutside (inj inja : GMap Prov Loc) (X : GSet Prov) (p q : Prov)
     (ha : (FiniteMap.dom_set inja : GSet Prov) ⊆ X)
     (hf : F inj X !! p = some q) : inja !! q = none := by
-  have hq := (fresh_map_lookup_Some _ _ _ _ hf).2
+  exploit @fresh_map_lookup_Some
+  · exact hf
+  rintro ⟨_,hq⟩
   cases he : inja !! q with
   | none => rfl
   | some l => exact (hq (ha _ (mem_dom_set.mpr (Option.isSome_of_eq_some he)))).elim
@@ -289,7 +291,9 @@ theorem rhbv_recombine_b (inja injb inja' injb' inj' : GMap Prov Loc) (X : GSet 
       intro v hv
       obtain rfl := Option.some.inj (hi.symm.trans hv)
       exact he
-  have hps := (fresh_map_lookup_Some _ _ _ _ hf).1
+  exploit @fresh_map_lookup_Some
+  · exact hf
+  rintro ⟨hps,_⟩
   obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp (mem_dom_set.mp hps)
   exact .inr ⟨.inl hn,h,Option.isSome_of_eq_some
     ((rhbv_proj_a_lookup_Some _ _ _ _ _ _).mpr

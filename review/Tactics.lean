@@ -145,3 +145,66 @@ example (s t u : GSet Nat) (hd : s ## t) (hu : u ⊆ t) : u ## s := by
 
 example (l : List Nat) (i j : Nat) (h : i ≠ j) : i ∈ l ++ [j] ↔ i ∈ l := by
   fast_set_solver
+
+section
+variable (P : Nat → Prop) (i j : Nat)
+example (h : ∀ x, x = i → P x) : P i := by
+  specialize_hyps
+  exact h
+
+example (h : ∀ x, i = x → P x) : P i := by
+  specialize_hyps
+  exact h
+
+example (h : ∀ x, x = i ∧ True → P x) : P i := by
+  specialize_hyps
+  exact h
+
+example (R : Nat → Prop) (h : ∀ x, R x → P x) (hr : R i) (hu : ∀ y, R y → y = i) :
+    P i ∧ (∀ y, R y → y = i) := by
+  specialize_hyps
+  exact ⟨h i hr,hu⟩
+
+example (h : ∀ x, i = x → ∀ y, y = x → P y) : P i := by
+  specialize_hyps
+  exact h
+
+example (he : i = j) (h : ∀ x, i = x → P x) : P j := by
+  specialize_hyps
+  exact h j he
+
+example (h : ∀ x, x = i ∨ x = j → P x) : P i ∧ P j := by
+  specialize_hyps
+  exact ⟨h i (.inl rfl),h j (.inr rfl)⟩
+end
+
+example (P Q : Nat → Prop) (h : ∀ i, P i → Q i) (p : P 4) : Q 4 := by
+  exploit h
+  · exact p
+  intro h'
+  exact h'
+
+example (P Q R : Nat → Prop) (h : ∀ i, P i → Q i → R i) (p : P 0) (q : Q 0) : R 0 := by
+  fail_if_success exploit (h _ _)
+  exploit h
+  · exact p
+  · exact q
+  exact id
+
+example (P Q : Prop) (h : P → Q) (p : P) : Q ∧ P := by
+  constructor
+  exploit @h
+  · exact p
+  · exact id
+  exact p
+
+example (f : Nat → Nat) (i : Nat) : f i = f i := by
+  exploit (f i)
+  intro n
+  guard_target =ₛ n = n
+  rfl
+
+example (P : Nat → Prop) (h : ∀ i, P i) : P 42 := by
+  exploit h
+  intro hp
+  exact hp

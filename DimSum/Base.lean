@@ -137,6 +137,79 @@ scoped macro "fast_set_solver" : tactic =>
          List.not_mem_nil,Option.toList_some,Option.toList_none] at * <;>
         grind only)
 
+/-! ## Open application followed by generalization (60–61) -/
+
+open Lean Meta Elab Tactic in
+scoped elab "exploit " x:term : tactic => withMainContext do
+  let g ← getMainGoal
+  let (f,holes) ← elabTermWithHoles x none `exploit
+  unless holes.isEmpty do throwError "provide a term before inferring the remaining arguments"
+  let (args,bis,_) ← forallMetaTelescopeReducing (← inferType f)
+  postprocessAppMVars `exploit g args bis (allowSynthFailures := true)
+  appendParentTag g args bis
+  let (ids,g) ← g.generalize #[{expr := mkAppN f args}]
+  let (_,cont) ← g.revert ids
+  -- As in std++'s ogeneralize*, later obligations can determine earlier
+  -- arguments. Keep every unresolved argument visible after the continuation.
+  let goals ← (args.toList.map (·.mvarId!)).filterM fun h => do
+    return !(← h.isAssigned)
+  let types ← (cont :: goals).mapM fun h => do instantiateMVars (← h.getType)
+  let (waiting,ready) := goals.partition fun h => types.any (·.containsMVar h)
+  replaceMainGoal (ready ++ cont :: waiting)
+
+/-! ## Specializing a uniquely determined argument (63–73) -/
+
+meta section
+open Lean Meta Elab Tactic
+
+/-- Separate witness search from the uniqueness test. The latter gets
+only the variables in the candidate and its predicate. In particular a
+local assertion of uniqueness must not make the test pass. -/
+def trySpecialize (d : LocalDecl) : TacticM Unit := do
+  let .forallE n ty body _ := (← instantiateMVars d.type).consumeMData | failure
+  let .forallE _ p _ _ := body.consumeMData | failure
+  unless p.hasLooseBVar 0 do failure
+  let g ← getMainGoal
+  let applied ← withNewMCtxDepth do
+    let x ← mkFreshExprMVar ty
+    let hx ← mkFreshExprSyntheticOpaqueMVar (p.instantiate1 x)
+    setGoals [hx.mvarId!]
+    evalTactic (← `(tactic| solve
+      | assumption
+      | rfl
+      | constructor! <;> first | assumption | rfl | exact True.intro))
+    let x ← instantiateMVars x
+    let hx ← instantiateMVars hx
+    if x.hasExprMVar || hx.hasExprMVar then failure
+    let unique ← withLocalDeclD n ty fun y => do
+      mkForallFVars #[y] (← mkArrow (p.instantiate1 y) (← mkEq y x))
+    let u ← mkFreshExprSyntheticOpaqueMVar unique
+    let u ← u.mvarId!.tryClearMany (← getLCtx).getFVarIds
+    setGoals [u]
+    evalTactic (← `(tactic| solve
+      | exact fun _ h => h
+      | exact fun _ h => Eq.symm h
+      | grind only))
+    -- A successor of a concrete module may have type Nat where the
+    -- eliminator expects m.m_state. Preserve the binder type for cases.
+    let x ← if (← inferType x) == ty then pure x else mkExpectedTypeHint x ty
+    return mkApp2 d.toExpr x hx
+  let g' := (← g.replace d.fvarId applied (← inferType applied).headBeta).mvarId
+  if (← g'.getDecl).lctx.contains d.fvarId then failure
+  setGoals [g']
+
+scoped elab "specialize_one_hyp" : tactic => focus <| withMainContext do
+  let lctx ← getLCtx
+  for id in lctx.getFVarIds.reverse do
+    let d := lctx.get! id
+    unless d.isImplementationDetail do
+      if ← tryTactic (trySpecialize d) then return
+  failure
+
+end
+
+scoped macro "specialize_hyps" : tactic => `(tactic| focus repeat specialize_one_hyp)
+
 /-! ## Destructing hypotheses (75–91) -/
 
 meta section

@@ -212,6 +212,15 @@ unavailable, while its full statement can be used for rewriting.
   `coro_saved_regs_take_PC` and `coro_saved_regs_take_saved`
   (`coroutine.v` 48–56), including the optional element at the
   end of a prefix.
+* Lines 60–73. `exploit h` applies all remaining arguments,
+  then generalizes the application. Independent premises come
+  before the continuation. Arguments still undetermined come last.
+  See `steps_impl_spec_equiv_mono` at `spec_mod.v` line 64 and
+  `freshMiddleOutside` in the two vertical proofs. The separate
+  `specialize_hyps` infers a witness, then checks uniqueness
+  after dropping unrelated local facts. Both the test of a competing
+  equality and the two-successor case matter. See
+  [Tactics.v](review/Tactics.v) and [Tactics.lean](review/Tactics.lean).
 * Lines 75–109. `destruct_go tac` opens pairs scrutinized by
   matches in hypotheses, then existentials, conjunctions and
   disjunctions. It simplifies equalities before calling `tac`.
@@ -382,6 +391,15 @@ unavailable, while its full statement can be used for rewriting.
   for a local pair as the first discriminant of a matcher. Name
   a compound expression first. The proof admission shorthand
   at line 34 has no Lean analogue in the package.
+* **Lean idiom (2), lines 60–73.** The `exploit` argument must
+  elaborate before applying remaining binders, matching the Ltac
+  wrapper around std++ `ogeneralize*` (`tactics.v` 615–693).
+  Lean keeps the remaining metavariables as explicit goals and
+  uses `generalize` and `revert` for the conclusion.
+  `specialize_hyps` uses an assumption, reflexivity or constructor
+  proof for the candidate and Lean equality reasoning for the
+  uniqueness check. As with any tactic search, an unmatched
+  continuation stays available for explicit application.
 * **Lean idiom (2), lines 171–202.** Both simplifiers use Lean's
   `(disch := tac)` argument for side conditions. The default for
   `simplify_map_eq'` tries a local proof and computation. The `/=`
@@ -1129,7 +1147,11 @@ unavailable, while its full statement can be used for rewriting.
 * Lines 7–243. The eight small modules retain the original natural
   states, labels and successor predicates, including the empty predicate
   for undefined behavior. Set characterizations invert `shas_trace` and
-  construct the finite derivations. `mod1_ttraces` selects the two
+  construct the finite derivations. `inv_all @m_step` followed by
+  `specialize_hyps` uses the singleton successor in the first four
+  characterizations with a visible step. The witness carries the
+  module's `m_state` type into the indexed elimination even when
+  it is definitionally a natural number. `mod1_ttraces` selects the two
   branches of `tall Bool` using tree inversion and reconstructs them
   with `thas_trace_all`.
 * Lines 245–362. The positive inclusions replay steps by inversion.
@@ -2186,7 +2208,9 @@ the correspondence claims for `refines_meta.v`.
   holding `none` gives `AHalted`. Returning from a syscall changes
   `R0` and memory. Receiving a jump starts at `ARunning []`.
 * Lines 113–293. Both sets of rules use the step constructors.
-  `asm_step_AHalted_i` has no specification counterpart. The
+  `asm_step_Jump_i` uses `inv_all/= @m_step` and `specialize_hyps`
+  to recover the program counter before resolving the instruction
+  lookup. `asm_step_AHalted_i` has no specification counterpart. The
   [Lean tests](DimSumTest/Examples/Asm.lean) use read and write
   rules at both kinds of invalid address.
 * Lines 295–392. `asm_closed_mod` uses the Boolean protocol and
@@ -3059,6 +3083,9 @@ the correspondence claims for `refines_meta.v`.
   to recover the key chosen by total lookup.
 * Lines 108–279. `rhbv_combine_proj` handles the old pair, rules out
   each mixed pair by freshness, and identifies the two new keys.
+  `exploit @fresh_map_lookup_Some` recovers membership and
+  nonmembership from a single successful lookup in each of the
+  two vertical developments.
   `rhbv_recombine_a` and `rhbv_recombine_b` replace just the cores.
   `rhbv_core_b_proj_fresh` identifies new zero-offset entries.
 * Lines 285–451. The single-value rules split by constructors,
@@ -3762,7 +3789,9 @@ and do not count toward the 79 sources.
 * 47–225. The implementation postcondition changes covariantly in
   the progress flag and matches successors up to specification
   equivalence. The specification judgment uses a related postcondition.
-  Both proofs use the corresponding steps unfolding. Trace congruence
+  Both proofs use the corresponding steps unfolding. In the
+  implementation proof, `exploit` applies the continuation to the
+  result of `spec_step_mono` before the case split. Trace congruence
   uses inversion under `tall`, unchanged successor ordinals and
   `spec_step_mono`. The two `tsim` congruences use the indexed
   implementation trace and the unindexed specification trace.

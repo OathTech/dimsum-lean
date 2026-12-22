@@ -301,9 +301,9 @@ instance asm_step_Jump_i (rs : GMap Ident Int) (ins : GMap Int asm_instr) (mem :
   tstepi_proof _ hg := by
     apply steps_impl_step_end
     intro k Q hs
-    cases hs with
-    | SJumpInternal he hi | SJumpExternal he hi =>
-      specialize hg _ he
+    inv_all/= @m_step <;> specialize_hyps
+    all_goals
+      rename_i hi
       rw [hi] at hg
       exact ⟨true,_,hg,id,fun _ h => ⟨_,rfl,h⟩⟩
 

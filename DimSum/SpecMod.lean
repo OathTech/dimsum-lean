@@ -99,7 +99,9 @@ theorem steps_impl_spec_equiv_mono (t' : spec EV S void) (σ : SpecState EV S)
     exact ⟨_,he,rfl⟩
   apply steps_impl_step
   intro κ P' hs
-  rcases h κ P' (spec_step_mono _ _ _ _ hs (spec_equiv_equiv.symm he) rfl) with h₁|⟨y,hy,hk,hr⟩
+  exploit h
+  · exact spec_step_mono _ _ _ _ hs (spec_equiv_equiv.symm he) rfl
+  rintro (h₁|⟨y,hy,hk,hr⟩)
   · exact .inl (hp _ _ _ _ _ (fun t s h => ⟨_,spec_equiv_equiv.refl _,h⟩) id h₁)
   · refine .inr ⟨y,hy,hk,steps_impl_mono _ _ _ (fun _ => P true) hr ?_⟩
     exact fun _ k G => hp _ _ k G G (fun _ _ h => ⟨_,spec_equiv_equiv.refl _,h⟩) id

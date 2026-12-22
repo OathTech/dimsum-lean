@@ -106,3 +106,33 @@ Example append_one (l : list nat) (j : nat) (h : i ≠ j) :
   i ∈ l ++ [j] ↔ i ∈ l.
 Proof. fast_set_solver. Qed.
 End domain.
+
+Section cases.
+Variable (P : nat → Prop) (i j : nat).
+Example eq_dom (h : ∀ x, x = i → P x) : P i.
+Proof. specialize_hyps. exact h. Qed.
+Example eq_dom_rev (h : ∀ x, i = x → P x) : P i.
+Proof. specialize_hyps. exact h. Qed.
+Example conjunction (h : ∀ x, x = i ∧ True → P x) : P i.
+Proof. specialize_hyps. exact h. Qed.
+Example unavailable_uniqueness (R : nat → Prop) (h : ∀ x, R x → P x) (hr : R i) (u : ∀ y, R y → y = i) : P i.
+Proof. specialize_hyps. exact (h i hr). Qed.
+Example repeated (h : ∀ x, i = x → ∀ y, y = x → P y) : P i.
+Proof. specialize_hyps. exact h. Qed.
+Example competing (he : i = j) (h : ∀ x, i = x → P x) : P j.
+Proof. specialize_hyps. exact (h j he). Qed.
+Example both_successors (h : ∀ x, x = i ∨ x = j → P x) : P i ∧ P j.
+Proof. specialize_hyps. split; apply h; auto. Qed.
+End cases.
+
+Section application.
+Variable (P Q R : nat → Prop).
+Example open_argument (h : ∀ i, P i → Q i) (p : P 4) : Q 4.
+Proof. exploit h. exact p. intros q. exact q. Qed.
+Example premises (h : ∀ i, P i → Q i → R i) (p : P 0) (q : Q 0) : R 0.
+Proof. Fail exploit (h _ _). exploit h. exact p. exact q. intros hr. exact hr. Qed.
+Example generalize_term (f : nat → nat) i : f i = f i.
+Proof. exploit (f i). intros n. change (n = n). reflexivity. Qed.
+Example deferred (h : ∀ i, P i) : P 42.
+Proof. exploit h. intros hp. exact hp. Qed.
+End application.
