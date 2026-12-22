@@ -7,6 +7,9 @@ open DimSum DimSum.Examples
 
 local prefix:max "ι" => Ident.ofString
 
+example : yield_asm_dom =
+    locked (Iris.Std.FiniteMap.dom_set : GMap Int asm_instr → GSet Int) yield_asm := rfl
+
 example : yield_code.length = 41 := by
   unfold yield_code yield_swaps
   rw [← lock]

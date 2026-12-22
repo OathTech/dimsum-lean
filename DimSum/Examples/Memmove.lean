@@ -450,11 +450,11 @@ abbrev memcpy_code := r2a_compile main_f2i 3000 memcpy_rec memcpy_ok
 def memcpy_asm := deep_to_asm_instrs 300 memcpy_code
 
 @[rocq_alias dimsum.examples.memmove.main_asm_dom]
-def main_asm_dom : GSet Int := locked (Dom main_asm)
+def main_asm_dom : GSet Int := locked Dom main_asm
 @[rocq_alias dimsum.examples.memmove.memmove_asm_dom]
-def memmove_asm_dom : GSet Int := locked (Dom memmove_asm)
+def memmove_asm_dom : GSet Int := locked Dom memmove_asm
 @[rocq_alias dimsum.examples.memmove.memcpy_asm_dom]
-def memcpy_asm_dom : GSet Int := locked (Dom memcpy_asm)
+def memcpy_asm_dom : GSet Int := locked Dom memcpy_asm
 
 private theorem main_success : compile main_f2i 1000 main_rec = CSuccess main_code :=
   r2a_compile_success _ _ _ main_ok
@@ -1457,7 +1457,7 @@ private theorem sub_combined :
         (rec_to_asm memmove_asm_dom main_f2i ∅ ∅ (rec_mod.{1} memmove_prog))
         (rec_to_asm memcpy_asm_dom main_f2i ∅ ∅ (rec_mod.{1} memcpy_prog)))
       (rec_to_asm (Dom Sub) main_f2i ∅ ∅ sub_module) := by
-  rw [memmove_asm_dom,memcpy_asm_dom,← lock,← lock]
+  rw [memmove_asm_dom,memcpy_asm_dom,← lock]
   refine trefines.trans (rec_to_asm_combine _ _ {MOVE} {COPY} _ _ _ _ _ _ _ _
     (dom_disjoint sub_disjoint) ?_ (empty_right _) (empty_right _)
     (compiled_wf _ _ 200 ?_ memmove_table) (compiled_wf _ _ 300 ?_ memcpy_table)

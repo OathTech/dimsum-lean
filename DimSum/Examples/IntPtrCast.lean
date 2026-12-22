@@ -481,7 +481,7 @@ abbrev main_code := r2a_compile main_f2i 100 main_rec main_ok
 def main_asm : GMap Int asm_instr := deep_to_asm_instrs 200 main_code
 
 @[rocq_alias dimsum.examples.int_ptr_cast.main_asm_dom]
-def main_asm_dom : GSet Int := locked (Dom main_asm)
+def main_asm_dom : GSet Int := locked Dom main_asm
 
 private theorem main_success :
     compile main_f2i 100 main_rec = CSuccess main_code := r2a_compile_success _ _ _ main_ok

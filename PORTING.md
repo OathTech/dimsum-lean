@@ -4437,6 +4437,11 @@ and do not count toward the 79 sources.
   by injectivity of lookup indices in the list.
 * 209–435. `yield_asm` at 2000 uses `yield_swaps`, the indexed list
   of three-instruction swaps on `locked saved_registers`.
+  The domain at 223 locks the `dom` function before application.
+  See the definitional check in [Coroutine](DimSumTest/Examples/Coroutine.lean).
+  The same reduction barrier occurs at `coroutine_example.v` 51–52,
+  `int_ptr_cast.v` 265 and `memmove.v` 254–256. Unlocking the function
+  rewrites all its applications in the goal at once.
   `yield_lookup` uses `deep_to_asm_instrs_lookup_nat` and
   `join_lookup_Some_same_length_2`. The last three instructions
   save R30 in the PC slot and branch to the restored PC.

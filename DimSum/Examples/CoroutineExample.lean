@@ -81,9 +81,9 @@ def stream_asm := deep_to_asm_instrs stream_addr stream_code
 @[rocq_alias dimsum.examples.coroutine_example.main_asm]
 def main_asm := deep_to_asm_instrs main_addr main_code
 @[rocq_alias dimsum.examples.coroutine_example.stream_asm_dom]
-def stream_asm_dom : GSet Int := locked (Dom stream_asm)
+def stream_asm_dom : GSet Int := locked Dom stream_asm
 @[rocq_alias dimsum.examples.coroutine_example.main_asm_dom]
-def main_asm_dom : GSet Int := locked (Dom main_asm)
+def main_asm_dom : GSet Int := locked Dom main_asm
 
 private def output_length : CompilerSuccess CompileError (List DeepAsmInstr) → Nat
   | CSuccess l => l.length
@@ -573,13 +573,13 @@ private theorem assembled :
     rcases table_entry f a h with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;> decide
   rw [table_idem]
   unfold ins main_asm_dom stream_asm_dom
-  rw [← lock,← lock]
+  rw [← lock]
   exact rec_to_asm_trefines _ _ _ _ _ _ main_refines_spec
 
 private theorem domain_eq :
     FiniteMap.dom_set (yield_asm ∪ₘ (main_asm ∪ₘ stream_asm)) = ins := by
   unfold ins yield_asm_dom main_asm_dom stream_asm_dom
-  rw [dom_union_L,dom_union_L,← lock,← lock,← lock,LawfulSet.union_assoc]
+  rw [dom_union_L,dom_union_L,← lock,LawfulSet.union_assoc]
 
 @[rocq_alias dimsum.examples.coroutine_example.complete_refinement]
 theorem complete_refinement :

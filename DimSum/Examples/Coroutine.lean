@@ -301,7 +301,8 @@ abbrev yield_code : List DeepAsmInstr :=
 def yield_asm : GMap Int asm_instr := deep_to_asm_instrs yield_addr yield_code
 
 @[rocq_alias dimsum.examples.coroutine.yield_asm_dom]
-def yield_asm_dom : GSet Int := locked (FiniteMap.dom_set yield_asm)
+def yield_asm_dom : GSet Int :=
+  locked (fun m : GMap Int asm_instr => (FiniteMap.dom_set m : GSet Int)) yield_asm
 
 abbrev yield_saved_pc (rs : Regs) := <[PC := rs !!! LR]>rs
 
