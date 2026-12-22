@@ -1,0 +1,15 @@
+name = "dimsum"
+version = "0.1.0"
+defaultTargets = ["DimSum", "DimSumTest"]
+
+[[require]]
+name = "iris"
+git = "https://github.com/leanprover-community/iris-lean"
+rev = "dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa"
+subDir = "Iris"
+
+[[lean_lib]]
+name = "DimSum"
+
+[[lean_lib]]
+name = "DimSumTest"
