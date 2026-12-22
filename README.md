@@ -65,6 +65,14 @@ exchange of single cells, blocks and stacks, the function prologue and
 epilogue, and both directions of calls and returns on the target side.
 The initialization test allocates both language resources and the
 wrapper in one ghost signature at the universe used by Spec.
+The Hotpot interaction-tree rules support Pseudo's state components,
+internal and external calls, and the Rec heap interface.
+The echo examples prove nine trace refinements. They include the
+unbuffered and buffered contracts, separate modules written in Spec
+or Pseudo, and two links between wrapped Rec and assembly. Both links
+refine the syscall specification. One implements `getc` in assembly.
+The other keeps `getc` in Rec and shares a cell with an assembly
+`read` across a syscall.
 The package has no dependency on the parent project.
 
 ```lean

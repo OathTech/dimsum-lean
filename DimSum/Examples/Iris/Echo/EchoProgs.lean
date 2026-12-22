@@ -1279,6 +1279,29 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
     imod hs $$ %v %hw %rfl hi hv with hs
     iapply ih $$ %(rb,zs ++ wb) hs hσ
 
+/-- The two control points used in the linked assembly proofs. -/
+abbrev echo_syscall_write (γ : BiOwn (IProp GF) memUR)
+    (π : DSHandler GF true Src (spec_trans asm_event Unit))
+    (n : Int) (zs : List Int) (K : IProp GF) : IProp GF :=
+  iprop(∃ aw mw l₂, ⌜write_args aw⌝ ∗ ⌜aw[1]? = some l₂ ∧ aw[2]? = some n⌝ ∗
+    memUR_inv γ mw ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₂ (zs.map some) : Mem), a ↦[γ]ₘ v) ∗
+    |~[(¡ EASyscallCall aw mw) @ π]~>
+    ∃ ret mw', |~[(¿ EASyscallRet ret mw') @ π]~>
+    memUR_inv γ mw' -∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₂ (zs.map some) : Mem), a ↦[γ]ₘ v) -∗
+    |~[- @ π]~> K)
+
+abbrev echo_syscall_body (γ : BiOwn (IProp GF) memUR)
+    (π : DSHandler GF true Src (spec_trans asm_event Unit))
+    (loop : Unit → IProp GF) (_ : Unit) : IProp GF :=
+  iprop(∃ ar mr l₁, ∃ n : Int, ∃ vs : List Int,
+    ⌜read_args ar⌝ ∗ ⌜ar[1]? = some l₁ ∧ ar[2]? = some n⌝ ∗ ⌜n = vs.length⌝ ∗
+    memUR_inv γ mr ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (vs.map some) : Mem), a ↦[γ]ₘ v) ∗
+    |~[(¡ EASyscallCall ar mr) @ π]~>
+    ∃ ret mr', |~[(¿ EASyscallRet ret mr') @ π]~>
+    ∀ zs : List Int, ⌜n = zs.length⌝ -∗ memUR_inv γ mr' -∗
+    ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (zs.map some) : Mem), a ↦[γ]ₘ v) -∗
+    |~[- @ π]~> echo_syscall_write γ π n zs (loop ()))
+
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.sim_echo_syscall_spec_prog]
 theorem sim_echo_syscall_spec_prog (γ : BiOwn (IProp GF) memUR) (addrs : GSet Int) [SpecGS Unit]
     (π : DSHandler GF true Src (mtrans (spec_mod_lang (GF := GF) asm_event Unit)))
@@ -1287,21 +1310,9 @@ theorem sim_echo_syscall_spec_prog (γ : BiOwn (IProp GF) memUR) (addrs : GSet I
       (∃ regs mem, |~[(¿ EAJump regs mem) @ π]~>
        ∀ ssz, ⌜regs !!! ι"PC" = echo_wrapped_addr⌝ -∗ ⌜regs !!! ι"R30" ∉ addrs⌝ -∗
        ⌜r2a_mem_stack_mem (regs !!! ι"SP") ssz ⊆ mem⌝ -∗
-       |~[- @ π]~> bi_loop (fun (loop : Unit → IProp GF) _ =>
-        iprop(∃ ar mr l₁, ∃ n : Int, ∃ vs : List Int,
-          ⌜read_args ar⌝ ∗ ⌜ar[1]? = some l₁ ∧ ar[2]? = some n⌝ ∗ ⌜n = vs.length⌝ ∗
-          memUR_inv γ mr ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (vs.map some) : Mem), a ↦[γ]ₘ v) ∗
-          |~[(¡ EASyscallCall ar mr) @ π]~>
-          ∃ ret mr', |~[(¿ EASyscallRet ret mr') @ π]~>
-          ∀ zs : List Int, ⌜n = zs.length⌝ -∗ memUR_inv γ mr' -∗
-          ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₁ (zs.map some) : Mem), a ↦[γ]ₘ v) -∗
-          |~[- @ π]~> ∃ aw mw l₂, ⌜write_args aw⌝ ∗ ⌜aw[1]? = some l₂ ∧ aw[2]? = some n⌝ ∗
-          memUR_inv γ mw ∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₂ (zs.map some) : Mem), a ↦[γ]ₘ v) ∗
-          |~[(¡ EASyscallCall aw mw) @ π]~>
-          ∃ ret mw', |~[(¿ EASyscallRet ret mw') @ π]~>
-          memUR_inv γ mw' -∗ ([∗map] a ↦ v ∈ (FiniteMap.map_seqZ l₂ (zs.map some) : Mem), a ↦[γ]ₘ v) -∗
-          |~[- @ π]~> loop ())) ()) -∗
+       |~[- @ π]~> bi_loop (echo_syscall_body γ π) ()) -∗
       SRC (echo_syscall_spec_prog addrs) @ π {{ Φ }} := by
+  unfold echo_syscall_body echo_syscall_write
   iintro - ⟨%regs,%mem,hs⟩
   unfold echo_syscall_spec_prog TReceive
   spec_assoc π

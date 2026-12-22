@@ -78,9 +78,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/iris/echo/echo_progs.v | Examples.Iris.Echo.EchoProgs | sim_putc_pseudo (1014) |
 | dimsum_examples/iris/echo/echo_rec_speclang.v | Examples.Iris.Echo.EchoRecSpeclang | full_rec_trefines_echo_rw_buf (533) |
 | dimsum_examples/iris/echo/echo_rec_pseudo.v | Examples.Iris.Echo.EchoRecPseudo | naive_putc_trefines_naive_spec (470) |
+| dimsum_examples/iris/echo/echo_asm_speclang.v | Examples.Iris.Echo.EchoAsmSpeclang | echo_getc_linked_read_putc_trefines_echo_syscall (600) |
 
-65 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `echo_f2i` in `dimsum_examples/iris/echo/echo_asm_speclang.v` line 14.
+66 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `TCallRetSel` in `dimsum_examples/iris/rec_src_linking_example.v` line 10.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -3778,3 +3779,54 @@ and do not count toward the 79 sources.
   allocation, one suspension unfolding, loop coinduction, the
   outer Rec triple elimination, a one-cell conversion and the
   initial suspended Rec rule. It supplies no upstream declarations.
+## Wrapped echo and assembly (`dimsum_examples/iris/echo/echo_asm_speclang.v`)
+
+* Lines 14–120 and 291–404. `echo_f2i` and `echo_getc_f2i` give
+  the full maps. The two wrapped modules retain the smaller maps
+  of just their own entry points. `enter` handles the common
+  initialization given the inclusion and coverage proofs. It
+  allocates the Spec, link and wrapper state, uses `asmgs_alloc`
+  at the incoming jump, and runs `sim_echo_syscall_spec_prog`.
+  `ready_wrap` uses `sim_prepost_init`. `sat_alloc_open` opens
+  `r2a_res_init` for the full map. `r2a_exchange_init` performs
+  the trader initialization, broker opening and exchange opening
+  in both proofs, including the steps written out at 362–367.
+  The proof uses `r2a_mem_stack_init` with `bigSepM_subseteq`,
+  `r2a_f2i_full_to_singleton` for the call and
+  `r2a_f2i_incl_from_full` for the wrapped module.
+* `ready_rec`, `sim_echo` and `ready_asm` start the two components.
+  `invariant` combines the wrapper state and closed resource, saved
+  return frame, I/O and link resources and two suspended handlers.
+  `bi_loop_coind` is applied to the actual Rec contract. The
+  transparent `echo_syscall_body` and `echo_syscall_write` in
+  `EchoProgs` name the two parts of the source loop from
+  `echo_progs.v` 861–923 so individual call proofs can pass it on.
+* 123–201. `run_getc` uses `sim_gen_rec_Call_external`,
+  `r2a_tgt_out_Call`, the full-map singleton lookup and
+  `asm_link_left_handler_Jump_right`. The register sublists and
+  `asm_fn_asm_instrs_auth` supply the prologue and `sim_getc_asm`.
+  `read_syscall` sends the syscall through the link, selects the
+  matching event, uses the length proof to recover a single
+  cell and hands the write obligation to the continuation. The
+  epilogue consumes the stack cell.
+* 202–286 and 499–584. `run_putc` takes the value from the argument
+  relation and follows the same dispatch, prologue, body and
+  epilogue using `sim_putc_asm` and `write_syscall`. The source
+  already consumes ownership of the cell at 244, so the separate
+  pure lookup at 243 is redundant. `jump_back` uses the absence of
+  a local instruction at the return address, both register lookups,
+  the right-to-left link rule, `r2a_waiting_tgt_intro_Return` and
+  `prepost_recv_switch_intro`. It reconstructs the temporary and
+  saved register collections for different register files. The
+  wrapper stack keeps its entry pointer throughout.
+* 406–498. `echo_getc_linked_read_putc_refines_echo_syscall` uses
+  `sim_getc` and `rec_hoare_wand` in Rec. `run_read` uses
+  `r2a_exchange_heap_ptsto` with the shared address from the
+  argument relation. It takes the new cell through `sim_read_asm`
+  and passes `r2a_exchange_mem_ptsto` to `jump_back` to recover
+  ownership in Rec. The read result register and the value in
+  memory are separate. Only the latter is passed to `putc`.
+* 589–610. Both external results apply `sim_io_adequacy` to the
+  linked target with `dimsumΣ`, `recΣ`, `asmΣ` and the lifted
+  satisfiability signature for `rec_to_asmUR`. The Lean client
+  checks the concrete two-entry address set and code domains.
