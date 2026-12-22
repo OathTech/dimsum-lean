@@ -35,10 +35,10 @@ example : Type 1 := SmallITree.itree (Large +' Large) Nat
 
 theorem roundtrip (k : ULift.{1} Nat → itree (Large +' Large) Nat) :
     ↑ᵢ(↓ᵢ(Vis (inr1 Large.demand) k)) ≅ Vis (inr1 Large.demand) k :=
-  SmallITree.from_to_itree _
+  SmallITree.from_to_itree
 
 theorem stutter (t : itree (moduleE Nat Nat) Unit) : ↓ᵢ(Tau t) ⊒ ↓ᵢt :=
-  (SmallITree.supseteq_from_itree _ _).mpr (tau_euttge t)
+  SmallITree.supseteq_from_itree.mpr (tau_euttge t)
 
 #print axioms SmallITree.go_observe
 #print axioms SmallITree.observe_go

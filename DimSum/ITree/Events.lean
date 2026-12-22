@@ -18,7 +18,7 @@ namespace DimSum
 
 open ITree Iris.Std
 universe b e u v w r s t
-variable {E : Type b → Type v} {F : Type b → Type w} {S : Type b} {EV : Type e} {R : Type r}
+variable {E : Type b → Type v} {F : Type b → Type w} {EV : Type e} {S : Type b} {R : Type r}
 
 section StateEvents
 
@@ -46,26 +46,28 @@ def yield [stateE S -< E] : itree E PUnit.{b+1} := send (EYield (S := S))
 def modify_state [stateE S -< E] (f : S → S) : itree E PUnit.{b+1} :=
   ITree.bind get_state fun s => set_state (f s)
 
+variable (E F S)
+
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_get_state]
 instance ITreeToTranslate_get_state
     [h₁ : stateE S -< E] (hin : E -< F) [h₂ : stateE S -< F]
     [he : TCEq (h₂.resum S) (fun e => hin.resum S (h₁.resum S e))] :
     ITreeToTranslate (get_state (E := F) (S := S)) hin (get_state (E := E) (S := S)) :=
-  ITreeToTranslate_trigger (EGetState) hin h₁ h₂ (congrFun he.to_eq _)
+  ITreeToTranslate_trigger S _ E F EGetState hin h₁ h₂ (congrFun he.to_eq _)
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_set_state]
 instance ITreeToTranslate_set_state (x : S)
     [h₁ : stateE S -< E] (hin : E -< F) [h₂ : stateE S -< F]
     [he : TCEq (h₂.resum PUnit) (fun e => hin.resum PUnit (h₁.resum PUnit e))] :
     ITreeToTranslate (set_state (E := F) x) hin (set_state (E := E) x) :=
-  ITreeToTranslate_trigger (ESetState x) hin h₁ h₂ (congrFun he.to_eq _)
+  ITreeToTranslate_trigger PUnit _ E F (ESetState x) hin h₁ h₂ (congrFun he.to_eq _)
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_yield]
 instance ITreeToTranslate_yield
     [h₁ : stateE S -< E] (hin : E -< F) [h₂ : stateE S -< F]
     [he : TCEq (h₂.resum PUnit) (fun e => hin.resum PUnit (h₁.resum PUnit e))] :
     ITreeToTranslate (yield (E := F) (S := S)) hin (yield (E := E) (S := S)) :=
-  ITreeToTranslate_trigger (EYield) hin h₁ h₂ (congrFun he.to_eq _)
+  ITreeToTranslate_trigger PUnit _ E F EYield hin h₁ h₂ (congrFun he.to_eq _)
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_modify_state]
 instance ITreeToTranslate_modify_state (f : S → S)
@@ -129,19 +131,21 @@ def demonic_non_empty {T : Type b} [choiceE -< E] (P : T → Prop) : itree E T :
   ITree.bind (demonic T) fun x =>
   ITree.bind (assert (P x)) fun _ => Ret x
 
+variable (E F R)
+
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_angelic]
 instance ITreeToTranslate_angelic (T : Type b)
     [h₁ : choiceE -< E] (hin : E -< F) [h₂ : choiceE -< F]
     [he : TCEq (h₂.resum T) (fun e => hin.resum T (h₁.resum T e))] :
     ITreeToTranslate (angelic (E := F) T) hin (angelic (E := E) T) :=
-  ITreeToTranslate_trigger (EAngelic T) hin h₁ h₂ (congrFun he.to_eq _)
+  ITreeToTranslate_trigger T _ E F (EAngelic T) hin h₁ h₂ (congrFun he.to_eq _)
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_demonic]
 instance ITreeToTranslate_demonic (T : Type b)
     [h₁ : choiceE -< E] (hin : E -< F) [h₂ : choiceE -< F]
     [he : TCEq (h₂.resum T) (fun e => hin.resum T (h₁.resum T e))] :
     ITreeToTranslate (demonic (E := F) T) hin (demonic (E := E) T) :=
-  ITreeToTranslate_trigger (EDemonic T) hin h₁ h₂ (congrFun he.to_eq _)
+  ITreeToTranslate_trigger T _ E F (EDemonic T) hin h₁ h₂ (congrFun he.to_eq _)
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_assume]
 instance ITreeToTranslate_assume (P : Prop)
@@ -165,7 +169,7 @@ instance ITreeToTranslate_UB (R : Type r)
     [he : TCEq (h₂.resum PEmpty) (fun e => hin.resum PEmpty (h₁.resum PEmpty e))] :
     ITreeToTranslate (UB (E := F) (R := R)) hin (UB (E := E) (R := R)) := by
   unfold UB
-  apply ITreeToTranslate_bind (hk := fun x => nomatch x)
+  exact ITreeToTranslate_bind PEmpty R E F hin _ _ _ _ (hk := fun x => nomatch x)
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_NB]
 instance ITreeToTranslate_NB (R : Type r)
@@ -173,7 +177,7 @@ instance ITreeToTranslate_NB (R : Type r)
     [he : TCEq (h₂.resum PEmpty) (fun e => hin.resum PEmpty (h₁.resum PEmpty e))] :
     ITreeToTranslate (NB (E := F) (R := R)) hin (NB (E := E) (R := R)) := by
   unfold NB
-  apply ITreeToTranslate_bind (hk := fun x => nomatch x)
+  exact ITreeToTranslate_bind PEmpty R E F hin _ _ _ _ (hk := fun x => nomatch x)
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_assume_option]
 instance ITreeToTranslate_assume_option (o : Option R)
@@ -190,7 +194,7 @@ instance ITreeToTranslate_assert_option (o : Option R)
   cases o <;> unfold assert_option <;> infer_instance
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_demonic_non_empty]
-instance ITreeToTranslate_demonic_non_empty {T : Type b} (P : T → Prop)
+instance ITreeToTranslate_demonic_non_empty (T : Type b) (P : T → Prop)
     [h₁ : choiceE -< E] (hin : E -< F) [h₂ : choiceE -< F]
     [he : ∀ X, TCEq (h₂.resum X) (fun e => hin.resum X (h₁.resum X e))] :
     ITreeToTranslate (demonic_non_empty P) hin (demonic_non_empty P) := by
@@ -210,11 +214,11 @@ export visibleE (EVisible)
 def visible [visibleE EV -< E] (e : EV) : itree E PUnit.{b+1} := send (EVisible e)
 
 @[rocq_alias dimsum.core.itree.events.ITreeToTranslate_visible]
-instance ITreeToTranslate_visible (e : EV)
+instance ITreeToTranslate_visible (EV : Type e) (E : Type b → Type v) (F : Type b → Type w) (e : EV)
     [h₁ : visibleE EV -< E] (hin : E -< F) [h₂ : visibleE EV -< F]
     [he : TCEq (h₂.resum PUnit) (fun e => hin.resum PUnit (h₁.resum PUnit e))] :
     ITreeToTranslate (visible (E := F) e) hin (visible (E := E) e) :=
-  ITreeToTranslate_trigger (EVisible e) hin h₁ h₂ (congrFun he.to_eq _)
+  ITreeToTranslate_trigger PUnit _ E F (EVisible e) hin h₁ h₂ (congrFun he.to_eq _)
 
 @[rocq_alias dimsum.core.itree.events.moduleE]
 abbrev moduleE (EV : Type e) (S : Type b) := choiceE +' visibleE EV +' stateE S

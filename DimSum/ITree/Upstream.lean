@@ -19,14 +19,15 @@ open ITree
 abbrev void := Empty
 
 universe u v r w s t d
-variable {E : Type u → Type v} {R : Type r} {S : Type s} {T : Type t}
-variable {F : Type u → Type w} {G : Type u → Type t}
-variable {D : Type u → Type d}
+variable {D : Type u → Type d} {E : Type u → Type v}
 
 @[rocq_alias dimsum.core.itree.upstream.ITree.flat_map]
-def ITree.flat_map {A : Type s} (f : A → itree E R) : List A → itree E (List R)
+def ITree.flat_map {A : Type s} {E : Type u → Type v} {R : Type r} (f : A → itree E R) : List A → itree E (List R)
   | [] => Ret []
   | y :: ys => ITree.bind (f y) fun r => ITree.bind (ITree.flat_map f ys) fun rs => Ret (r :: rs)
+
+section Equations
+variable {R : Type r} {S : Type s} {F : Type u → Type w} {G : Type u → Type t}
 
 @[rocq_alias dimsum.core.itree.upstream.Tau_maybe]
 def Tau_maybe (b : Bool) (t : itree E R) : itree E R := if b then Tau t else t
@@ -34,7 +35,7 @@ def Tau_maybe (b : Bool) (t : itree E R) : itree E R := if b then Tau t else t
 scoped notation "Tau? " b:arg t:arg => Tau_maybe b t
 
 @[rocq_alias dimsum.core.itree.upstream.eqit_rewrite]
-theorem eqit_rewrite {a b : Bool} {RR : R → R → Prop} {x y : itree E R}
+theorem eqit_rewrite (a b : Bool) (RR : R → R → Prop) {x y : itree E R}
     {P : itree E R → Prop} (h : eqit RR a b x y)
     (hc : ∀ t u, eqit RR a b t u → (P t ↔ P u)) : P x ↔ P y := hc x y h
 
@@ -58,13 +59,15 @@ theorem translate_trigger_eq [E -< F] (X : Type u) (e : E X) (h : F ~>₁ G) :
   simp only [translate_ret]
 
 @[rocq_alias dimsum.core.itree.upstream.euttge_cong_eq]
-theorem euttge_cong_eq {RR : R → S → Prop} {x x' : itree E R} {y y' : itree E S}
-    (hx : x ≅ x') (hy : y ≅ y') : euttge RR x y ↔ euttge RR x' y' := by
-  rw [eqit_rewrite (P := fun t => euttge RR t y) hx
+theorem euttge_cong_eq {RR : R → S → Prop} {x x' : itree E R} (hx : x ≅ x')
+    {y y' : itree E S} (hy : y ≅ y') : euttge RR x y ↔ euttge RR x' y' := by
+  rw [eqit_rewrite false false Eq (P := fun t => euttge RR t y) hx
     (fun _ _ h => by rw [eq_itree_eq h]),eq_itree_eq hy]
 
+end Equations
+
 @[rocq_alias dimsum.core.itree.upstream.interp_mrec']
-def interp_mrec' (ctx : D ~>₁ itree (D +' E)) : itree (D +' E) R → itree E R :=
+def interp_mrec' (ctx : D ~>₁ itree (D +' E)) {R : Type r} : itree (D +' E) R → itree E R :=
   iter (fun t => match observe t with
     | RetF r => Ret (.inr r)
     | TauF t => Ret (.inl t)
@@ -72,16 +75,16 @@ def interp_mrec' (ctx : D ~>₁ itree (D +' E)) : itree (D +' E) R → itree E R
     | VisF (.inr1 e) k => ITree.Vis e (fun x => Ret (.inl (k x))))
 
 @[rocq_alias dimsum.core.itree.upstream.mrec']
-def mrec' (ctx : D ~>₁ itree (D +' E)) : D ~>₁ itree E :=
-  fun X d => interp_mrec' ctx (ctx X d)
+def mrec' (ctx : D ~>₁ itree (D +' E)) {X : Type u} (d : D X) : itree E X :=
+  interp_mrec' ctx (ctx X d)
 
 @[rocq_alias dimsum.core.itree.upstream.rec']
 def rec' {A : Type r} {B : Type u} (body : A → itree (callE A B +' E) B) (a : A) : itree E B :=
-  mrec' (calling' body) _ (Call a)
+  mrec' (calling' body) (Call a)
 
 section Facts
 
-variable (ctx : D ~>₁ itree (D +' E))
+variable (ctx : D ~>₁ itree (D +' E)) {R : Type r} {S : Type s}
 
 @[rocq_alias dimsum.core.itree.upstream._interp_mrec']
 def _interp_mrec' : itree' (D +' E) R → itree E R
@@ -91,7 +94,7 @@ def _interp_mrec' : itree' (D +' E) R → itree E R
   | VisF (.inr1 e) k => ITree.Vis e (fun x => Tau (interp_mrec' ctx (k x)))
 
 @[rocq_alias dimsum.core.itree.upstream.unfold_interp_mrec']
-theorem unfold_interp_mrec' (t : itree (D +' E) R) :
+theorem unfold_interp_mrec' (R : Type r) (t : itree (D +' E) R) :
     interp_mrec' ctx t ≅ _interp_mrec' ctx (observe t) := by
   apply eq_itree_iff.mpr
   rw [interp_mrec',unfold_iter]
@@ -104,7 +107,7 @@ theorem unfold_interp_mrec' (t : itree (D +' E) R) :
 
 @[rocq_alias dimsum.core.itree.upstream.mrecursive']
 def mrecursive' (f : D ~>₁ itree (D +' E)) : D +' E ~>₁ itree E
-  | X, .inl1 m => Tau (mrec' f X m)
+  | _, .inl1 m => Tau (mrec' f m)
   | _, .inr1 m => trigger m
 
 @[rocq_alias dimsum.core.itree.upstream.eq_itree_mrec']
@@ -114,7 +117,7 @@ theorem eq_itree_mrec' {t₁ t₂ : itree (D +' E) R} (h : t₁ ≅ t₂) :
   refine coind_bind (fun x y => ∃ t₁ t₂, t₁ ≅ t₂ ∧ x = interp_mrec' ctx t₁ ∧
     y = interp_mrec' ctx t₂) ?_ ⟨_,_,h,rfl,rfl⟩
   rintro _ _ ⟨t₁,t₂,ht,rfl,rfl⟩
-  rw [eq_itree_eq (unfold_interp_mrec' ctx t₁),eq_itree_eq (unfold_interp_mrec' ctx t₂)]
+  rw [eq_itree_eq (unfold_interp_mrec' ctx _ t₁),eq_itree_eq (unfold_interp_mrec' ctx _ t₂)]
   have hh := eqit.unfold.mp ht
   generalize observe t₁ = p, observe t₂ = q at hh ⊢
   cases hh with
@@ -137,7 +140,7 @@ theorem interp_mrec_bind' (t : itree (D +' E) R) (k : R → itree (D +' E) S) :
   refine coind_bind (fun x y => ∃ t, x = interp_mrec' ctx (ITree.bind t k) ∧
     y = ITree.bind (interp_mrec' ctx t) (fun x => interp_mrec' ctx (k x))) ?_ ⟨t,rfl,rfl⟩
   rintro _ _ ⟨t,rfl,rfl⟩
-  rw [eq_itree_eq (unfold_interp_mrec' ctx t),unfold_bind t k]
+  rw [eq_itree_eq (unfold_interp_mrec' ctx _ t),unfold_bind t k]
   cases observe t with
   | RetF r =>
     rw [_bind,_interp_mrec',bind_ret_l]
@@ -146,10 +149,10 @@ theorem interp_mrec_bind' (t : itree (D +' E) R) (k : R → itree (D +' E) S) :
     | tau => exact .tau (.refl _)
     | vis => exact .vis (fun _ => .refl _)
   | TauF =>
-    rw [_bind,_interp_mrec',bind_tau,eq_itree_eq (unfold_interp_mrec' ctx _),observe_tau]
+    rw [_bind,_interp_mrec',bind_tau,eq_itree_eq (unfold_interp_mrec' ctx _ _),observe_tau]
     exact .tau (.base ⟨_,rfl,rfl⟩)
   | VisF e f =>
-    rw [_bind,eq_itree_eq (unfold_interp_mrec' ctx _),observe_vis]
+    rw [_bind,eq_itree_eq (unfold_interp_mrec' ctx _ _),observe_vis]
     cases e with
     | inl1 d =>
       rw [_interp_mrec',_interp_mrec',bind_tau]
@@ -167,7 +170,7 @@ theorem interp_mrec'_as_interp_eq (t : itree (D +' E) R) :
   refine coind_bind (fun x y => ∃ t, x = interp_mrec' ctx t ∧
     y = interp (mrecursive' ctx) t) ?_ ⟨t,rfl,rfl⟩
   rintro _ _ ⟨t,rfl,rfl⟩
-  rw [eq_itree_eq (unfold_interp_mrec' ctx t),unfold_interp]
+  rw [eq_itree_eq (unfold_interp_mrec' ctx _ t),unfold_interp]
   cases observe t with
   | RetF => exact .ret _
   | TauF => exact .tau (.base ⟨_,rfl,rfl⟩)
@@ -179,7 +182,7 @@ theorem interp_mrec'_as_interp_eq (t : itree (D +' E) R) :
       apply Step.tau
       apply EqClosure.bind
       intro i
-      rw [eq_itree_eq (unfold_interp_mrec' ctx _),observe_tau,_interp_mrec']
+      rw [eq_itree_eq (unfold_interp_mrec' ctx _ _),observe_tau,_interp_mrec']
       exact .tau (.base ⟨_,rfl,rfl⟩)
     | inr1 =>
       rw [_interp_mrec',_interp,mrecursive',bind_trigger]
@@ -187,10 +190,12 @@ theorem interp_mrec'_as_interp_eq (t : itree (D +' E) R) :
 
 @[rocq_alias dimsum.core.itree.upstream.mrec'_as_interp_eq]
 theorem mrec'_as_interp_eq {X : Type u} (d : D X) :
-    mrec' ctx X d ≅ interp (mrecursive' ctx) (ctx X d) :=
+    mrec' ctx d ≅ interp (mrecursive' ctx) (ctx X d) :=
   interp_mrec'_as_interp_eq ctx _
 
 end Facts
+
+attribute [local irreducible] interp_mrec'
 
 variable {A : Type r} {B : Type u}
 
@@ -218,14 +223,16 @@ theorem interp_recursive'_call_eq (f : A → itree (callE A B +' E) B) (x : A) :
   exact eq_itree_iff.mpr (bind_tau _ _)
 
 @[rocq_alias dimsum.core.itree.upstream.ITreeToTranslate]
-class ITreeToTranslate (i : itree F R) (h : E -< F) (o : outParam (itree E R)) : Prop where
+class ITreeToTranslate {F : Type u → Type w} {E : Type u → Type v} {R : Type r}
+    (i : itree F R) (h : E -< F) (o : outParam (itree E R)) : Prop where
   itree_to_translate : i ≅ translate h.resum o
 
 attribute [rocq_alias dimsum.core.itree.upstream.itree_to_translate] ITreeToTranslate.itree_to_translate
 export ITreeToTranslate (itree_to_translate)
 
 @[rocq_alias dimsum.core.itree.upstream.ITreeToTranslate_trigger]
-theorem ITreeToTranslate_trigger {X : Type u} (e : D X)
+theorem ITreeToTranslate_trigger (X : Type u) (D : Type u → Type d)
+    (E : Type u → Type v) (F : Type u → Type w) (e : D X)
     (hin : E -< F) (hin₂ : D -< E) (hin₃ : D -< F)
     (he : hin₃.resum X e = hin.resum X (hin₂.resum X e)) :
     ITreeToTranslate (trigger (hin₃.resum X e)) hin (trigger (hin₂.resum X e)) := by
@@ -236,8 +243,9 @@ theorem ITreeToTranslate_trigger {X : Type u} (e : D X)
   exact eqit_refl _
 
 @[rocq_alias dimsum.core.itree.upstream.ITreeToTranslate_bind]
-instance ITreeToTranslate_bind (hin : E -< F) {t₁ : itree F R} {t₂ : itree E R}
-    {k₁ : R → itree F S} {k₂ : R → itree E S}
+instance ITreeToTranslate_bind (R : Type r) (S : Type s) (E : Type u → Type v)
+    (F : Type u → Type w) (hin : E -< F) (t₁ : itree F R) (t₂ : itree E R)
+    (k₁ : R → itree F S) (k₂ : R → itree E S)
     [ht : ITreeToTranslate t₁ hin t₂] [hk : ∀ x, ITreeToTranslate (k₁ x) hin (k₂ x)] :
     ITreeToTranslate (ITree.bind t₁ k₁) hin (ITree.bind t₂ k₂) := by
   constructor
@@ -245,7 +253,8 @@ instance ITreeToTranslate_bind (hin : E -< F) {t₁ : itree F R} {t₂ : itree E
   exact eqit_bind ht.itree_to_translate (fun x => (hk x).itree_to_translate)
 
 @[rocq_alias dimsum.core.itree.upstream.ITreeToTranslate_Ret]
-instance ITreeToTranslate_Ret (hin : E -< F) (x : R) : ITreeToTranslate (Ret x) hin (Ret x) := by
+instance ITreeToTranslate_Ret (R : Type r) (E : Type u → Type v) (F : Type u → Type w)
+    (hin : E -< F) (x : R) : ITreeToTranslate (Ret x) hin (Ret x) := by
   constructor
   rw [translate_ret]
   exact eqit_refl _

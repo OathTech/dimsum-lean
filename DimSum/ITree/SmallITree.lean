@@ -19,7 +19,9 @@ namespace SmallITree
 open scoped ITree
 
 universe u v b w r t
-variable {E : Type u → Type v} {R : Type r} [ShrinkEvents.{u,v,b,w} E]
+variable {E : Type u → Type v}
+section Tree
+variable {R : Type r} [ShrinkEvents.{u,v,b,w} E]
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.itreeF]
 inductive itreeF (E : Type u → Type v) (R : Type r) [ShrinkEvents.{u,v,b,w} E] (A : Type t) where
@@ -85,8 +87,10 @@ abbrev from_itree_ (t : ITree.itree E R) : itree E R :=
   | .VisF e k => go (VisF (small_events_to_event _ e)
       (fun x => from_itree (k (small_events_to_back _ e x))))
 
+end Tree
+
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.unfold_from_itree_]
-theorem unfold_from_itree_ (t : ITree.itree E R) :
+theorem unfold_from_itree_ {R : Type r} (t : ITree.itree E R) [ShrinkEvents.{u,v,b,w} E] :
     _observe (from_itree t) = _observe (from_itree_ t) := by
   unfold from_itree_ from_itree
   rw [ITree.coiter_eq]
@@ -94,7 +98,10 @@ theorem unfold_from_itree_ (t : ITree.itree E R) :
   cases ITree.observe t <;> rfl
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.inhabited_itree]
-instance inhabited_itree : Inhabited (itree E R) := ⟨from_itree ITree.spin⟩
+instance inhabited_itree [ShrinkEvents.{u,v,b,w} E] {R : Type r} : Inhabited (itree E R) :=
+  ⟨from_itree ITree.spin⟩
+
+variable {R : Type r} [ShrinkEvents.{u,v,b,w} E]
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.to_itree_]
 abbrev to_itree_ (t : itree E R) : ITree.itree E R :=
@@ -115,7 +122,7 @@ theorem unfold_to_itree_ (t : itree E R) : ITree.observing Eq (to_itree t) (to_i
 attribute [irreducible] to_itree
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.from_to_itree]
-theorem from_to_itree (i : ITree.itree E R) : to_itree (from_itree i) ≅ i := by
+theorem from_to_itree {i : ITree.itree E R} : to_itree (from_itree i) ≅ i := by
   refine ITree.eqit_coind (fun x y => x = to_itree (from_itree y)) ?_ rfl
   rintro _ y rfl
   rw [(unfold_to_itree_ _).observing_observe,to_itree_,unfold_from_itree_,from_itree_]
@@ -136,20 +143,20 @@ instance SmallITree_equiv : HasEquiv (itree E R) :=
   ⟨fun x y => to_itree x ≅ to_itree y⟩
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.equiv_from_itree]
-theorem equiv_from_itree (x y : ITree.itree E R) : from_itree x ≈ from_itree y ↔ x ≅ y := by
+theorem equiv_from_itree {x y : ITree.itree E R} : from_itree x ≈ from_itree y ↔ x ≅ y := by
   change to_itree (from_itree x) ≅ to_itree (from_itree y) ↔ _
-  rw [ITree.eq_itree_eq (from_to_itree x),ITree.eq_itree_eq (from_to_itree y)]
+  rw [ITree.eq_itree_eq (from_to_itree (i := x)),ITree.eq_itree_eq (from_to_itree (i := y))]
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.eqit_to_itree]
-theorem eqit_to_itree (x y : itree E R) : to_itree x ≅ to_itree y ↔ x ≈ y := Iff.rfl
+theorem eqit_to_itree {x y : itree E R} : to_itree x ≅ to_itree y ↔ x ≈ y := Iff.rfl
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_equiv_proper]
 theorem SmallITree_equiv_proper {x y : ITree.itree E R} (h : x ≅ y) :
-    from_itree x ≈ from_itree y := (equiv_from_itree x y).mpr h
+    from_itree x ≈ from_itree y := equiv_from_itree.mpr h
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_to_itree_proper]
 theorem SmallITree_to_itree_proper {x y : itree E R} (h : x ≈ y) :
-    to_itree x ≅ to_itree y := (eqit_to_itree x y).mpr h
+    to_itree x ≅ to_itree y := eqit_to_itree.mpr h
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_equiv_rewrite]
 theorem SmallITree_equiv_rewrite {x y : itree E R} {P : itree E R → Prop} (h : x ≈ y)
@@ -169,26 +176,26 @@ instance SmallITree_supseteq : SqSupsetEq (itree E R) :=
   ⟨fun x y => to_itree x ≳ to_itree y⟩
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.supseteq_from_itree]
-theorem supseteq_from_itree (x y : ITree.itree E R) : from_itree x ⊒ from_itree y ↔ x ≳ y := by
+theorem supseteq_from_itree {x y : ITree.itree E R} : from_itree x ⊒ from_itree y ↔ x ≳ y := by
   change to_itree (from_itree x) ≳ to_itree (from_itree y) ↔ _
-  rw [ITree.eq_itree_eq (from_to_itree x),ITree.eq_itree_eq (from_to_itree y)]
+  rw [ITree.eq_itree_eq (from_to_itree (i := x)),ITree.eq_itree_eq (from_to_itree (i := y))]
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.euttge_to_itree]
-theorem euttge_to_itree (x y : itree E R) : to_itree x ≳ to_itree y ↔ x ⊒ y := Iff.rfl
+theorem euttge_to_itree {x y : itree E R} : to_itree x ≳ to_itree y ↔ x ⊒ y := Iff.rfl
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_supseteq_proper_equiv]
-theorem SmallITree_supseteq_proper_equiv {x x' y y' : itree E R}
-    (hx : x ≈ x') (hy : y ≈ y') : x ⊒ y ↔ x' ⊒ y' := by
-  rw [← euttge_to_itree,← euttge_to_itree x' y',
+theorem SmallITree_supseteq_proper_equiv {x x' : itree E R} (hx : x ≈ x')
+    {y y' : itree E R} (hy : y ≈ y') : x ⊒ y ↔ x' ⊒ y' := by
+  rw [← euttge_to_itree,← euttge_to_itree (x := x') (y := y'),
     ITree.eq_itree_eq (SmallITree_to_itree_proper hx),ITree.eq_itree_eq (SmallITree_to_itree_proper hy)]
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_supseteq_proper]
 theorem SmallITree_supseteq_proper {x y : ITree.itree E R} (h : x ≳ y) :
-    from_itree x ⊒ from_itree y := (supseteq_from_itree _ _).mpr h
+    from_itree x ⊒ from_itree y := supseteq_from_itree.mpr h
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_supseteq_proper_flip]
 theorem SmallITree_supseteq_proper_flip {x y : ITree.itree E R} (h : y ≳ x) :
-    from_itree y ⊒ from_itree x := (supseteq_from_itree _ _).mpr h
+    from_itree y ⊒ from_itree x := supseteq_from_itree.mpr h
 
 @[rocq_alias dimsum.core.itree.small_itree.SmallITree.SmallITree_supseteq_preorder]
 theorem SmallITree_supseteq_preorder : @Std.IsPreorder (itree E R) ⟨(· ⊒ ·)⟩ :=

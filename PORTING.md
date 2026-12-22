@@ -3189,7 +3189,10 @@ and do not count toward the 79 sources.
 * 239–258, `ITreeToTranslate` and its rules. The trigger rule requires
   equality of the two injections. Bind uses `translate_bind` and
   pointwise translation of continuations. The output is inferred
-  using `outParam`, including for nested returns.
+  using `outParam`, including for nested returns. Arguments of the
+  trigger, bind and return rules follow the pin. Lean takes the two
+  premises of `ITreeToTranslate_bind` as instance arguments, so search
+  recurses under the continuation.
 
 ### Encoding differences
 
@@ -3516,7 +3519,9 @@ and do not count toward the 79 sources.
   carrier wraps the final coalgebra for `small_events E`.
   `go_observe` and `observe_go` prove the constructor and destructor
   inverse. `from_itree` and `to_itree` use the two guarded maps with
-  the source unfolding equations. `from_to_itree` uses `eqit_coind`
+  the source unfolding equations. As in the pin's `Local Set Implicit
+  Arguments` section, the round trip and the four relation conversions
+  infer the trees. `from_to_itree` uses `eqit_coind`
   and `small_events_eq` on the visible branch.
 * 89–160. Both equivalence and `⊒` are induced by `to_itree`. Only
   the source-to-small-to-source round trip is required. The proper
