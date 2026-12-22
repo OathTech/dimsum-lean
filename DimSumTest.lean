@@ -1,4 +1,4 @@
 import DimSum
-import Iris.ProofMode
+import DimSumTest.Base
 
-/-! Import clients of the translated modules here. This currently checks package setup only. -/
+/-! Additional Lean clients of the translated modules. -/

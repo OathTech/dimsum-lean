@@ -1,10 +1,22 @@
 # DimSum and Hotpot for Lean
 
-This standalone package is the starting point for a structurally faithful
-port of [the Rocq development at `be5a4cc`](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd).
-It currently contains the package setup only. **Zero upstream declarations
-have been translated.** The library root is empty and the test root checks
-that the library and the Iris proof mode can be imported.
+A standalone, partial Lean translation of
+[the Rocq development at `be5a4cc`](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd).
+See [source correspondence](PORTING.md) for coverage, proof dependencies
+and differences. The library currently covers the first part of
+`dimsum/base.v`. It has no dependency on the parent project.
+
+```lean
+import DimSum
+
+open DimSum Iris.Std Iris.Std.PartialMap
+
+example (x y : Nat) :
+    (ofList [(1,x),(1,y)] : Std.ExtTreeMap Nat Nat) !! 1 = some x :=
+  (list_to_map_lookup_Some _ _ _).mpr ⟨0, rfl, by simp⟩
+```
+
+## Verification
 
 The package pins Lean 4.36.0 and Iris-Lean
 `dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa`. Build from this directory.
@@ -26,4 +38,7 @@ modules in the checked targets. Inspect the build messages or run
 Run `lake check` on a host that supports the Bubblewrap sandbox.
 Replay with isolation disabled is only a diagnostic.
 Review correspondence with upstream separately, including proof structure.
-See the [upstream BSD license](LICENSE).
+
+## License
+
+See the [upstream BSD license](LICENSE) and [std++ license](LICENSE.stdpp).

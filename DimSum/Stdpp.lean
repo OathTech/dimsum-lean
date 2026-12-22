@@ -1,0 +1,278 @@
+/-
+Adapted from std++ at 4bfcd9aa (base.v, fin_sets.v, fin_maps.v and list.v).
+Copyright: std++ developers and contributors. See LICENSE.stdpp.
+-/
+module
+
+public import Iris.Std.RocqPorting
+public import Iris.Std.PartialMap
+public import Iris.Std.HeapInstances
+public import Iris.Std.GenSetsInstances
+
+/-! Operations needed by DimSum in addition to the Iris-Lean finite map and set interfaces. -/
+
+@[expose] public section
+
+namespace DimSum
+
+open Iris.Std Iris.Std.LawfulPartialMap
+
+@[rocq_alias stdpp.base.Inj]
+class Inj {A B : Type _} (R : A → A → Prop) (S : B → B → Prop) (f : A → B) : Prop where
+  inj (x y : A) : S (f x) (f y) → R x y
+
+@[rocq_alias stdpp.base.Inj2]
+class Inj2 {A B C : Type _} (R₁ : A → A → Prop) (R₂ : B → B → Prop) (S : C → C → Prop)
+    (f : A → B → C) : Prop where
+  inj2 (x₁ x₂ y₁ y₂) : S (f x₁ x₂) (f y₁ y₂) → R₁ x₁ y₁ ∧ R₂ x₂ y₂
+
+/-- Selection is part of the interface. Rec later uses a selector that returns only blocks. -/
+@[rocq_alias stdpp.base.Infinite]
+class Infinite (A : Type _) where
+  fresh : List A → A
+  is_fresh (xs : List A) : fresh xs ∉ xs
+  perm {xs ys : List A} : xs.Perm ys → fresh xs = fresh ys
+
+section Fresh
+variable {A S : Type _} [LawfulFiniteSet S A] [Infinite A]
+
+@[rocq_alias stdpp.fin_sets.set_fresh]
+def set_fresh (X : S) : A := Infinite.fresh (FiniteSet.toList X)
+
+@[rocq_alias stdpp.fin_sets.fresh_list]
+def fresh_list : Nat → S → List A
+  | 0, _ => []
+  | n + 1, X => let a := set_fresh X; a :: fresh_list n ({a} ∪ X)
+
+@[rocq_alias stdpp.fin_sets.length_fresh_list]
+theorem length_fresh_list (n : Nat) (X : S) : (fresh_list n X).length = n := by
+  induction n generalizing X <;> simp [fresh_list, *]
+
+@[rocq_alias stdpp.fin_sets.fresh_list_is_fresh]
+theorem fresh_list_is_fresh {n : Nat} {X : S} {a : A} (ha : a ∈ fresh_list n X) : a ∉ X := by
+  induction n generalizing X with
+  | zero => cases ha
+  | succ n ih =>
+    rcases List.mem_cons.mp ha with rfl | ht
+    · exact fun h => Infinite.is_fresh _ (mem_toList.mpr h)
+    · exact fun h => ih ht (mem_union.mpr (.inr h))
+
+@[rocq_alias stdpp.fin_sets.NoDup_fresh_list]
+theorem NoDup_fresh_list (n : Nat) (X : S) : (fresh_list n X).Nodup := by
+  induction n generalizing X with
+  | zero => exact .nil
+  | succ n ih =>
+    refine List.nodup_cons.mpr ⟨fun h => fresh_list_is_fresh h ?_, ih _⟩
+    exact mem_union.mpr (.inl (mem_singleton.mpr rfl))
+
+end Fresh
+
+section Maps
+variable {K : Type _} {M : Type _ → Type _} {A : Type _}
+
+scoped infixl:75 " !! " => Iris.Std.PartialMap.get?
+scoped notation:75 m:75 " !!! " i:76 => Iris.Std.PartialMap.getD m i default
+scoped notation:75 "<[" i " := " x "]>" m:76 => Iris.Std.PartialMap.insert m i x
+
+@[rocq_alias stdpp.fin_maps.map_agree]
+def map_agree [PartialMap M K] (m₁ m₂ : M A) : Prop :=
+  ∀ i, match m₁ !! i, m₂ !! i with
+    | some x, some y => x = y
+    | _, _ => True
+
+@[rocq_alias stdpp.fin_maps.map_agree_spec]
+theorem map_agree_spec [PartialMap M K] {m₁ m₂ : M A} :
+    map_agree m₁ m₂ ↔ ∀ i x y, m₁ !! i = some x → m₂ !! i = some y → x = y := by
+  constructor
+  · intro h i x y hx hy
+    simpa only [hx, hy] using h i
+  · intro h i
+    cases hx : m₁ !! i <;> cases hy : m₂ !! i
+    · trivial
+    · trivial
+    · trivial
+    · exact h _ _ _ hx hy
+
+def alter [PartialMap M K] (f : A → A) (i : K) (m : M A) : M A :=
+  match m !! i with
+  | some x => <[i := f x]> m
+  | none => m
+
+theorem lookup_alter_eq [LawfulPartialMap M K] (f : A → A) (i : K) (m : M A) :
+    alter f i m !! i = (m !! i).map f := by
+  unfold alter
+  cases h : m !! i with
+  | none => exact h
+  | some x => exact get?_insert_eq rfl
+
+theorem lookup_alter_ne [LawfulPartialMap M K] (f : A → A) {i j : K} (m : M A) (h : i ≠ j) :
+    alter f i m !! j = m !! j := by
+  unfold alter
+  cases m !! i with
+  | none => rfl
+  | some x => exact get?_insert_ne h
+
+@[rocq_alias stdpp.fin_maps.map_img]
+def map_img {S : Type _} [FiniteMap M K] [LawfulSet S A] (m : M A) : S :=
+  LawfulSet.ofList ((FiniteMap.toList m).map Prod.snd)
+
+@[rocq_alias stdpp.fin_maps.elem_of_map_img]
+theorem elem_of_map_img {S : Type _} [LawfulFiniteMap M K] [LawfulSet S A] {m : M A} {x : A} :
+    x ∈ (map_img m : S) ↔ ∃ i, m !! i = some x := by
+  rw [map_img, ← LawfulSet.mem_ofList, List.mem_map]
+  constructor
+  · rintro ⟨⟨i,x⟩, h, rfl⟩
+    exact ⟨i, toList_get.mp h⟩
+  · rintro ⟨i, h⟩
+    exact ⟨(i,x), toList_get.mpr h, rfl⟩
+
+end Maps
+
+section Curry
+
+variable {I J A : Type _} {M N P : Type _ → Type _}
+  [LawfulFiniteMap M I] [LawfulFiniteMap N J] [LawfulFiniteMap P (I × J)]
+
+/-- Use std++'s right fold order (fin_maps.v, map_fold_foldr). -/
+def curryEntries (l : List ((I × J) × A)) : M (N A) :=
+  l.foldr (fun ((i, j), x) acc => <[i := <[j := x]> ((acc !! i).getD ∅)]> acc) ∅
+
+@[rocq_alias stdpp.fin_maps.map_curry]
+def map_curry (m : P A) : M (N A) := curryEntries (FiniteMap.toList m)
+
+@[rocq_alias stdpp.fin_maps.lookup_map_curry]
+theorem lookup_map_curry (m : P A) (i : I) (j : J) :
+    ((map_curry m : M (N A)) !! i).bind (fun r => r !! j) = m !! (i, j) := by
+  classical
+  unfold map_curry
+  conv => rhs; rw [← LawfulFiniteMap.ofList_toList (m := m)]
+  change _ = (PartialMap.ofList (FiniteMap.toList m) : P A) !! (i, j)
+  generalize FiniteMap.toList m = l
+  induction l with
+  | nil =>
+    change ((∅ : M (N A)) !! i).bind _ = (∅ : P A) !! (i, j)
+    rw [get?_empty, get?_empty]; rfl
+  | cons e l ih =>
+    obtain ⟨⟨i', j'⟩, x⟩ := e
+    let a : M (N A) := curryEntries l
+    change ((<[i' := <[j' := x]> ((a !! i').getD ∅)]> a) !! i).bind _ = _
+    rw [ofList_cons]
+    by_cases hi : i' = i
+    · subst i'
+      rw [get?_insert_eq rfl]
+      simp only [Option.bind]
+      by_cases hj : j' = j
+      · subst j'; rw [get?_insert_eq rfl, get?_insert_eq rfl]
+      · rw [get?_insert_ne hj, get?_insert_ne (by simp [hj]), ← ih]
+        change ((a !! i).getD ∅) !! j = (a !! i).bind _
+        cases a !! i with
+        | none => exact get?_empty j
+        | some => rfl
+    · rw [get?_insert_ne hi, get?_insert_ne (by simp [hi])]
+      exact ih
+
+@[rocq_alias stdpp.fin_maps.lookup_map_curry_None]
+theorem lookup_map_curry_None (m : P A) (i : I) :
+    (map_curry m : M (N A)) !! i = none ↔ ∀ j, m !! (i, j) = none := by
+  have nempty : ∀ l : List ((I × J) × A), (curryEntries l : M (N A)) !! i ≠ some ∅ := by
+    intro l
+    induction l with
+    | nil => rw [show (curryEntries [] : M (N A)) = ∅ from rfl, get?_empty]; simp
+    | cons e l ih =>
+      obtain ⟨⟨i', j'⟩, x⟩ := e
+      let a : M (N A) := curryEntries l
+      change (<[i' := <[j' := x]> ((a !! i').getD ∅)]> a) !! i ≠ some ∅
+      by_cases h : i' = i
+      · rw [get?_insert_eq h]
+        exact fun he => insert_ne_empty (Option.some.inj he)
+      · rwa [get?_insert_ne h]
+  constructor
+  · intro h j
+    rw [← lookup_map_curry (M := M) (N := N), h]; rfl
+  · intro h
+    cases he : (map_curry m : M (N A)) !! i with
+    | none => rfl
+    | some r =>
+      have hr : r = ∅ := eq_empty_iff.mpr fun j => by
+        specialize h j
+        rw [← lookup_map_curry (M := M) (N := N), he] at h
+        exact h
+      exact (nempty (FiniteMap.toList m) (hr ▸ he)).elim
+
+@[rocq_alias stdpp.fin_maps.map_curry_non_empty]
+theorem map_curry_non_empty (m : P A) (i : I) (x : N A) :
+    (map_curry m : M (N A)) !! i = some x → x ≠ ∅ := by
+  rintro h rfl
+  have he := (lookup_map_curry_None (M := M) (N := N) m i).mpr fun j => by
+    rw [← lookup_map_curry (M := M) (N := N), h]
+    exact get?_empty j
+  simp [h] at he
+
+end Curry
+
+/-- In the first-key induction of std++ the enumerated tail is the enumeration
+of the map with its first key removed. Iris allows another ordering after
+deletion. Carrying the actual tail alongside the map suffices for fold proofs. -/
+theorem map_list_ind {K M A} [LawfulFiniteMap M K] (P : M A → List (K × A) → Prop)
+    (hnil : P ∅ []) (hcons : ∀ k x m l, m !! k = none → P m l →
+      P (<[k := x]> m) ((k,x) :: l)) (m : M A) : P m (FiniteMap.toList m) := by
+  classical
+  have aux (l : List (K × A)) (hl : NoDupKeys l) : P (PartialMap.ofList l) l := by
+    induction l with
+    | nil => exact hnil
+    | cons e l ih =>
+      obtain ⟨k, x⟩ := e
+      have ht := noDupKeys_cons hl
+      apply hcons k x _ l _ (ih ht)
+      apply get?_ofList_none _ ht
+      rintro ⟨v, hv⟩
+      exact (List.nodup_cons.mp hl).1 (List.mem_map.mpr ⟨(k,v), hv, rfl⟩)
+  have h := aux (LawfulFiniteMap.toList m) toList_noDupKeys
+  rwa [LawfulFiniteMap.ofList_toList] at h
+
+section Find
+variable {A : Type _} (P : A → Prop) [DecidablePred P]
+
+@[rocq_alias stdpp.list_misc.list_find]
+def list_find : List A → Option (Nat × A)
+  | [] => none
+  | x :: l => if P x then some (0, x) else (list_find l).map fun (i,y) => (i+1, y)
+
+@[rocq_alias stdpp.list_misc.list_find_Some]
+theorem list_find_Some (l : List A) (i : Nat) (x : A) :
+    list_find P l = some (i,x) ↔
+      l[i]? = some x ∧ P x ∧ ∀ j y, l[j]? = some y → j < i → ¬P y := by
+  induction l generalizing i with
+  | nil => simp [list_find]
+  | cons y l ih =>
+    rw [list_find]
+    split
+    next hy =>
+      constructor
+      · rintro h
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj h)
+        exact ⟨rfl, hy, by simp⟩
+      · rintro ⟨hi, _, hlt⟩
+        cases i with
+        | zero => exact congrArg (fun z => some (0,z)) (Option.some.inj hi)
+        | succ => exact (hlt 0 y rfl (Nat.zero_lt_succ _) hy).elim
+    next hy =>
+      constructor
+      · intro h
+        obtain ⟨⟨j,z⟩, hj, he⟩ := Option.map_eq_some_iff.mp h
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj he
+        obtain ⟨hx,hp,hlt⟩ := (ih j).mp hj
+        refine ⟨hx,hp,?_⟩
+        rintro (_|k) w hw hk
+        · exact (Option.some.inj hw : y = w) ▸ hy
+        · exact hlt k w hw (Nat.lt_of_succ_lt_succ hk)
+      · rintro ⟨hi,hp,hlt⟩
+        cases i with
+        | zero => exact (hy ((Option.some.inj hi : y = x) ▸ hp)).elim
+        | succ i =>
+          rw [(ih i).mpr ⟨hi,hp,fun k w hw hk => hlt (k+1) w hw (Nat.succ_lt_succ hk)⟩]
+          rfl
+
+end Find
+
+end DimSum
