@@ -33,9 +33,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/refines_meta.v | RefinesMeta | lrefines_not_trefines |
 | dimsum/satisfiable.v | Satisfiable | iSatMonoBupd |
 | dimsum/iris/weak_embed.v | Iris.WeakEmbed | weak_embed_embed and opacity of weak_embed_bupd |
+| dimsum/iris/sat.v | Iris.Sat | sat_close |
 
-20 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `view_updateP` at `dimsum/iris/sat.v` line 21.
+21 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `prepost` at `dimsum/prepost.v` line 16.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -959,3 +960,81 @@ the correspondence claims for `refines_meta.v`.
   checks `imodintro` at a common level and its failure from `Type` to
   `Type 1`, where the separation rules still work. No pinned use is
   known to require different levels for that tactic.
+## dimsum/iris/sat.v
+
+* Lines 11–51. `view_updateP` specializes the postcondition of
+  `View.auth_one_op_frag_updateP` to the recombined view. The proof of
+  that rule (`Algebra/View.lean` lines 868–890) eliminates the extra
+  authority using exclusivity and retains the fragment frame. Both
+  fragment projection lemmas are used by `sat_and_2`.
+* Lines 53–140. `CoreCancelable` keeps the optional right operand and
+  the partial core on both sides of the conclusion. The total and
+  discrete laws recover the corresponding formulations. The two
+  special cases are cancellability of `some x` and core identity.
+  `core_cancelable_op` factors the cores, uses their inclusion in
+  the core of the product and cancels twice.
+* Lines 142–304. The product proof needs both cores present. The sum
+  proof excludes invalid cases and the option proof handles a missing
+  frame. `gmap_core_cancelable` applies the option rule pointwise via
+  `Heap.get?_op` and `Heap.get?_core`. After the fractional agreement
+  case, `view_core_cancelable` uses `View.ValidN.pair` for validity of
+  both projections and applies total cancellation to each. The three
+  aborted option and map-view instances are absent.
+* Lines 306–474. `SatG` contains membership of the authoritative algebra.
+  The token owns its full authority. A satisfiable predicate at a name
+  has a witness at index zero, below the unit or owned as a fragment.
+  `sat_ne` and `sat_mono` eliminate invalid witnesses using
+  `sat_resource_valid`. `sat_and_2` splits both disjunctions and uses
+  `iOwn_and_total` for two fragments. `sat_sep` splits the resource in
+  one direction and combines permissions in the other.
+  `sat_persistently_1` passes to the core.
+* Lines 475–557. The reverse persistence law is aborted.
+  `sat_mixin` assembles the preceding laws. `sat_bupd` obtains a unit
+  fragment under the update when needed. Its `sat_update` uses
+  `view_updateP` and `AuthViewRel.iff_inc` to extract the residual frame,
+  runs the source update with both frames and reassembles the authority.
+  Open allocation starts from the satisfying witness. Closed allocation
+  starts from the unit and performs `Auth.auth_update_alloc` on opening.
+* Lines 569–642. The switching rules move an entailment, a separated
+  pair or an update across the embedding. `sat_close` uses the token
+  and fragment to recover a frame `f`, returns the predicate owning
+  `core m • f` and reopens via `core_cancelable_total` and
+  `Auth.auth_update`. See `prepost.v` lines 773–838 for three closed
+  allocations, reopening and closing, and `iris/combinators.v` lines
+  486 and 551. [Clients](DimSumTest/Iris/Sat.lean) check both values of
+  the Boolean in `sat_closed`, including closing and reopening at
+  `Type 1`, and signature composition as in
+  `dimsum_examples/r2a_bij_vertical2.v` line 643.
+
+### Encoding differences
+
+* (2) Lines 258–292. `GMap K A` in `DimSum.Stdpp` places the value
+  argument last so Lean can infer the finite map constructor. The raw
+  `Std.ExtTreeMap` ends in a comparator. This abbreviation leaves the
+  algebra and lookups definitionally unchanged.
+* (2) Lines 306–338. `DimSum.Iris.Adapter` represents the finite family
+  in Rocq Iris `base_logic/lib/iprop.v` lines 43–48 and 88–89 by a list.
+  The pin's `Algebra/IProp.lean` lines 23–49 uses a family over all
+  natural numbers. `toBundled_get` proves lookup on every source index.
+  Unused indices carry the trivial function algebra. `SubG` supplies
+  the target indices and equalities of functors, including for either
+  side of an append. `«subG_satΣ»` builds `ElemG` from this witness.
+  `satI` uses irreducibility and a private unfolding lemma in place of
+  the local seal record `satI_aux`. The private lemma specializes the
+  equation to a name and predicate. `sat_closed` is transparent so that
+  `imod` can specialize it directly.
+* (2) Lines 324–474. `UPred` requires validity. `satI_def_of_extension`
+  proves independence from any choice of raw truth values on invalid
+  resources. The resource condition already entails validity at zero.
+  `uPred_sep_holds` proves the exact split formulation at every index
+  for a unital CMRA. It uses `OrdIncN.ordN_incN` and monotonicity to
+  assign any extra frame to the right conjunct.
+* (4) Lines 307–315. `constOF` in `Algebra/OFE.lean` line 2120 takes
+  a carrier in `Type`. The test checks the failure with `Auth X` for
+  `X : Type 1`. `IrisAdapter.constantRF` uses the same constant action
+  and identity maps at the common resource and `IProp` level.
+  `constantRF_small` proves equality of the bundled functors at level
+  zero by reflexivity. This leaves the pinned dependency intact. The
+  result covers the satisfiability signature at any common level.
+  It does not establish the invariant or fancy-update soundness
+  requirements of `iris/sim.v`.

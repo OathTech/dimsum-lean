@@ -10,7 +10,10 @@ demonic modules. It includes the linking laws, the refinement comparisons
 and their upstream counterexamples. The separate silent-loop test checks
 termination insensitivity. The satisfiability module includes proof-mode
 tactics for saving and resuming resource contexts. Weak embeddings support
-token-threaded basic updates and proofs in either logic.
+token-threaded basic updates and proofs in either logic. The Iris
+satisfiability construction includes allocation, switching and closing.
+The tests reopen a closed resource and combine two resource algebras
+in a single ghost signature.
 The package has no dependency on the parent project.
 
 ```lean

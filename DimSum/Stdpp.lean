@@ -80,6 +80,11 @@ theorem NoDup_fresh_list (n : Nat) (X : S) : (fresh_list n X).Nodup := by
 end Fresh
 
 section Maps
+
+/-- Keep the value type last so Iris's partial-map instances can infer
+the map constructor even when a comparison function is explicit. -/
+abbrev GMap (K : Type _) [Ord K] (A : Type _) := Std.ExtTreeMap K A compare
+
 variable {K : Type _} {M : Type _ → Type _} {A : Type _}
 
 scoped infixl:75 " !! " => Iris.Std.PartialMap.get?

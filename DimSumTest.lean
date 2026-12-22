@@ -19,5 +19,6 @@ import DimSumTest.RefinesMeta
 import DimSumTest.Silent
 import DimSumTest.Satisfiable
 import DimSumTest.Iris.WeakEmbed
+import DimSumTest.Iris.Sat
 
 /-! Additional Lean clients of the translated modules. -/
