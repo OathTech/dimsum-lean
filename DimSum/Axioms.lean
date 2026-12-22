@@ -1,0 +1,67 @@
+/-
+DimSum, dimsum/axioms.v at be5a4cc.
+Copyright: developers and contributors. See LICENSE.
+-/
+module
+
+public import Iris.Std.RocqPorting
+import DimSum.Base
+
+/-! The source assumptions are theorems over Lean’s existing foundations. -/
+
+@[expose] public section
+
+namespace DimSum
+
+namespace Ax
+
+@[rocq_alias dimsum.core.axioms.Ax.eq_rect_eq]
+theorem eq_rect_eq (U : Type _) (p : U) (Q : U → Type _) (x : Q p) (h : p = p) :
+    x = Eq.rec (motive := fun q _ => Q q) x h := rfl
+
+end Ax
+
+/-- The projection of EqdepTheory used by simplify_K. -/
+@[rocq_alias dimsum.core.axioms.UIPM.inj_pair2]
+theorem UIPM.inj_pair2 (U : Type _) (Q : U → Type _) (p : U) (x y : Q p)
+    (h : Sigma.mk (β := Q) p x = ⟨p,y⟩) : x = y :=
+  eq_of_heq (Sigma.mk.inj h).2
+
+export UIPM (inj_pair2)
+
+@[rocq_alias dimsum.core.axioms.AxChoice]
+theorem AxChoice (A B : Type _) (R : A → B → Prop) :
+    (∀ x, ∃ y, R x y) → ∃ f : A → B, ∀ x, R x (f x) :=
+  Classical.axiomOfChoice
+
+@[rocq_alias dimsum.core.axioms.AxClassic]
+theorem AxClassic (P : Prop) : P ∨ ¬P := Classical.em P
+
+@[rocq_alias dimsum.core.axioms.AxProofIrrelevance]
+theorem AxProofIrrelevance (A : Prop) (p₁ p₂ : A) : p₁ = p₂ := rfl
+
+@[rocq_alias dimsum.core.axioms.AxFunctionalExtensionality]
+theorem AxFunctionalExtensionality {A B : Type _} (f g : A → B) :
+    (∀ x, f x = g x) → f = g := funext
+
+@[rocq_alias dimsum.core.axioms.AxChoice1]
+theorem AxChoice1 {A B : Type _} {P : A → Prop} {R : A → B → Prop} :
+    (∀ x, P x → ∃ y, R x y) →
+    ∃ f : Subtype P → B, ∀ x (h : P x), R x (f ⟨x,h⟩) := by
+  intro hp
+  obtain ⟨f,hf⟩ := AxChoice (Subtype P) B (fun x y => R x.val y) (fun x => hp x.val x.property)
+  exact ⟨f,fun x h => hf ⟨x,h⟩⟩
+
+@[rocq_alias dimsum.core.axioms.AxChoice2]
+theorem AxChoice2 {A₁ A₂ B : Type _} {P₁ : A₁ → Prop} {P₂ : A₂ → Prop}
+    {R : A₁ → A₂ → B → Prop} :
+    (∀ x₁ x₂, P₁ x₁ → P₂ x₂ → ∃ y, R x₁ x₂ y) →
+    ∃ f : Subtype P₁ → Subtype P₂ → B, ∀ x₁ x₂ (h₁ : P₁ x₁) (h₂ : P₂ x₂),
+      R x₁ x₂ (f ⟨x₁,h₁⟩ ⟨x₂,h₂⟩) := by
+  intro hp
+  obtain ⟨f,hf⟩ := AxChoice1 (A := A₁ × A₂) (B := B) (P := fun x => P₁ x.1 ∧ P₂ x.2)
+    (R := fun x y => R x.1 x.2 y) (fun x h => hp x.1 x.2 h.1 h.2)
+  exact ⟨fun x y => f ⟨(x.val,y.val),x.property,y.property⟩,
+    fun x₁ x₂ h₁ h₂ => hf (x₁,x₂) ⟨h₁,h₂⟩⟩
+
+end DimSum

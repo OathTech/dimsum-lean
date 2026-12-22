@@ -14,9 +14,13 @@ the port. Only consumers in the coverage table have themselves been ported.
 | Rocq file | Lean module under DimSum | Last declaration |
 | --- | --- | --- |
 | dimsum/base.v | Base | big_sepS_dom |
+| dimsum/axioms.v | Axioms | AxChoice2 |
+| dimsum/universes.v | Universes | TypeOfe and level constraints |
+| dimsum/ordinal.v | Ordinal | o_lt_ind |
+| dimsum/module.v | Module | opponent |
 
-1 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-is complete. Next is `Ax.eq_rect_eq` at `dimsum/axioms.v` line 7.
+5 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `trace` at `dimsum/trefines.v` line 11.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -172,3 +176,103 @@ remains open. Comments and aborted proofs supply no results.
   The frame rules use `BIUpdate` and the paired-map insertion rule is
   named `bigSepM2_insert_elim` in the pin. These results quantify over
   `BI PROP`. No choice of ghost functors is needed here.
+## dimsum/axioms.v
+
+* Lines 4–20. `Ax.eq_rect_eq` is reflexivity by proof irrelevance.
+  `UIPM.inj_pair2` obtains homogeneous equality from the second projection
+  of dependent-pair injectivity. Both are axiom-free.
+* Lines 22–52. `AxChoice` uses `Classical.axiomOfChoice`. `AxChoice1`
+  applies it on a subtype. `AxChoice2` applies the first variant to a
+  product, as required by `product.v` line 148. `AxClassic` uses
+  `Classical.em`, `AxProofIrrelevance` is reflexivity, and
+  `AxFunctionalExtensionality` is `funext`. The last two are used in
+  `prepost.v` line 180 and `trefines.v` lines 139–140 respectively.
+  [Axiom reports](DimSumTest/Axioms.lean) check each declaration.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 4–32.** The five Rocq assumptions follow
+  from Lean foundations. The EqdepTheory functor is a standard library
+  import. Its projection used by `simplify_K` is available by name.
+  Lean's dependent `cases` already resolves the equalities that force
+  the extra inversion step at `ordinal.v` lines 33–38.
+
+## dimsum/universes.v
+
+* Lines 4–23. With lower level `b`, `TypeBelowState`, `TypeState` and
+  `TypeOrdinal` are `Type b`, `Type (b+1)` and `Type (b+2)`. `TypeEvent`
+  is independent. At joint uses the OFE level must be at least `b+2`.
+  [Ordinal tests](DimSumTest/Ordinal.lean) branch over the whole smaller
+  universe and put the ordinal at the least compatible OFE level.
+  [Module tests](DimSumTest/Module.lean) also store types as states.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 15–23, ordinal.v lines 8–15 and module.v
+  lines 18–33.** Lean has no global universe inequality declarations or
+  implicit cumulativity. The abbreviations use successors for strict
+  inequalities and `TypeOfe` takes an explicit level. Use
+  `max (b+2) r` at an OFE use shared with ordinals. The bare module and
+  ordinal operations generalize over the state level `s`, specializing
+  to `s = b+1` when the level below is needed. This also admits `s = 0`
+  for modules with natural-number states, as in `refinement_examples.v`.
+  The state-sized choice and the next higher ordinal level remain
+  coupled for every `s`. This does not resolve the level-zero limits on
+  ghost variables and fancy-update soundness in the pinned Iris library.
+
+## dimsum/ordinal.v
+
+* Lines 8–69. The order has zero, successor, universal choice on the
+  left and selection on the right. Transitivity inducts on the first
+  derivation and then on the last tree where needed. Equivalence means
+  mutual ordering. `oS_maybe` and `nat_to_ord` use the raw constructors.
+* Lines 71–135. `o_min` nests two recursors, examining the left choice
+  first. The right choice laws use induction and `oChoice_mono`.
+  `o_min_mono` inducts on order derivations. The two monotonicity rules
+  and the equivalence rule retain their separate statements.
+* Lines 137–224. Commutativity and associativity start with their own
+  structural inductions. `o_min_assoc_2` reverses the first direction
+  by commuting the factors and applying `o_min_assoc_1`.
+  `o_min_l_2` uses induction on the order derivation. `iris/mono_ord.v`
+  lines 54–93 lift these laws to bounds with a maximum.
+* Lines 226–281. `o_le_S` precedes the Boolean laws used in
+  `proof_techniques.v` lines 513–514. `o_not_le_S` rules out a choice
+  containing its own successor bound. `o_lt_ind` first proves the
+  assertion for every strictly smaller argument by structural
+  induction. See `proof_techniques.v` lines 148 and 340 and
+  `iris/mono_ord.v` line 108. [Tests](DimSumTest/Ordinal.lean) show that
+  choice over all natural bounds has no finite upper bound and inspect
+  the order of recursion by definitional equality.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 11–47, 71–80 and 127–135.** Constructor
+  indices recoverable from the goal are implicit. `⊆` and `≤` denote
+  the same order. `≈` denotes mutual ordering. The rewrite registration
+  `o_le_rewrite` and Rocq Proper search are replaced by explicit
+  congruence lemmas, reflexivity and transitivity instances. The two
+  recursors for `o_min` reduce in the kernel. The definition is marked
+  `noncomputable` because Lean's code generator does not compile direct
+  inductive recursors. Its equations are transparent.
+
+## dimsum/module.v
+
+* Lines 18–41. `ModTrans` packages a state type and a step relation
+  taking an optional event and a whole predicate of successors. `Module`
+  adds an initial state of that type. There is no coercion. `VisNoAng`
+  requires a singleton predicate only on a visible step.
+  `seq_product.v` lines 139 and 153 use this property on the selected
+  component. [Tests](DimSumTest/Module.lean) allow both empty and
+  branching silent choices and rule out the corresponding unrestricted
+  visible transition.
+* Lines 43–63. `IOType` and `io_event` preserve polarity. `¡` means
+  outgoing and `¿` incoming. `Player` has decidable equality and
+  `opponent` exchanges its two cases. The final three-player proposal
+  is a comment.
+
+### Encoding differences
+
+* **Lean idiom (2), lines 18–41.** Lean constructors are `ModTrans.mk`
+  and `Module.mk`. The former infers the state type from the step.
+  `VisNoAng.vis_no_all` is a class projection in place of a class
+  definition reducible to the property.
