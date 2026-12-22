@@ -623,6 +623,16 @@ local macro "echo_clear" "[" us:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
 
 local macro "echo_clear" : tactic => `(tactic| echo_clear [])
 
+-- Expose just the translated update. Further updates still belong to later calls.
+local macro "echo_modify" : tactic =>
+  `(tactic| (
+    unfold itree_mod_rel
+    intro t ht
+    conv at ht =>
+      pattern modify_state _
+      unfold modify_state
+    haveI : ITreeModEq t _ := ⟨ht⟩))
+
 @[rocq_alias dimsum.examples.iris.pseudo.echo_pseudo_refines_echo_itree]
 theorem echo_pseudo_refines_echo_itree :
     trefines (itree_mod EchoP ∅) (itree_mod echo_itree ()) := by
@@ -639,7 +649,7 @@ theorem echo_pseudo_refines_echo_itree :
   conv at hp =>
     pattern (pseudo_wait EchoF true)
     unfold pseudo_wait pseudo_wait_body sel_check
-    dsimp only [echo_fn,pseudo_rec_fn,setInS,modify_state,getInS]
+    dsimp only [echo_fn,pseudo_rec_fn,setInS,getInS]
   haveI : ITreeModEq p _ := ⟨hp⟩
   haveI : ITreeModEq i _ := ⟨hi⟩
   tstep_i; clear_itree
@@ -666,9 +676,9 @@ theorem echo_pseudo_refines_echo_itree :
     clear_itree
     tstep_i
     refine ⟨_,get?_insert_eq rfl,?_⟩; clear_itree
+    tstep_i; echo_modify
     tstep_i; clear_itree
-    tstep_i; clear_itree
-    tstep_i; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS,modify_state]
+    tstep_i; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS]
     tstep_i; refine ⟨rfl,?_⟩; clear_itree
     tstep_i; clear_itree
     tstep_i; clear_itree
@@ -694,6 +704,7 @@ theorem echo_pseudo_refines_echo_itree :
       tstep_i; refine ⟨(v,h),?_⟩; clear_itree
       tstep_i; refine ⟨rfl,?_⟩; clear_itree
       tstep_i; refine ⟨rfl,?_⟩; clear_itree
+      tstep_i; echo_modify
       tstep_i; clear_itree
       tstep_i; clear_itree
       tstep_i; clear_itree
@@ -721,6 +732,7 @@ theorem echo_pseudo_refines_echo_itree :
         tstep_i; refine ⟨(w,h),?_⟩; clear_itree
         tstep_i; refine ⟨rfl,?_⟩; clear_itree
         tstep_i; refine ⟨rfl,?_⟩; clear_itree
+        tstep_i; echo_modify
         tstep_i; clear_itree
         tstep_i; clear_itree
         tstep_i; clear_itree
@@ -746,7 +758,7 @@ theorem echo_itree_refines_echo_pseudo :
   conv at hp =>
     pattern (pseudo_wait EchoF true)
     unfold pseudo_wait pseudo_wait_body sel_check
-    dsimp only [echo_fn,pseudo_rec_fn,setInS,modify_state,getInS]
+    dsimp only [echo_fn,pseudo_rec_fn,setInS,getInS]
   haveI : ITreeModEq p _ := ⟨hp⟩
   haveI : ITreeModEq i _ := ⟨hi⟩
   tstep_i; clear_itree
@@ -767,9 +779,9 @@ theorem echo_itree_refines_echo_pseudo :
     tstep_s; intro fn hfn; clear_itree
     rw [get?_insert_eq rfl] at hfn
     obtain rfl := Option.some.inj hfn
+    tstep_s; echo_modify
     tstep_s; clear_itree
-    tstep_s; clear_itree
-    tstep_s; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS,modify_state]
+    tstep_s; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS]
     tstep_s; intro he; clear_itree
     subst vs
     tstep_i; refine ⟨rfl,?_⟩; clear_itree
@@ -798,6 +810,7 @@ theorem echo_itree_refines_echo_pseudo :
       tstep_i; refine ⟨rfl,?_⟩; clear_itree
       tstep_i; refine ⟨rfl,?_⟩; clear_itree
       tstep_i; clear_itree
+      tstep_s; echo_modify
       tstep_s; clear_itree
       tstep_s; clear_itree
       tstep_s; clear_itree
@@ -823,6 +836,7 @@ theorem echo_itree_refines_echo_pseudo :
         tstep_i; refine ⟨rfl,?_⟩; clear_itree
         tstep_i; refine ⟨rfl,?_⟩; clear_itree
         tstep_i; clear_itree
+        tstep_s; echo_modify
         tstep_s; clear_itree
         tstep_s; clear_itree
         tstep_s; clear_itree

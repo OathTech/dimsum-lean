@@ -383,9 +383,12 @@ instance elim_modal_ord_later_ts (ts : TgtSrc) p io (P Q : IProp GF) :
 instance from_modal_ord_later_ts (ts : TgtSrc) io (P : IProp GF) :
     FromModal io modality_id True (▷ₒ? ts P) (▷ₒ? ts P) P where
   from_modal _ := by
-    cases ts
-    · exact ord_later_intro P
-    · exact .rfl
+    change P ⊢ ▷ₒ? ts P
+    iintro hp
+    cases ts <;> simp only [ts_ord_later]
+    · imodintro
+      iexact hp
+    · iexact hp
 
 end side
 

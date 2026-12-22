@@ -3904,7 +3904,12 @@ and do not count toward the 79 sources.
   and computes Boolean branches by `dsimp`. Rewriting propositions
   with `simp` here would change the next iteration's `assume (true =
   true)` to `assume True`, breaking the definitional match at the
-  loop head. Both directions use the ordinary `ITreeTStep` instances.
+  loop head. At 417, 441, 464 and 498, 525, 548, each update
+  uses `ITreeToTranslate_modify_state`. The local `echo_modify`
+  unfolds the translated update after that step, keeping the next
+  update in the continuation folded. Unfolding under every binder
+  would skip the corresponding translation step after a return.
+  Both directions use the ordinary `ITreeTStep` instances.
 
 ## Echo programs (`dimsum_examples/iris/echo/echo_progs.v`)
 
