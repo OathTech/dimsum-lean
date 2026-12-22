@@ -309,7 +309,7 @@ theorem asm_add_client_refines_rec_add_client :
     simp (disch := decide) only [hpc',asm_add_client,get?_insert_eq,get?_insert_ne]
     iSatStart hs
     unfold X
-    iintro ⟨hm,hh,hv,-,hr,ha,hd,hl,-,hc⟩
+    iintro ⟨hm,hh,#hv,-,hr,ha,hd,hl,-,hc⟩
     ihave %he := r2a_mem_lookup _ _ _ _ _ $$ hm ha
     iSatStop hs'
     tstep_i
@@ -362,6 +362,7 @@ theorem asm_add_client_refines_rec_add_client :
       simp only [Int.sub_add_cancel,Int.toNat_one]
       imodintro
       iframe
+      iframe hv
     · exact ⟨by simp (disch := decide) only [readOther,hr₀],
         by simpa (disch := decide) only [map_preserved_insert_r_not_in,map_preserved_insert_r_in,
           _root_.true_and] using hpres⟩

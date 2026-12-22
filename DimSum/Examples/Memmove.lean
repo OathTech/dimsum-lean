@@ -148,8 +148,8 @@ theorem locle_asm_refines_spec_strong :
   subst f
   have hp : locle_f2i !! LOCLE = some (rs !!! PC) := by
     iSatStart hs
-    iintro ⟨hr,⟨-,hc,-⟩,-⟩
-    ihave ⟨ht,-⟩ := hP $$ hr
+    iintro ⟨hr,⟨-,#hc,-⟩,-⟩
+    ihave ⟨#ht,-⟩ := hP $$ hr
     ihave %hf := r2a_f2i_incl_in_ins _ _ _ _ hi' $$ ht hc
     iSatStop
     exact hf

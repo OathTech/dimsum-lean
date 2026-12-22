@@ -1025,7 +1025,7 @@ theorem r2a_tgt_out_Return {π : Target} (regs' old_regs : GMap Ident Int) (r30 
   ieval (simp only [weak_embed_id,weak_embed_id_embed,id_eq]) at hm
   ihave hex := r2a_exchange_open γs $$ hbr hi hγ ht
   icases split_touched regs $$ hr with ⟨h0,htmp,hlr,hpc,hsaved⟩
-  icases weak_embed_mono (sat γs) bigSepL2_cons_inv_left.mp $$ hv with ⟨%av,%as',%he,hv,-⟩
+  icases weak_embed_mono (sat γs) bigSepL2_cons_inv_left.mp $$ hv with ⟨%av,%as',%he,#hv,-⟩
   subst avs
   simp only [List.getElem?_cons_zero,Option.getD_some] at hr0
   rw [hr0]

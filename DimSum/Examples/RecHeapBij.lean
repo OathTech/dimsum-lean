@@ -1564,9 +1564,10 @@ private theorem inv_intro (hi hs : HeapState) (bij : HeapBij)
       heap_in_bij bij hi hs -∗ heap_bij_statics (h_static_provs hi) -∗ heap_bij_statics (h_static_provs hs) -∗
       heap_bij_inv hi hs := by
   unfold heap_bij_inv
-  iintro hsh ha hb hti hts
+  iintro hsh ha #hb hti hts
   iexists bij
   iframe
+  iframe hb
   ipureintro
   exact ⟨ds,di,ps,pi⟩
 

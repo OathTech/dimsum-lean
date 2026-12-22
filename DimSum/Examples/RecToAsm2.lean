@@ -239,13 +239,12 @@ theorem r2a_shared_lookup (p : Prov) (a : Int) (inj : GMap Prov Int) :
 theorem r2a_shared_lookup_big (inj' inj : GMap Prov Int) :
     ⊢ r2a_shared_auth inj -∗ ([∗map] p ↦ a ∈ inj', r2a_shared p a) -∗
       ⌜PartialMap.submap inj' inj⌝ := by
-  induction inj' using LawfulFiniteMap.induction_on with
+  iintro ha hs
+  iinduction inj' using LawfulFiniteMap.induction_on generalizing ha hs with
   | hemp =>
-    iintro - -
     ipureintro
     exact map_empty_subseteq inj
   | hins p a m hp ih =>
-    iintro ha hs
     icases (bigSepM_insert hp).mp $$ hs with ⟨hp,hs⟩
     ihave %hsub := ih $$ ha hs
     ihave %he := r2a_shared_lookup p a inj $$ ha hp
@@ -261,13 +260,16 @@ theorem r2a_shared_alloc_big_raw (inj inj' : GMap Prov Int) (hs : PartialMap.sub
   rw [← he]
   clear he hs
   generalize PartialMap.difference inj' inj = m at hd ⊢
-  induction m using LawfulFiniteMap.induction_on with
-  | hemp => rw [map_empty_union]; exact BIUpdate.intro
+  iintro ha
+  iinduction m using LawfulFiniteMap.induction_on generalizing %hd ha with
+  | hemp =>
+    rw [map_empty_union]
+    imodintro
+    iexact ha
   | hins p a m hp ih =>
     obtain ⟨hp',hd'⟩ := (disjoint_insert_left_iff hp).mp (disjoint_comm hd)
+    imod ih $$ %(disjoint_comm hd') ha with ha
     rw [← insert_union_l]
-    iintro ha
-    imod ih (disjoint_comm hd') $$ ha with ha
     imod r2a_shared_alloc p a _ ((lookup_union_None _ _ _).mpr ⟨hp,hp'⟩) $$ ha with ⟨ha,-⟩
     imodintro
     iexact ha
@@ -891,9 +893,9 @@ theorem r2a_mem_uninit_alt1 (a l : Int) (hl : 0 ≤ l) :
       r2a_mem_map (FiniteMap.map_seqZ a (vs.map some)) := by
   conv => enter [1,1]; rw [← Int.toNat_of_nonneg hl]
   generalize l.toNat = n
-  induction n generalizing a with
+  iintro hm
+  iinduction n generalizing %a hm with
   | zero =>
-    iintro -
     iexists []
     unfold r2a_mem_map
     rw [List.map_nil,map_seqZ_nil,bigSepM_empty.to_eq]
@@ -901,10 +903,10 @@ theorem r2a_mem_uninit_alt1 (a l : Int) (hl : 0 ≤ l) :
     · ipureintro; rfl
     itrivial
   | succ n ih =>
-    unfold r2a_mem_uninit at ih ⊢
+    unfold r2a_mem_uninit
     rw [seqZ_cons a _ (by omega),show ((n+1 : Nat) : Int) - 1 = n by omega,bigSepL_cons.to_eq]
-    iintro ⟨⟨%v,hv⟩,hs⟩
-    ihave ⟨%vs,%he,hm⟩ := ih (a+1) $$ hs
+    icases hm with ⟨⟨%v,hv⟩,hs⟩
+    ihave ⟨%vs,%he,hm⟩ := ih $$ %(a+1) hs
     iexists v::vs
     unfold r2a_mem_map
     rw [List.map_cons,map_seqZ_cons,
@@ -916,9 +918,9 @@ theorem r2a_mem_uninit_alt1 (a l : Int) (hl : 0 ≤ l) :
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_mem_uninit_alt2]
 theorem r2a_mem_uninit_alt2 (a : Int) (vs : List Int) :
     ⊢ r2a_mem_map (FiniteMap.map_seqZ a (vs.map some)) -∗ r2a_mem_uninit a vs.length := by
-  induction vs generalizing a with
+  iintro hm
+  iinduction vs generalizing %a hm with
   | nil =>
-    iintro -
     unfold r2a_mem_uninit
     rw [List.length_nil,seqZ_nil _ _ (by omega),bigSepL_nil.to_eq]
     itrivial
@@ -926,8 +928,8 @@ theorem r2a_mem_uninit_alt2 (a : Int) (vs : List Int) :
     unfold r2a_mem_map
     rw [List.map_cons,map_seqZ_cons,
       (bigSepM_insert ((lookup_map_seqZ_None _ _ _).mpr (.inl (by omega)))).to_eq]
-    iintro ⟨hv,hm⟩
-    ihave hs := ih (a+1) $$ hm
+    icases hm with ⟨hv,hm⟩
+    ihave hs := ih $$ %(a+1) hm
     unfold r2a_mem_uninit
     rw [List.length_cons,seqZ_cons a _ (by omega),
       show ((vs.length+1 : Nat) : Int) - 1 = vs.length by omega,bigSepL_cons.to_eq]
@@ -1411,23 +1413,27 @@ theorem r2a_args_cons1 (o : Nat) (v : RecVal) (vs : List RecVal) (rs : GMap Iden
       r2a_args (o+1) vs rs := by
   unfold r2a_args
   rw [bigSepL_cons.to_eq]
-  simp only [Nat.succ_add,Nat.add_succ,Nat.add_zero]
-  exact .rfl
+  simp only [Nat.succ_add,Nat.add_succ]
+  apply sep_congr_left
+  rw [Nat.add_zero]
+  constructor <;> iintro ⟨%r,%hr,#hv⟩ <;> iexists r <;> isplit
+  all_goals first | iexact hv | ipureintro; exact hr
 
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_cons]
 theorem r2a_args_cons (o : Nat) (v : RecVal) (vs : List RecVal) (rs : GMap Ident Int)
     (r : Ident) (hr : args_registers[o]? = some r) :
     r2a_args o (v::vs) rs ⊣⊢ r2a_val_rel v (rs !!! r) ∗ r2a_args (o+1) vs rs := by
-  refine (r2a_args_cons1 _ _ _ _).trans (sep_congr_left ?_)
+  rw [(r2a_args_cons1 o v vs rs).to_eq]
   constructor
-  · iintro ⟨%s,%hs,hv⟩
+  · iintro ⟨⟨%s,%hs,#hv⟩,hvs⟩
     cases Option.some.inj (hr.symm.trans hs)
-    iexact hv
-  iintro hv
+    iframe hv hvs
+  iintro ⟨#hv,hvs⟩
+  iframe hvs
   iexists r
-  iframe
-  ipureintro
-  exact hr
+  isplit
+  · ipureintro; exact hr
+  iexact hv
 
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_pure_mono]
 theorem r2a_args_pure_mono (o : Nat) (avs : List Int) (rs rs' : GMap Ident Int)
@@ -1457,13 +1463,12 @@ theorem r2a_args_mono (o : Nat) (vs : List RecVal) (rs rs' : GMap Ident Int)
 theorem r2a_args_intro (o : Nat) (vs : List RecVal) (avs : List Int) (rs : GMap Ident Int)
     (hp : r2a_args_pure o avs rs) :
     ⊢ ([∗list] _i ↦ v;av ∈ vs;avs, r2a_val_rel v av) -∗ r2a_args o vs rs := by
-  induction vs generalizing avs o with
+  iintro hs
+  iinduction vs generalizing %avs %o %hp hs with
   | nil =>
     rw [(r2a_args_nil _ _).to_eq]
-    iintro -
     itrivial
   | cons v vs ih =>
-    iintro hs
     icases bigSepL2_cons_inv_left.mp $$ hs with ⟨%av,%avs',%he,hv,hs⟩
     subst avs
     obtain ⟨r,hr,hv'⟩ := hp 0 av rfl
@@ -1472,15 +1477,15 @@ theorem r2a_args_intro (o : Nat) (vs : List RecVal) (avs : List Int) (rs : GMap 
       simpa only [Nat.succ_add,Nat.add_succ] using hp (i+1) x hx
     rw [(r2a_args_cons o v vs rs r hr).to_eq,hv']
     iframe hv
-    iapply ih (o+1) avs' hp' $$ hs
+    iapply ih $$ %avs' %(o+1) %hp' hs
 
 @[rocq_alias dimsum.examples.rec_to_asm2.r2a_args_elim]
 theorem r2a_args_elim (o : Nat) (vs : List RecVal) (rs : GMap Ident Int) :
     ⊢ r2a_args o vs rs -∗ ∃ avs, ⌜r2a_args_pure o avs rs⌝ ∗
       [∗list] _i ↦ v;av ∈ vs;avs, r2a_val_rel v av := by
-  induction vs generalizing o with
+  iintro hs
+  iinduction vs generalizing %o hs with
   | nil =>
-    iintro -
     iexists []
     isplit
     · ipureintro
@@ -1489,11 +1494,11 @@ theorem r2a_args_elim (o : Nat) (vs : List RecVal) (rs : GMap Ident Int) :
     itrivial
   | cons v vs ih =>
     rw [(r2a_args_cons1 _ _ _ _).to_eq]
-    iintro ⟨⟨%r,%hr,hv⟩,hs⟩
-    ihave ⟨%avs,%hp,hs⟩ := ih (o+1) $$ hs
+    icases hs with ⟨⟨%r,%hr,#hv⟩,hs⟩
+    ihave ⟨%avs,%hp,hs⟩ := ih $$ %(o+1) hs
     iexists (rs !!! r)::avs
     rw [bigSepL2_cons.to_eq]
-    iframe
+    iframe hv hs
     ipureintro
     intro i x hi
     cases i with

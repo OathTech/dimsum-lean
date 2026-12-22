@@ -135,7 +135,7 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
   change satisfiable iprop(rest ∗ call_res PRINT rs m sz h [ValNum z] avs ∗ r2a_f2i_full ft) at hs
   unfold call_res payload at hs
   iSatStart hs
-  iintro ⟨hr,⟨⟨hm,hh,hv⟩,hc,-⟩,#hfull⟩
+  iintro ⟨hr,⟨⟨hm,hh,hv⟩,#hc,-⟩,#hfull⟩
   ihave %hpc := r2a_f2i_full_singleton _ _ _ _ $$ hfull hc
   ihave hv := r2a_args_intro 0 _ _ _ ha $$ hv
   rw [(r2a_args_cons _ _ _ _ R0 rfl).to_eq,(r2a_args_nil _ _).to_eq,r2a_val_rel]

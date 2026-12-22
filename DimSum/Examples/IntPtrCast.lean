@@ -143,8 +143,8 @@ theorem int_to_ptr_asm_refines_spec :
 
   have hf : int_to_ptr_f2i !! f = some (rs !!! PC) := by
     iSatStart hs
-    iintro ⟨hr,⟨-,hc,-⟩,-⟩
-    ihave ⟨ht,-⟩ := hP $$ hr
+    iintro ⟨hr,⟨-,#hc,-⟩,-⟩
+    ihave ⟨#ht,-⟩ := hP $$ hr
     ihave %hf := r2a_f2i_incl_in_ins _ _ _ _ hi' $$ ht hc
     iSatStop
     exact hf
@@ -726,7 +726,7 @@ theorem top_level_refines_spec :
     tstep_i
     intro _ rs' m' sz' avs ha hi _ _ rest hs
     iSatStart hs
-    iintro ⟨-,⟨⟨-,-,hv⟩,hc,-⟩,ht⟩
+    iintro ⟨-,⟨⟨-,-,hv⟩,#hc,-⟩,#ht⟩
     ihave %he := r2a_f2i_full_singleton _ _ _ _ $$ ht hc
     rw [main_f2i,get?_insert_ne (by decide),get?_insert_eq rfl] at he
     have hpc := (Option.some.inj he).symm
