@@ -39,9 +39,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum/iris/mono_ord.v | Iris.MonoOrd | mono_ord_update |
 | dimsum/iris/ord_later.v | Iris.OrdLater | from_modal_ord_later |
 | dimsum/iris/sim.v | Iris.Sim | sim_io_adequacy and final opacity declarations |
+| dimsum/iris/expr.v | Iris.Expr | elim_modal_switch_mod_all_None_sim_gen_expr and opacity of sim_gen_expr |
 
-26 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `mod_lang` at `dimsum/iris/expr.v` line 10.
+27 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `sim_mapP` at `dimsum/iris/combinators.v` line 48.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -1483,3 +1484,55 @@ the correspondence claims for `refines_meta.v`.
   events, e.g. `|~[(¿e) @ π ⤳ ψ]~> P`, since Lean parses `@` as
   explicit application. The five final opacity directives use
   `irreducible`. Explicit unfolding remains possible.
+## dimsum/iris/expr.v
+
+* Lines 10–27. `ModLang` has expressions, contexts, filling,
+  composition, a transition system, the expression relation and
+  state interpretation. `mfill_comp` is a two-way law about the
+  relation. The transition projection is a coercion.
+* Lines 29–117. `sim_gen_expr_pre` quantifies over related states
+  and contexts. The first alternative returns a new expression
+  silently with interpretation and postcondition. The second hands
+  a half-state to a switch and requires a related expression, state
+  interpretation, returned half and recursive judgment on resumption.
+  Nonexpansiveness uses `sim_gen_ne` and `switch_mod_ne`. Monotonicity
+  uses the unary wand and switch elimination. `sim_gen_expr` takes
+  the least fixed point over the expression and postcondition.
+* Lines 119–234. Strong induction keeps both the hypothesis and
+  the original judgment. Ordinary induction drops the latter by
+  monotonicity. Strong wand induction generalizes over the desired
+  postcondition and uses `sim_gen_wand_strong`. Bind composes contexts
+  in one direction before the unary bind and recovers the outer
+  relation in the other direction on return or switching.
+  `sim_gen_expr_bind0` has its own proof without an empty-context
+  assumption. See `dimsum_examples/iris/rec.v` line 490,
+  `wrapper_test.v` lines 233–252 and `buffer.v` line 448.
+* Lines 236–265. `sim_gen_expr_elim` threads full state ownership.
+  A silent return applies `sim_post`. The switch case splits the
+  variable, applies `switch_mod_elim`, merges the returned halves
+  and resumes at the agreed state. See `rec.v` lines 375 and 523.
+* Lines 267–374. The ordinal context and update rules unfold into
+  unary rules. Silent steps bind the next expression. General
+  steps select the switch alternative. `sim_gen_expr_None` uses
+  the stronger state-passing version and gives a proof mode rule
+  for eliminating silent switches in expression goals. See
+  `rec.v` lines 208–289 and `wrapper_test.v` lines 112–129.
+* The [Lean clients](DimSumTest/Iris/Expr.lean) exercise that modal
+  elimination and combine binding, stopping and elimination for
+  noncommuting list-prefix contexts.
+
+### Encoding differences
+
+* (2) Lines 10–27, 45–54, 68–87 and 374. `CoeOut` determines the
+  transition system from the language. Since several languages can
+  share one system, concrete uses may supply `Λ` explicitly. The
+  underlying expression OFE is locally discrete. The custom
+  relatedness condition in `sim_gen_expr_pre_ne` is explicit.
+  `SimGenExpr.functional` names the uncurried functional. Ordinary
+  definitions are opaque to instance search by default. The final
+  opacity directive uses `irreducible`.
+* (2) Lines 89–117. `TGT` and `SRC` are scoped to `DimSum`. Use
+  `open scoped DimSum.Hotpot` for `WP` to avoid taking over
+  Iris-Lean's weakest precondition syntax. The two readings are
+  distinguished by a handler versus a mask. Parenthesize compound
+  expressions and handlers as in the pinned Iris-Lean notation.

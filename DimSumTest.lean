@@ -26,5 +26,6 @@ import DimSumTest.Iris.MonoOrd
 import DimSumTest.Iris.OrdLater
 import DimSumTest.Iris.Sim
 import DimSumTest.Iris.Stock
+import DimSumTest.Iris.Expr
 
 /-! Additional Lean clients of the translated modules. -/
