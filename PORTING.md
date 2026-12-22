@@ -85,9 +85,10 @@ the port. Only consumers in the coverage table have themselves been ported.
 | dimsum_examples/coroutine.v | Examples.Coroutine | coro_spec (526–961) |
 | dimsum_examples/print.v | Examples.Print | print_asm_refines_spec (45–79) |
 | dimsum_examples/coroutine_example.v | Examples.CoroutineExample | complete_refinement (337–383) |
+| dimsum_examples/int_ptr_cast.v | Examples.IntPtrCast | complete_refinement (447–480) |
 
-72 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete. Next is `int_to_ptr_asm` in `dimsum_examples/int_ptr_cast.v` line 10.
+73 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+are complete. Next is `locle_addr` in `dimsum_examples/memmove.v` line 12.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) a Rocq-specific feature
@@ -4066,3 +4067,39 @@ and do not count toward the 79 sources.
   and `coro_regs_mem_n_lookup_None`. `complete_refinement` links
   the result to `print_asm_refines_spec` and applies
   `top_level_refines_spec`.
+
+## Angelic casts (`dimsum_examples/int_ptr_cast.v`)
+
+* 10–48 and 85–158. `int_to_ptr_asm_refines_spec` remembers
+  `cast_inv` with the shrunken wrapper resource, a possible leading
+  `Tau`, the table and the shared base for each exposed provenance.
+  `r2a_f2i_incl_in_ins` distinguishes 400 from 401. The first
+  branch uses `bigSepM_lookup` to justify the angelically chosen
+  location. The second exposes the base via `r2a_args_intro`,
+  `r2a_shared_agree_big` (the lookup and agreement argument at
+  137–141) and `bigSepM_insert_elim`. Both return with the assembly
+  argument register unchanged.
+* 173–257. `main_int_to_ptr_refines_spec` allocates a fresh cell,
+  stores 1 and follows the two hidden transfers. The first cast
+  takes an arbitrary base. The second chooses the original location,
+  verifies the lookup by subtraction and recovers the stored 1
+  through `heap_alloc_h_lookup`. The prose at 160–170 suggests
+  casting the adjusted number. The actual argument at 180 is `z`.
+  `main_rec` retains the unused binding `z'` and casts `z`.
+* 259–277. `main_asm_refines_rec` applies `compile_correct`.
+  The compiler input uses static base 100 and entry 200.
+  `compiled_length` evaluates the success equation with a variable
+  output. The test separately checks the complete 81 instructions
+  from `Eval vm_compute in compile main_f2i 100 main_rec`.
+* 279–350. `exit_asm_refines_spec` checks the syscall arguments,
+  including number 93 (`NR_EXIT`), and matches the reply.
+  `tsim_remember spin` proves the silent loop at address 102
+  with the specification at `NB`. This uses trace insensitivity
+  to silent divergence.
+* 354–480. `top_level_refines_spec` supplies the initial stack
+  from `r2a_res_init` and uses `r2a_f2i_full_singleton` and
+  `r2a_args_intro` for the jump to exit and syscall argument 1.
+  `complete_refinement` uses both syntactic links, assembly
+  congruence, `rec_to_asm_combine` with the smaller cast table,
+  `rec_to_asm_trefines` with the Rec result, `table_union`,
+  the exit result and the final wrapper simulation.

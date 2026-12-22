@@ -74,5 +74,6 @@ import DimSumTest.Examples.Iris.Buffer
 import DimSumTest.Examples.Coroutine
 import DimSumTest.Examples.Print
 import DimSumTest.Examples.CoroutineExample
+import DimSumTest.Examples.IntPtrCast
 
 /-! Additional Lean clients of the translated modules. -/

@@ -85,6 +85,9 @@ that this assembly link refines a single wrapper around the Rec
 coroutine link. The compiled stream example links `yield`, `main`,
 `stream` and `print`. Its top-level specification prints 0 and 1 and
 returns 2 when the caller satisfies the entry and syscall assumptions.
+The integer–pointer cast example links the compiler result with the
+two identity routines and an exit syscall. An angelic choice recovers
+the original location from its recorded provenance and offset.
 The package has no dependency on the parent project.
 
 ```lean

@@ -76,5 +76,6 @@ public import DimSum.Examples.Iris.Buffer
 public import DimSum.Examples.Coroutine
 public import DimSum.Examples.Print
 public import DimSum.Examples.CoroutineExample
+public import DimSum.Examples.IntPtrCast
 
 /-! Root module for the Lean port of DimSum and Hotpot. -/
