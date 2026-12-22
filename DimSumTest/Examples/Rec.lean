@@ -12,6 +12,18 @@ example : decide (ProvBlock 0 = ProvStatic [] 0) = false := by
   fail_if_success with_unfolding_all rfl
   exact decide_eq_false (by intro h; cases h)
 
+-- The tag, the sign of a block and the interleaved pair are all observable.
+example : (Pos.Countable.encode (ProvBlock 1)).toNat = 4 := rfl
+example : (Pos.Countable.encode (ProvBlock (-1))).toNat = 6 := rfl
+example : (Pos.Countable.encode (ProvStatic [255,0] (-1))).toNat = 8589978303 := rfl
+example (l : Loc) : Pos.Countable.decode (Pos.Countable.encode l) = some l :=
+  Pos.Countable.decode_encode _
+
+#print axioms DimSum.Stdpp.pos_to_string_string_to_pos
+#print axioms DimSum.Stdpp.prod_decode_encode_fst
+#print axioms DimSum.Stdpp.prod_decode_encode_snd
+#print axioms DimSum.Examples.prov_countable
+
 example (f : Ident) : static_provs f [true,false] = [ProvStatic f 0,ProvStatic f 1] := by
   rw [show [true,false] = [true] ++ [false] from rfl,static_provs_snoc]
   rfl
