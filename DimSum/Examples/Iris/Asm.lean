@@ -564,16 +564,6 @@ end definitions
 
 open DimSum.Examples (asm_reg_mapsto_unseal)
 
-scoped syntax "learn_reg_list " "[" term,* "]" : tactic
-scoped syntax "learn_reg_list! " "[" term,* "]" : tactic
-macro_rules
-  | `(tactic| learn_reg_list []) => `(tactic| skip)
-  | `(tactic| learn_reg_list [$r:term]) => `(tactic| iapply learn_regs_reg $r $$ [$])
-  | `(tactic| learn_reg_list [$r:term, $rs:term,*]) =>
-    `(tactic| (iapply learn_regs_reg $r $$ [$]; learn_reg_list [$rs,*]))
-  | `(tactic| learn_reg_list! [$rs:term,*]) =>
-    `(tactic| (learn_reg_list [$rs,*]; iapply learn_regs_done))
-
 @[rocq_alias dimsum.examples.iris.asm.asmgs_alloc]
 theorem asmgs_alloc [pre : AsmPreGS GF] (rs : List Ident) (regs : GMap Ident Int)
     (instrs : GMap Int asm_instr) (hn : rs.Nodup) :

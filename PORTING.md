@@ -3862,7 +3862,8 @@ and do not count toward the 79 sources.
   `rec_basic.v`. The lookup proof for deeply embedded instructions uses
   `deep_to_asm_instrs_lookup_nat`. `learn_regs_reg` rules out a duplicate
   fragment, `learn_regs_elim` consults the authority, and
-  `learn_reg_list!` applies the former repeatedly before `learn_regs_done`.
+  the clients apply `learn_regs_reg` to each named register assertion
+  before `learn_regs_done`.
   Both register reconstruction rules use `big_sepL_impl_frame`. The
   accessors permute by `submseteq_app_difference` and keep the unused
   registers. See `iris/echo/echo_progs.v` 446–473.
@@ -3892,8 +3893,8 @@ and do not count toward the 79 sources.
   uses `update_replace` with `map_insert` in place of the pin's
   delete/insert detour. Only the operations used by this file are
   adapted. The instruction table uses the agreement adapter from Rec.
-* (2) 423–429 and 462–473. `learn_reg_list` matches literal lists of
-  Lean terms and uses Iris framing. Both languages' triple macros use
+* (2) 423–429 and 462–473. For register lists, the proof mode's
+  `iapply` passes each fragment directly. Both languages' triple macros use
   the existing map delimiter tokens, which also fixes the Rec macro
   when `Iris.Std.PartialMap` is open. Use a single pair binder with
   projections for a pair-valued assembly postcondition.
@@ -4520,9 +4521,12 @@ and do not count toward the 79 sources.
   `sim_hash_buffer` uses `rec_hoare_ctx` and `ord_loeb`.
   `offset_tail` shifts the list ownership in both directions.
   `sim_main` invokes the reader contract with the callback.
-* 305–502. `iLoadInstr` uses `asm_instrs_big_lookup_deep'`.
-  The register tactics take explicit hypothesis names, with
-  `omega` on individual arithmetic goals. `sim_buffer_asm`
+* 305–502. `fetch` combines `sim_gen_asm_Jump_internal` with
+  `asm_instrs_big_lookup_deep'`. `add_imm`, `mov_imm` and `mov_reg`
+  specialize `sim_gen_asm_WriteReg` for addition and moves. An
+  immediate move needs no source register, so `mov_imm` can use
+  `learn_regs_done` directly (2, lines 310–315). Two-register
+  instructions use `learn_regs_reg` twice. `sim_buffer_asm`
   stores below SP and uses `bi_loop_ind_fixed` over `buffer_inv`,
   including descending cells and the absence of zero. A nonzero
   read restores this invariant. A zero read invokes the callback

@@ -42,7 +42,9 @@ omit [DimsumGS combined] in
 theorem learn_pair (a b : Int) :
     ⊢ PC ↦ᵣ a -∗ SP ↦ᵣ b -∗ learn_regs (fun regs => regs !!! PC = a ∧ regs !!! SP = b ∧ True) := by
   iintro ha hb
-  learn_reg_list! [PC, SP]
+  iapply learn_regs_reg PC $$ ha
+  iapply learn_regs_reg SP $$ hb
+  iapply learn_regs_done
 
 theorem increment_pc (π : DSHandler (GF := combined) true ts (mtrans Lang)) (es : asm_instr) (pc : Int) :
     ⊢ PC ↦ᵣ pc -∗ (▷ₒ? ts (PC ↦ᵣ (pc+1) -∗ WP es @ π {{ - }})) -∗
@@ -50,7 +52,8 @@ theorem increment_pc (π : DSHandler (GF := combined) true ts (mtrans Lang)) (es
   iintro hpc hs
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   imod hs with hs
   iintro %regs %hp

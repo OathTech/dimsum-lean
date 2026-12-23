@@ -217,7 +217,8 @@ theorem sim_print_asm (π : Target) :
   iintro !> %_ - hr8
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs1 %hp1 hpc
   rw [hp1.1]
@@ -229,7 +230,11 @@ theorem sim_print_asm (π : Target) :
   iintro !> %regs %mem
   iexists _
   isplit
-  · learn_reg_list! [PC,RZero,REight,LR]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_reg RZero $$ hr0
+    iapply learn_regs_reg REight $$ hr8
+    iapply learn_regs_reg LR $$ hlr
+    iapply learn_regs_done
   iintro %hp hi
   obtain ⟨_,h0,h8,_,_⟩ := hp
   have ha : print_args z (extract_syscall_args regs) := ⟨rfl,congrArg some h0,congrArg some h8⟩
@@ -241,7 +246,8 @@ theorem sim_print_asm (π : Target) :
   iframe hi
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs2 %hp2 hpc
   rw [hp2.1]
@@ -251,7 +257,8 @@ theorem sim_print_asm (π : Target) :
   simp only [deep_to_asm_instr]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [LR]
+  · iapply learn_regs_reg LR $$ hlr
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs3 %hp3 hpc
   rw [hp3.1]
@@ -283,7 +290,8 @@ theorem sim_incr_asm (π : Target) :
   rw [Int.add_zero]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs1 %hp1 hpc
   rw [hp1.1]
@@ -294,13 +302,15 @@ theorem sim_incr_asm (π : Target) :
   simp only [deep_to_asm_instr,op_lookup]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [ROne]
+  · iapply learn_regs_reg ROne $$ hr1
+    iapply learn_regs_done
   iframe hr1
   iintro !> %rs2 %hp2 hr1
   rw [hp2.1]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs3 %hp3 hpc
   rw [hp3.1]
@@ -316,7 +326,8 @@ theorem sim_incr_asm (π : Target) :
   rw [Int.add_zero]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs4 %hp4 hpc
   rw [hp4.1]
@@ -327,7 +338,8 @@ theorem sim_incr_asm (π : Target) :
   simp only [deep_to_asm_instr]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [LR]
+  · iapply learn_regs_reg LR $$ hlr
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs5 %hp5 hpc
   rw [hp5.1]

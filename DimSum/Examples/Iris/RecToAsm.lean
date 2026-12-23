@@ -575,7 +575,8 @@ theorem tgt_asm_fn_prologue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)
   unfold es
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs1 %hp1 hpc
   rw [hp1.1]
@@ -585,13 +586,15 @@ theorem tgt_asm_fn_prologue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)
   simp only [deep_to_asm_instr,op_lookup]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [SP]
+  · iapply learn_regs_reg SP $$ hsp
+    iapply learn_regs_done
   iframe hsp
   iintro !> %rs2 %hp2 hsp
   rw [hp2.1]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs3 %hp3 hpc
   rw [hp3.1]
@@ -657,13 +660,15 @@ theorem tgt_asm_fn_epilogue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)
   simp only [deep_to_asm_instr,op_lookup]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [SP]
+  · iapply learn_regs_reg SP $$ hsp
+    iapply learn_regs_done
   iframe hsp
   iintro !> %rs1 %hp1 hsp
   rw [hp1.1]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [PC]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs2 %hp2 hpc
   rw [hp2.1]
@@ -695,7 +700,8 @@ theorem tgt_asm_fn_epilogue (π : DSHandler (GF := GF) true Tgt (mtrans AsmLang)
   simp only [deep_to_asm_instr]
   iapply sim_gen_asm_WriteReg
   isplit
-  · learn_reg_list! [LR]
+  · iapply learn_regs_reg LR $$ hlr
+    iapply learn_regs_done
   iframe hpc
   iintro !> %rs3 %hp3 hpc
   rw [hp3.1]

@@ -438,31 +438,6 @@ theorem reverse_seqZ (z n : Int) (hn : 0 ≤ n) :
       simp only [List.map_cons,List.map_nil,List.cons.injEq,and_true]
       omega
 
-local macro "iLoadInstr " pc:ident : tactic =>
-  `(tactic| (
-    iapply sim_gen_asm_Jump_internal $$ $pc:ident []
-    · iapply asm_instrs_big_lookup_deep' buffer_base_addr _ _ buffer_asm_instrs (by decide) rfl $$ [$]
-    iintro !> $pc:ident
-    simp only [deep_to_asm_instr,op_lookup]))
-
-local macro "iWriteReg " r:term " as " h:ident : tactic =>
-  `(tactic| (
-    iapply sim_gen_asm_WriteReg
-    isplit
-    · learn_reg_list! [$r]
-    iframe $h:ident
-    iintro !> %rs %hp $h:ident
-    first | rw [hp.1] | clear hp))
-
-local macro "iWriteReg2 " r:term "," s:term " as " h:ident : tactic =>
-  `(tactic| (
-    iapply sim_gen_asm_WriteReg
-    isplit
-    · learn_reg_list! [$r,$s]
-    iframe $h:ident
-    iintro !> %rs %hp $h:ident
-    rw [hp.1,hp.2.1]))
-
 section AsmProofs
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF] [AsmGS GF]
 local bi (IProp GF)
@@ -566,6 +541,54 @@ private theorem release_stack (sp z30 : Int) (bs : List Int) (b : Int) (ssz : Na
   rw [show sp - 1 - bs.length - 1 - 1 + (1 + (bs.length : Int) + 2) = sp by omega]
   iexact h
 
+private theorem fetch (π : Target) (a : Int) (instr : DeepAsmInstr) :
+    ⊢ PC ↦ᵣ a -∗ (↪ₐ∗ deep_to_asm_instrs buffer_base_addr buffer_asm_instrs) -∗
+      ⌜buffer_base_addr ≤ a⌝ -∗ ⌜buffer_asm_instrs[(a - buffer_base_addr).toNat]? = some instr⌝ -∗
+      ▷ₒ (PC ↦ᵣ a -∗ TGT (deep_to_asm_instr instr) @ π {{ - }}) -∗ TGT [] @ π {{ - }} := by
+  iintro hpc hcode %ha %hl hs
+  iapply sim_gen_asm_Jump_internal π a (deep_to_asm_instr instr) $$ hpc [hcode] hs
+  iapply asm_instrs_big_lookup_deep' _ _ _ _ ha hl $$ hcode
+
+private theorem add_imm (π : Target) (r : Ident) (v k : Int) (es : asm_instr) :
+    ⊢ r ↦ᵣ v -∗ ▷ₒ (r ↦ᵣ (v + k) -∗ TGT es @ π {{ - }}) -∗
+      TGT (WriteReg r (fun regs => regs !!! r + k) :: es) @ π {{ - }} := by
+  iintro hr hs
+  iapply sim_gen_asm_WriteReg
+  isplit
+  · iapply learn_regs_reg r $$ hr
+    iapply learn_regs_done
+  iframe hr
+  imod hs with hs
+  iintro %regs %hp
+  rw [hp.1]
+  iexact hs
+
+private theorem mov_imm (π : Target) (r : Ident) (v k : Int) (es : asm_instr) :
+    ⊢ r ↦ᵣ v -∗ ▷ₒ (r ↦ᵣ k -∗ TGT es @ π {{ - }}) -∗
+      TGT (WriteReg r (fun _ => k) :: es) @ π {{ - }} := by
+  iintro hr hs
+  iapply sim_gen_asm_WriteReg
+  isplit
+  · iapply learn_regs_done
+  iframe hr
+  imod hs with hs
+  iintro %_ %_
+  iexact hs
+
+private theorem mov_reg (π : Target) (r src : Ident) (v z : Int) (es : asm_instr) :
+    ⊢ r ↦ᵣ v -∗ src ↦ᵣ z -∗ ▷ₒ (r ↦ᵣ z -∗ src ↦ᵣ z -∗ TGT es @ π {{ - }}) -∗
+      TGT (WriteReg r (fun regs => regs !!! src) :: es) @ π {{ - }} := by
+  iintro hr hx hs
+  iapply sim_gen_asm_WriteReg
+  isplit
+  · iapply learn_regs_reg src $$ hx
+    iapply learn_regs_done
+  iframe hr
+  imod hs with hs
+  iintro %regs %hp hr
+  rw [hp.1]
+  iapply hs $$ hr hx
+
 @[rocq_alias dimsum.examples.iris.buffer.sim_buffer_asm]
 theorem sim_buffer_asm (π : Target) :
     ⊢ (↪ₐ∗ buffer_asm) -∗
@@ -575,19 +598,34 @@ theorem sim_buffer_asm (π : Target) :
         ⋅ @ π {{[x, buffer_post x]}} := by
   unfold buffer_asm asm_spec
   iintro #hcode ⟨%zfn,%z30,%sp,%ssz,hstk,hpc,h0,⟨%_,h1⟩,⟨%_,h2⟩,⟨%_,h3⟩,⟨%_,h4⟩,⟨%_,h8⟩,h30,hsp,hsys⟩
-  iLoadInstr hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr]
   iapply asm_mem_stack_store_below_sp LR π $$ hstk h30 hsp
   iintro %hsz hstk h30 hsp hret
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg SP as hsp
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg RZero as h4
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg R3 as h3
-  iWriteReg PC as hpc
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply add_imm $$ hsp
+  iintro !> hsp
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply mov_reg $$ h4 h0
+  iintro !> h4 h0
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply mov_imm $$ h3
+  iintro !> h3
+  iapply add_imm $$ hpc
+  iintro !> hpc
   iapply bi_loop_ind_fixed (fun bs => iprop(buffer_inv sp zfn ssz bs -∗
     ((sp - 1) ↦ₐ z30 ∗ PC ↦ᵣ (buffer_base_addr + 4)) -∗ TGT [] @ π {{ - }}))
     _ $$ [] %([]) hsys [hsp hstk h3 h4 h0 h1 h2 h8 h30] [hret hpc]
@@ -604,35 +642,69 @@ theorem sim_buffer_asm (π : Target) :
   ieval (unfold buffer_inv) at hinv
   icases hinv with
     ⟨hsp,h3,h4,⟨%z0,h0⟩,⟨%_,h1⟩,⟨%_,h2⟩,⟨%_,h8⟩,⟨%_,h30⟩,hstk,%hn,hbs⟩
-  iLoadInstr hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr]
   iapply asm_mem_stack_store_below_sp RZero π $$ hstk h0 hsp
   iintro %hsz' hstk h0 hsp hstored
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg SP as hsp
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg R3 as h3
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg RZero as h0
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg SP as h1
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg RTwo as h2
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg REight as h8
-  iWriteReg PC as hpc
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply add_imm $$ hsp
+  iintro !> hsp
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply add_imm $$ h3
+  iintro !> h3
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply mov_imm $$ h0
+  iintro !> h0
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply mov_reg $$ h1 hsp
+  iintro !> h1 hsp
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply mov_imm $$ h2
+  iintro !> h2
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply mov_imm $$ h8
+  iintro !> h8
+  iapply add_imm $$ hpc
+  iintro !> hpc
   rw [show sp - 1 - bs.length + -1 = sp - 1 - bs.length - 1 by omega]
-  iLoadInstr hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr]
   iapply sim_tgt_asm_Syscall
   iintro !> %regs %mem
   iexists _
   isplit
-  · learn_reg_list! [PC,RZero,ROne,RTwo,REight]
+  · iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_reg RZero $$ h0
+    iapply learn_regs_reg ROne $$ h1
+    iapply learn_regs_reg RTwo $$ h2
+    iapply learn_regs_reg REight $$ h8
+    iapply learn_regs_done
   iintro %hp hm
   obtain ⟨_,hz,haddr,hlen,hread,_⟩ := hp
   have ha : read_args (extract_syscall_args regs) := ⟨rfl,congrArg some hz,congrArg some hread⟩
@@ -645,22 +717,38 @@ theorem sim_buffer_asm (π : Target) :
   iintro %r %mem' h0
   imod hsys $$ %r %mem' with ⟨%b,hm,hstored,hsys⟩
   iframe hm
-  iWriteReg PC as hpc
-  iLoadInstr hpc
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr]
   iapply sim_gen_asm_ReadMem π _ _ (fun v => v + 0) _ _ b _ $$ h0 hsp [hstored]
   · rw [Int.add_zero]
     iexact hstored
   iintro !> h0 hsp hstored
   rw [Int.add_zero]
-  iWriteReg PC as hpc
-  iLoadInstr hpc
-  iWriteReg2 RZero,PC as hpc
+  iapply add_imm $$ hpc
+  iintro !> hpc
+  iapply fetch $$ hpc hcode %(by decide) %rfl
+  iintro !> hpc
+  simp only [deep_to_asm_instr,op_lookup]
+  iapply sim_gen_asm_WriteReg
+  isplit
+  · iapply learn_regs_reg RZero $$ h0
+    iapply learn_regs_reg PC $$ hpc
+    iapply learn_regs_done
+  iframe hpc
+  iintro !> %_ %hp hpc
+  rw [hp.1,hp.2.1]
   by_cases hb : b = 0
   rotate_left
   · simp only [hb,ite_false]
-    iLoadInstr hpc
-    iWriteReg PC as hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
     simp only [Bool.false_eq_true,ite_false]
+    iapply add_imm $$ hpc
+    iintro !> hpc
     rw [show buffer_base_addr + 4 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + -10 =
         buffer_base_addr + 4 by omega]
     iapply ih $$ %(bs ++ [b]) hsys [hsp hstk h3 h4 h0 h1 h2 h8 h30 hbs hstored]
@@ -677,26 +765,60 @@ theorem sim_buffer_asm (π : Target) :
   · simp only [ite_eq_left hb,Bool.false_eq_true,ite_false]
     rw [show buffer_base_addr + 4 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 =
         buffer_base_addr + 15 by omega]
-    iLoadInstr hpc
-    iWriteReg SP as h0
-    iWriteReg PC as hpc
-    iLoadInstr hpc
-    iWriteReg2 RZero,R3 as h0
-    iWriteReg PC as hpc
-    iLoadInstr hpc
-    iWriteReg RZero as h0
-    iWriteReg PC as hpc
-    iLoadInstr hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
+    iapply mov_reg $$ h0 hsp
+    iintro !> h0 hsp
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
+    iapply sim_gen_asm_WriteReg
+    isplit
+    · iapply learn_regs_reg RZero $$ h0
+      iapply learn_regs_reg R3 $$ h3
+      iapply learn_regs_done
+    iframe h0
+    iintro !> %_ %hp h0
+    rw [hp.1,hp.2.1]
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
+    iapply add_imm $$ h0
+    iintro !> h0
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr]
     iapply asm_mem_stack_store_below_sp R3 π $$ hstk h3 hsp
     iintro %hsz'' hstk h3 hsp hsize
-    iWriteReg PC as hpc
-    iLoadInstr hpc
-    iWriteReg SP as hsp
-    iWriteReg PC as hpc
-    iLoadInstr hpc
-    iWriteReg PC as h30
-    iWriteReg R4 as hpc
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
+    iapply add_imm $$ hsp
+    iintro !> hsp
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
+    iapply sim_gen_asm_WriteReg
+    isplit
+    · iapply learn_regs_reg PC $$ hpc
+      iapply learn_regs_done
+    iframe h30
+    iintro !> %_ %hp h30
+    rw [hp.1]
     simp only [ite_true]
+    iapply mov_reg $$ hpc h4
+    iintro !> hpc h4
     rw [show sp - 1 - bs.length - 1 + ((bs.length : Int) + 1) + -1 = sp - 2 by omega,
       show sp - 1 - bs.length - 1 + -1 = sp - 1 - bs.length - 1 - 1 by omega,
       show buffer_base_addr + 15 + 1 + 1 + 1 + 1 + 1 + 1 = buffer_base_addr + 21 by omega]
@@ -721,32 +843,59 @@ theorem sim_buffer_asm (π : Target) :
       ⟨%_,h8⟩,hsp,hstk,hbs,hpost⟩
     subst e
     imodintro
-    iLoadInstr hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr]
     iapply sim_gen_asm_ReadMem π _ _ (fun v => v + 0) _ _ (bs.length + 1 : Int) _ $$ h3 hsp [hsize]
     · rw [Int.add_zero]
       iexact hsize
     iintro !> h3 hsp hsize
     rw [Int.add_zero]
-    iWriteReg PC as hpc
-    iLoadInstr hpc
-    iWriteReg SP as hsp
-    iWriteReg PC as hpc
-    iLoadInstr hpc
-    iWriteReg2 SP,R3 as hsp
-    iWriteReg PC as hpc
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
+    iapply add_imm $$ hsp
+    iintro !> hsp
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
+    iapply sim_gen_asm_WriteReg
+    isplit
+    · iapply learn_regs_reg SP $$ hsp
+      iapply learn_regs_reg R3 $$ h3
+      iapply learn_regs_done
+    iframe hsp
+    iintro !> %_ %hp hsp
+    rw [hp.1,hp.2.1]
+    iapply add_imm $$ hpc
+    iintro !> hpc
     rw [show sp - 1 - bs.length - 1 - 1 + 1 + ((bs.length : Int) + 1) = sp - 1 by omega]
-    iLoadInstr hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr]
     iapply sim_gen_asm_ReadMem π _ _ (fun v => v + 0) _ _ z30 _ $$ h30 hsp [hret]
     · rw [Int.add_zero]
       iexact hret
     iintro !> h30 hsp hret
     rw [Int.add_zero]
-    iWriteReg PC as hpc
-    iLoadInstr hpc
-    iWriteReg SP as hsp
-    iWriteReg PC as hpc
-    iLoadInstr hpc
-    iWriteReg LR as hpc
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr,op_lookup]
+    iapply add_imm $$ hsp
+    iintro !> hsp
+    iapply add_imm $$ hpc
+    iintro !> hpc
+    iapply fetch $$ hpc hcode %(by decide) %rfl
+    iintro !> hpc
+    simp only [deep_to_asm_instr]
+    iapply mov_reg $$ hpc h30
+    iintro !> hpc h30
     rw [Int.sub_add_cancel]
     ihave hstk := release_stack sp z30 bs b ssz' $$ hstk hret hsize hbs
     iapply sim_gen_expr_steps_None
