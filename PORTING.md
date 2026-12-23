@@ -3109,11 +3109,10 @@ the correspondence claims for `refines_meta.v`.
   order in `cbind`. A failure retains the current state and accumulated
   output. `cscope` keeps the state but resets output even on error.
 * Lines 141–256. `run_cbind_cbind` uses the associativity field.
-  `cmap_S` shifts the index by extensionality. `simplify_crun_eq`
-  consumes the success equivalences and keeps opaque runs available
-  for induction. The test `step` uses it around an arbitrary computation.
-  An impossible successful run of `cerror` closes the focused goal and
-  leaves the other conjunct intact.
+  `cmap_S` shifts the index by extensionality. The success lemmas
+  expose intermediate states, output and results. The client `step`
+  applies them around an arbitrary computation and checks all three
+  components. A separate test rules out a successful run of `cerror`.
   The three computations at 259–299 end in `Abort`. Anonymous Lean tests
   check all three by reduction and exercise a failure inside a scope.
 * `compiler/linear_rec.v` lines 6–113. Both forms of lookup feed
@@ -3141,10 +3140,13 @@ the correspondence claims for `refines_meta.v`.
   in place of inference by canonical structure. `M` at 143 is local
   notation in the success lemmas. `cmap` takes the list element and
   result before the state, output and error parameters.
-* (2) Lines 227–256. The scoped Lean tactic matches heads and uses
-  equality substitution on local hypotheses. The caller unfolds
-  pass-specific definitions. Tactic syntax, hypothesis names and
-  reduction heuristics are Lean-specific.
+* (2) Lines 227–256. In place of Ltac, `open scoped CompilerRun`
+  makes the primitive success lemmas available to `simp`. The list
+  and function monoids are transparent abbreviations so that
+  simplification can match the concrete output carriers. Proofs
+  select the run by name and open a scope with `cscope_success`.
+  The main pass in `Codegen` uses `cbind_success` once per stage.
+
 ## SSA renaming
 
 * `compiler/ssa.v` lines 13–85. `ssa_var_inj` uses the middle
@@ -3194,9 +3196,9 @@ the correspondence claims for `refines_meta.v`.
   the counter increases through both. The four expression tests and
   the function test at 392–404 end in `Abort`. The Lean client checks
   all five with `cbv` against independently written names and code.
-* Lines 140–380. `pass_state_mono` uses `simplify_crun_eq` and
-  induction on the arguments of `cmap`. `linearIf` uses it for the
-  branch skipped at execution. `pass_correct` uses `static_expr_ind`
+* Lines 140–380. `pass_state_mono` uses the success lemmas and
+  induction on the arguments of `cmap`. `linearIf` applies the
+  monotonicity theorem to the branch skipped at execution. `pass_correct` uses `static_expr_ind`
   with the same source and destination substitutions. Loads, stores,
   binary operators and the two branch continuations use `tsim_mono_b`.
   The call case uses `tsim_mono_b_false`. `linearArgs`

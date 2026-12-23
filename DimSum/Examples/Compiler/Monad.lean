@@ -7,7 +7,6 @@ module
 public import DimSum.Base
 public import DimSum.Stdpp.Monad
 import DimSum.Axioms
-public meta import Lean.Meta.Tactic.Rename
 
 /-! Compiler monoids, state, emitted code, errors and scoped execution. -/
 
@@ -40,13 +39,13 @@ instance : CoeSort CompilerMonoid.{u} (Type u) := ⟨cm_car⟩
 attribute [instance] CompilerMonoid.cm_left_id CompilerMonoid.cm_right_id CompilerMonoid.cm_assoc
 
 @[rocq_alias dimsum.examples.compiler.monad.list_compiler_monoid]
-def list_compiler_monoid (A : Type u) : CompilerMonoid :=
+abbrev list_compiler_monoid (A : Type u) : CompilerMonoid :=
   ⟨List A, [], List.append,
     @Std.LawfulLeftIdentity.mk _ _ _ _ ⟨⟩ List.nil_append,
     @Std.LawfulRightIdentity.mk _ _ _ _ ⟨⟩ List.append_nil, ⟨List.append_assoc⟩⟩
 
 @[rocq_alias dimsum.examples.compiler.monad.fn_compiler_monoid]
-def fn_compiler_monoid (A : Type u) : CompilerMonoid :=
+abbrev fn_compiler_monoid (A : Type u) : CompilerMonoid :=
   ⟨A → A, id, Function.comp,
     @Std.LawfulLeftIdentity.mk _ _ _ _ ⟨⟩ (fun _ => rfl),
     @Std.LawfulRightIdentity.mk _ _ _ _ ⟨⟩ (fun _ => rfl), ⟨fun _ _ _ => rfl⟩⟩
@@ -311,48 +310,15 @@ theorem cscope_success (R : Type r) (s s' : S) (c : M R) (a' : A) (r : R × A) :
 
 end compiler_monad
 
-meta section
-open Lean Meta Elab Tactic
+namespace CompilerRun
 
-/-- Recognize just the successful runs eliminated in the upstream tactic.
-Leave calls to opaque passes intact for the induction hypotheses. -/
-def runRule? (ty : Expr) : Option Name := do
-  let some (_, lhs, rhs) := ty.eq? | none
-  guard (lhs.isAppOf ``crun && rhs.isAppOf ``CompilerResult.CResult &&
-    rhs.appArg!.isAppOf ``CompilerSuccess.CSuccess)
-  let fn ← lhs.appArg!.headBeta.getAppFn.constName?
-  [(``MRet.mret, ``cret_success), (``MBind.mbind, ``cbind_success),
-   (``Pure.pure, ``cret_success), (``Bind.bind, ``cbind_success), (``cerror, ``cerror_success),
-   (``cassert, ``cassert_success), (``cassert_opt, ``cassert_opt_success), (``cget, ``cget_success),
-   (``cput, ``cput_success), (``cappend, ``cappend_success), (``cscope, ``cscope_success)].lookup fn
+/- Open this scope to decompose successful runs with `simp`.
+Use `cscope_success` explicitly to open a scope. The calls to the passes
+remain available for induction. -/
+attribute [scoped simp] cret_success cbind_success cerror_success cassert_success
+  cassert_opt_success cget_success cput_success cappend_success
 
-scoped elab "simplify_crun_eq" : tactic => focus do
-  while !(← getGoals).isEmpty do
-    let some (fvarId, rule) ← withMainContext do
-        for decl in ← getLCtx do
-          if decl.isImplementationDetail then continue
-          if let some rule := runRule? (← instantiateMVars decl.type) then
-            return some (decl.fvarId, rule)
-        return none
-      | break
-    let h ← withMainContext do pure <| mkIdent (← mkFreshUserName `hrun)
-    liftMetaTactic fun g => do return [← g.rename fvarId h.getId]
-    let lemmaId := mkIdent rule
-    evalTactic (← `(tactic| erw [$lemmaId:ident] at $h:ident))
-    if rule == ``cerror_success then
-      evalTactic (← `(tactic| exact False.elim $h))
-      break
-    else if rule == ``cbind_success then
-      evalTactic (← `(tactic| rcases $h:ident with ⟨_, _, _, _, _, _, _⟩))
-    else if rule == ``cassert_success then
-      evalTactic (← `(tactic| rcases $h:ident with ⟨_, _, _, _⟩))
-    else if rule == ``cscope_success then
-      evalTactic (← `(tactic| rcases $h:ident with ⟨_, _⟩))
-    else
-      evalTactic (← `(tactic| rcases $h:ident with ⟨_, _, _⟩))
-    evalTactic (← `(tactic| subst_vars))
-
-end
+end CompilerRun
 
 namespace compiler_test
 

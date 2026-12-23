@@ -18,6 +18,8 @@ public import DimSum.Examples.Compiler.Linearize
 
 namespace DimSum.Examples
 
+open scoped CompilerRun
+
 open Iris Iris.Std Iris.ORA Iris.BI Iris.BI.BIBase Iris.Std.PartialMap
   Iris.Std.LawfulPartialMap Iris.Std.LawfulFiniteMap Iris.Std.LawfulFiniteSet
   BigSepL BigSepL2 BigSepM BigSepM2 BigSepS
@@ -267,11 +269,11 @@ private def OpSim (es' : LExprOp) : Prop :=
 
 private theorem opVal (v : VarVal) : OpSim.{s} (LVarVal v) := by
   intro ei' Ki Ks x k l ι n hi hs fns₁ fns₂ INV vsi vss wi ws r rf f hc cont hsat hxs hxi hd hl hr
-  rw [lexpr_op_pass] at hr
-  simplify_crun_eq
+  simp [lexpr_op_pass, Bind.bind, Pure.pure, _root_.and_assoc] at hr
+  obtain ⟨hv, rfl, rfl⟩ := hr
   simp only [lexpr_op_to_expr]
   refine lexpr_tsim_var_val v _ _ _ _ vss vsi x n hi hs fns₁ fns₂ (uPred_shrink rf) _
-    hd (by assumption) hsat ?_
+    hd hv hsat ?_
   intro v₁ v₂ _ _ hsat'
   apply cont wi ws rfl n v₁ v₂ hi hs rf true (o_le.refl _)
   iSatMono hsat'
@@ -281,15 +283,15 @@ private theorem opVal (v : VarVal) : OpSim.{s} (LVarVal v) := by
 private theorem opBin (a : VarVal) (op : RecBinOp) (b : VarVal) :
     OpSim.{s} (LBinOp a op b) := by
   intro ei' Ki Ks x k l ι n hi hs fns₁ fns₂ INV vsi vss wi ws r rf f hc cont hsat hxs hxi hd hl hr
-  rw [lexpr_op_pass] at hr
-  simplify_crun_eq
+  simp [lexpr_op_pass, Bind.bind, Pure.pure, _root_.and_assoc] at hr
+  obtain ⟨ha, hb, rfl, rfl⟩ := hr
   simp only [lexpr_op_to_expr, subst_map]
   refine lexpr_tsim_var_val a _ _ _ _ vss vsi x n
-    hi hs fns₁ fns₂ (uPred_shrink rf) _ hd (by assumption) hsat ?_
+    hi hs fns₁ fns₂ (uPred_shrink rf) _ hd ha hsat ?_
   intro v₁ w₁ _ _ h₁
   simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   refine lexpr_tsim_var_val b _ _ _ _ vss vsi x n
-    hi hs fns₁ fns₂ (uPred_shrink rf) _ hd (by assumption) h₁ ?_
+    hi hs fns₁ fns₂ (uPred_shrink rf) _ hd hb h₁ ?_
   intro v₂ w₂ _ _ h₂
   simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_s
@@ -309,8 +311,8 @@ private theorem opLoad (v : VarVal) : OpSim.{s} (LLoad v) := by
   rw [lexpr_op_pass, is_var_dec] at hr
   by_cases hv : v = VVar x
   · subst v
-    simp only [decide_true, ite_true] at hr
-    simplify_crun_eq
+    simp [Pure.pure] at hr
+    obtain ⟨rfl, rfl⟩ := hr
     simp only [lexpr_op_to_expr, var_val_to_expr, subst_map, hxs, hxi]
     tstep_s
     intro l' ι' w he hlook
@@ -322,8 +324,8 @@ private theorem opLoad (v : VarVal) : OpSim.{s} (LLoad v) := by
     rw [h_block_lookup2, he, hl, get?_insert_eq rfl] at hlook
     cases hlook
     iframe hb hw hblock hi hr hrf
-  simp only [hv, decide_false, Bool.false_eq_true, ite_false] at hr
-  simplify_crun_eq
+  simp [hv, Pure.pure] at hr
+  obtain ⟨rfl, rfl⟩ := hr
   simp only [lexpr_op_to_expr, subst_map]
   refine lexpr_tsim_var_val v _ _ _ _ vss vsi x n
     hi hs fns₁ fns₂ (uPred_shrink rf) _ hd hv hsat ?_
@@ -349,11 +351,11 @@ private theorem opStore (a b : VarVal) : OpSim.{s} (LStore a b) := by
   simp only [lexpr_op_pass, is_var_dec] at hr
   by_cases ha : a = VVar x
   · subst a
-    simp only [decide_true, ite_true] at hr
-    simplify_crun_eq
+    simp [Bind.bind, Pure.pure, _root_.and_assoc] at hr
+    obtain ⟨hb, rfl, rfl⟩ := hr
     simp only [lexpr_op_to_expr, subst_map, show var_val_to_expr (VVar x) = Var x from rfl, hxs]
     refine lexpr_tsim_var_val b _ _ _ _ vss vsi x n
-      hi hs fns₁ fns₂ (uPred_shrink rf) _ hd (by assumption) hsat ?_
+      hi hs fns₁ fns₂ (uPred_shrink rf) _ hd hb hsat ?_
     intro w₁ w₂ he _ hsat'
     simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
     tstep_s
@@ -366,15 +368,15 @@ private theorem opStore (a b : VarVal) : OpSim.{s} (LStore a b) := by
     imodintro
     rw [hl, insert_insert_same]
     iframe hb hv hblock hi hr hrf
-  simp only [ha, decide_false, Bool.false_eq_true, ite_false] at hr
-  simplify_crun_eq
+  simp [ha, Bind.bind, Pure.pure, _root_.and_assoc] at hr
+  obtain ⟨hb, rfl, rfl⟩ := hr
   simp only [lexpr_op_to_expr, subst_map]
   refine lexpr_tsim_var_val a _ _ _ _ vss vsi x n
     hi hs fns₁ fns₂ (uPred_shrink rf) _ hd ha hsat ?_
   intro w₁ w₂ _ _ h₁
   simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   refine lexpr_tsim_var_val b _ _ _ _ vss vsi x n
-    hi hs fns₁ fns₂ (uPred_shrink rf) _ hd (by assumption) h₁ ?_
+    hi hs fns₁ fns₂ (uPred_shrink rf) _ hd hb h₁ ?_
   intro u₁ u₂ _ _ h₂
   simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   tstep_s
@@ -397,11 +399,11 @@ private theorem opStore (a b : VarVal) : OpSim.{s} (LStore a b) := by
 private theorem opCall (a : VarVal) (args : List VarVal) :
     OpSim.{s} (LCall a args) := by
   intro ei' Ki Ks x k l ι n hi hs fns₁ fns₂ INV vsi vss wi ws r rf f hc cont hsat hxs hxi hd hl hr
-  rw [lexpr_op_pass] at hr
-  simplify_crun_eq
+  simp [lexpr_op_pass, Bind.bind, Pure.pure, _root_.and_assoc] at hr
+  obtain ⟨ha, hargs, rfl, rfl⟩ := hr
   simp only [lexpr_op_to_expr, subst_map, subst_map_mapArgs]
   refine lexpr_tsim_var_val a _ _ _ _ vss vsi x n
-    hi hs fns₁ fns₂ (uPred_shrink rf) _ hd (by assumption) hsat ?_
+    hi hs fns₁ fns₂ (uPred_shrink rf) _ hd ha hsat ?_
   intro w₁ w₂ _ _ h₁
   simp only [List.nil_append, List.cons_append, expr_fill_cons, expr_fill_item]
   refine @lexpr_tsim_var_val_call [] [] args _ _ Ks Ki vss vsi x n hi hs fns₁ fns₂
@@ -409,7 +411,7 @@ private theorem opCall (a : VarVal) (args : List VarVal) :
     iprop(val_in_bij w₁ w₂ ∗ heap_bij_inv hi hs [] ∗ val_in_bij wi ws ∗
       (l.1 ↦∗hs (<[(0 : Int) := ws]>(zero_block k))) ∗ INV ∗ r ∗ rf)
     (rec_expr_fill_expr_fill _ Ki _ _ (he := rec_expr_fill_end _))
-    (rec_expr_fill_expr_fill _ Ks _ _ (he := rec_expr_fill_end _)) hd (by assumption) ?_ ?_
+    (rec_expr_fill_expr_fill _ Ks _ _ (he := rec_expr_fill_end _)) hd hargs ?_ ?_
   · iSatMono h₁
     iintro ⟨hm,h⟩
     iframe
@@ -531,12 +533,11 @@ private theorem domUpdate {vss vsi : GMap Ident RecVal}
 
 private theorem bodyEnd (op : LExprOp) : BodySim.{s} (LEnd op) := by
   intro r rf ei' Ki Ks x l n k h h' fns₁ fns₂ INV vsi vss vi vs r_p hl hc cont hxs hxi hd hsat hr
-  rw [pass] at hr
-  simplify_crun_eq
-  rename_i f op' hop
+  simp [pass, Bind.bind, Pure.pure, _root_.and_assoc] at hr
+  obtain ⟨⟨⟩, _, op', hop, rfl, rfl⟩ := hr
   simp only [lexpr_to_expr]
   refine pass_lexpr_op_correct op' _ _ _ _ op x k l () n h h' fns₁ fns₂ INV vsi vss
-    vi vs r rf f hc ?_ ?_ hxs hxi hd hl hop
+    vi vs r rf r_p hc ?_ ?_ hxs hxi hd hl hop
   · intro w₁ w₂ _ n' v₁ v₂ h₁ h₂ rf' b hn hret
     apply cont w₂ n' v₁ v₂ h₁ h₂ rf' b hn
     iSatMono hret
@@ -552,12 +553,11 @@ private theorem bodyLet (y : Ident) (op : LExprOp) {e : LExpr} (ih : BodySim.{s}
   rw [pass] at hr
   by_cases hy : y = x
   · subst y
-    simp only [decide_true, ite_true] at hr
-    simplify_crun_eq
-    rename_i f op' hop
+    simp [Bind.bind, Pure.pure, _root_.and_assoc] at hr
+    obtain ⟨⟨⟩, _, op', hop, rfl, rfl⟩ := hr
     simp only [lexpr_to_expr, subst_map]
     refine pass_lexpr_op_correct op' _ _ _ _ op x k l ()
-      n h h' fns₁ fns₂ INV vsi vss vi vs iprop(([∗map] _k ↦ vi;vs ∈ (delete vsi x);(delete vss x), val_in_bij vi vs) ∗ r) rf f
+      n h h' fns₁ fns₂ INV vsi vss vi vs iprop(([∗map] _k ↦ vi;vs ∈ (delete vsi x);(delete vss x), val_in_bij vi vs) ∗ r) rf r_p
       hc ?_ ?_ hxs hxi hd hl hop
     case refine_2 =>
       iSatMono hsat
@@ -578,10 +578,9 @@ private theorem bodyLet (y : Ident) (op : LExprOp) {e : LExpr} (ih : BodySim.{s}
     iframe hb hi hr hl hrf
     iapply bigSepM2_insert_delete.mpr
     iframe
-  simp only [hy, decide_false, Bool.false_eq_true, ite_false] at hr
-  simplify_crun_eq
-  rename_i st p hop f e' hne he
-  cases st
+  simp [hy, Bind.bind, Pure.pure, _root_.and_assoc, -Prod.exists] at hr
+  obtain ⟨⟨⟩, _, p, hp, f, ⟨⟨⟩, _, e', he, hne, rfl, rfl⟩, rfl⟩ := hr
+  obtain ⟨hop, rfl⟩ := (cscope_success ..).mp hp
   simp only [lexpr_to_expr, subst_map]
   refine pass_lexpr_op_correct p.1 _ _ _ _ op x k l ()
     n h h' fns₁ fns₂ INV vsi vss vi vs iprop(([∗map] _k ↦ vi;vs ∈ (delete vsi x);(delete vss x), val_in_bij vi vs) ∗ r) rf p.2
@@ -621,11 +620,9 @@ private theorem bodyLet (y : Ident) (op : LExprOp) {e : LExpr} (ih : BodySim.{s}
 private theorem bodyIf (op : LExprOp) {a b : LExpr} (ha : BodySim.{s} a) (hb : BodySim.{s} b) :
     BodySim.{s} (LIf op a b) := by
   intro r rf ei' Ki Ks x l n k h h' fns₁ fns₂ INV vsi vss vi vs r_p hl hc cont hxs hxi hd hsat hr
-  rw [pass] at hr
-  simplify_crun_eq
-  rename_i st p hop st' f a' hra g b' hrb
-  cases st
-  cases st'
+  simp [pass, Bind.bind, Pure.pure, _root_.and_assoc, -Prod.exists] at hr
+  obtain ⟨⟨⟩, _, p, hp, _, ⟨⟨⟩, f, a', hra, g, ⟨⟨⟩, _, b', hrb, rfl, rfl⟩, rfl⟩, rfl⟩ := hr
+  obtain ⟨hop, rfl⟩ := (cscope_success ..).mp hp
   simp only [lexpr_to_expr, subst_map]
   refine pass_lexpr_op_correct p.1 _ _ _ _ op x k l ()
     n h h' fns₁ fns₂ INV vsi vss vi vs iprop(([∗map] _k ↦ vi;vs ∈ (delete vsi x);(delete vss x), val_in_bij vi vs) ∗ r) rf p.2

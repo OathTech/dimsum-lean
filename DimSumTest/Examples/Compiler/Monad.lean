@@ -8,6 +8,7 @@ namespace DimSumTest.Compiler.Monad
 open DimSum DimSum.Examples
 
 open compiler_test
+open scoped CompilerRun
 
 -- Both error sorts keep small results in Type and use the same operations.
 example (E : Prop) : Type := CompilerSuccess E Nat
@@ -39,12 +40,10 @@ example : crun 0 (show M_test Int from do
     let _ ← cscope (do let _ ← cput 5; cappend [2]; cerror (R := Unit) (Ident.ofString "a"))
     pure 4) = CResult 5 [1] (CError (Ident.ofString "a")) := by rfl
 
--- The impossible branch closes only this goal.
+-- A successful run cannot have come from an error.
 example (h : crun 0 (cerror (Ident.ofString "a") : M_test Int) = CResult 0 [] (CSuccess 1)) :
-    False ∧ crun 0 (cerror (Ident.ofString "a") : M_test Int) = CResult 0 [] (CSuccess 1) := by
-  constructor
-  simplify_crun_eq
-  exact h
+    False := by
+  simp at h
 
 theorem step (f : M_test Int) (s s' : Int) (p : List Int) (r : Int)
     (h : crun s ((do
@@ -54,8 +53,9 @@ theorem step (f : M_test Int) (s s' : Int) (p : List Int) (r : Int)
       pure (y+1)) : M_test Int) = CResult s' p (CSuccess r)) :
     ∃ y, ∃ xs : List Int, crun (s+1) f = CResult s' xs (CSuccess y) ∧
       p = xs ++ [y] ∧ r = y+1 := by
-  simplify_crun_eq
-  exact ⟨_, _, by assumption, rfl, rfl⟩
+  simp [Bind.bind, Pure.pure, and_assoc] at h
+  obtain ⟨_, xs, y, hf, rfl, rfl, rfl⟩ := h
+  exact ⟨y, xs, hf, rfl, rfl⟩
 
 #print axioms DimSum.Examples.compiler_success_bind_success
 #print axioms DimSum.Examples.run_cbind_cbind
