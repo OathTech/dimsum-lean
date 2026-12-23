@@ -507,7 +507,9 @@ def weakEmbedAction {a : Q(Type u)} {b : Q(Type v)}
     return ⟨_, .mkSep l' r',
       q((sep_mono $hl $hr).trans ((modality_weak_embed_mixin $W).2.2.2.1 $x $y))⟩
 
-/-- Introduce a weak embedding, including between different BI universes. -/
+/-- Introduce a weak embedding across BI universes. The goal determines the
+embedding. Each hypothesis needs an `IntoWeakEmbed` instance and retains its
+name and persistence. Use stock `imodintro` for a common BI universe. -/
 scoped elab "imodintro " "@ᵂ" : tactic => do
   ProofModeM.runTactic `imodintro fun g {prop, bi, hyps, goal, ..} => do
     let u ← mkFreshLevelMVar

@@ -151,6 +151,8 @@ theorem satisfiable_iff_holds {M : Type _} [UORA M] (P : UPred M) :
 meta section
 open Lean Meta Elab Tactic Iris.ProofMode
 
+/-- Restore a context saved by `iSatStop`. A fresh assertion is already an
+ordinary entailment, ready for `iintro`. -/
 scoped elab "iSatStartProof" : tactic => withMainContext do
   let some (_, _, P, Q) := parseEntails? (← instantiateMVars (← getMainTarget))
     | throwError "expected an entailment"
@@ -162,6 +164,7 @@ scoped elab "iSatStartProof" : tactic => withMainContext do
     unless (parseIrisGoal? type).isSome do throwError "malformed proof-mode environment"
     return [← next.change type]
 
+/-- Instantiate an open postcondition with the named persistent and spatial contexts. -/
 scoped elab "iSatAccu" : tactic => do
   ProofModeM.runTactic `iSatAccu fun g ctx => do
     unless ctx.goal.isMVar do throwIPMError "expected a metavariable"
@@ -170,19 +173,25 @@ scoped elab "iSatAccu" : tactic => do
     unless ← isDefEq ctx.goal P do throwIPMError "cannot assign the proof-mode environment"
     g.assign (← mkAppM ``tac_sat_accu #[Δ,P,← mkEqRefl P])
 
--- Names are mandatory on entry. Lean checks the premise and infers its algebra.
+/-- Use `h : satisfiable P` in a proof of a proposition. Introduce `P` with `iintro`,
+or resume the saved context if `h` came from `iSatStop`. Finish with `iSatStop`. -/
 scoped macro "iSatStart " h:ident : tactic =>
   `(tactic| (refine sat_start_elim_tac _ _ $h ?_; clear $h; iSatStartProof))
 
+/-- Like `iSatStart h`, with a basic update around the proof of the conclusion. -/
 scoped macro "iSatStartBupd " h:ident : tactic =>
   `(tactic| (refine sat_start_bupd_elim_tac _ _ $h ?_; clear $h; iSatStartProof))
 
+/-- Reduce `satisfiable Q` to `P ⊢ Q` using `h : satisfiable P`. -/
 scoped macro "iSatMono " h:ident : tactic =>
   `(tactic| (refine satisfiable_mono _ _ $h ?_; iSatStartProof))
 
+/-- Reduce `satisfiable Q` to `P ⊢ |==> Q` using `h : satisfiable P`. -/
 scoped macro "iSatMonoBupd " h:ident : tactic =>
   `(tactic| (refine satisfiable_bmono _ _ $h ?_; iSatStartProof))
 
+/-- Return to the Lean proposition. Use `iSatStop h` to keep the context for
+a later `iSatStart h` or `iSatMono h`. A bare `iSatStop` keeps only the pure facts. -/
 scoped macro "iSatStop" h:(colGt ident)? : tactic => do
   let binder ← match h with
     | some name => `(tactic| intro $name:ident)

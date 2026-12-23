@@ -4254,13 +4254,13 @@ and do not count toward the 79 sources.
   `tstep_i` on the Pseudo side in Lean selects the generic fallback.
   Both proofs unfold `pseudo_wait` in the tree while keeping
   `pseudo_sem` in the recursive handler. Most steps use `intro_itree`.
-  The local `echo_clear` also unfolds a specified list of definitions
-  and computes Boolean branches by `dsimp`. Rewriting propositions
+  At a Boolean branch, `dsimp only` computes with `echo_if_false`
+  or `echo_if_true` before `intro_itree`. Rewriting propositions
   with `simp` here would change the next iteration's `assume (true =
   true)` to `assume True`, breaking the definitional match at the
   loop head. At 417, 441, 464 and 498, 525, 548, each update
-  uses `ITreeToTranslate_modify_state`. The local `echo_modify`
-  unfolds the translated update after that step, keeping the next
+  uses `ITreeToTranslate_modify_state`. A `conv` focused on
+  `modify_state` unfolds the translated update, keeping the next
   update in the continuation folded. Unfolding under every binder
   would skip the corresponding translation step after a return.
   Both directions use the ordinary `ITreeTStep` instances.

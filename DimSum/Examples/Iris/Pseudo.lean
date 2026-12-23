@@ -611,25 +611,6 @@ private theorem echo_if_false {α : Sort _} (x y : α) : (if false then x else y
 
 private theorem echo_if_true {α : Sort _} (x y : α) : (if true then x else y) = x := rfl
 
-local macro "echo_clear" "[" us:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
-  `(tactic| (
-    unfold itree_mod_rel
-    intro t ht
-    dsimp only [echo_if_false, echo_if_true, $us,*] at ht
-    haveI : ITreeModEq t _ := ⟨ht⟩))
-
-local macro "echo_clear" : tactic => `(tactic| echo_clear [])
-
--- Expose just the translated update. Further updates still belong to later calls.
-local macro "echo_modify" : tactic =>
-  `(tactic| (
-    unfold itree_mod_rel
-    intro t ht
-    conv at ht =>
-      pattern modify_state _
-      unfold modify_state
-    haveI : ITreeModEq t _ := ⟨ht⟩))
-
 @[rocq_alias dimsum.examples.iris.pseudo.echo_pseudo_refines_echo_itree]
 theorem echo_pseudo_refines_echo_itree :
     trefines (itree_mod EchoP ∅) (itree_mod echo_itree ()) := by
@@ -663,7 +644,7 @@ theorem echo_pseudo_refines_echo_itree :
     tstep_s; intro hvs; intro_itree
     subst f vs
     cases ς
-    tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
+    tstep_i; refine ⟨⟨false⟩,?_⟩; dsimp only [echo_if_false]; intro_itree
     tstep_i; refine ⟨rfl,?_⟩; intro_itree
     tstep_i; refine ⟨((ι"echo",[]),h),?_⟩; intro_itree
     tstep_i
@@ -673,17 +654,26 @@ theorem echo_pseudo_refines_echo_itree :
     intro_itree
     tstep_i
     refine ⟨_,get?_insert_eq rfl,?_⟩; intro_itree
-    tstep_i; echo_modify
+    tstep_i
+    -- Expose this update only. The next call still needs its own translation step.
+    conv => pattern modify_state _; unfold modify_state
+    intro_itree
     tstep_i; intro_itree
-    tstep_i; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS]
+    tstep_i
+    dsimp only [echo_if_false,echo_if_true,echo_pseudo,rec_call,pcall,sel_check,getInS,setInS]
+    intro_itree
     tstep_i; refine ⟨rfl,?_⟩; intro_itree
     tstep_i; intro_itree
     tstep_i; intro_itree
     tstep_i; intro_itree
-    tstep_i; echo_clear [pseudo_sem,sel_select,sel_check]
-    tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
+    tstep_i
+    dsimp only [echo_if_false,echo_if_true,pseudo_sem,sel_select,sel_check]
+    intro_itree
+    tstep_i; refine ⟨⟨false⟩,?_⟩; dsimp only [echo_if_false]; intro_itree
     tstep_i; refine ⟨echo_external (by decide) [] h,?_⟩; intro_itree
-    tstep_i; echo_clear [pseudo_wait,pseudo_wait_body]
+    tstep_i
+    dsimp only [echo_if_false,echo_if_true,pseudo_wait,pseudo_wait_body]
+    intro_itree
     tstep_s; refine ⟨rfl,?_⟩; intro_itree
     tstep_i; intro_itree
     tstep_i; intro e; intro_itree
@@ -697,20 +687,26 @@ theorem echo_pseudo_refines_echo_itree :
       tstep_s; intro _; intro_itree
       subst h₁
       cases ς
-      tstep_i; refine ⟨⟨true⟩,?_⟩; echo_clear
+      tstep_i; refine ⟨⟨true⟩,?_⟩; dsimp only [echo_if_true]; intro_itree
       tstep_i; refine ⟨(v,h),?_⟩; intro_itree
       tstep_i; refine ⟨rfl,?_⟩; intro_itree
       tstep_i; refine ⟨rfl,?_⟩; intro_itree
-      tstep_i; echo_modify
+      tstep_i
+      conv => pattern modify_state _; unfold modify_state
+      intro_itree
       tstep_i; intro_itree
       tstep_i; intro_itree
       tstep_i; intro_itree
       tstep_i; intro_itree
       tstep_i; intro_itree
-      tstep_i; echo_clear [pseudo_sem,sel_select,sel_check]
-      tstep_i; refine ⟨⟨false⟩,?_⟩; echo_clear
+      tstep_i
+      dsimp only [echo_if_false,echo_if_true,pseudo_sem,sel_select,sel_check]
+      intro_itree
+      tstep_i; refine ⟨⟨false⟩,?_⟩; dsimp only [echo_if_false]; intro_itree
       tstep_i; refine ⟨echo_external (by decide) [v] h,?_⟩; intro_itree
-      tstep_i; echo_clear [pseudo_wait,pseudo_wait_body]
+      tstep_i
+      dsimp only [echo_if_false,echo_if_true,pseudo_wait,pseudo_wait_body]
+      intro_itree
       tstep_s; refine ⟨rfl,?_⟩; intro_itree
       tstep_i; intro_itree
       tstep_i; intro e; intro_itree
@@ -725,11 +721,13 @@ theorem echo_pseudo_refines_echo_itree :
         tstep_s; intro _; intro_itree
         subst h₂
         cases ς
-        tstep_i; refine ⟨⟨true⟩,?_⟩; echo_clear
+        tstep_i; refine ⟨⟨true⟩,?_⟩; dsimp only [echo_if_true]; intro_itree
         tstep_i; refine ⟨(w,h),?_⟩; intro_itree
         tstep_i; refine ⟨rfl,?_⟩; intro_itree
         tstep_i; refine ⟨rfl,?_⟩; intro_itree
-        tstep_i; echo_modify
+        tstep_i
+        conv => pattern modify_state _; unfold modify_state
+        intro_itree
         tstep_i; intro_itree
         tstep_i; intro_itree
         tstep_i; intro_itree
@@ -764,7 +762,8 @@ theorem echo_itree_refines_echo_pseudo :
   tstep_s; intro_itree
   tstep_s; refine ⟨e,?_⟩; intro_itree
   tstep_s; refine ⟨rfl,?_⟩; intro_itree
-  tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
+  tstep_s; rintro ⟨(_|_)⟩ <;>
+    dsimp only [echo_if_false,echo_if_true] <;> intro_itree
   · tstep_s; intro _; intro_itree
     tstep_s; rintro ⟨⟨f,vs⟩,h⟩; intro_itree
     tstep_s; rintro ⟨rfl,hf⟩; intro_itree
@@ -776,9 +775,13 @@ theorem echo_itree_refines_echo_pseudo :
     tstep_s; intro fn hfn; intro_itree
     rw [get?_insert_eq rfl] at hfn
     obtain rfl := Option.some.inj hfn
-    tstep_s; echo_modify
+    tstep_s
+    conv => pattern modify_state _; unfold modify_state
+    intro_itree
     tstep_s; intro_itree
-    tstep_s; echo_clear [echo_pseudo,rec_call,pcall,sel_check,getInS,setInS]
+    tstep_s
+    dsimp only [echo_if_false,echo_if_true,echo_pseudo,rec_call,pcall,sel_check,getInS,setInS]
+    intro_itree
     tstep_s; intro he; intro_itree
     subst vs
     tstep_i; refine ⟨rfl,?_⟩; intro_itree
@@ -787,16 +790,22 @@ theorem echo_itree_refines_echo_pseudo :
     tstep_s; intro_itree
     tstep_s; intro_itree
     tstep_s; intro_itree
-    tstep_s; echo_clear [pseudo_sem,sel_select,sel_check]
-    tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
+    tstep_s
+    dsimp only [echo_if_false,echo_if_true,pseudo_sem,sel_select,sel_check]
+    intro_itree
+    tstep_s; rintro ⟨(_|_)⟩ <;>
+      dsimp only [echo_if_false,echo_if_true] <;> intro_itree
     · tstep_s; intro _; intro_itree
-      tstep_s; refine ⟨rfl,?_⟩; echo_clear [pseudo_wait,pseudo_wait_body]
+      tstep_s; refine ⟨rfl,?_⟩
+      dsimp only [echo_if_false,echo_if_true,pseudo_wait,pseudo_wait_body]
+      intro_itree
       tstep_i; intro e; intro_itree
       tstep_i; intro_itree
       tstep_s; intro_itree
       tstep_s; refine ⟨e,?_⟩; intro_itree
       tstep_s; refine ⟨rfl,?_⟩; intro_itree
-      tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
+      tstep_s; rintro ⟨(_|_)⟩ <;>
+        dsimp only [echo_if_false,echo_if_true] <;> intro_itree
       · tstep_s; intro hf; contradiction
       tstep_s; rintro ⟨v,g⟩; intro_itree
       tstep_s; intro he; intro_itree
@@ -807,22 +816,30 @@ theorem echo_itree_refines_echo_pseudo :
       tstep_i; refine ⟨rfl,?_⟩; intro_itree
       tstep_i; refine ⟨rfl,?_⟩; intro_itree
       tstep_i; intro_itree
-      tstep_s; echo_modify
+      tstep_s
+      conv => pattern modify_state _; unfold modify_state
+      intro_itree
       tstep_s; intro_itree
       tstep_s; intro_itree
       tstep_s; intro_itree
       tstep_s; intro_itree
       tstep_s; intro_itree
-      tstep_s; echo_clear [pseudo_sem,sel_select,sel_check]
-      tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
+      tstep_s
+      dsimp only [echo_if_false,echo_if_true,pseudo_sem,sel_select,sel_check]
+      intro_itree
+      tstep_s; rintro ⟨(_|_)⟩ <;>
+        dsimp only [echo_if_false,echo_if_true] <;> intro_itree
       · tstep_s; intro _; intro_itree
-        tstep_s; refine ⟨rfl,?_⟩; echo_clear [pseudo_wait,pseudo_wait_body]
+        tstep_s; refine ⟨rfl,?_⟩
+        dsimp only [echo_if_false,echo_if_true,pseudo_wait,pseudo_wait_body]
+        intro_itree
         tstep_i; intro e; intro_itree
         tstep_i; intro_itree
         tstep_s; intro_itree
         tstep_s; refine ⟨e,?_⟩; intro_itree
         tstep_s; refine ⟨rfl,?_⟩; intro_itree
-        tstep_s; rintro ⟨(_|_)⟩ <;> echo_clear
+        tstep_s; rintro ⟨(_|_)⟩ <;>
+          dsimp only [echo_if_false,echo_if_true] <;> intro_itree
         · tstep_s; intro hf; contradiction
         tstep_s; rintro ⟨w,g⟩; intro_itree
         tstep_s; intro he; intro_itree
@@ -833,7 +850,9 @@ theorem echo_itree_refines_echo_pseudo :
         tstep_i; refine ⟨rfl,?_⟩; intro_itree
         tstep_i; refine ⟨rfl,?_⟩; intro_itree
         tstep_i; intro_itree
-        tstep_s; echo_modify
+        tstep_s
+        conv => pattern modify_state _; unfold modify_state
+        intro_itree
         tstep_s; intro_itree
         tstep_s; intro_itree
         tstep_s; intro_itree
