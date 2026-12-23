@@ -14,6 +14,7 @@ one component at a time. This standalone Lean 4 package translates the
 79 active files in the [Rocq development at be5a4cc](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd),
 including the Rec-to-Asm compiler and its clients.
 
+* [0.0.1 release notes](CHANGELOG.md#001) summarize the scope and limitations.
 * [Paper guide](PAPERS.md) locates definitions, rules and worked examples.
 * [Source correspondence](PORTING.md) tracks declarations, proofs,
   downstream uses and differences from the pin.
