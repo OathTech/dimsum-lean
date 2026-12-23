@@ -51,6 +51,7 @@ public import DimSumTest.Examples.Compiler.Linearize
 public import DimSumTest.Examples.Compiler.Mem2Reg
 public import DimSumTest.Examples.Compiler.Codegen
 public import DimSumTest.Examples.Compiler.Compiler
+public import DimSumTest.Examples.Compiler.Behavior
 public import DimSumTest.Examples.Iris.RecBasic
 public import DimSumTest.ITree.Coalgebra
 public import DimSumTest.ITree.Eqit

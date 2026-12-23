@@ -117,7 +117,9 @@ first. Every tree trace of the implementation must be admitted by
 the specification. The [silent-loop client](DimSumTest/Silent.lean)
 shows why refinement alone gives no termination guarantee. The
 [Rec client](DimSumTest/Examples/RecBehavior.lean) shows that a wrong
-integer result is nevertheless observable.
+integer result is nevertheless observable. The [assembly client](DimSumTest/Examples/Compiler/Behavior.lean)
+checks the same distinction after compilation. It follows the generated
+instructions through a call and return, including the stack accesses.
 
 There are three useful entry points.
 

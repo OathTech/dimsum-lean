@@ -29,6 +29,29 @@ This observation is separate from termination. The
 can only take silent steps refines every specification. The reverse
 fails for a module with a visible trace.
 
+## The compiled return value
+
+[Behavior.lean](../DimSumTest/Examples/Compiler/Behavior.lean) compiles
+the same nullary Rec functions. For any integer `z`, `compiled` checks
+all seven instructions. The test enters at address 100 with the stack
+pointer at 1 and the link register at 50. With any integer stored at
+address 0, `run` constructs the outgoing jump and proves uniqueness
+of the second event. The machine returns to address 50 with `z` in
+`R0`, restores the stack pointer and saves the return address in memory.
+
+The choice of input matters. The first instruction reads address 0.
+An absent cell gives the read **no successors**. The universal premise
+of `LTraceStep` then holds for any suffix. A cell containing `none`
+gives a **halted successor**, which admits no next event.
+`stack_controls` checks both cases on the same compiled program.
+
+Using one mapped cell, `compiled_refines_iff` shows that tree refinement
+between these open assembly modules requires equal return values.
+`agrees_with_rec` relates that result to Rec contextual refinement
+for this family with the default labels. This checks the assembly
+interface directly. It makes no termination or general full abstraction
+claim about the compiler.
+
 ## Parsing and binding
 
 The type checker accepts both groupings of `P ∗ Q ∗/-∗{ts} R`.

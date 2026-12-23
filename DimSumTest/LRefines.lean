@@ -21,6 +21,7 @@ example : lrefines stop run := by
   | LTraceEnd => exact LTraceEnd trivial
   | LTraceStep hs => exact False.elim hs
 
+#print axioms DimSum.lhas_trace_cons_iff
 #print axioms DimSum.lrefines_preorder
 
 end DimSumTest.LRefines

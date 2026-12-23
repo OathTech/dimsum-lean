@@ -31,6 +31,19 @@ export lhas_trace (LTraceEnd LTraceStep)
 scoped notation:70 σ:71 " ~{" m ", " xs "}~>ₗ " P:71 => lhas_trace m σ xs P
 scoped notation:70 σ:71 " ~{" m ", " xs "}~>ₗ " "-" => lhas_trace m σ xs (fun _ => True)
 
+/-- A nonempty trace must start with a step, which can be silent. The
+same suffix must be possible from every permitted successor. -/
+theorem lhas_trace_cons_iff {m : ModTrans EV} {σ : m.m_state} {P : m.m_state → Prop}
+    {e : EV} {xs : List EV} :
+    σ ~{m,e :: xs}~>ₗ P ↔
+      ∃ κ Q ys, m.m_step σ κ Q ∧ e :: xs = κ.toList ++ ys ∧ ∀ y, Q y → y ~{m,ys}~>ₗ P := by
+  constructor
+  · intro ht
+    cases ht with
+    | LTraceStep hs hn he => exact ⟨_,_,_,hs,he,hn⟩
+  · rintro ⟨_,_,_,hs,he,hn⟩
+    exact LTraceStep hs hn he
+
 @[rocq_alias dimsum.core.lrefines.lrefines]
 structure lrefines (mimpl mspec : Module EV) : Prop where
   lref_subset (xs : List EV) :

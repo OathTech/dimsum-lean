@@ -1015,7 +1015,10 @@ direction to Rocq's. These are the important relative precedences (2).
   `refinement_examples.v` line 346 and the projections in
   `refines_meta.v` lines 325–391. The [client](DimSumTest/LRefines.lean)
   checks a silent delay followed by a visible step and inclusion from
-  a stopped implementation.
+  a stopped implementation. The Lean helper `lhas_trace_cons_iff`
+  inverts a nonempty trace without committing to the first event
+  being visible. The [assembly client](DimSumTest/Examples/Compiler/Behavior.lean)
+  uses it to identify the only possible return.
 
 ### Encoding differences
 
@@ -3526,6 +3529,10 @@ the correspondence claims for `refines_meta.v`.
   apply `compile_correct` to the recursive sum with its concrete table.
   `DimSumTest.Compiler.Pipeline.sum_refines` gets the nonempty code
   range from the checked output equality.
+* The additional [behavior test](DimSumTest/Examples/Compiler/Behavior.lean)
+  uses `r2a_compile_success` to identify the output for a family of
+  constant functions. It proves `compiled_refines_iff` directly with
+  `asm_step` and `trefines_lrefines`. See the [stack cases](review/DISCUSSION.md#the-compiled-return-value).
 
 ### Encoding differences
 
