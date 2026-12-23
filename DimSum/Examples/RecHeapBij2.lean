@@ -1159,10 +1159,10 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
     rintro gi'' ⟨⟩ hgi' _
     cases Option.some.inj (hg.symm.trans hgi')
     obtain ⟨gs',hgs',hlen',_⟩ := hlen _ _ hg
-    tstep_s
+    tstep_trace
     refine .inl ⟨gs',(),hgs',by trivial,?_⟩
     intro hslen
-    tend
+    refine TTraceEnd ?_ .nil
     iSatStart hsat
     iintro ⟨hb,hv,hi,hr,hrf⟩
     ihave %hw' := bigSepL2_length $$ hv
@@ -1790,38 +1790,38 @@ theorem rec_heap_bij_rec_closed (hinit bs : GMap Prov (GMap Int RecVal)) (m : Mo
     cases ev with
     | some e' =>
       rintro rfl
-      tstep_s
+      tstep_trace
       refine ⟨some e,rfl,?_⟩
       apply steps_spec_step_end _ _ _ _ _ hstep
       intro y hy
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨y,hy,?_⟩
       apply loop _ _ _ (o_le.refl _)
       exact ⟨_,rfl,rfl,rfl,.inr ⟨.inr ⟨rfl,rfl⟩,rfl,rfl,rfl⟩⟩
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,?_⟩
       apply steps_spec_step_end _ _ _ _ _ hstep
       intro y hy
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨y,hy,?_⟩
       apply loop _ _ _ (o_le.refl _)
       exact ⟨_,rfl,rfl,rfl,.inr ⟨.inl ⟨_,rfl,rfl⟩,rfl,rfl,rfl⟩⟩
   tstep_both
   apply steps_impl_step_end
   intro ev Q hstep
-  tstep_s
+  tstep_trace
   refine ⟨ev,?_⟩
   apply steps_spec_step_end _ _ _ _ _ hstep
   intro y hy
   cases ev with
   | none =>
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨y,hy,?_⟩
     apply loop _ _ _ (o_le.refl _)
     exact ⟨_,rfl,rfl,rfl,.inr ⟨.inr ⟨rfl,rfl⟩,rfl,rfl,rfl⟩⟩
   | some e =>
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨y,hy,?_⟩
     tstep_i
     intro hd
@@ -1836,21 +1836,21 @@ theorem rec_heap_bij_rec_closed (hinit bs : GMap Prov (GMap Int RecVal)) (m : Mo
     cases hclosed <;> intro he
     · cases e <;> simp only [event_set_vals_heap] at he <;> cases he
       rename_i f t w g
-      tstep_s
+      tstep_trace
       refine ⟨some (SMERecv (Outgoing,ERCall f w g t)),rfl,?_⟩
       apply steps_spec_step_end _ _ _ _ _ RCRunningS
       rintro _ rfl
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,rfl,?_⟩
       tstep_both
       apply steps_impl_step_end
       intro ev Q hstep
       cases hstep
-      tstep_s
+      tstep_trace
       refine ⟨none,?_⟩
       apply steps_spec_step_end _ _ _ _ _ RCRecvCall1S
       rintro _ ⟨zs,rfl,rfl⟩
-      tend
+      refine TTraceEnd ?_ .nil
       simp only [heap_of_event,vals_of_event] at hs
       iSatStart hs
       iintro ⟨hr,⟨⟨hb,hv⟩,-⟩,hrr⟩
@@ -1895,11 +1895,11 @@ theorem rec_heap_bij_rec_closed (hinit bs : GMap Prov (GMap Int RecVal)) (m : Mo
       exact ⟨_,rfl,rfl,rfl,.inr ⟨.inl ⟨_,rfl,rfl⟩,rfl,rfl,rfl⟩⟩
     cases e <;> simp only [event_set_vals_heap] at he <;> cases he
     rename_i t v g
-    tstep_s
+    tstep_trace
     refine ⟨some (SMERecv (Outgoing,ERReturn v g t)),rfl,?_⟩
     apply steps_spec_step_end _ _ _ _ _ RCRunningEndS
     rintro _ rfl
-    tstep_s
+    tstep_trace
     refine ⟨none,?_⟩
     apply steps_spec_step_end _ _ _ _ _ RCRecvEnd1EndS
     rintro _ ⟨z,rfl,rfl⟩
@@ -1911,7 +1911,7 @@ theorem rec_heap_bij_rec_closed (hinit bs : GMap Prov (GMap Int RecVal)) (m : Mo
     ihave %hev := hnum $$ hv
     subst vs
     iSatStop
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,rfl,?_⟩
     tstep_i
     apply steps_impl_step_end

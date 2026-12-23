@@ -735,20 +735,12 @@ theorem steps_impl_tstep_i (m : ModTrans EV) (σ : m.m_state)
   obtain ⟨x,hx,hp'⟩ := hg _ (hq b R hb)
   exact hp' hx
 
-scoped macro "tstep_s" : tactic =>
-  `(tactic| (
-    first
-      | apply tsim_tstep_s
-      | apply thas_trace_tstep_s
-      | apply steps_spec_tstep_s
-    try dsimp only))
-scoped macro "tstep_i" : tactic =>
-  `(tactic| (
-    first
-      | apply tsim_tstep_i
-      | apply steps_impl_tstep_i
-    try dsimp only))
-scoped macro "tstep_both" : tactic => `(tactic| (apply tsim_tstep_both; try dsimp only))
+-- Applying a step instantiates the higher-order postcondition. Reduce it
+-- immediately so goals and error messages show the next states.
+scoped macro "tstep_s" : tactic => `(tactic| (apply tsim_tstep_s; dsimp only))
+scoped macro "tstep_i" : tactic => `(tactic| (apply tsim_tstep_i; dsimp only))
+scoped macro "tstep_both" : tactic => `(tactic| (apply tsim_tstep_both; dsimp only))
+scoped macro "tstep_trace" : tactic => `(tactic| (apply thas_trace_tstep_s; dsimp only))
 
 @[rocq_alias dimsum.core.proof_techniques.tstep_i_generic]
 theorem tstep_i_generic (EV : Type e) (m : ModTrans EV) (σ : m.m_state) :

@@ -119,7 +119,7 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
   haveI : SpecEq t _ := ⟨ht⟩
   haveI : SpecEq p _ := ⟨hp⟩
   tstep_i
-  clear_spec
+  intro_spec
   tstep_i
   intro _ rs m sz avs ha hi hl _ rest hs
   change satisfiable iprop(rest ∗ call_res PRINT rs m sz h [ValNum z] avs ∗ r2a_f2i_full ft) at hs
@@ -138,45 +138,45 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
   subst side
   simp only [link_to_case,ite_true]
   tstep_i
-  clear_spec
+  intro_spec
   tstep_i
   rintro ⟨x,y⟩
-  clear_spec
+  intro_spec
   tstep_i
   intro he
   cases he
-  clear_spec
+  intro_spec
   tstep_i
   refine ⟨hpc,?_⟩
-  clear_spec
+  intro_spec
   tstep_i
   refine ⟨?_,?_⟩
   · have hn : rs !!! LR ∉ Dom print_asm := not_elem_of_disjoint _ _ _ hl hd
     simpa [mem_dom_set] using hn
-  clear_spec
+  intro_spec
   tstep_i
   intro args
-  clear_spec
+  intro_spec
   tstep_i
   intro hargs
-  clear_spec
+  intro_spec
   tstep_i
   rintro side s e ok ⟨he,rfl,_,rfl,rfl,_⟩ _
   subst e
-  clear_spec
+  intro_spec
   unfold syscall TReceive
   tstep_s
   refine ⟨args,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨m,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨harg ▸ hargs,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   simp only [link_to_case,ite_true]
   tstep_i
 
@@ -191,22 +191,22 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
     simp only [link_to_case,ite_true]
     tstep_s
     refine ⟨(ret,mem'),?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro he
-    clear_spec
+    apply spec_rel_tsim_r
     change mem' = m at he
     subst mem'
     tstep_i
     rintro ⟨x,y⟩
-    clear_spec
+    intro_spec
     tstep_i
     intro he
     cases he
-    clear_spec
+    intro_spec
     tstep_i
     rintro side s e ok ⟨he,rfl,_,rfl,hside,_⟩ _
     subst e
@@ -236,11 +236,11 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
     clear hs
     tstep_i
     intro e
-    clear_spec
+    intro_spec
     tstep_i
     intro he
     cases he
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨hok ret,?_⟩
     intro t' ht'
@@ -285,19 +285,19 @@ theorem start (ins : GSet Int) (ft : Regs) (mo : Mem) (a : Int) (avoid : GSet In
     obtain ⟨_,rfl,he,_⟩ := hs
     tstep_s
     refine ⟨(rs,m),?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hp
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hl
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hpre
-    clear_spec
+    apply spec_rel_tsim_r
     obtain ⟨sz,hd,hmem⟩ := hm rs m hpre
     have hpc : rs !!! PC ∈ ins := hp.symm ▸ ha
     rw [ite_eq_left hpc] at he
@@ -312,14 +312,14 @@ theorem start (ins : GSet Int) (ft : Regs) (mo : Mem) (a : Int) (avoid : GSet In
     · simp [r2a_args_pure]
     tstep_i
     rintro ⟨⟨f,vs⟩,h⟩
-    clear_spec
+    intro_spec
     tstep_i
     intro he
     cases he
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨rfl,?_⟩
     intro t ht

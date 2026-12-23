@@ -21,7 +21,7 @@ theorem delayed_emit : false ~{two, tcons 7 tnil}~>ₜ (true = ·) := by
   apply TTraceStepSome
   · exact emit
   rintro _ rfl
-  tend
+  exact TTraceEnd rfl .nil
 
 example : ∃ n, false ~{two, tcons 7 tnil, n}~>ₜ (true = ·) :=
   (thas_trace_n two _ _ _).mp delayed_emit
@@ -80,7 +80,7 @@ example (xs : Trace Nat) (n : Ordinal) (h : () ~{stop.m_trans, xs, n}~>ₜ -) : 
 example (m : ModTrans.{1,0} Nat) (x : m.m_state) :
     x ~{m, tall Type (fun _ => tnil)}~>ₜ - := by
   apply thas_trace_all
-  tend
+  exact fun _ => TTraceEnd trivial .nil
 
 #print axioms DimSum.subtrace_preorder
 #print axioms DimSum.thas_trace_app_inv

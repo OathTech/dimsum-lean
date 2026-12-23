@@ -28,7 +28,7 @@ def tag (x : Bool × Unit) : two.m_state := x.1
 
 example : (true,()) -{state_transform_trans two (fun x y => y = tag x), some 7}->ₛ
     (fun x => x.1 = true) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨some 7,rfl,?_⟩
   apply steps_spec_step_end _ _ _ _ _ emit
   rintro _ rfl x hx

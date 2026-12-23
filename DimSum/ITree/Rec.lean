@@ -972,19 +972,19 @@ private theorem call_s (loop : rec_s_loop fns n) (e₁ : RecExpr) (args : List R
   · intro fn ς' hf hc
     simp only [hf] at ht₃
     haveI : ITreeModEq t₃ _ := ⟨ht₃⟩
-    go_s
-    tstep_s
+    tstep_trace; intro_itree_norm
+    tstep_trace
     refine ⟨ς',?_⟩
     intro_itree_norm
-    tstep_s
+    tstep_trace
     refine ⟨hc,?_⟩
     intro_itree_norm
-    go_s
-    go_s
-    tstep_s
+    tstep_trace; intro_itree_norm
+    tstep_trace; intro_itree_norm
+    tstep_trace
     intro hlen
     intro_itree_norm
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨hlen,?_⟩
     go_s
     go_s
@@ -997,12 +997,12 @@ private theorem call_s (loop : rec_s_loop fns n) (e₁ : RecExpr) (args : List R
   · intro hf
     simp only [hf] at ht₃
     haveI : ITreeModEq t₃ _ := ⟨ht₃⟩
-    go_s
-    go_s
-    tstep_s
+    tstep_trace; intro_itree_norm
+    tstep_trace; intro_itree_norm
+    tstep_trace
     refine ⟨tnil,.cons .nil,?_⟩
     intro_itree_norm
-    tend
+    refine TTraceEnd ?_ .nil
     go_s
     go_s
     apply loop n _ _ (o_le.refl _)

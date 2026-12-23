@@ -179,7 +179,7 @@ example (f : Ident) (v : RecVal) (a b : Int) (K : List ExprEctx)
 example (f : Ident) (vs : List RecVal) (h : HeapState) (ς : label_state) :
     Rec (Call (Val (ValFn f)) (vs.map Val)) h ς ∅ -{rec_trans.{0}, ¡ERCall f vs h ς}->ₛ
       (· = Rec (Waiting true) h ς ∅) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact .inr ⟨get?_empty _,rfl,rfl⟩
 
 #print axioms DimSum.Examples.static_fndef_to_fndef_to_static_fndef

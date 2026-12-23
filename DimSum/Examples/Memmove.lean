@@ -125,16 +125,16 @@ theorem locle_asm_refines_spec_strong :
   unfold locle_spec_strong TReceive at ht
   haveI : SpecEq t _ := ⟨ht⟩
   tstep_s
-  clear_spec
+  intro_spec
   tstep_s
   refine ⟨((f,vs),h),?_⟩
-  clear_spec
+  intro_spec
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  intro_spec
   tstep_s
   intro hf
-  clear_spec
+  intro_spec
   change f = LOCLE at hf
   subst f
   have hp : locle_f2i !! LOCLE = some (rs !!! PC) := by
@@ -161,14 +161,14 @@ theorem locle_asm_refines_spec_strong :
   tstep_i
   tstep_s
   intro l₁
-  clear_spec
+  intro_spec
   tstep_s
   intro l₂
-  clear_spec
+  intro_spec
   tstep_s
   intro hv
   subst vs
-  clear_spec
+  intro_spec
   iSatStart hs
   iintro ⟨hr,⟨⟨hm,hh,hv⟩,-⟩,he⟩
   ihave ⟨ht,#hps⟩ := hP $$ hr
@@ -178,44 +178,44 @@ theorem locle_asm_refines_spec_strong :
   icases hv with ⟨⟨%z₁,%hr₁,#hz₁⟩,⟨%z₂,%hr₂,#hz₂⟩,-⟩
   iSatStop hs'
   tstep_s
-  clear_spec
+  intro_spec
   tstep_s
   refine ⟨z₁,?_⟩
-  clear_spec
+  intro_spec
   tstep_s
   refine ⟨?_,?_⟩
   · iSatStart hs'
     ihave %heq := r2a_shared_agree_big _ _ _ $$ hps hz₁
     iSatStop
     exact heq
-  clear_spec
+  intro_spec
   tstep_s
-  clear_spec
+  intro_spec
   iSatStart hs'
   ihave #hps' : ([∗map] p ↦ z ∈ <[l₁.1 := z₁]>ps, r2a_shared p z) $$ []
   · iapply bigSepM_insert_elim $$ hz₁ hps
   iSatStop hs''
   tstep_s
-  clear_spec
+  intro_spec
   tstep_s
   refine ⟨z₂,?_⟩
-  clear_spec
+  intro_spec
   tstep_s
   refine ⟨?_,?_⟩
   · iSatStart hs''
     ihave %heq := r2a_shared_agree_big _ _ _ $$ hps' hz₂
     iSatStop
     exact heq
-  clear_spec
+  intro_spec
   tstep_s
-  clear_spec
+  intro_spec
   tstep_i
   rintro p rfl
   simp (disch := decide) only [lookup_total_insert_eq,lookup_total_insert_ne,insert_insert_same]
   unfold locle_asm at hlr
   simp only [hlr,hr₁,hr₂]
   tstep_s
-  clear_spec
+  intro_spec
   tstep_s
 
   let b := decide (z₁ + l₁.2 ≤ z₂ + l₂.2)
@@ -275,69 +275,69 @@ theorem locle_spec_strong_refines_spec :
     (σ := (u,())) (τ := (locle_spec,())) ⟨hu,rfl⟩).mpr
   unfold locle_spec_strong locle_spec TReceive
   tstep_i
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_s
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_i
   rintro ⟨⟨f,vs⟩,h⟩
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_s
   refine ⟨((f,vs),h),?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hf
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro l₁
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro l₂
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hv
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_i
   refine ⟨hf,?_⟩
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
   refine ⟨l₁,?_⟩
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
   refine ⟨l₂,?_⟩
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
   refine ⟨hv,?_⟩
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
   intro z₁
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
   intro _
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
   intro z₂
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
   intro hz
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_i
-  clear_spec
+  apply spec_rel_tsim_l
   tstep_s
   refine ⟨decide (z₁ + l₁.2 ≤ z₂ + l₂.2),?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨?_,?_⟩
   · intro he
@@ -346,10 +346,10 @@ theorem locle_spec_strong_refines_spec :
     change z₂ = z₁ at hz
     subst z₂
     simp
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   apply loop k _ _ (Std.Refl.refl _)
   exact ⟨spec_equiv_equiv.refl _,spec_equiv_equiv.refl _⟩
 
@@ -814,34 +814,34 @@ theorem memmove_refines_spec :
     cases st
     obtain ⟨hd,rfl,_⟩ := hr
     tstep_s
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     refine ⟨((f,vs),h),?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hf
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     rintro ⟨⟨d,s⟩,n⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hvs
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro xs
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hn
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hv
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro ha
-    clear_spec
+    apply spec_rel_tsim_r
     change f = MOVE at hf
     change vs = [ValLoc d (),ValLoc s (),ValNum n] at hvs
     subst f vs
@@ -874,32 +874,32 @@ theorem memmove_refines_spec :
     subst p
     simp only [link_to_case,ite_true]
     tstep_i
-    clear_spec
+    intro_spec
     tstep_i
     rintro ⟨⟨f,vs⟩,h'⟩
-    clear_spec
+    intro_spec
     tstep_i
     intro he
     cases he
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨d,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨s,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     intro b
-    clear_spec
+    intro_spec
     tstep_i
     intro heq
-    clear_spec
+    intro_spec
     tstep_i
     rintro p cs e ok ⟨he,rfl,hp,_⟩ _
     subst e
@@ -933,7 +933,7 @@ theorem memmove_refines_spec :
       simp only [link_to_case,ite_true]
       tstep_s
       refine ⟨rfl,?_⟩
-      clear_spec
+      apply spec_rel_tsim_r
       apply ih j _ _ (Std.Refl.refl _)
       exact ⟨ht',bind_ret_l _ _,rfl,rfl,rfl,rfl⟩
     case false =>
@@ -967,7 +967,7 @@ theorem memmove_refines_spec :
       simp only [link_to_case,ite_true]
       tstep_s
       refine ⟨rfl,?_⟩
-      clear_spec
+      apply spec_rel_tsim_r
       apply ih j _ _ (Std.Refl.refl _)
       exact ⟨ht',bind_ret_l _ _,rfl,rfl,rfl,rfl⟩
 
@@ -1086,19 +1086,19 @@ local macro "print_once " m:term:max : tactic =>
   `(tactic| (
     tstep_s
     refine ⟨$m,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_i
     rintro e p cs e' ok ⟨he,hk,hr⟩
     subst e' ok
     tstep_s
     refine ⟨e,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hs
     cases e
@@ -1109,7 +1109,7 @@ local macro "print_once " m:term:max : tactic =>
     subst h
     obtain ⟨hp,_⟩ := hr
     cases hp
-    clear_spec
+    apply spec_rel_tsim_r
     simp only [link_to_case,ite_true]
     main_accept
     tstep_i))
@@ -1133,16 +1133,16 @@ theorem main_refines_spec :
     obtain ⟨hd,rfl,_⟩ := hr
     tstep_s
     refine ⟨((f,vs),h),?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hf
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro hv
-    clear_spec
+    apply spec_rel_tsim_r
     change f = MAIN at hf
     change vs = [] at hv
     subst f vs
@@ -1192,40 +1192,40 @@ theorem main_refines_spec :
     rw [offset_loc_0]
     main_external
     tstep_i
-    clear_spec
+    intro_spec
     tstep_i
     rintro ⟨⟨f,vs⟩,h'⟩
-    clear_spec
+    intro_spec
     tstep_i
     intro he
     cases he
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨((l +ₗ 1,l),2),?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨[ValNum 1,ValNum 2],?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨rfl,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨before_values h l h₀,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     refine ⟨before_alive h l h₀,?_⟩
-    clear_spec
+    intro_spec
     tstep_i
     rintro p cs e ok ⟨he,rfl,hp,_⟩ _
     subst e
     cases hp
-    clear_spec
+    intro_spec
     simp only [link_to_case,ite_true]
     main_accept
     tstep_i

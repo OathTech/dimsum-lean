@@ -582,34 +582,34 @@ private theorem synLeft (l r : GMap Int asm_instr) (n : Ordinal.{s})
     cases op with
     | WriteReg =>
       tstep_both
-      tstep_s
-      tend
+      tstep_trace
+      refine TTraceEnd ?_ .nil
       exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
     | ReadMem | WriteMem =>
       tstep_both
-      tstep_s
+      tstep_trace
       intro mv hm
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨mv,hm,?_⟩
       cases mv with
       | some _ => exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
       | none => tstep_i
     | Syscall =>
       tstep_both
-      tstep_s
+      tstep_trace
       refine ⟨none,some SPLeft,EASyscallCall (extract_syscall_args rs) mem,true,
         ⟨rfl,rfl,rfl,rfl,rfl,by simp⟩,tnil,.cons .nil,?_⟩
-      tend
+      refine TTraceEnd ?_ .nil
       simp only [link_to_case,ite_true]
       tstep_both
       intro ret mem'
-      tstep_s
+      tstep_trace
       refine ⟨EASyscallRet ret mem',SPLeft,none,EASyscallRet ret mem',true,
         ⟨rfl,rfl,rfl,rfl,by simp,rfl⟩,tnil,.cons .nil,?_⟩
       simp only [link_to_case,ite_true]
-      tstep_s
+      tstep_trace
       refine ⟨ret,mem',rfl,?_⟩
-      tend
+      refine TTraceEnd ?_ .nil
       exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
 
 private theorem synRight (l r : GMap Int asm_instr) (hd : l ##ₘ r) (n : Ordinal.{s})
@@ -622,34 +622,34 @@ private theorem synRight (l r : GMap Int asm_instr) (hd : l ##ₘ r) (n : Ordina
     cases op with
     | WriteReg =>
       tstep_both
-      tstep_s
-      tend
+      tstep_trace
+      refine TTraceEnd ?_ .nil
       exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
     | ReadMem | WriteMem =>
       tstep_both
-      tstep_s
+      tstep_trace
       intro mv hm
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨mv,hm,?_⟩
       cases mv with
       | some _ => exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
       | none => tstep_i
     | Syscall =>
       tstep_both
-      tstep_s
+      tstep_trace
       refine ⟨none,some SPRight,EASyscallCall (extract_syscall_args rs) mem,true,
         ⟨rfl,rfl,rfl,rfl,rfl,by simp⟩,tnil,.cons .nil,?_⟩
-      tend
+      refine TTraceEnd ?_ .nil
       simp only [link_to_case,ite_true]
       tstep_both
       intro ret mem'
-      tstep_s
+      tstep_trace
       refine ⟨EASyscallRet ret mem',SPRight,none,EASyscallRet ret mem',true,
         ⟨rfl,rfl,rfl,rfl,by simp,rfl⟩,tnil,.cons .nil,?_⟩
       simp only [link_to_case,ite_true]
-      tstep_s
+      tstep_trace
       refine ⟨ret,mem',rfl,?_⟩
-      tend
+      refine TTraceEnd ?_ .nil
       exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
 
 private theorem synWait (l r : GMap Int asm_instr) (n : Ordinal.{s})
@@ -784,14 +784,14 @@ private theorem semLeft (l r : GMap Int asm_instr) (n : Ordinal.{s})
     cases op with
     | WriteReg =>
       tstep_both
-      tstep_s
-      tend
+      tstep_trace
+      refine TTraceEnd ?_ .nil
       exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
     | ReadMem | WriteMem =>
       tstep_both
-      tstep_s
+      tstep_trace
       intro mv hm
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨mv,hm,?_⟩
       cases mv with
       | some _ => exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
@@ -799,9 +799,9 @@ private theorem semLeft (l r : GMap Int asm_instr) (n : Ordinal.{s})
     | Syscall =>
       tstep_both
       rintro p a e ok ⟨rfl,rfl,_,rfl,rfl,_⟩ _
-      tstep_s
+      tstep_trace
       refine ⟨tnil,.cons .nil,?_⟩
-      tend
+      refine TTraceEnd ?_ .nil
       simp only [link_to_case,ite_true]
       tstep_both
       intro e p a e' ok hr
@@ -811,9 +811,9 @@ private theorem semLeft (l r : GMap Int asm_instr) (n : Ordinal.{s})
       | EASyscallRet ret mem' =>
         obtain ⟨rfl,rfl,h,rfl,_,_⟩ := hr
         cases h
-        tstep_s
+        tstep_trace
         refine ⟨ret,mem',tnil,.cons .nil,?_⟩
-        tend
+        refine TTraceEnd ?_ .nil
         simp only [link_to_case,ite_true]
         tstep_i
         intro ret' mem'' he
@@ -830,14 +830,14 @@ private theorem semRight (l r : GMap Int asm_instr) (hd : l ##ₘ r) (n : Ordina
     cases op with
     | WriteReg =>
       tstep_both
-      tstep_s
-      tend
+      tstep_trace
+      refine TTraceEnd ?_ .nil
       exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
     | ReadMem | WriteMem =>
       tstep_both
-      tstep_s
+      tstep_trace
       intro mv hm
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨mv,hm,?_⟩
       cases mv with
       | some _ => exact loop n _ _ (o_le.refl _) ⟨rfl,rfl,rfl,rfl,es,rfl,rfl,rfl,rfl,rfl⟩
@@ -845,9 +845,9 @@ private theorem semRight (l r : GMap Int asm_instr) (hd : l ##ₘ r) (n : Ordina
     | Syscall =>
       tstep_both
       rintro p a e ok ⟨rfl,rfl,_,rfl,rfl,_⟩ _
-      tstep_s
+      tstep_trace
       refine ⟨tnil,.cons .nil,?_⟩
-      tend
+      refine TTraceEnd ?_ .nil
       simp only [link_to_case,ite_true]
       tstep_both
       intro e p a e' ok hr
@@ -857,9 +857,9 @@ private theorem semRight (l r : GMap Int asm_instr) (hd : l ##ₘ r) (n : Ordina
       | EASyscallRet ret mem' =>
         obtain ⟨rfl,rfl,h,rfl,_,_⟩ := hr
         cases h
-        tstep_s
+        tstep_trace
         refine ⟨ret,mem',tnil,.cons .nil,?_⟩
-        tend
+        refine TTraceEnd ?_ .nil
         simp only [link_to_case,ite_true]
         tstep_i
         intro ret' mem'' he

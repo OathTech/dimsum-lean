@@ -619,10 +619,10 @@ theorem pass_fn_correct (f : Ident) (fn : StaticFnDef) (fn' : LFnDef)
   rw [subst_l_subst_map _ _ _ hlen.symm, subst_l_subst_map _ _ _ hlen.symm]
   tstep_both
   intro ls ιs h' ς' ha hl
-  tstep_s
+  tstep_trace
   refine ⟨ls, ιs, h', ς', ha, hl, ?_⟩
   intro hp
-  tend
+  refine TTraceEnd ?_ .nil
   refine ⟨hp, ?_⟩
   have hm := heap_alloc_list_length _ _ _ _ ha
   have hm' := label_state_alloc_list_length _ _ _ _ _ hl hm

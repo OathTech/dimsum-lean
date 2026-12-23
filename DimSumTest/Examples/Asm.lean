@@ -13,13 +13,13 @@ private abbrev namedWrite (r : Ident) := WriteReg r (fun _ => 5)
 
 example : (⟨ARunning [namedWrite r],rs,mem,i⟩ : AsmState.{1})
     -{asm_trans, none}->ₛ (· = ⟨ARunning [], <[r := 5]>rs,mem,i⟩) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨rfl,rfl⟩
 
 -- A read at an absent address puts no restriction on the specification continuation.
 example (h : mem !! a = none) :
     ⟨ARunning [ReadMem r r (fun _ => a)],rs,mem,i⟩ -{asm_trans.{1},none}->ₛ (fun _ => False) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨rfl,?_⟩
   intro mv hm
   rw [h] at hm
@@ -29,7 +29,7 @@ example (h : mem !! a = none) :
 example (h : mem !! a = some none) :
     ⟨ARunning [ReadMem r r (fun _ => a)],rs,mem,i⟩ -{asm_trans.{1},none}->ₛ
       (· = ⟨AHalted,rs,mem,i⟩) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨rfl,?_⟩
   intro mv hm
   rw [h] at hm
@@ -39,7 +39,7 @@ example (h : mem !! a = some none) :
 example (h : mem !! a = some none) :
     ⟨ARunning [WriteMem r r (fun _ => a)],rs,mem,i⟩ -{asm_trans.{1}}->
       (fun _ k P => k = none ∧ P ⟨AHalted,rs,mem,i⟩) := by
-  tstep_i
+  apply steps_impl_tstep_i; dsimp only
   intro _ _ _
   exact ⟨none,h,fun hp => ⟨rfl,hp⟩⟩
 

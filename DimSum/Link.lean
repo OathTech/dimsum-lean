@@ -599,7 +599,7 @@ theorem link_trans_step_ub_s (R : LinkRel EV S)
     intro W _
     haveI := map_trans_ub_s (seq_product_trans m₁ m₂) (link_filter R) ((sp,σ₁),σ₂) (MLFUb sp,s)
     unfold link_trans
-    tstep_s
+    apply steps_spec_tstep_s; dsimp only
     exact ⟨rfl,trivial⟩
 
 @[rocq_alias dimsum.core.link.link_trans_step_link_to_case_s]
@@ -618,7 +618,7 @@ theorem link_trans_step_link_to_case_s (R : LinkRel EV S)
       change (((MLFUb sp,s),σ₁),σ₂) -{link_trans R m₁ m₂,none}->ₛ W
       haveI := map_trans_ub_s (seq_product_trans m₁ m₂) (link_filter R) ((sp,σ₁),σ₂) (MLFUb sp,s)
       unfold link_trans
-      tstep_s
+      apply steps_spec_tstep_s; dsimp only
       exact ⟨rfl,trivial⟩
 
 attribute [instance 980]
@@ -701,12 +701,12 @@ theorem link_comm {S₁ : Type t} {S₂ : Type v}
       tstep_both
       apply step
       rintro (_|ev) P hs hloop
-      · tstep_s
+      · tstep_trace
         exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
       rcases ev with ⟨_,a⟩
       rintro p' s' a' ok hr rfl
       obtain ⟨t',hr',hi'⟩ := hc _ _ _ _ _ _ _ _ hr hinv
-      tstep_s
+      tstep_trace
       refine ⟨¡a,p'.map sp_opp,t',a',ok,hr',?_⟩
       cases p' with
       | some p' =>
@@ -739,12 +739,12 @@ theorem link_comm {S₁ : Type t} {S₂ : Type v}
       tstep_both
       apply step
       rintro (_|ev) P hs hloop
-      · tstep_s
+      · tstep_trace
         exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
       rcases ev with ⟨_,a⟩
       rintro p' s' a' ok hr rfl
       obtain ⟨t',hr',hi'⟩ := hc _ _ _ _ _ _ _ _ hr hinv
-      tstep_s
+      tstep_trace
       refine ⟨¡a,p'.map sp_opp,t',a',ok,hr',?_⟩
       cases p' with
       | some p' =>
@@ -782,10 +782,10 @@ theorem link_comm {S₁ : Type t} {S₂ : Type v}
       tstep_both
       apply step
       rintro (_|_) P hs hloop
-      · tstep_s
+      · tstep_trace
         exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
       rintro rfl
-      tstep_s
+      tstep_trace
       refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro u hu
       exact TTraceEnd ⟨u,hu,loop l _ _ hl ⟨some SPLeft,⟨rfl,rfl⟩,rfl,rfl,hinv⟩⟩ .nil
@@ -798,10 +798,10 @@ theorem link_comm {S₁ : Type t} {S₂ : Type v}
       tstep_both
       apply step
       rintro (_|_) P hs hloop
-      · tstep_s
+      · tstep_trace
         exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
       rintro rfl
-      tstep_s
+      tstep_trace
       refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro u hu
       exact TTraceEnd ⟨u,hu,loop l _ _ hl ⟨some SPRight,⟨rfl,rfl⟩,rfl,rfl,hinv⟩⟩ .nil
@@ -988,10 +988,10 @@ private theorem linkAssocRecvLeft
   tstep_both
   apply step
   rintro (_|_) P hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   rintro rfl
-  tstep_s
+  tstep_trace
   refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
   intro v hv
   exact TTraceEnd ⟨v,hv,loop j _ _ (o_lt_impl_le _ _ hj)
@@ -1011,10 +1011,10 @@ private theorem linkAssocRecvMiddle
   tstep_both
   apply step
   rintro (_|_) P hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   rintro rfl
-  tstep_s
+  tstep_trace
   refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
   intro v hv
   exact TTraceEnd ⟨v,hv,loop j _ _ (o_lt_impl_le _ _ hj)
@@ -1034,10 +1034,10 @@ private theorem linkAssocRecvRight
   tstep_both
   apply step
   rintro (_|_) P hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   rintro rfl
-  tstep_s
+  tstep_trace
   refine ⟨¿a,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
   intro v hv
   exact TTraceEnd ⟨v,hv,loop j _ _ (o_lt_impl_le _ _ hj)
@@ -1076,7 +1076,7 @@ private theorem linkAssocFromLeft [VisNoAng m₁.m_trans]
   tstep_both
   apply steps_impl_step_end
   rintro (_ | ⟨_,a⟩) P hs
-  · tstep_s
+  · tstep_trace
     refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     exact TTraceEnd ⟨w,hw,loop n _ _ (o_le.refl _)
@@ -1085,14 +1085,14 @@ private theorem linkAssocFromLeft [VisNoAng m₁.m_trans]
   obtain ⟨la',sf₂,he,hk,hr',cont⟩ := traverse (some LALeft) _ _ _ _ _ _ _ _ _ hi hr
   subst p' ok
   rcases la' with _ | (_ | _ | _)
-  · tstep_s
+  · tstep_trace
     obtain ⟨ss₂,_,_,hs₂,hi'⟩ := cont none s23 a' true ⟨rfl,rfl,rfl,rfl⟩
     refine ⟨¡a,none,sf₂,a',true,hr',none,ss₂,a',true,hs₂,
       tnil,.cons .nil,steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     exact TTraceEnd ⟨w,hw,loop n _ _ (o_le.refl _)
       ⟨none,rfl,rfl,rfl,rfl,rfl,rfl,rfl,hi'⟩⟩ .nil
-  · tstep_s
+  · tstep_trace
     refine ⟨¡a,some SPLeft,sf₂,a',true,hr',steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     refine TTraceEnd ⟨w,hw,?_⟩ .nil
@@ -1100,7 +1100,7 @@ private theorem linkAssocFromLeft [VisNoAng m₁.m_trans]
     obtain ⟨_,hss,_,_⟩ := hs₂
     subst ss₂
     exact linkAssocRecvLeft.{e,t,s} R inv m₁ m₂ m₃ sf₁ s23 s12_3 sf₂ w y z n loop a' hi'
-  · tstep_s
+  · tstep_trace
     refine ⟨¡a,some SPRight,sf₂,a',true,hr',steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     refine TTraceEnd ⟨w,hw,?_⟩ .nil
@@ -1140,7 +1140,7 @@ private theorem linkAssocFromMiddle
   tstep_both
   apply steps_impl_step_end
   rintro (_ | ⟨_,a⟩) P hs
-  · tstep_s
+  · tstep_trace
     refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     exact TTraceEnd ⟨w,hw,loop n _ _ (o_le.refl _)
@@ -1153,7 +1153,7 @@ private theorem linkAssocFromMiddle
     obtain rfl := preserve _ _ _ _ _ _ _ _ hr₂
     obtain ⟨ss₂,hq,hk,hs₂,hi'⟩ := cont q ss₁ a' ok₂ hr₂
     subst q ok₂
-    tstep_s
+    tstep_trace
     refine ⟨¡a,none,sf₂,a',true,hr',none,ss₂,a',true,hs₂,
       tnil,.cons .nil,steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
@@ -1165,12 +1165,12 @@ private theorem linkAssocFromMiddle
     subst q ok₂
     obtain ⟨_,hss,_,_⟩ := hs₂
     subst ss₂
-    tstep_s
+    tstep_trace
     refine ⟨¡a,some SPLeft,sf₂,a',true,hr',steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     refine TTraceEnd ⟨w,hw,?_⟩ .nil
     exact linkAssocRecvLeft.{e,t,s} R inv m₁ m₂ m₃ ss₁ sf₁ s12_3 sf₂ x w z n loop a' hi'
-  · tstep_s
+  · tstep_trace
     refine ⟨¡a,some SPRight,sf₂,a',true,hr',steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     refine TTraceEnd ⟨w,hw,?_⟩ .nil
@@ -1178,7 +1178,7 @@ private theorem linkAssocFromMiddle
     obtain ⟨_,hss,_,_⟩ := hs₂
     subst ss₂
     exact linkAssocRecvMiddle.{e,t,s} R inv m₁ m₂ m₃ s1_23 sf₁ s12_3 sf₂ x w z n loop a' hi'
-  · tstep_s
+  · tstep_trace
     obtain ⟨ss₂,_,_,hs₂,hi'⟩ := cont (some SPRight) s1_23 a' true ⟨rfl,rfl,rfl,rfl⟩
     refine ⟨¡a,none,sf₂,a',true,hr',some SPRight,ss₂,a',true,hs₂,
       steps_spec_step_end _ _ _ _ _ hs ?_⟩
@@ -1195,7 +1195,7 @@ private theorem linkAssocFromRight
   tstep_both
   apply steps_impl_step_end
   rintro (_ | ⟨_,a⟩) P hs
-  · tstep_s
+  · tstep_trace
     refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     exact TTraceEnd ⟨w,hw,loop n _ _ (o_le.refl _)
@@ -1210,7 +1210,7 @@ private theorem linkAssocFromRight
     subst q ok₂
     obtain ⟨_,hss,_,_⟩ := hs₂
     subst ss₂
-    tstep_s
+    tstep_trace
     refine ⟨¡a,none,sf₂,a',true,hr',tnil,.cons .nil,steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     exact TTraceEnd ⟨w,hw,loop n _ _ (o_le.refl _)
@@ -1219,7 +1219,7 @@ private theorem linkAssocFromRight
     obtain rfl := preserve _ _ _ _ _ _ _ _ hr₂
     obtain ⟨ss₂,hq,hk,hs₂,hi'⟩ := cont q ss₁ a' ok₂ hr₂
     subst q ok₂
-    tstep_s
+    tstep_trace
     refine ⟨¡a,some SPLeft,sf₂,a',true,hr',steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     refine TTraceEnd ⟨w,hw,?_⟩ .nil
@@ -1227,7 +1227,7 @@ private theorem linkAssocFromRight
     tstep_s
     refine ⟨a',SPLeft,ss₂,a',true,hs₂,rfl,?_⟩
     exact linkAssocRecvLeft.{e,t,s} R inv m₁ m₂ m₃ ss₁ sf₁ sf₂ ss₂ x y w n loop a' hi'
-  · tstep_s
+  · tstep_trace
     refine ⟨¡a,some SPLeft,sf₂,a',true,hr',steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     refine TTraceEnd ⟨w,hw,?_⟩ .nil
@@ -1236,7 +1236,7 @@ private theorem linkAssocFromRight
     tstep_s
     refine ⟨a',SPRight,ss₂,a',true,hs₂,rfl,?_⟩
     exact linkAssocRecvMiddle.{e,t,s} R inv m₁ m₂ m₃ s1_23 sf₁ sf₂ ss₂ x y w n loop a' hi'
-  · tstep_s
+  · tstep_trace
     refine ⟨¡a,some SPRight,sf₂,a',true,hr',steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro w hw
     refine TTraceEnd ⟨w,hw,?_⟩ .nil

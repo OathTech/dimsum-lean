@@ -14,19 +14,19 @@ theorem test_spec_self : trefines (spec_mod test_spec 0) (spec_mod test_spec 0) 
   intro n
   change (test_spec,0) ⪯{spec_trans Nat Nat,spec_trans Nat Nat,n,false} (test_spec,0)
   unfold test_spec
-  tstep_i; clear_spec
-  tstep_i; clear_spec
-  tstep_i; clear_spec
-  tstep_i; clear_spec
-  tstep_i; clear_spec
-  tstep_s; clear_spec
-  tstep_s; clear_spec
-  tstep_s; clear_spec
-  tstep_s; clear_spec
+  tstep_i; apply spec_rel_tsim_l
+  tstep_i; apply spec_rel_tsim_l
+  tstep_i; apply spec_rel_tsim_l
+  tstep_i; apply spec_rel_tsim_l
+  tstep_i; apply spec_rel_tsim_l
+  tstep_s; apply spec_rel_tsim_r
+  tstep_s; apply spec_rel_tsim_r
+  tstep_s; apply spec_rel_tsim_r
+  tstep_s; apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
-  tstep_s; clear_spec
+  apply spec_rel_tsim_r
+  tstep_s; apply spec_rel_tsim_r
   tstep_i
 
 theorem no_silent_transition : ¬ ∃ Q, spec_step Nat Nat (STau TNb,0) none Q := by

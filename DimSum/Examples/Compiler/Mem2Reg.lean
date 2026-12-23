@@ -998,13 +998,13 @@ theorem pass_correct_refines (f x : Ident) (args : List Ident) (static_vars vars
   dsimp only [fi,fs,lfndef_to_fndef] at hvi hvs ⊢
   tstep_both
   rintro li ti hi' ⟨⟩ ai hli
-  tstep_s
+  tstep_trace
   let ls := heap_fresh_list (vars.map Prod.snd) ∅ hs
   let ts := (vars.map Prod.snd).map (fun _ => ())
   obtain ⟨hs',as'⟩ := heap_alloc_list_fresh (vars.map Prod.snd) ∅ hs
   refine ⟨ls,ts,hs',(),as',label_state_alloc_list_default _ _,?_⟩
   intro hp
-  tend
+  refine TTraceEnd ?_ .nil
   refine ⟨?_,?_⟩
   · rw [list_fmap_delete]
     exact fun z hz => hp z ((List.eraseIdx_sublist _ _).subset hz)

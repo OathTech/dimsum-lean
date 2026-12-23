@@ -65,7 +65,7 @@ example (m : ModTrans Nat) (x : m.m_state) (n : Ordinal) :
   exact TTraceEnd ⟨x,rfl,trefines_implies_tsim m m x x n _ (trefines.refl _)⟩ .nil
 
 example (m : ModTrans Nat) (x : m.m_state) : x -{m}-> (fun _ _ _ => True) := by
-  tstep_i
+  apply steps_impl_tstep_i; dsimp only
   apply steps_impl_end
   exact fun _ _ _ => ⟨x,rfl,fun _ => trivial⟩
 
@@ -79,7 +79,7 @@ example : TStepS two true
     (fun G => ∃ k, G k (fun Q => true -{two,k}->ₛ Q)) := tstep_s_generic _ _ _
 
 example : true -{two, some 7}->ₛ (true = ·) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨rfl,rfl⟩
 
 example (n : Ordinal) : true ⪯{two,two,n,false,tcons 7 tnil} true := by
@@ -93,7 +93,7 @@ example (m : ModTrans Nat) (x : m.m_state) (n : Ordinal) : x ⪯{m,m,n,false} x 
   tstep_both
   apply step
   rintro (_|e) Q hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   · apply TTraceStepSome m y Q _ _ _ hs
     intro z hz
@@ -126,7 +126,7 @@ example (m : ModTrans Nat) (x : m.m_state) (n : Ordinal) :
   tstep_both
   apply step
   rintro (_|e) Q hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   apply TTraceStepSome m y Q _ _ _ hs
   intro z hz

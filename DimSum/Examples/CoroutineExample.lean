@@ -256,24 +256,24 @@ local macro "print_and_return" : tactic =>
     simpl_rec
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_i
     rintro e p s e' ok ⟨he,hp,hs,hok⟩
     subst e' s ok
     cases hp
     tstep_s
     refine ⟨e,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     refine ⟨rfl,?_⟩
-    clear_spec
+    apply spec_rel_tsim_r
     tstep_s
     intro he
     cases e
     · cases he
     rename_i v h st
     cases st
-    clear_spec
+    apply spec_rel_tsim_r
     simp only [link_to_case,ite_true,heap_of_event]
     accept_return))
 
@@ -291,16 +291,16 @@ theorem main_refines_spec :
   cases hp
   tstep_s
   refine ⟨((f,vs),h),?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hf
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hv
-  clear_spec
+  apply spec_rel_tsim_r
   change f = MAIN at hf
   change vs = [] at hv
   subst f vs
@@ -358,7 +358,7 @@ theorem main_refines_spec :
   rintro p s e ok ⟨_,rfl,rfl,rfl,rfl⟩ _
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
 
 open PrintProofs
@@ -454,7 +454,7 @@ theorem top_level_refines_spec :
   haveI : SpecEq t'' _ := ⟨ht''⟩
   unfold running
   tstep_i
-  clear_spec
+  intro_spec
   tstep_i
   intro _ rs' m sz avs old tail heq hreg _ rest hs
   simp only [List.cons.injEq,RecToAsmStackItem.R2AI.injEq] at heq
@@ -467,13 +467,13 @@ theorem top_level_refines_spec :
   unfold final_jump
   tstep_s
   refine ⟨rs',?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨m,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨he.symm,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨?_,?_⟩
   · rw [hreg.1]
@@ -486,10 +486,10 @@ theorem top_level_refines_spec :
     iSatStop
     subst avs
     exact hv
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
 
 private theorem compiled_wf (m : GMap Int asm_instr) (f : Ident) (a : Int)

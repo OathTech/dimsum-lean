@@ -28,16 +28,16 @@ def hide : map_mod_fn Nat Bool Unit :=
 
 -- A successful match can erase the event and leave the map in its failure state.
 example : (true,((),true)) -{map_trans two hide, none}->ₛ (fun x => x.2.2 = false) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨some 7,none,(),false,⟨rfl,rfl,rfl⟩,rfl,?_⟩
   exact steps_spec_step_end two true _ _ _ emit fun _ _ => rfl
 
 example : (true,((),false)) -{map_trans two hide, none}->ₛ (fun _ => False) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨rfl,trivial⟩
 
 example : (true,((),true)) -{map_trans two hide}-> (fun _ k _ => k = none) := by
-  tstep_i
+  apply steps_impl_tstep_i; dsimp only
   apply steps_impl_step_end
   rintro _ _ ⟨rfl,rfl⟩ k _ _ ⟨_,he,_⟩ _ _ _
   exact ⟨true,rfl,fun _ => he⟩
@@ -46,13 +46,13 @@ example (m : ModTrans Nat) [VisNoAng m] : VisNoAng (map_trans m hide) := inferIn
 
 example (m : ModTrans Nat) (x : m.m_state) :
     (x,x) -{product_trans m m}-> (fun _ _ _ => True) := by
-  tstep_i
+  apply steps_impl_tstep_i; dsimp only
   apply steps_impl_end
   exact fun _ _ _ => ⟨_,rfl,fun _ => trivial⟩
 
 example (m : ModTrans Nat) (x : m.m_state) :
     x -{filter_trans m (fun _ (_ : Option Bool) => True), none}->ₛ (fun _ => True) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨none,rfl,steps_spec_end _ _ _ trivial⟩
 
 #print axioms DimSum.tmod_product_to_mods

@@ -461,10 +461,10 @@ theorem pass_fn_correct (f : Ident) (fn : StaticFnDef) :
   tstep_both
   intro ls ιs h' ς' ha hl
   rw [hs] at ha hl
-  tstep_s
+  tstep_trace
   refine ⟨ls, ιs, h', ς', ha, hl, ?_⟩
   intro hp
-  tend
+  refine TTraceEnd ?_ .nil
   rw [hs, List.nil_append, List.nil_append]
   refine ⟨hp, ?_⟩
   have hm := heap_alloc_list_length _ _ _ _ ha

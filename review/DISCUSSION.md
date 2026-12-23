@@ -152,8 +152,8 @@ rule or witness for alternatives.
   position in a list of two identical values.
 * [NamedSteps.v](NamedSteps.v) and [NamedSteps.lean](NamedSteps.lean)
   reduce a named addition both directly and under a link. In Lean,
-  `unfold myAdd` exposes the operation before `tstep_i`. The same
-  approach works for a named write before `tstep_s`.
+  `unfold myAdd` exposes the operation before `steps_impl_tstep_i`.
+  A named write similarly unfolds before `steps_spec_tstep_s`.
 * [Rewrites.v](Rewrites.v) and [Rewrites.lean](Rewrites.lean)
   check stopping after an internal step and continuing to a visible
   event, for both Spec and ITrees. At a nested bind one can

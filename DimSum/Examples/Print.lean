@@ -67,19 +67,19 @@ theorem print_asm_refines_spec :
   tstep_i
   intro p ins rs m _ _
   tstep_s
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨(rs,m),?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hpc
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hlr
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_i
   rintro p rfl
   rw [hpc,print_asm,deep_to_asm_instrs_lookup_nat 0 _ _ _ (by omega)]
@@ -94,7 +94,7 @@ theorem print_asm_refines_spec :
   tstep_i
   tstep_s
   refine ⟨extract_syscall_args (<[PC := print_addr+1]>(<[R8 := NR_PRINT]>rs)),?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨?_,?_⟩
   · refine ⟨List.length_map ..,?_,?_⟩
@@ -102,18 +102,18 @@ theorem print_asm_refines_spec :
       simp (disch := decide) only [lookup_total_insert_ne]
     · change some ((<[PC := print_addr+1]>(<[R8 := NR_PRINT]>rs)) !!! R8) = _
       simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq]
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_i
   intro ret m'
   tstep_s
   refine ⟨(ret,m'),?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_i
   tstep_i
   rintro p rfl

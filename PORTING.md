@@ -659,9 +659,13 @@ direction to Rocq's. These are the important relative precedences (2).
   used for the guarded Rocq proof.
 * **Lean idiom (2), lines 395–405, 497–616 and 647–681.** `Trans`
   carries the transitivity hypotheses. `TStepI` and `TStepS`
-  infer a postcondition with `outParam`. The step tactics apply
-  the corresponding trace or simulation lemmas. For a different
-  postcondition, supply the rule by name. [Steps.lean](review/Steps.lean)
+  infer a postcondition with `outParam`. Each shorthand applies one
+  theorem and reduces the instantiated postcondition with `dsimp only`.
+  `tstep_i`, `tstep_s` and `tstep_both` apply the corresponding
+  `tsim_tstep_*` lemma. `tstep_trace` applies `thas_trace_tstep_s`.
+  The one-sided step judgments use `steps_impl_tstep_i` and
+  `steps_spec_tstep_s` directly. For a different postcondition,
+  supply the rule by name. [Steps.lean](review/Steps.lean)
   uses local steps and both generic rules on the same state.
   In `tsim_mirror` applications the two state maps are explicit,
   including which component of a nested link changes. `tstep_both`
@@ -878,8 +882,8 @@ direction to Rocq's. These are the important relative precedences (2).
   phases a silent step retains the phase. `io_mod_nil_recv` and
   `io_mod_nil_inside` induct on traces, using `subtrace_all_nil_inv`.
 * Lines 75–157. The two outside rules quantify over the event with
-  opposite polarities. In `io_trans_step_Outside_i` (79–81), `tstep_i`
-  applies `steps_impl_tstep_i` with `tstep_i_generic` before
+  opposite polarities. `io_trans_step_Outside_i` (79–81) uses
+  `steps_impl_tstep_i` with `tstep_i_generic` before
   `steps_impl_step_end` inverts the outside transition.
   Receive and inside rules lift implementation
   steps using `steps_impl_submodule` and specification steps using
@@ -930,7 +934,7 @@ direction to Rocq's. These are the important relative precedences (2).
   The specification rules compose the state, map and sequential
   instances as in `seq_product.v`. Both `link_trans_step_ub_s` and
   the negative decision in `link_trans_step_link_to_case_s` reach
-  `state_transform_tstep_s` and `map_trans_ub_s` through `tstep_s`.
+  `state_transform_tstep_s` and `map_trans_ub_s` through `steps_spec_tstep_s`.
   A positive decision uses `steps_spec_end`.
 * Lines 340–409. `LinkingFunctional` gives the partial routing function
   and its graph condition. See `asm_linking_det` in `asm.v` and
@@ -2155,7 +2159,7 @@ the correspondence claims for `refines_meta.v`.
   back to the generic rule.
 * (2) Lines 113–293. The Asm rules match instruction constructors.
   [NamedSteps.lean](review/NamedSteps.lean) unfolds a named write
-  before using `tstep_s`. A Lean `abbrev` also works, as in
+  before applying `steps_spec_tstep_s`. A Lean `abbrev` also works, as in
   [the Asm client](DimSumTest/Examples/Asm.lean).
 * (4) Lines 330–335 and 705–760. The native tree-map union favors
   the right entry. The explicit `PartialMap.union` is left-biased,
@@ -2329,7 +2333,8 @@ the correspondence claims for `refines_meta.v`.
   use primitive inversion and specification steps construct an
   evaluation-context step. The call case applies `list_expr_val_inv`
   and cancels `List.map Val`. Addition and offset reuse the general
-  binary operation instances via `tstep_i` and `tstep_s`. The
+  binary operation instances via `steps_impl_tstep_i` and
+  `steps_spec_tstep_s`. The
   allocation and free proofs preserve the different order of
   quantification on each side. Clients select the specialized
   arithmetic instance inside a call and the external-call instance
@@ -3741,15 +3746,17 @@ and do not count toward the 79 sources.
   forms report no progress on successful return. `spec_test.test_spec`
   is the local program at 562–563. The goal at 564–580 was aborted.
   `DimSumTest.SpecMod.test_spec_self` is an additional Lean proof using
-  `tsim_implies_trefines`, `tstep_i`, `tstep_s` and `clear_spec`.
+  `tsim_implies_trefines`, `tsim_tstep_i`, `tsim_tstep_s` and both
+  `spec_rel_tsim` lemmas.
 
 ### Encoding differences
 
 * (2) 40–225. Explicit congruence theorems carry the product relation
   `specStateRel` and the pointwise iff `SpecPredRel`. For a simulation,
-  `clear_spec` applies the appropriate `tsim` congruence at the point
-  where an equivalent successor is introduced. Other continuations
-  retain the relation as a local `SpecEq` instance. Compose
+  `spec_rel_tsim_l` and `spec_rel_tsim_r` apply the corresponding
+  `tsim` congruence at an equivalent successor. For other continuations
+  `intro_spec` introduces the related tree and retains the relation as
+  a local `SpecEq` instance. Compose
   equivalences with `spec_equiv_equiv.trans`.
 * (2) 229–559. `SpecTStepS` and `SpecTStepI` infer the preferred
   step. Both choices remain available to a client at a guard.
@@ -4622,7 +4629,7 @@ and do not count toward the 79 sources.
 * 672–769 and 853–916. `yield_to_right` and `yield_to_left` route
   the hidden jump. `yield_pre` uses `r2a_f2i_incl_agree_f` and
   `r2a_mem_lookup_big`. `yield_steps` executes the linked Spec
-  program with `tstep_i` and `clear_spec`. `yield_first` supplies
+  program with `tstep_i` and `intro_spec`. `yield_first` supplies
   the initial table singleton. `yield_return` converts the sole
   argument through `r2a_args_intro` and `r2a_args_cons`. Both
   exchange stacks by `r2a_mem_swap_stack` and invoke
@@ -4645,8 +4652,9 @@ and do not count toward the 79 sources.
 * 38–79. `print_asm_refines_spec` uses `tsim_remember` over
   `print_inv`, equivalence to the repeating Spec program, a waiting
   instruction and the original code. `tstep_i` executes the three
-  instructions. `tstep_s` and `clear_spec` choose the actual syscall
-  argument list and return pair. After jumping outside the code,
+  instructions. The specification proof uses `tstep_s` and
+  `spec_rel_tsim_r` to choose the actual syscall argument list and
+  return pair. After jumping outside the code,
   `insert_insert_comm` brings the writes of PC together before
   `insert_insert_same`. The continuation retains its original body. The
   subsequent coroutine client adds its own unchanged-memory assumption.
@@ -5054,7 +5062,7 @@ for the same example.
 * 434–473. `call_s` uses `rec_refines_rec_itree_call` and the
   membership bound `max_list_elem_of_le` (std++ `list_numbers.v`
   335–337) for the argument depth. `tstep_both` separates the
-  internal and external cases and `tend` finishes the corresponding
+  internal and external cases and `TTraceEnd` finishes the corresponding
   trace before the loop resumes. The allocation and waiting cases
   now take witnesses from the Rec step for the tree choices.
 * The additional Lean client `DimSumTest.ITree.Rec.rec_spec`

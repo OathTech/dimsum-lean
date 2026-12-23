@@ -133,7 +133,7 @@ instance (priority := 960) io_trans_step_Outside_i (m : ModTrans (io_event EV))
     (σ : m.m_state) :
     TStepI (io_trans m) (IOOutside,σ) (fun G => ∀ e, G true none (fun G' => G' (IORecv e,σ))) where
   tstepi_proof _ hg := by
-    tstep_i
+    apply steps_impl_tstep_i; dsimp only
     apply steps_impl_step_end
     intro k Q hs
     cases hs with
@@ -277,9 +277,9 @@ theorem io_proof_multi (m : ModTrans.{max s e,e} (io_event EV)) (σ : m.m_state)
   · tstep_both
     refine steps_impl_mono _ _ _ _ (hrecv _ hx) ?_
     rintro _ _ P ⟨a,rfl,rfl,hs⟩
-    tstep_s
+    tstep_trace
     refine ⟨a,?_⟩
-    tstep_s
+    tstep_trace
     refine ⟨¿a,rfl,tnil,.cons .nil,steps_spec_mono _ _ _ _ _ hs ?_⟩
     rintro y ⟨hp,hy⟩
     exact TTraceEnd ⟨y,hp,loop j _ _ (o_le.refl _) (.inr ⟨rfl,hy⟩)⟩ .nil
@@ -287,11 +287,11 @@ theorem io_proof_multi (m : ModTrans.{max s e,e} (io_event EV)) (σ : m.m_state)
     apply steps_impl_step_end
     intro k P hs
     rcases hsend x k P hx hs with ⟨rfl,hp⟩ | ⟨a,rfl,hp⟩
-    · tstep_s
+    · tstep_trace
       refine ⟨none,trivial,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro y hy
       exact TTraceEnd ⟨y,hy,loop j _ _ (o_le.refl _) (.inr ⟨rfl,hp _ hy⟩)⟩ .nil
-    · tstep_s
+    · tstep_trace
       refine ⟨¡a,rfl,tnil,.cons .nil,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro y hy
       exact TTraceEnd ⟨y,hy,loop j _ _ (o_le.refl _) (.inl ⟨rfl,hp _ hy⟩)⟩ .nil

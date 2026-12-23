@@ -82,51 +82,51 @@ theorem returns (h : HeapState) (f : Ident) (z : Int) :
       [ERCStart f [], ERCEnd (ValNum z)] }~>ₗ - := by
   unfold closedFn rec_closed rec_mod rec_closed_filter seq_map_mod rec_init
   refine emit (some (ERCStart f [])) ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨some (SMEEmit (ERCStart f [])),rfl,?_⟩
   refine steps_spec_step_end _ _ _ _ _ RCStartS ?_
   rintro _ rfl
   refine emit none ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨some (SMEReturn (¿ERCall f [] h initial_label_state)),rfl,?_⟩
   refine steps_spec_step_end _ _ _ _ _ RCRecvStartS ?_
   rintro _ rfl
   refine emit none ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   -- Pass the request to Waiting, enter the body and allocate its empty frame.
   refine .inl ⟨f,constFn z,[],h,initial_label_state,get?_insert_eq rfl,rfl,rfl,?_⟩
   refine emit none ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   obtain ⟨ς,hs⟩ := label_state_call_inhabited f initial_label_state
   refine .inl ⟨constFn z,ς,get?_insert_eq rfl,hs,rfl,fun _ => ?_⟩
   dsimp only [constFn,subst_static,subst_l,List.map_nil]
   refine emit none ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   obtain ⟨ιs,ς',ha⟩ := label_state_alloc_list_inhabited [] [] ς rfl
   refine ⟨rfl,[],ιs,h,ς',⟨rfl,rfl⟩,ha,fun _ => ?_⟩
   simp only [List.map_nil,List.nil_append,subst_l,List.zip_nil_right]
   refine emit none ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨rfl,?_⟩
   intro h' ς'' _ _
   simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
   refine emit none ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨rfl,?_⟩
   refine emit none ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   -- The outgoing return reaches the closing filter, which checks for ValNum.
   refine ⟨some (SMERecv (Outgoing,ERReturn (ValNum z) h' ς'')),rfl,rfl,?_⟩
   refine steps_spec_step_end _ _ _ _ _ RCRunningEndS ?_
   rintro _ rfl
   refine emit none ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨none,rfl,?_⟩
   refine steps_spec_step_end _ _ _ _ _ RCRecvEnd1EndS ?_
   rintro _ ⟨u,he,rfl⟩
   cases he
   refine emit (some (ERCEnd (ValNum z))) ?_
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨some (SMEEmit (ERCEnd (ValNum z))),rfl,?_⟩
   refine steps_spec_step_end _ _ _ _ _ RCEndS ?_
   exact fun _ _ => LTraceEnd trivial

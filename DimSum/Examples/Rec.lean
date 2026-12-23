@@ -2924,7 +2924,7 @@ instance (priority := 995) rec_step_BinopAdd_i (fns : GMap Ident FnDef) (h : Hea
       G true none (fun G' => G' (Rec (expr_fill K (Val (ValNum (n₁ + n₂)))) h ς fns))) where
   tstepi_proof G hg := by
     rw [he.rec_expr_fill_proof]
-    tstep_i
+    apply steps_impl_tstep_i; dsimp only
     intro b Q hb
     refine ⟨_,rfl,?_⟩
     intro hq
@@ -2941,7 +2941,7 @@ instance (priority := 995) rec_step_BinopAdd_s (fns : GMap Ident FnDef) (h : Hea
     refine ⟨_,_,hg,?_⟩
     intro G' h'
     rw [he.rec_expr_fill_proof]
-    tstep_s
+    apply steps_spec_tstep_s; dsimp only
     refine ⟨rfl,?_⟩
     intro v hv
     cases v₁ <;> cases v₂ <;> try contradiction
@@ -2956,7 +2956,7 @@ instance (priority := 995) rec_step_BinopOffset_i (fns : GMap Ident FnDef) (h : 
       G true none (fun G' => G' (Rec (expr_fill K (Val (ValLoc (l +ₗ z) ι))) h ς fns))) where
   tstepi_proof G hg := by
     rw [he.rec_expr_fill_proof]
-    tstep_i
+    apply steps_impl_tstep_i; dsimp only
     intro b Q hb
     refine ⟨_,rfl,?_⟩
     intro hq
@@ -2973,7 +2973,7 @@ instance (priority := 995) rec_step_BinopOffset_s (fns : GMap Ident FnDef) (h : 
     refine ⟨_,_,hg,?_⟩
     intro G' h'
     rw [he.rec_expr_fill_proof]
-    tstep_s
+    apply steps_spec_tstep_s; dsimp only
     refine ⟨rfl,?_⟩
     intro v hv
     cases v₁ <;> cases v₂ <;> try contradiction
@@ -3262,24 +3262,24 @@ theorem rec_proof (fns₁ fns₂ : GMap Ident FnDef)
   constructor
   case right =>
     intro v h ς hb
-    tstep_s
+    tstep_trace
     refine .inr ⟨v,h,ς,hb,tnil,.cons .nil,?_⟩
-    tend
+    refine TTraceEnd ?_ .nil
     exact tsim_mono_b _ _ _ _ _ (hk v h ς hb)
   intro f fn₁ vs h ς h₁
   obtain ⟨fn₂,h₂,hargs,_⟩ := hc n₀ [] [] f fn₁ [] h ς h₁
-  tstep_s
+  tstep_trace
   refine .inl ⟨f,fn₂,vs,h,ς,h₂,tnil,.cons .nil,?_⟩
-  tend
+  refine TTraceEnd ?_ .nil
   tstep_both
   constructor
   case right => intro hn; rw [hn] at h₁; contradiction
   intro fn ς' he hl
   cases Option.some.inj (h₁.symm.trans he)
-  tstep_s
+  tstep_trace
   refine .inl ⟨fn₂,ς',h₂,hl,?_⟩
   intro ha
-  tend
+  refine TTraceEnd ?_ .nil
   have hlen := ha.trans hargs.symm
   refine ⟨hlen,?_⟩
   refine tsim_remember (bodyInv fi fs) _ _ _ _ ?_ ?_ ?_
@@ -3289,9 +3289,9 @@ theorem rec_proof (fns₁ fns₂ : GMap Ident FnDef)
     change Rec (expr_fill K₁ (ReturnExt b (Val v))) h' ς'' _ ⪯{rec_trans, rec_trans, n₁, false}
       Rec (expr_fill K₂ (ReturnExt b (Val v))) h' ς'' _
     tstep_both
-    tstep_s
+    tstep_trace
     refine ⟨tnil,.cons .nil,?_⟩
-    tend
+    refine TTraceEnd ?_ .nil
     exact waitLoop n₁ _ _ (o_le.refl _) ⟨K₁,K₂,b,rfl,rfl,rfl,rfl,rfl,rfl,hk⟩
   · rintro n n' x y hn ⟨L₁,L₂,g,ws,f₁,f₂,hx,hy,hh,hs,hf₁,hf₂,ex,ey,ha,hk'⟩
     exact ⟨L₁,L₂,g,ws,f₁,f₂,hx,hy,hh,hs,hf₁,hf₂,ex,ey,ha,fun v h ς =>
@@ -3308,17 +3308,17 @@ theorem rec_proof (fns₁ fns₂ : GMap Ident FnDef)
     constructor
     · intro fn₁' s' hi hlabel
       obtain ⟨fn₂',hs,harg,_⟩ := hc n₀ [] [] f' fn₁' [] h ς hi
-      tstep_s
+      tstep_trace
       refine .inl ⟨fn₂',s',hs,hlabel,?_⟩
       intro ha'
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨ha'.trans harg.symm,?_⟩
       exact bodyLoop n' _ _ hn ⟨U,V,f',_,fn₁',fn₂',rfl,rfl,rfl,rfl,hi,hs,rfl,rfl,
         ha'.trans harg.symm,hret⟩
     intro hi
-    tstep_s
+    tstep_trace
     refine .inr ⟨(hf _).mp hi,tnil,.cons .nil,?_⟩
-    tend
+    refine TTraceEnd ?_ .nil
     exact waitLoop n' _ _ (o_le.trans hn (o_le.trans (o_le_S _) hn₂))
       ⟨U,V,true,rfl,rfl,rfl,rfl,rfl,rfl,fun v h ς _ => hret v h ς⟩
   rintro n' v _ h _ ς _ b' hn rfl rfl rfl
@@ -3889,96 +3889,96 @@ private theorem recSynLeft (l r : GMap Ident FnDef) (n : Ordinal.{s})
   rw [← expr_fill_app Kl L red]
   cases hs' with
   | BinOpS =>
-    tstep_s
+    tstep_trace
     intro v he
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨v,he,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | LoadS =>
-    tstep_s
+    tstep_trace
     rintro a ι v rfl ha
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨a,v,rfl,ha,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | StoreS =>
-    tstep_s
+    tstep_trace
     rintro a ι rfl ha
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨a,rfl,ha,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | IfS =>
-    tstep_s
+    tstep_trace
     rintro b rfl
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,by cases b <;> simp [is_static_expr] at hred ⊢ <;> grind⟩
   | LetS =>
-    tstep_s
-    tend
+    tstep_trace
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst _ _ _ (by simpa [is_static_expr] using hred)⟩
   | VarES =>
-    tstep_s
+    tstep_trace
   | @AllocAS _ h' _ ς' _ ls ιs xs body ha hl =>
-    tstep_s
+    tstep_trace
     refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
     intro hpos
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨hpos,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst_l _ _ _ (by simpa [is_static_expr] using hred)⟩
   | FreeAS =>
-    tstep_s
+    tstep_trace
     intro h' ς' ha hl
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨h',ς',ha,hl,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | CallUbS hn =>
-    tstep_s
+    tstep_trace
     rintro f' rfl
     contradiction
   | @CallInternalS f fn _ vs _ _ ς' hf hc =>
     rcases (lookup_union_Some_raw _ _ _ _).mp hf with hfl | ⟨hfl,hfr⟩
-    · tstep_s
+    · tstep_trace
       refine .inl ⟨fn,ς',hfl,hc,?_⟩
       intro hlen
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
       simp only [List.nil_append,expr_fill_app]
       refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
       exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,static_body _ _ _ _⟩
-    · tstep_s
+    · tstep_trace
       refine .inr ⟨hfl,some SPRight,some SPLeft :: cs,ERCall f vs h ς,true,?_,?_⟩
       · simp [rec_link_filter,mem_dom_set,hfl,hfr]
       simp only [link_to_case,ite_true]
-      tstep_s
+      tstep_trace
       refine .inl ⟨f,fn,vs,h,ς,hfr,rfl,?_⟩
-      tstep_s
+      tstep_trace
       refine .inl ⟨fn,ς',hfr,hc,?_⟩
       intro hlen
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
       exact loop _ _ ⟨m+1,_,_,_,_,Waiting true,_,true,br,rfl,rfl,rfl,RPCELeftToRight hk hL,rfl,rfl,rfl,
         rfl,static_body _ _ _ _,rfl,rfl,rfl,trivial⟩
   | @CallExternalS f _ vs _ _ hf =>
     obtain ⟨hfl,hfr⟩ := (lookup_union_None _ _ _).mp hf
-    tstep_s
+    tstep_trace
     refine .inr ⟨hfl,none,some SPLeft :: cs,ERCall f vs h ς,true,?_,tnil,.cons .nil,?_⟩
     · simp [rec_link_filter,mem_dom_set,hfl,hfr]
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
     refine loop _ _ ⟨m+1,_,_,_,_,_,_,true,br,rfl,rfl,rfl,RPCELeftToNone hk hL,rfl,rfl,rfl,?_,rfl,rfl⟩
     rfl
@@ -4002,97 +4002,97 @@ private theorem recSynRight (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordin
   rw [← expr_fill_app Kr L red]
   cases hs' with
   | BinOpS =>
-    tstep_s
+    tstep_trace
     intro v he
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨v,he,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | LoadS =>
-    tstep_s
+    tstep_trace
     rintro a ι v rfl ha
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨a,v,rfl,ha,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | StoreS =>
-    tstep_s
+    tstep_trace
     rintro a ι rfl ha
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨a,rfl,ha,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | IfS =>
-    tstep_s
+    tstep_trace
     rintro b rfl
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,by cases b <;> simp [is_static_expr] at hred ⊢ <;> grind⟩
   | LetS =>
-    tstep_s
-    tend
+    tstep_trace
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst _ _ _ (by simpa [is_static_expr] using hred)⟩
   | VarES =>
-    tstep_s
+    tstep_trace
   | @AllocAS _ h' _ ς' _ ls ιs xs body ha hl =>
-    tstep_s
+    tstep_trace
     refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
     intro hpos
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨hpos,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst_l _ _ _ (by simpa [is_static_expr] using hred)⟩
   | FreeAS =>
-    tstep_s
+    tstep_trace
     intro h' ς' ha hl
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨h',ς',ha,hl,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | CallUbS hn =>
-    tstep_s
+    tstep_trace
     rintro f' rfl
     contradiction
   | @CallInternalS f fn _ vs _ _ ς' hf hc =>
     rcases (lookup_union_Some_raw _ _ _ _).mp hf with hfl | ⟨hfl,hfr⟩
     · have hfr := rec_disjoint_r hd hfl
-      tstep_s
+      tstep_trace
       refine .inr ⟨hfr,some SPLeft,some SPRight :: cs,ERCall f vs h ς,true,?_,?_⟩
       · simp [rec_link_filter,mem_dom_set,hfl]
       simp only [link_to_case,ite_true]
-      tstep_s
+      tstep_trace
       refine .inl ⟨f,fn,vs,h,ς,hfl,rfl,?_⟩
-      tstep_s
+      tstep_trace
       refine .inl ⟨fn,ς',hfl,hc,?_⟩
       intro hlen
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
       exact loop _ _ ⟨m+1,_,_,_,_,_,Waiting true,bl,true,rfl,rfl,rfl,RPCERightToLeft hk hL,rfl,rfl,rfl,
         rfl,static_body _ _ _ _,rfl,rfl,rfl,trivial⟩
-    · tstep_s
+    · tstep_trace
       refine .inl ⟨fn,ς',hfr,hc,?_⟩
       intro hlen
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
       simp only [List.nil_append,expr_fill_app]
       refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
       exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,static_body _ _ _ _⟩
   | @CallExternalS f _ vs _ _ hf =>
     obtain ⟨hfl,hfr⟩ := (lookup_union_None _ _ _).mp hf
-    tstep_s
+    tstep_trace
     refine .inr ⟨hfr,none,some SPRight :: cs,ERCall f vs h ς,true,?_,tnil,.cons .nil,?_⟩
     · simp [rec_link_filter,mem_dom_set,hfl,hfr]
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
     refine loop _ _ ⟨m+1,_,_,_,_,_,_,bl,true,rfl,rfl,rfl,RPCERightToNone hk hL,rfl,rfl,rfl,?_,rfl,rfl⟩
     rw [Bool.or_true]
@@ -4143,72 +4143,72 @@ private theorem recSemLeft (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordina
   rw [← expr_fill_app K L red]
   cases hs' with
   | BinOpS =>
-    tstep_s
+    tstep_trace
     intro v he
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨v,he,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | LoadS =>
-    tstep_s
+    tstep_trace
     rintro a ι v rfl ha
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨a,v,rfl,ha,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | StoreS =>
-    tstep_s
+    tstep_trace
     rintro a ι rfl ha
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨a,rfl,ha,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | IfS =>
-    tstep_s
+    tstep_trace
     rintro b rfl
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,by cases b <;> simp [is_static_expr] at hred ⊢ <;> grind⟩
   | LetS =>
-    tstep_s
-    tend
+    tstep_trace
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst _ _ _ (by simpa [is_static_expr] using hred)⟩
   | VarES =>
-    tstep_s
+    tstep_trace
   | @AllocAS _ h' _ ς' _ ls ιs xs body ha hl =>
-    tstep_s
+    tstep_trace
     refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
     intro hpos
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨hpos,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst_l _ _ _ (by simpa [is_static_expr] using hred)⟩
   | FreeAS =>
-    tstep_s
+    tstep_trace
     intro h' ς' ha hl
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨h',ς',ha,hl,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | CallUbS hn =>
-    tstep_s
+    tstep_trace
     rintro f' rfl
     contradiction
   | @CallInternalS f fn _ vs _ _ ς' hf hc =>
-    tstep_s
+    tstep_trace
     refine .inl ⟨fn,ς',(lookup_union_Some _ _ _ _ hd).mpr (.inl hf),hc,?_⟩
     intro hlen
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,_,Waiting br,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
@@ -4219,7 +4219,7 @@ private theorem recSemLeft (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordina
     | some fn =>
       simp [mem_dom_set,hfl,hfr] at hp
       subst p'
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
       simp only [link_to_case,ite_true]
       tstep_i
@@ -4233,9 +4233,9 @@ private theorem recSemLeft (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordina
     | none =>
       simp [mem_dom_set,hfl,hfr] at hp
       subst p'
-      tstep_s
+      tstep_trace
       refine .inr ⟨(lookup_union_None _ _ _).mpr ⟨hfl,hfr⟩,tnil,.cons .nil,?_⟩
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
       refine loop _ _ ⟨m+1,_,_,_,_,_,_,true,br,rfl,rfl,rfl,RPCELeftToNone hk hL,rfl,rfl,rfl,?_,rfl,rfl⟩
       rfl
@@ -4259,72 +4259,72 @@ private theorem recSemRight (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordin
   rw [← expr_fill_app K L red]
   cases hs' with
   | BinOpS =>
-    tstep_s
+    tstep_trace
     intro v he
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨v,he,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | LoadS =>
-    tstep_s
+    tstep_trace
     rintro a ι v rfl ha
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨a,v,rfl,ha,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | StoreS =>
-    tstep_s
+    tstep_trace
     rintro a ι rfl ha
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨a,rfl,ha,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | IfS =>
-    tstep_s
+    tstep_trace
     rintro b rfl
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,by cases b <;> simp [is_static_expr] at hred ⊢ <;> grind⟩
   | LetS =>
-    tstep_s
-    tend
+    tstep_trace
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst _ _ _ (by simpa [is_static_expr] using hred)⟩
   | VarES =>
-    tstep_s
+    tstep_trace
   | @AllocAS _ h' _ ς' _ ls ιs xs body ha hl =>
-    tstep_s
+    tstep_trace
     refine ⟨ls,ιs,h',ς',ha,hl,?_⟩
     intro hpos
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨hpos,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,is_static_expr_subst_l _ _ _ (by simpa [is_static_expr] using hred)⟩
   | FreeAS =>
-    tstep_s
+    tstep_trace
     intro h' ς' ha hl
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨h',ς',ha,hl,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
     exact (is_static_expr_expr_fill _ _ _).mpr ⟨hL,rfl⟩
   | CallUbS hn =>
-    tstep_s
+    tstep_trace
     rintro f' rfl
     contradiction
   | @CallInternalS f fn _ vs _ _ ς' hf hc =>
-    tstep_s
+    tstep_trace
     refine .inl ⟨fn,ς',(lookup_union_Some _ _ _ _ hd).mpr (.inr hf),hc,?_⟩
     intro hlen
-    tend
+    refine TTraceEnd ?_ .nil
     refine ⟨_,⟨_,_,_,_,⟨hlen,rfl⟩,rfl⟩,?_⟩
     simp only [List.nil_append,expr_fill_app]
     refine loop _ _ ⟨m,K,Kl,Kr,_,Waiting bl,_,bl,br,rfl,rfl,rfl,hk,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,trivial⟩
@@ -4335,7 +4335,7 @@ private theorem recSemRight (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordin
     | some fn =>
       simp [mem_dom_set,hfl] at hp
       subst p'
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
       simp only [link_to_case,ite_true]
       tstep_i
@@ -4349,9 +4349,9 @@ private theorem recSemRight (l r : GMap Ident FnDef) (hd : l ##ₘ r) (n : Ordin
     | none =>
       simp [mem_dom_set,hfl,hfr] at hp
       subst p'
-      tstep_s
+      tstep_trace
       refine .inr ⟨(lookup_union_None _ _ _).mpr ⟨hfl,hfr⟩,tnil,.cons .nil,?_⟩
-      tend
+      refine TTraceEnd ?_ .nil
       refine ⟨_,⟨_,_,_,_,rfl,rfl⟩,?_⟩
       refine loop _ _ ⟨m+1,_,_,_,_,_,_,bl,true,rfl,rfl,rfl,RPCERightToNone hk hL,rfl,rfl,rfl,?_,rfl,rfl⟩
       rw [Bool.or_true]

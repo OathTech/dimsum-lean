@@ -644,35 +644,35 @@ theorem yield_asm_refines_spec (regs : Regs) (hp : regs !!! PC ∉ yield_asm_dom
   tstep_i
   intro p ins rs m _ _
   tstep_s
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨(rs,m),?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hpc
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hlr
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   intro hm
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
-  clear_spec
+  apply spec_rel_tsim_r
   apply start_swaps old rs m _ _ ho hpc hm
   intro j hj rs' m' he
   cases he
   tstep_s
   refine ⟨old !!! PC,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨coro_state_addr,?_⟩
-  clear_spec
+  apply spec_rel_tsim_r
   tstep_s
   refine ⟨rfl,?_⟩
   intro t' ht'
@@ -874,11 +874,11 @@ private theorem enter_left (d : Layout) (l r : RT) (n : Ordinal.{1})
   tstep_both
   apply step
   rintro (_|a) Q hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   rintro he
   subst a
-  tstep_s
+  tstep_trace
   refine ⟨¿e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
   intro w hw
   exact TTraceEnd ⟨w,hw,loop _ _ _ (o_le.trans (o_le_S j) hj) (h w)⟩ .nil
@@ -903,11 +903,11 @@ private theorem enter_right (d : Layout) (l r : RT) (n : Ordinal.{1})
   tstep_both
   apply step
   rintro (_|a) Q hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   rintro he
   subst a
-  tstep_s
+  tstep_trace
   refine ⟨¿e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
   intro w hw
   exact TTraceEnd ⟨w,hw,loop _ _ _ (o_le.trans (o_le_S j) hj) (h w)⟩ .nil
@@ -1125,33 +1125,33 @@ private theorem yield_steps (d : Layout) (l r : RT) (n : Ordinal.{1})
   unfold yield_spec TReceive at ht
   haveI : SpecEq yt _ := ⟨ht⟩
   tstep_i
-  clear_spec
+  intro_spec
   tstep_i
   rintro ⟨rs',m'⟩
-  clear_spec
+  intro_spec
   tstep_i
   intro he
   cases he
-  clear_spec
+  intro_spec
   tstep_i
   refine ⟨hp,?_⟩
-  clear_spec
+  intro_spec
   tstep_i
   refine ⟨hl,?_⟩
-  clear_spec
+  intro_spec
   tstep_i
-  clear_spec
+  intro_spec
   tstep_i
   refine ⟨hm,?_⟩
-  clear_spec
+  intro_spec
   tstep_i
-  clear_spec
+  intro_spec
   tstep_i
   intro a
-  clear_spec
+  intro_spec
   tstep_i
   intro b
-  clear_spec
+  intro_spec
   tstep_i
   rintro p s e ok ⟨he,rfl,hs⟩ _
   subst e
@@ -1735,7 +1735,7 @@ private theorem run_left (d : Layout) (l r : RT) [VisNoAng l] (n : Ordinal.{1})
   tstep_both
   apply step
   rintro (_|ev) Q hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   rcases ev with ⟨io,e⟩
   obtain ⟨w,hw⟩ := vis_no_all (m := l) _ _ _ hs
@@ -1814,7 +1814,7 @@ private theorem run_right (d : Layout) (l r : RT) [VisNoAng r] (n : Ordinal.{1})
   tstep_both
   apply step
   rintro (_|ev) Q hs hloop
-  · tstep_s
+  · tstep_trace
     exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
   rcases ev with ⟨io,e⟩
   obtain ⟨w,hw⟩ := vis_no_all (m := r) _ _ _ hs

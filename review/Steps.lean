@@ -15,11 +15,11 @@ local instance here_i : TStepI m x (fun G => G false none (fun Q => Q x)) where
   tstepi_proof _ h := steps_impl_end m x _ ⟨false,_,h,id,fun _ hQ => ⟨x,rfl,hQ⟩⟩
 
 theorem implicit_s : x -{m, none}->ₛ (fun y => x = y) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨rfl,rfl⟩
 
 theorem implicit_i : x -{m}-> (fun _ _ _ => True) := by
-  tstep_i
+  apply steps_impl_tstep_i; dsimp only
   exact fun _ _ _ _ => trivial
 
 theorem explicit_s : TStepS m x (fun G => ∃ k, G k (fun Q => x -{m,k}->ₛ Q)) :=

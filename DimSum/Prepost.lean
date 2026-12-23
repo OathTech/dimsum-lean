@@ -424,7 +424,7 @@ instance (priority := 980) prepost_trans_step_Outside_i (m : ModTrans (io_event 
       ∀ e, G true (¿ e) (fun G' => G' ((SMFilter,σ),((PPRecv1 e,a),x)))) where
   tstepi_proof _ hg := by
     unfold prepost_trans
-    tstep_i
+    apply steps_impl_tstep_i; dsimp only
     apply steps_impl_step_end
     intro k Q hs
     cases hs with
@@ -441,7 +441,7 @@ instance (priority := 980) prepost_trans_step_Recv1_i (m : ModTrans (io_event EV
   tstepi_proof _ hg := by
     obtain ⟨r,y,⟨x',hsat,hg'⟩,he⟩ := (pp_to_ex_exists _ _).mp hg
     unfold prepost_trans
-    tstep_i
+    apply steps_impl_tstep_i; dsimp only
     apply steps_impl_step_next
     intro k Q hs
     cases hs
@@ -464,14 +464,14 @@ instance (priority := 980) prepost_trans_step_Inside_i (m : ModTrans (io_event E
   tstepi_proof _ hg := by
     unfold prepost_trans
     apply steps_impl_step_trans
-    tstep_i
+    apply steps_impl_tstep_i; dsimp only
     apply steps_impl_step_end
     intro k Q hs
     cases hs
     intro he b R hb
     cases he
     refine ⟨_,rfl,fun hr => ⟨_,rfl,hr,?_⟩⟩
-    tstep_i
+    apply steps_impl_tstep_i; dsimp only
     apply steps_impl_step_next
     intro k Q hs
     cases hs with
@@ -499,7 +499,7 @@ instance (priority := 980) prepost_trans_step_Outside_s
     refine ⟨_,_,hg',?_⟩
     intro R hr
     unfold prepost_trans
-    tstep_s
+    apply steps_spec_tstep_s; dsimp only
     refine ⟨some (SMEEmit (Incoming,e)),rfl,?_⟩
     refine steps_spec_step_end _ _ _ _ _ PPOutsideS ?_
     rintro _ rfl
@@ -517,12 +517,12 @@ instance (priority := 980) prepost_trans_step_Recv1_s
     intro R hr
     unfold prepost_trans
     apply steps_spec_step_trans
-    tstep_s
+    apply steps_spec_tstep_s; dsimp only
     refine ⟨none,rfl,?_⟩
     refine steps_spec_step_end _ _ _ _ _ PPRecv1S ?_
     intro z hz
     obtain ⟨y,r,hq,x',hsat,rfl⟩ := pp_to_all_ex _ _ _ hr hz
-    tstep_s
+    apply steps_spec_tstep_s; dsimp only
     refine ⟨some (SMEReturn (¿ r.1)),rfl,?_⟩
     rw [uPred_expand_shrink] at hsat
     refine steps_spec_step_end _ _ _ _ _ PPRecv2S ?_
@@ -542,14 +542,14 @@ instance (priority := 980) prepost_trans_step_Inside_s
     intro R hr
     unfold prepost_trans
     apply steps_spec_step_trans
-    tstep_s
+    apply steps_spec_tstep_s; dsimp only
     obtain ⟨d,e⟩ := e
     change d = Outgoing at hd
     subst d
     refine ⟨some (SMERecv (Outgoing,e)),rfl,rfl,?_⟩
     refine steps_spec_step_end _ _ _ _ _ PPInsideS ?_
     rintro _ rfl
-    tstep_s
+    apply steps_spec_tstep_s; dsimp only
     refine ⟨some (SMEEmit (Outgoing,r.1)),rfl,?_⟩
     refine steps_spec_step _ _ _ _ _ (PPSend1S (x' := x') ?_ hpp) ?_
     · rw [uPred_expand_shrink]
@@ -619,13 +619,13 @@ theorem prepost_id_l (M : Type u) [UCMRA M] [Shrink.{u,b} M] (S : Type t)
     | some e' =>
       intro he
       subst e'
-      tstep_s
+      tstep_trace
       refine ⟨some e,rfl,steps_spec_step_end _ _ _ _ _ h ?_⟩
       intro z hz
       refine TTraceEnd ⟨z,hz,loop _ _ _ (o_le.refl _) ?_⟩ .nil
       exact ⟨rx,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,.inr rfl⟩
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,steps_spec_step_end _ _ _ _ _ h ?_⟩
       intro z hz
       refine TTraceEnd ⟨z,hz,loop _ _ _ (o_le.refl _) ?_⟩ .nil
@@ -633,7 +633,7 @@ theorem prepost_id_l (M : Type u) [UCMRA M] [Shrink.{u,b} M] (S : Type t)
   · tstep_both
     apply steps_impl_step_end
     intro k Q h
-    tstep_s
+    tstep_trace
     refine ⟨k,steps_spec_step_end _ _ _ _ _ h ?_⟩
     intro z hz
     cases k with
@@ -867,11 +867,11 @@ theorem prepost_link (s₁ : S₁) (s₂ : S₂) (x₁ x₂ x : UPred M) (sr₁ 
     tstep_both
     apply step
     rintro (_|a) Q hs hloop
-    · tstep_s
+    · tstep_trace
       exact ⟨none,tsim_mirror_s _ _ (fun _ => _) (fun _ => _) _ _ _ _ hs hloop⟩
     rintro h
     subst a
-    tstep_s
+    tstep_trace
     refine ⟨¿e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
     intro y hy
     refine TTraceEnd ⟨y,hy,loop l _ _ hl ?_⟩ .nil
@@ -882,7 +882,7 @@ theorem prepost_link (s₁ : S₁) (s₂ : S₂) (x₁ x₂ x : UPred M) (sr₁ 
     intro k Q hs
     cases k with
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro z hz
       refine TTraceEnd ⟨z,hz,loop j _ _ (o_le.refl _) ?_⟩ .nil
@@ -956,14 +956,14 @@ theorem prepost_link (s₁ : S₁) (s₂ : S₂) (x₁ x₂ x : UPred M) (sr₁ 
     | some a =>
       intro ha
       subst a
-      tstep_s
+      tstep_trace
       refine ⟨¿e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro z hz
       refine TTraceEnd ⟨z,hz,loop j _ _ (o_le.refl _) ?_⟩ .nil
       exact ⟨some SPRight,rx₁,rx₂,rx,rfl,rfl,rfl,rfl,rfl,hinv,
         .inr (.inr ⟨rfl,.inr ⟨rfl,rfl⟩,rfl,rfl,rfl,rfl,rfl,rfl⟩)⟩
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro z hz
       refine TTraceEnd ⟨z,hz,loop j _ _ (o_le.refl _) ?_⟩ .nil
@@ -974,7 +974,7 @@ theorem prepost_link (s₁ : S₁) (s₂ : S₂) (x₁ x₂ x : UPred M) (sr₁ 
     intro k Q hs
     cases k with
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro z hz
       refine TTraceEnd ⟨z,hz,loop j _ _ (o_le.refl _) ?_⟩ .nil
@@ -1140,7 +1140,7 @@ theorem mod_prepost_combine
     intro k Q hs
     cases k with
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro w hw
       refine TTraceEnd ⟨w,hw,loop j _ _ (o_le.refl _) ?_⟩ .nil
@@ -1173,7 +1173,7 @@ theorem mod_prepost_combine
     intro k Q hs
     cases k with
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro w hw
       refine TTraceEnd ⟨w,hw,loop j _ _ (o_le.refl _) ?_⟩ .nil
@@ -1182,7 +1182,7 @@ theorem mod_prepost_combine
     | some e' =>
       intro he
       subst e'
-      tstep_s
+      tstep_trace
       refine ⟨some e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro w hw
       refine TTraceEnd ⟨w,hw,loop j _ _ (o_le.refl _) ?_⟩ .nil
@@ -1413,7 +1413,7 @@ theorem mod_prepost_impl
     intro k Q hs
     cases k with
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro w hw
       refine TTraceEnd ⟨w,hw,loop j _ _ (o_le.refl _) ?_⟩ .nil
@@ -1439,7 +1439,7 @@ theorem mod_prepost_impl
     intro k Q hs
     cases k with
     | none =>
-      tstep_s
+      tstep_trace
       refine ⟨none,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro w hw
       refine TTraceEnd ⟨w,hw,loop j _ _ (o_le.refl _) ?_⟩ .nil
@@ -1447,7 +1447,7 @@ theorem mod_prepost_impl
     | some e' =>
       intro he
       subst e'
-      tstep_s
+      tstep_trace
       refine ⟨some e,rfl,steps_spec_step_end _ _ _ _ _ hs ?_⟩
       intro w hw
       refine TTraceEnd ⟨w,hw,loop j _ _ (o_le.refl _) ?_⟩ .nil

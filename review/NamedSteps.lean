@@ -15,14 +15,14 @@ def myAdd := AddOp
 example : (Rec (BinOp (Val (ValNum a)) myAdd (Val (ValNum b))) h s fns)
     -{rec_trans.{1}}-> (fun _ _ Q => Q (Rec (Val (ValNum (a + b))) h s fns)) := by
   unfold myAdd
-  tstep_i
+  apply steps_impl_tstep_i; dsimp only
   intro _ _ _ hQ
   exact hQ
 
 example : (Rec (BinOp (Val (ValNum a)) myAdd (Val (ValNum b))) h s fns)
     -{rec_trans.{1},none}->ₛ (· = Rec (Val (ValNum (a + b))) h s fns) := by
   unfold myAdd
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   refine ⟨rfl,?_⟩
   intro x y hx hy
   cases hx
@@ -33,7 +33,7 @@ example (r : RecState.{1}) : (((MLFRun (some SPLeft),[]),Rec (BinOp (Val (ValNum
     -{rec_link_trans ∅ ∅ rec_trans.{1} rec_trans}->
       (fun _ _ Q => Q (((MLFRun (some SPLeft),[]),Rec (Val (ValNum (a+b))) h s fns),r)) := by
   unfold myAdd
-  tstep_i
+  apply steps_impl_tstep_i; dsimp only
   intro _ _ _ hQ
   exact hQ
 
@@ -44,7 +44,7 @@ example (rs : GMap Ident Int) (mem : GMap Int (Option Int)) (ins : GMap Int asm_
     (r : Ident) (f : GMap Ident Int → Int) : (⟨ARunning [namedWrite r f],rs,mem,ins⟩ : AsmState.{1})
     -{asm_trans, none}->ₛ (· = ⟨ARunning [], <[r := f rs]>rs,mem,ins⟩) := by
   unfold namedWrite
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨rfl,rfl⟩
 
 end NamedSteps

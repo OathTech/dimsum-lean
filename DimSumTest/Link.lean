@@ -20,20 +20,20 @@ example : RespectfulIO (link_mod route alternating alternating ()) := inferInsta
 theorem twoPulses :
     (((MLFRun none,()),true),true) ~{link_trans route pulse pulse,
       tcons (Incoming,0) (tcons (Outgoing,9) tnil)}~>ₜ (· = (((MLFRun none,()),true),true)) := by
-  tstep_s
+  tstep_trace
   refine ⟨4,SPLeft,(),0,true,route.request,_,subtrace.refl _,?_⟩
   simp only [link_to_case, ↓reduceIte]
-  tstep_s
+  tstep_trace
   refine ⟨¿0,rfl,steps_spec_step_end pulse true _ _ _ ⟨rfl,rfl⟩ ?_⟩
   rintro _ rfl
-  tstep_s
+  tstep_trace
   refine ⟨¡1,some SPRight,(),0,true,route.handoff,steps_spec_step_end pulse false _ _ _ ⟨rfl,rfl⟩ ?_⟩
   rintro _ rfl
   simp only [link_to_case, ↓reduceIte]
-  tstep_s
+  tstep_trace
   refine ⟨¿0,rfl,steps_spec_step_end pulse true _ _ _ ⟨rfl,rfl⟩ ?_⟩
   rintro _ rfl
-  tstep_s
+  tstep_trace
   refine ⟨¡1,none,(),9,true,route.reply,_,subtrace.refl _,
     steps_spec_step_end pulse false _ _ _ ⟨rfl,rfl⟩ ?_⟩
   rintro _ rfl
@@ -45,7 +45,7 @@ def reject : LinkRel Nat Unit :=
 
 example : (((MLFRun (some SPLeft),()),false),true) -{link_trans reject pulse pulse}->
     (fun _ k Q => k = none ∧ Q (((MLFUb none,()),true),true)) := by
-  tstep_i
+  apply steps_impl_tstep_i; dsimp only
   apply steps_impl_step_end
   rintro _ _ ⟨rfl,rfl⟩
   rintro _ ⟨⟩ _ _ ⟨_,_,rfl,rfl,rfl⟩ _ _ _ _
@@ -53,12 +53,12 @@ example : (((MLFRun (some SPLeft),()),false),true) -{link_trans reject pulse pul
 
 example (xs : Trace (io_event Nat)) :
     (((MLFUb none,()),true),true) ~{link_trans reject pulse pulse,xs}~>ₜ (fun _ => False) := by
-  tstep_s
+  tstep_trace
 
 example (P : Prop) [Decidable P] (s : SeqProductCase) :
     (((link_to_case (decide P) s 2,()),true),true) -{link_trans route pulse pulse,none}->ₛ
       (· = (((link_to_case true s 2,()),true),true)) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨rfl,fun _ => rfl⟩
 
 -- The implementation assumptions suffice even with a small routing state.
@@ -70,7 +70,7 @@ example (R : LinkRel Nat Unit) (i₁ i₂ s₁ s₂ : Module.{1} (io_event Nat))
 example (R : LinkRel Nat Unit) (i₁ : ModTrans.{1} (io_event Nat)) (x : i₁.m_state) :
     (((MLFRecv SPRight 0,()),x),true) -{link_trans R i₁ pulse,none}->ₛ
       (· = (((MLFRun (some SPRight),()),x),false)) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨¿0,rfl,rfl,steps_spec_step_end pulse true _ _ _ ⟨rfl,rfl⟩ (by rintro _ rfl; rfl)⟩
 
 #print axioms DimSum.link_trans_transform_wf

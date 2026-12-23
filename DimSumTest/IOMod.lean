@@ -29,11 +29,11 @@ example : RespectfulIO alternating := by
     · exact False.elim (hx rfl)
 
 example : (IOOutside,true) -{io_trans pulse,none}->ₛ (· = (IORecv 0,true)) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨0,rfl,rfl⟩
 
 example : (IORecv 0,true) -{io_trans pulse,¿0}->ₛ (· = (IOInside,false)) := by
-  tstep_s
+  apply steps_spec_tstep_s; dsimp only
   exact ⟨¿0,rfl,rfl,steps_spec_step_end pulse _ _ _ _ ⟨rfl,rfl⟩ (by rintro _ rfl; rfl)⟩
 
 example (P) : ¬(io_trans pulse).m_step (IORecv 1,true) (¿0) P := by

@@ -779,12 +779,9 @@ theorem spec_rel_tsim_r {m : ModTrans EV} {n : Ordinal} {b : Bool} {p : Trace EV
   intro t he
   exact (tsim_spec_r_proper EV S m n b rfl rfl (σ := (t,σ.2)) (τ := σ) ⟨he,rfl⟩).mpr h
 
-scoped macro "clear_spec" : tactic =>
-  `(tactic| (
-    first
-    | apply spec_rel_tsim_l
-    | apply spec_rel_tsim_r
-    | (unfold spec_rel; intro t ht; haveI : SpecEq t _ := ⟨ht⟩)))
+/-- Introduce the related specification and register its equivalence witness. -/
+scoped macro "intro_spec" : tactic =>
+  `(tactic| (unfold spec_rel; intro t ht; haveI : SpecEq t _ := ⟨ht⟩))
 
 namespace spec_test
 

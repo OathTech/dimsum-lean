@@ -355,10 +355,6 @@ theorem TTraceStepSome (m : ModTrans EV) (σ₁ : m.m_state) (Pσ₂ Pσ₃ : m.
       σ₁ ~{m, tcons κ xs}~>ₜ Pσ₃ :=
   fun hs h => TTraceStep hs h (subtrace.refl _)
 
-scoped macro "tend" : tactic =>
-  `(tactic| (intros; (first | apply TTraceEnd | apply TNTraceEnd) <;>
-      try first | assumption | exact subtrace.refl _ | rfl | trivial))
-
 /-! ## Weakening, inversion and composition (344–418) -/
 
 @[rocq_alias dimsum.core.trefines.thas_trace_proper]
