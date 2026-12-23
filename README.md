@@ -1,158 +1,178 @@
 # DimSum and Hotpot for Lean
 
-A standalone Lean translation of
-[the Rocq development at `be5a4cc`](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd).
-See [source correspondence](PORTING.md) for coverage, proof dependencies
-and differences. The package includes both directions of `sim_trefines`,
-the indexed proof rules, set-based refinement, filtering, parallel and sequential products,
-state transformations, the I/O discipline, linking, linear traces and
-demonic modules. It includes the linking laws, the refinement comparisons
-and their upstream counterexamples, including the failure of set
-refinement preservation under nondeterministic filtering. The separate silent-loop test checks
-termination insensitivity. The satisfiability module includes proof-mode
-tactics for saving and resuming resource contexts. Weak embeddings support
-token-threaded basic updates and proofs in either logic. The Iris
-satisfiability construction includes allocation, switching and closing.
-The tests reopen a closed resource and combine two resource algebras
-in a single ghost signature. The 22-file foundation includes the
-precondition and postcondition wrappers, their link theorem,
-composition in both logics, implementation and I/O discipline.
-The first Hotpot modules add the no-step transition system and
-an authoritative minimum algebra over the original ordinal trees.
-The ordinal later modality includes allocation, Löb induction,
-strict-decrease elimination and proof mode instances. Hotpot's ghost
-signature supports packaged states with state-sized ordinal choices
-and fancy-update soundness. The simulation module includes the
-impredicative loop, unary handlers, alternating binary simulation,
-suspension, switching and both trace and I/O adequacy. Expression
-rules include evaluation contexts, binding, switching and elimination
-back to module simulations. The Hotpot combinators cover mapping,
-sequential products, state transformation, wrapper filters, named
-link handlers and functional routing. `DimSum.Iris.Iris` provides
-the upstream Hotpot import set. `DimSum.Iris.BiOwn` provides resource
-ownership for the heap and memory developments. The assembly module
-includes the operational semantics, syscall interface, syntactic and
-semantic linking, contextual refinement and deeply embedded instructions.
-The Rec module covers provenance and heaps, the operational and static
-languages, the two call and return proof principles, closing, both
-directions of linking and contextual refinement. A Lean client proves
-contextual correctness of a constant fold and checks the wrapper rule.
-The heap module supplies ownership, lookup, allocation, updates
-and deallocation at both cell and block granularity. Its trader and
-broker handle ownership transfer and updates across two embeddings. Assembly memory
-has a separate authority and trader for integer addresses.
-The Rec-to-Asm wrapper includes horizontal composition and the full
-stack example. The earlier heap bijection in `Examples.RecHeapBij`
-tracks private blocks, shared origins and agreement on statics.
-The second heap bijection wrapper has vertical composition
-with itself and with Rec-to-Asm, including iteration. The verified
-compiler passes cover SSA renaming, linearization, promotion of stack
-variables to let bindings in Linear Rec and assembly code generation.
-`compile_correct` composes all four passes and the wrappers for a
-single function. The compiler tests compare both complete instruction
-lists and prove refinement of the recursive sum example.
-The interaction-tree modules include strong and weak bisimulation,
-translation, recursive calls and the guarded interpreter used by DimSum.
-The state, choice and visible events include shrinking into small trees
-with a strong round-trip theorem. The independent program-logic
-interface records the current thread and whether a step can yield.
-The pinned `irefines.v` has imports only. Its proposed refinement
-relation and correspondence are commented out.
-`DimSum.Spec` provides the smaller specification language and proves
-its weak equivalence and sequencing laws via interaction trees.
-`DimSum.SpecMod` connects it to traces and the two step tactics.
-`DimSum.Iris.Spec` supplies Hotpot rules for its actions and choices.
-The Hotpot Rec rules include function contracts, raw and expression
-steps, initialization and linking in both directions.
-The assembly rules cover register collections, memory operations,
-jumps, target syscalls and link dispatch. The Hotpot wrapper proves
-exchange of single cells, blocks and stacks, the function prologue and
-epilogue, and both directions of calls and returns on the target side.
-The initialization test allocates both language resources and the
-wrapper in one ghost signature at the universe used by Spec.
-The Hotpot interaction-tree rules support Pseudo's state components,
-internal and external calls, and the Rec heap interface.
-The echo examples prove nine trace refinements. They include the
-unbuffered and buffered contracts, separate modules written in Spec
-or Pseudo, and two links between wrapped Rec and assembly. Both links
-refine the syscall specification. One implements `getc` in assembly.
-The other keeps `getc` in Rec and shares a cell with an assembly
-`read` across a syscall.
-The source-linking test selects the Rec implementation of each
-contract. The wrapper test carries a shared location through an
-assembly increment and two print calls. The buffer proof links a
-handwritten reader to a compiled main function and a compiled
-recursive callback. The linked assembly refines the specification
-of reads through the first zero and a final jump with the sum.
-The coroutine library verifies the 41-instruction yield routine and
-its use with two separately wrapped Rec programs. `coro_spec` proves
-that this assembly link refines a single wrapper around the Rec
-coroutine link. The compiled stream example links `yield`, `main`,
-`stream` and `print`. Its top-level specification prints 0 and 1 and
-returns 2 when the caller satisfies the entry and syscall assumptions.
-The integer–pointer cast example links the compiler result with the
-two identity routines and an exit syscall. An angelic choice recovers
-the original location from its recorded provenance and offset.
-The `memmove` example proves directional copying of an arbitrary
-list. Its compiled client moves two cells one cell to the right and
-prints 1 and 2 under the stated entry and syscall assumptions.
-The assembly interaction tree and the transition semantics refine one
-another for every instruction table. Rec has both refinements for
-arbitrary label parameters. The additional Lean test
-`DimSumTest.ITree.Rec.compile_interpreters` checks the compiler
-refinement between the two interpreters using the original wrapper.
-The package has no dependency on the parent project.
+DimSum lets you compare the behavior of programs written in different
+languages. Hotpot is an Iris program logic for proving those refinements
+one component at a time. This standalone Lean 4 package translates the
+79 active files in the [Rocq development at be5a4cc](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd),
+including the Rec-to-Asm compiler and its clients.
 
-```lean
-import DimSum
+* [Paper guide](PAPERS.md) locates definitions, rules and worked examples.
+* [Source correspondence](PORTING.md) tracks declarations, proofs,
+  downstream uses and differences from the pin.
+* [Review](review/DISCUSSION.md) describes checks that distinguish
+  closely related statements and programs.
 
-open DimSum Iris.Std Iris.Std.PartialMap
+## Build and use
 
-example (x y : Nat) :
-    (ofList [(1,x),(1,y)] : Std.ExtTreeMap Nat Nat) !! 1 = some x :=
-  (list_to_map_lookup_Some _ _ _).mpr ⟨0, rfl, by simp⟩
-```
+Use Lean 4.36.0. Run the following commands from the directory containing
+[this package](lakefile.toml). The default build includes the library and
+[its Lean clients](DimSumTest.lean). It requires no Rocq installation.
 
-## Verification
-
-The package pins Lean 4.36.0 and Iris-Lean
-`dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa`. Build from this directory.
-The manifest also pins Qq, Batteries and the [Coinductive library](https://github.com/ISTA-PLV/coinductive)
-at `e9b076be95c23b03577cd3041ce55f20df214a9b`. The latter supplies the
-polynomial coalgebra for interaction trees. For an offline build, place separate
-Git checkouts at the recorded revisions in `.lake/packages/`.
-
-```bash
+```sh
 lake build
 lake env lean AxiomReport.lean
 lake check
 ```
 
-The trust checks for translated proofs are the library and test build,
-inspection of `#print axioms` on the main results, and isolated kernel
-replay. Standard Lean axioms are `propext`, `Classical.choice` and
-`Quot.sound`. Include tests in `DimSumTest` and import all translated
-modules in the checked targets. Inspect the build messages or run
-`lake env lean DimSumTest/Name.lean` on the relevant test file.
+For a separate project with a sibling `dimsum` directory, add this entry
+to its `lakefile.toml` and run `lake update dimsum` in the client.
 
-`AxiomReport.lean` also checks the declarations in the imported DimSum
-and DimSumTest modules for placeholders and collects axiom dependencies
-of safe entries. This catches holes introduced by elaboration, even
-without a placeholder in the source. The report follows types and bodies from
-every library and client theorem and every DimSum alias through imports.
-The [review guide](review/README.md#additional-checks) explains how
-it handles repeated equation lemmas and compiler-generated recursion
-helpers. It reports any unsafe or partial declaration in the logical
-closure as an error. Interpret runtime annotations separately. The toolchain marks
-operations on numbers, strings and arrays with `extern` or
-`implemented_by`. It also generates unsafe `ctorIdx._impl`
-implementations for inductive types. Kernel replay uses the logical
-definitions. The report lists runtime overrides without following
-them as proof dependencies.
+```toml
+[[require]]
+name = "dimsum"
+path = "../dimsum"
+```
 
-Run `lake check` on a host that supports the Bubblewrap sandbox.
-Replay with isolation disabled is only a diagnostic.
-Review correspondence with upstream separately, including proof structure.
+The [manifest](lake-manifest.json) pins [Iris-Lean](https://github.com/leanprover-community/iris-lean/tree/dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa/Iris),
+[Coinductive](https://github.com/ISTA-PLV/coinductive/tree/e9b076be95c23b03577cd3041ce55f20df214a9b),
+Batteries and Qq. For an offline build, put separate checkouts of
+the recorded revisions in `.lake/packages/` under the package names
+from the manifest. Run `lake --no-cache build`.
+
+## Try a proof
+
+A `ModTrans` packages a state type and a transition relation. Each step
+chooses an optional event and a predicate on successor states. Here the
+initial state `false` takes one silent step to `true`. Each step from
+`true` then emits 7 and returns to `true`. Save the following as
+`Example.lean` and run `lake env lean Example.lean`.
+
+```lean
+import DimSum.ProofTechniques
+
+open DimSum
+
+namespace Example
+
+-- The first step is silent. Each subsequent step emits 7.
+abbrev two : ModTrans Nat :=
+  ⟨fun (ready : Bool) event next =>
+    event = (if ready then some 7 else none) ∧ next = (true = ·)⟩
+
+theorem emits : false ~{two, tcons 7 tnil}~>ₜ (true = ·) := by
+  apply TTraceStepNone
+  · exact ⟨rfl, rfl⟩
+  rintro _ rfl
+  apply TTraceStepSome
+  · exact ⟨rfl, rfl⟩
+  rintro _ rfl
+  exact TTraceEnd rfl .nil
+
+#print axioms emits
+
+end Example
+```
+
+`TTraceStepNone` and `TTraceStepSome` require a proof for every state
+allowed by the successor predicate. Here `rintro _ rfl` identifies the
+unique successor. `TTraceEnd` closes the trace at that state. It does
+not require the machine to halt.
+
+## Proving refinement
+
+In `trefines implementation specification` the implementation comes
+first. Every tree trace of the implementation must be admitted by
+the specification. The [silent-loop client](DimSumTest/Silent.lean)
+shows why refinement alone gives no termination guarantee. The
+[Rec client](DimSumTest/Examples/RecBehavior.lean) shows that a wrong
+integer result is nevertheless observable.
+
+There are three useful entry points.
+
+| Starting point | When to use it |
+| --- | --- |
+| [`sim_trefines`](DimSum/ProofTechniques.lean) | Convert between the coinductive `DimSum.sim` on initial states and tree-trace refinement, in either direction. |
+| [`tsim_implies_trefines`](DimSum/ProofTechniques.lean) | Prove `tsim` for an arbitrary ordinal. The judgment tracks progress and a pending specification trace. |
+| [`sim_adequacy` and `sim_io_adequacy`](DimSum/Iris/Sim.lean) | Prove a simulation in Iris. Both require `VisNoAng` on the specification. I/O adequacy also requires `RespectfulIO` on the implementation. |
+
+### Taking a step
+
+[ProofTechniques.lean](DimSumTest/ProofTechniques.lean) gives the two
+states of `two` local `TStepI` and `TStepS` rules. The proof
+`delayed_refines_ready` takes two implementation steps and matches
+the event. The reverse proof `ready_refines_delayed` takes one
+implementation step and constructs a two-step specification trace.
+
+Each shorthand applies one theorem and reduces its continuation
+by definitional simplification. Import `DimSum.ProofTechniques` and
+`open DimSum` to use them.
+
+| Goal | Shorthand | Theorem | What remains |
+| --- | --- | --- | --- |
+| `tsim`, empty pending trace | `tstep_i` | `tsim_tstep_i` | Step the implementation and record the event to match. |
+| `tsim` | `tstep_s` | `tsim_tstep_s` | Take a silent specification step or match the next pending event. |
+| `tsim`, empty pending trace | `tstep_both` | `tsim_tstep_both` | Produce a matching specification trace and resume with no pending event. |
+| `thas_trace` | `tstep_trace` | `thas_trace_tstep_s` | Extend the trace proof by a specification step. |
+
+Lean infers the postcondition of a step through the corresponding
+instance. For a different rule, apply the theorem directly and pass
+`h` by name. [Steps.lean](review/Steps.lean) shows how to select a
+generic rule even with a local rule in scope.
+
+## Larger examples
+
+* [Linking](DimSum/Link.lean) composes a state transformation, a map
+  and a sequential product. The two implementation modules in
+  `link_mod_trefines` need `VisNoAng`. The [wrapper proof](DimSum/Prepost.lean)
+  `prepost_link` also tracks the resources that cross the boundary.
+* [`compile_correct`](DimSum/Examples/Compiler/Compiler.lean) proves
+  refinement for **one** successfully compiled Rec function given its
+  entry address, function table and initial memory layout. Use
+  [`rec_to_asm_combine`](DimSum/Examples/RecToAsm2.lean) for separate
+  components. The [recursive sum](DimSumTest/Examples/Compiler/Compiler.lean)
+  and the [two interpreters](DimSumTest/ITree/Rec.lean) show how clients
+  supply the premises.
+* [Hotpot](DimSum/Iris/Iris.lean) uses `Tgt` for the implementation
+  and `Src` for the specification. `sim_gen` is the unary judgment
+  for either side. `DimSum.Hotpot.sim` relates the two sides. The
+  [Echo proofs](PAPERS.md#echo) link Rec, Pseudo and assembly.
+  [Buffer](DimSum/Examples/Iris/Buffer.lean) links a handwritten
+  assembly reader with a compiled main function and recursive callback.
+
+For the full library use `import DimSum`. In a file beginning with
+`module`, use `public import DimSum` if your public declarations
+mention types from DimSum. In a Hotpot proof,
+`open scoped DimSum.Hotpot` enables the `WP` notation and scoped
+instances for Spec and interaction trees.
+The [satisfiability client](DimSumTest/Satisfiable.lean) uses
+`iSatStart h`, `iSatStop h'` and `iSatMono h'` to save and resume
+both named contexts. [WeakEmbed.lean](DimSumTest/Iris/WeakEmbed.lean)
+uses `imodintro @ᵂ` for embeddings between BI carriers at different
+universe levels.
+
+## Verification
+
+The trust checks are the library and client build, inspection of
+`#print axioms` on the headline results, and isolated kernel replay
+with `lake check`. The latter requires a working Bubblewrap sandbox.
+Replay with isolation disabled is only a diagnostic. For a focused
+axiom report run, for example, `lake env lean DimSumTest/Iris/Sim.lean`.
+The permitted axioms are `propext`, `Classical.choice` and `Quot.sound`.
+
+[AxiomReport.lean](AxiomReport.lean) also inspects the imported library
+and test declarations. It follows types and proof terms through imports,
+including alternate bodies of generated equation lemmas. It reports
+unexpected axioms and rejects unsafe or partial declarations in the
+logical dependency graph. It lists runtime overrides separately. Lean's
+kernel uses the logical definitions of operations such as arithmetic,
+including when the compiler uses `extern` or `implemented_by`.
+
+The [compiled comparison](review/README.md) is a separate review of
+the translation. It checks the active inventory, imports, declaration
+order and selected type and proof properties. It also runs paired clients
+and checks program data extracted from Rocq. A successful replay checks
+the Lean statements. It cannot establish that the translation matches
+the intended source.
 
 ## License
 

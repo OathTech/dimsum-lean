@@ -1,112 +1,116 @@
 # Source correspondence
 
-Paths and line numbers refer to
-[DimSum and Hotpot at be5a4cc](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd).
-Each Lean file follows the corresponding source in order. Search the code
-for `rocq_alias dimsum.core.` or `rocq_alias dimsum.examples.` followed by
-the path and declaration. `DimSum.Stdpp` supplies additional std++ operations.
-`DimSumTest` contains extra Lean clients. Neither counts toward upstream
-coverage. Consumer references below identify the source uses checked against
-the port. Only consumers in the coverage table have themselves been ported.
-
-## Coverage
-
-| Rocq file | Lean module under DimSum | Last declaration |
-| --- | --- | --- |
-| dimsum/base.v | Base | big_sepS_dom |
-| dimsum/axioms.v | Axioms | AxChoice2 |
-| dimsum/universes.v | Universes | TypeOfe and level constraints |
-| dimsum/ordinal.v | Ordinal | o_lt_ind |
-| dimsum/module.v | Module | opponent |
-| dimsum/trefines.v | TRefines | steps_impl_submodule and trace tactics |
-| dimsum/proof_techniques.v | ProofTechniques | trefines1_implies_trefines2 |
-| dimsum/srefines.v | SRefines | srefines_preorder |
-| dimsum/filter.v | Filter | mod_filter_trefines' |
-| dimsum/product.v | Product | map_trans_ub_s |
-| dimsum/state_transform.v | StateTransform | state_transform_tstep_s |
-| dimsum/seq_product.v | SeqProduct | seq_map_trans_step_prog_recv_s |
-| dimsum/io_mod.v | IOMod | io_proof_recv |
-| dimsum/link.v | Link | link_mod_respectfulIO |
-| dimsum/lrefines.v | LRefines | lrefines_preorder |
-| dimsum/dem_module.v | DemModule | dem_refines_preorder |
-| dimsum/refinement_examples.v | RefinementExamples | mod_ang_comm_not_trefines |
-| dimsum/refines_meta.v | RefinesMeta | lrefines_not_trefines |
-| dimsum/satisfiable.v | Satisfiable | iSatMonoBupd |
-| dimsum/iris/weak_embed.v | Iris.WeakEmbed | weak_embed_embed and opacity of weak_embed_bupd |
-| dimsum/iris/sat.v | Iris.Sat | sat_close |
-| dimsum/prepost.v | Prepost | prepost_mod_respectfulIO |
-| dimsum/nb_mod.v | NBMod | nb_trans_has_trace |
-| dimsum/iris/mono_ord.v | Iris.MonoOrd | mono_ord_update |
-| dimsum/iris/ord_later.v | Iris.OrdLater | from_modal_ord_later |
-| dimsum/iris/sim.v | Iris.Sim | sim_io_adequacy and final opacity declarations |
-| dimsum/iris/expr.v | Iris.Expr | elim_modal_switch_mod_all_None_sim_gen_expr and opacity of sim_gen_expr |
-| dimsum/iris/combinators.v | Iris.Combinators | simple_link_right_to_env |
-| dimsum/filter_srefines.v | FilterSRefines | mod_filter_srefines |
-| dimsum/product_srefines.v | ProductSRefines | failed_product_proof_attempts.mod_product_rel2 |
-| dimsum/iris/biown.v | Iris.BiOwn | bi_own_own |
-| dimsum/iris/iris.v | Iris.Iris | Hotpot imports |
-| dimsum_examples/asm.v | Examples.Asm | deep_to_asm_instrs_lookup_nat |
-| dimsum_examples/rec.v | Examples.Rec | label_state_alloc_zip_with_fmap |
-| dimsum_examples/heapUR.v | Examples.HeapUR | heapUR_broker_elim and opacity of heapUR_broker |
-| dimsum_examples/memUR.v | Examples.MemUR | memUR_trader_switch and opacity of memUR_trader |
-| dimsum_examples/rec_to_asm2.v | Examples.RecToAsm2 | `rec_to_asm_proof`, with the suspended and resumed states and both nested remember arguments |
-| dimsum_examples/rec_to_asm_examples.v | Examples.RecToAsmExamples | `full_add_stack`, through both components and their linked trace refinement |
-| dimsum_examples/rec_heap_bij2.v | Examples.RecHeapBij2 | `rec_heap_bij_example.bij_alloc_ctx_refines` after closure and contextual adequacy |
-| dimsum_examples/rec_heap_bij_vertical2.v | Examples.RecHeapBijVertical2 | `rec_heap_bij_vertical` for arbitrary modules with `VisNoAng` |
-| dimsum_examples/r2a_bij_vertical2.v | Examples.R2ABijVertical2 | `r2a_bij_vertical_N` with memory, heap and function-table resources |
-| dimsum_examples/compiler/monad.v | Examples.Compiler.Monad | `compiler_test.test_fn2` (299) |
-| dimsum_examples/compiler/linear_rec.v | Examples.Compiler.LinearRec | `linear_rec_mod` (113) |
-| dimsum_examples/compiler/ssa.v | Examples.Compiler.SSA | `cr2a_ssa.pass_fn_correct` (338) |
-| dimsum_examples/compiler/linearize.v | Examples.Compiler.Linearize | `cr2a_linearize.pass_fn_correct` (455) |
-| dimsum_examples/compiler/mem2reg.v | Examples.Compiler.Mem2Reg | `cr2a_mem2reg.pass_fn_correct` (906) |
-| dimsum_examples/compiler/codegen.v | Examples.Compiler.Codegen | `cr2a_codegen.pass_fn_correct` (1769) |
-| dimsum_examples/compiler/compiler.v | Examples.Compiler.Compiler | `compile_correct` (93), `cr2a_test.test_sum` (189) |
-| dimsum_examples/iris/rec_basic.v | Examples.Iris.RecBasic | `recgs_alloc` (202) |
-| dimsum/itree/upstream.v | ITree.Upstream | ITreeToTranslate_Ret (258) |
-| dimsum/spec.v | Spec | bind_ret_l (503) |
-| dimsum/spec_mod.v | SpecMod | spec_test.test_spec (563) |
-| dimsum/iris/spec.v | Iris.Spec | sim_src_TAssertOpt (328) |
-| dimsum_examples/iris/rec.v | Examples.Iris.Rec | rec_link_right_handler_Return_external and opacity of the two waiting predicates |
-| dimsum_examples/iris/asm.v | Examples.Iris.Asm | asm_link_right_handler_Syscall and opacity of the waiting predicates |
-| dimsum_examples/iris/rec_to_asm.v | Examples.Iris.RecToAsm | asm_mem_stack_store_below_sp |
-| dimsum/itree/events.v | ITree.Events | step |
-| dimsum/itree/small_itree.v | ITree.SmallITree | SmallITree_supseteq_preorder and both inference checks |
-| dimsum/itree_mod.v | ITreeMod | itree_test.test_itree (986) |
-| dimsum/iris/itree.v | Iris.ITree | sim_gen_assert (388) |
-| dimsum/pseudo.v | Pseudo | sim_gen_pcall_int (563) |
-| dimsum_examples/iris/pseudo.v | Examples.Iris.Pseudo | echo_pseudo_refines_echo_pseudo (748) |
-| dimsum_examples/iris/echo/echo_progs.v | Examples.Iris.Echo.EchoProgs | sim_putc_pseudo (1014) |
-| dimsum_examples/iris/echo/echo_rec_speclang.v | Examples.Iris.Echo.EchoRecSpeclang | full_rec_trefines_echo_rw_buf (533) |
-| dimsum_examples/iris/echo/echo_rec_pseudo.v | Examples.Iris.Echo.EchoRecPseudo | naive_putc_trefines_naive_spec (470) |
-| dimsum_examples/iris/echo/echo_asm_speclang.v | Examples.Iris.Echo.EchoAsmSpeclang | echo_getc_linked_read_putc_trefines_echo_syscall (600) |
-| dimsum_examples/iris/rec_src_linking_example.v | Examples.Iris.RecSrcLinkingExample | src_linking_test_refinement (266) |
-| dimsum_examples/iris/wrapper_test.v | Examples.Iris.WrapperTest | test_refines_spec (274) |
-| dimsum_examples/iris/buffer.v | Examples.Iris.Buffer | buffer_example_compiled_trefines_spec (877) |
-| dimsum_examples/coroutine.v | Examples.Coroutine | coro_spec (526–961) |
-| dimsum_examples/print.v | Examples.Print | print_asm_refines_spec (45–79) |
-| dimsum_examples/coroutine_example.v | Examples.CoroutineExample | complete_refinement (337–383) |
-| dimsum_examples/int_ptr_cast.v | Examples.IntPtrCast | complete_refinement (447–480) |
-| dimsum_examples/memmove.v | Examples.Memmove | complete_refinement (755–842) |
-| dimsum_examples/rec_heap_bij.v | Examples.RecHeapBij | bij_alloc_ctx_refines (2083–2089) |
-| dimsum/irefines.v | IRefines | imports only (1–3) |
-| dimsum/itree/program_logic/language.v | ITree.ProgramLogic.Language | pure_steps_tp (347) |
-| dimsum/itree/asm.v | ITree.Asm | asm_refines_asm_itree (91–115) |
-| dimsum/itree/rec.v | ITree.Rec | rec_refines_rec_itree (379–473) |
-
-79 of the 79 active files in [`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
-are complete.
+The [pinned Rocq development](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd)
+contains both DimSum and Hotpot. All 79 active files in its
+[`_CoqProject`](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/_CoqProject)
+have Lean counterparts. This guide follows the dependencies of the
+port. Line numbers refer to the Rocq files at this revision.
 
 The correspondence covers mathematical meaning, design, theorem
 structure and use by clients. Proof scripts use Lean and Iris-Lean
 directly. A choice made by a Rocq hint may be an explicit theorem
-argument or a named instance in Lean. The review clients check the
-available results without requiring identical search behavior.
+argument or a named instance in Lean. The [review clients](review/README.md)
+check the available results without requiring identical search behavior.
 
 Differences are recorded with each source file. The numbers identify
 (1) an upstream defect or design problem, (2) an idiom expressed
 differently in Lean, (3) a requirement of an actual client, or
-(4) a limitation of the pinned Iris-Lean interface. A blocked consumer
-remains open. Comments and aborted proofs supply no results.
+(4) a limitation of the pinned Iris-Lean interface. Comments and
+aborted proofs supply no results. The [paper guide](PAPERS.md) groups
+the main results by topic.
+
+## Coverage
+
+The links open the pinned source and the corresponding Lean module.
+The final column gives the first and last distinct source names with
+`rocq_alias` attributes, in declaration order. For repeated names use
+the first occurrence. In particular `pure_steps_tp` occurs at both
+241 and 347 in `itree/program_logic/language.v`. The notes below also
+cover notation, section boundaries, opacity and consumers.
+`DimSum.Stdpp` supplies additional std++ operations and `DimSumTest`
+contains extra Lean clients. These files are outside the count.
+
+| Rocq file | Lean module under DimSum | Source declarations |
+| --- | --- | --- |
+| [dimsum/base.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/base.v) | [Base](DimSum/Base.lean) | `SplitAssumeInj` through `big_sepS_dom` |
+| [dimsum/axioms.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/axioms.v) | [Axioms](DimSum/Axioms.lean) | `Ax.eq_rect_eq` through `AxChoice2` |
+| [dimsum/universes.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/universes.v) | [Universes](DimSum/Universes.lean) | `TypeBelowState` through `TypeOfe` |
+| [dimsum/ordinal.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/ordinal.v) | [Ordinal](DimSum/Ordinal.lean) | `ordinal` through `o_lt_ind` |
+| [dimsum/module.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/module.v) | [Module](DimSum/Module.lean) | `mod_trans` through `opponent` |
+| [dimsum/trefines.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/trefines.v) | [TRefines](DimSum/TRefines.lean) | `trace` through `steps_impl_submodule` |
+| [dimsum/proof_techniques.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/proof_techniques.v) | [ProofTechniques](DimSum/ProofTechniques.lean) | `mod_to_trace` through `trefines1_implies_trefines2` |
+| [dimsum/srefines.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/srefines.v) | [SRefines](DimSum/SRefines.lean) | `event` through `srefines_preorder` |
+| [dimsum/filter.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/filter.v) | [Filter](DimSum/Filter.lean) | `filter_step` through `mod_filter_trefines'` |
+| [dimsum/product.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/product.v) | [Product](DimSum/Product.lean) | `product_step` through `map_trans_ub_s` |
+| [dimsum/state_transform.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/state_transform.v) | [StateTransform](DimSum/StateTransform.lean) | `StateTransformWf` through `state_transform_tstep_s` |
+| [dimsum/seq_product.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/seq_product.v) | [SeqProduct](DimSum/SeqProduct.lean) | `seq_product_side` through `seq_map_trans_step_prog_recv_s` |
+| [dimsum/io_mod.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/io_mod.v) | [IOMod](DimSum/IOMod.lean) | `io_case` through `io_proof_recv` |
+| [dimsum/link.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/link.v) | [Link](DimSum/Link.lean) | `link_case` through `link_mod_respectfulIO` |
+| [dimsum/lrefines.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/lrefines.v) | [LRefines](DimSum/LRefines.lean) | `lhas_trace` through `lrefines_preorder` |
+| [dimsum/dem_module.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/dem_module.v) | [DemModule](DimSum/DemModule.lean) | `dem_event` through `dem_refines_preorder` |
+| [dimsum/refinement_examples.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/refinement_examples.v) | [RefinementExamples](DimSum/RefinementExamples.lean) | `mod1_step` through `mod_ang_comm_not_trefines` |
+| [dimsum/refines_meta.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/refines_meta.v) | [RefinesMeta](DimSum/RefinesMeta.lean) | `thas_trace_rel` through `lrefines_not_trefines` |
+| [dimsum/satisfiable.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/satisfiable.v) | [Satisfiable](DimSum/Satisfiable.lean) | `satisfiable` through `tac_sat_start_proof` |
+| [dimsum/iris/weak_embed.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/weak_embed.v) | [Iris.WeakEmbed](DimSum/Iris/WeakEmbed.lean) | `WeakEmbed` through `weak_embed_embed` |
+| [dimsum/iris/sat.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/sat.v) | [Iris.Sat](DimSum/Iris/Sat.lean) | `view_updateP` through `sat_close` |
+| [dimsum/prepost.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/prepost.v) | [Prepost](DimSum/Prepost.lean) | `prepost` through `prepost_mod_respectfulIO` |
+| [dimsum/nb_mod.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/nb_mod.v) | [NBMod](DimSum/NBMod.lean) | `nb_step` through `nb_trans_has_trace` |
+| [dimsum/iris/mono_ord.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/mono_ord.v) | [Iris.MonoOrd](DimSum/Iris/MonoOrd.lean) | `ordinal_max` through `mono_ord_update` |
+| [dimsum/iris/ord_later.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/ord_later.v) | [Iris.OrdLater](DimSum/Iris/OrdLater.lean) | `ord_laterPreG` through `from_modal_ord_later` |
+| [dimsum/iris/sim.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/sim.v) | [Iris.Sim](DimSum/Iris/Sim.lean) | `curly_lambda1` through `sim_io_adequacy` |
+| [dimsum/iris/expr.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/expr.v) | [Iris.Expr](DimSum/Iris/Expr.lean) | `mod_lang` through `elim_modal_switch_mod_all_None_sim_gen_expr` |
+| [dimsum/iris/combinators.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/combinators.v) | [Iris.Combinators](DimSum/Iris/Combinators.lean) | `sim_mapP` through `simple_link_right_to_env` |
+| [dimsum/filter_srefines.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/filter_srefines.v) | [FilterSRefines](DimSum/FilterSRefines.lean) | `filter_example.test_filter` through `mod_filter_srefines` |
+| [dimsum/product_srefines.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/product_srefines.v) | [ProductSRefines](DimSum/ProductSRefines.lean) | `product_example.prod_mod1_step` through `failed_product_proof_attempts.mod_product_rel2` |
+| [dimsum/iris/biown.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/biown.v) | [Iris.BiOwn](DimSum/Iris/BiOwn.lean) | `BiOwn` through `bi_own_own` |
+| [dimsum/iris/iris.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/iris.v) | [Iris.Iris](DimSum/Iris/Iris.lean) | Imports only |
+| [dimsum_examples/asm.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/asm.v) | [Examples.Asm](DimSum/Examples/Asm.lean) | `syscall_arg_regs` through `deep_to_asm_instrs_lookup_nat` |
+| [dimsum_examples/rec.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/rec.v) | [Examples.Rec](DimSum/Examples/Rec.lean) | `block_id` through `label_state_alloc_zip_with_fmap` |
+| [dimsum_examples/heapUR.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/heapUR.v) | [Examples.HeapUR](DimSum/Examples/HeapUR.lean) | `valO` through `heapUR_broker_elim` |
+| [dimsum_examples/memUR.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/memUR.v) | [Examples.MemUR](DimSum/Examples/MemUR.lean) | `memUR` through `memUR_trader_switch` |
+| [dimsum_examples/rec_to_asm2.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/rec_to_asm2.v) | [Examples.RecToAsm2](DimSum/Examples/RecToAsm2.lean) | `args_registers` through `rec_to_asm_proof` |
+| [dimsum_examples/rec_to_asm_examples.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/rec_to_asm_examples.v) | [Examples.RecToAsmExamples](DimSum/Examples/RecToAsmExamples.lean) | `asm_add` through `full_add_stack` |
+| [dimsum_examples/rec_heap_bij2.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/rec_heap_bij2.v) | [Examples.RecHeapBij2](DimSum/Examples/RecHeapBij2.lean) | `heap_bijUR` through `rec_heap_bij_example.bij_alloc_ctx_refines` |
+| [dimsum_examples/rec_heap_bij_vertical2.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/rec_heap_bij_vertical2.v) | [Examples.RecHeapBijVertical2](DimSum/Examples/RecHeapBijVertical2.lean) | `rhbv_combine` through `rec_heap_bij_vertical` |
+| [dimsum_examples/r2a_bij_vertical2.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/r2a_bij_vertical2.v) | [Examples.R2ABijVertical2](DimSum/Examples/R2ABijVertical2.lean) | `r2av_combine` through `r2a_bij_vertical_N` |
+| [dimsum_examples/compiler/monad.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/monad.v) | [Examples.Compiler.Monad](DimSum/Examples/Compiler/Monad.lean) | `compiler_monoid` through `compiler_test.test_fn2` |
+| [dimsum_examples/compiler/linear_rec.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/linear_rec.v) | [Examples.Compiler.LinearRec](DimSum/Examples/Compiler/LinearRec.lean) | `var_val` through `linear_rec_mod` |
+| [dimsum_examples/compiler/ssa.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/ssa.v) | [Examples.Compiler.SSA](DimSum/Examples/Compiler/SSA.lean) | `ssa_var` through `cr2a_ssa.pass_fn_correct` |
+| [dimsum_examples/compiler/linearize.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/linearize.v) | [Examples.Compiler.Linearize](DimSum/Examples/Compiler/Linearize.lean) | `tmp_var` through `cr2a_linearize.pass_fn_correct` |
+| [dimsum_examples/compiler/mem2reg.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/mem2reg.v) | [Examples.Compiler.Mem2Reg](DimSum/Examples/Compiler/Mem2Reg.lean) | `cr2a_mem2reg.error` through `cr2a_mem2reg.pass_fn_correct` |
+| [dimsum_examples/compiler/codegen.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/codegen.v) | [Examples.Compiler.Codegen](DimSum/Examples/Compiler/Codegen.lean) | `cr2a_codegen.error` through `cr2a_codegen.pass_fn_correct` |
+| [dimsum_examples/compiler/compiler.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/compiler.v) | [Examples.Compiler.Compiler](DimSum/Examples/Compiler/Compiler.lean) | `tmp_var_ne_ssa_var` through `cr2a_test.test_sum` |
+| [dimsum_examples/iris/rec_basic.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/rec_basic.v) | [Examples.Iris.RecBasic](DimSum/Examples/Iris/RecBasic.lean) | `fnsUR` through `recgs_alloc` |
+| [dimsum/itree/upstream.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/itree/upstream.v) | [ITree.Upstream](DimSum/ITree/Upstream.lean) | `ITree.flat_map` through `ITreeToTranslate_Ret` |
+| [dimsum/spec.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/spec.v) | [Spec](DimSum/Spec.lean) | `void` through `bind_ret_l` |
+| [dimsum/spec_mod.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/spec_mod.v) | [SpecMod](DimSum/SpecMod.lean) | `spec_step` through `spec_test.test_spec` |
+| [dimsum/iris/spec.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/spec.v) | [Iris.Spec](DimSum/Iris/Spec.lean) | `spec_inhabited` through `sim_src_TAssertOpt` |
+| [dimsum_examples/iris/rec.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/rec.v) | [Examples.Iris.Rec](DimSum/Examples/Iris/Rec.lean) | `rec_mod_lang` through `rec_link_right_handler_Return_external` |
+| [dimsum_examples/iris/asm.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/asm.v) | [Examples.Iris.Asm](DimSum/Examples/Iris/Asm.lean) | `instrsUR` through `asm_link_right_handler_Syscall` |
+| [dimsum_examples/iris/rec_to_asm.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/rec_to_asm.v) | [Examples.Iris.RecToAsm](DimSum/Examples/Iris/RecToAsm.lean) | `r2a_exchange_rem` through `asm_mem_stack_store_below_sp` |
+| [dimsum/itree/events.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/itree/events.v) | [ITree.Events](DimSum/ITree/Events.lean) | `stateE` through `step` |
+| [dimsum/itree/small_itree.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/itree/small_itree.v) | [ITree.SmallITree](DimSum/ITree/SmallITree.lean) | `SmallITree.itreeF` through `SmallITree.SmallITree_supseteq_preorder` |
+| [dimsum/itree_mod.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/itree_mod.v) | [ITreeMod](DimSum/ITreeMod.lean) | `itree_step` through `itree_test.test_itree` |
+| [dimsum/iris/itree.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/iris/itree.v) | [Iris.ITree](DimSum/Iris/ITree.lean) | `itreeGS` through `sim_gen_assert` |
+| [dimsum/pseudo.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/pseudo.v) | [Pseudo](DimSum/Pseudo.lean) | `sel_check` through `sim_gen_pcall_int` |
+| [dimsum_examples/iris/pseudo.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/pseudo.v) | [Examples.Iris.Pseudo](DimSum/Examples/Iris/Pseudo.lean) | `pseudo_rec_fn` through `echo_pseudo_refines_echo_pseudo` |
+| [dimsum_examples/iris/echo/echo_progs.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/echo/echo_progs.v) | [Examples.Iris.Echo.EchoProgs](DimSum/Examples/Iris/Echo/EchoProgs.lean) | `echo_rec` through `sim_putc_pseudo` |
+| [dimsum_examples/iris/echo/echo_rec_speclang.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/echo/echo_rec_speclang.v) | [Examples.Iris.Echo.EchoRecSpeclang](DimSum/Examples/Iris/Echo/EchoRecSpeclang.lean) | `linked_prog` through `full_rec_trefines_echo_rw_buf` |
+| [dimsum_examples/iris/echo/echo_rec_pseudo.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/echo/echo_rec_pseudo.v) | [Examples.Iris.Echo.EchoRecPseudo](DimSum/Examples/Iris/Echo/EchoRecPseudo.lean) | `linked_prog` through `naive_putc_trefines_naive_spec` |
+| [dimsum_examples/iris/echo/echo_asm_speclang.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/echo/echo_asm_speclang.v) | [Examples.Iris.Echo.EchoAsmSpeclang](DimSum/Examples/Iris/Echo/EchoAsmSpeclang.lean) | `echo_f2i` through `echo_getc_linked_read_putc_trefines_echo_syscall` |
+| [dimsum_examples/iris/rec_src_linking_example.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/rec_src_linking_example.v) | [Examples.Iris.RecSrcLinkingExample](DimSum/Examples/Iris/RecSrcLinkingExample.lean) | `TCallRetSel` through `src_linking_test_refinement` |
+| [dimsum_examples/iris/wrapper_test.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/wrapper_test.v) | [Examples.Iris.WrapperTest](DimSum/Examples/Iris/WrapperTest.lean) | `test_rec` through `test_refines_spec` |
+| [dimsum_examples/iris/buffer.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/iris/buffer.v) | [Examples.Iris.Buffer](DimSum/Examples/Iris/Buffer.lean) | `buffer_base_addr` through `buffer_example_compiled_trefines_spec` |
+| [dimsum_examples/coroutine.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/coroutine.v) | [Examples.Coroutine](DimSum/Examples/Coroutine.lean) | `yield_addr` through `coro_spec` |
+| [dimsum_examples/print.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/print.v) | [Examples.Print](DimSum/Examples/Print.lean) | `__NR_PRINT` through `print_asm_refines_spec` |
+| [dimsum_examples/coroutine_example.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/coroutine_example.v) | [Examples.CoroutineExample](DimSum/Examples/CoroutineExample.lean) | `stream_addr` through `complete_refinement` |
+| [dimsum_examples/int_ptr_cast.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/int_ptr_cast.v) | [Examples.IntPtrCast](DimSum/Examples/IntPtrCast.lean) | `int_to_ptr_asm` through `complete_refinement` |
+| [dimsum_examples/memmove.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/memmove.v) | [Examples.Memmove](DimSum/Examples/Memmove.lean) | `locle_addr` through `complete_refinement` |
+| [dimsum_examples/rec_heap_bij.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/rec_heap_bij.v) | [Examples.RecHeapBij](DimSum/Examples/RecHeapBij.lean) | `heap_bij_elem` through `rec_heap_bij_example.bij_alloc_ctx_refines` |
+| [dimsum/irefines.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/irefines.v) | [IRefines](DimSum/IRefines.lean) | Imports only |
+| [dimsum/itree/program_logic/language.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/itree/program_logic/language.v) | [ITree.ProgramLogic.Language](DimSum/ITree/ProgramLogic/Language.lean) | `LanguageMixin` through `rtc_pure_step_val` |
+| [dimsum/itree/asm.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/itree/asm.v) | [ITree.Asm](DimSum/ITree/Asm.lean) | `set_asm_run_state` through `asm_refines_asm_itree` |
+| [dimsum/itree/rec.v](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/itree/rec.v) | [ITree.Rec](DimSum/ITree/Rec.lean) | `get_rec_heap` through `rec_refines_rec_itree` |
 
 ## Reading Rocq names
 
@@ -1705,6 +1709,7 @@ the correspondence claims for `refines_meta.v`.
   `SubG.get` provides a chosen `ElemG`. The projections determining
   ownership and fancy updates are instance-reducible as required by
   Iris-Lean. The Rocq opacity of `dimsum_invGS` is absent.
+
 ### Unary and binary simulation
 
 * Lines 278–473. The paired connectives choose the left operator
@@ -3119,6 +3124,7 @@ the correspondence claims for `refines_meta.v`.
   borrowed source permissions and `growResidual` uses
   `r2av_core_b_proj_fresh`, as at lines 706–715 and 737–746.
   Neither initial memory nor the table is specialized.
+
 ## Compiler monad and Linear Rec
 
 * `compiler/monad.v` lines 9–139. `CompilerMonoid` packages the
@@ -3205,6 +3211,7 @@ the correspondence claims for `refines_meta.v`.
   to expose its types in definitions. The Rocq file imports Rec and
   exports proof techniques. Type and constructor names remain under
   `DimSum.Examples`, pass names under `cr2a_ssa`.
+
 ## Linearization
 
 * `compiler/linearize.v` lines 14–137. `tmp_var_inj` cancels the
@@ -4365,6 +4372,7 @@ and do not count toward the 79 sources.
   respective logical simulations. They use the unwrapped targets.
   The Lean client checks the fourth statement outside the section
   without any ghost parameters.
+
 ## Rec and Pseudo (`dimsum_examples/iris/echo/echo_rec_pseudo.v`)
 
 * Lines 17–115. `full_rec_refines_echo_rw` runs the three Rec
@@ -4400,6 +4408,7 @@ and do not count toward the 79 sources.
   allocation, one suspension unfolding, loop coinduction, the
   outer Rec triple elimination, a one-cell conversion and the
   initial suspended Rec rule. It supplies no upstream declarations.
+
 ## Wrapped echo and assembly (`dimsum_examples/iris/echo/echo_asm_speclang.v`)
 
 * Lines 14–120 and 291–404. `echo_f2i` and `echo_getc_f2i` give
@@ -4453,6 +4462,7 @@ and do not count toward the 79 sources.
   linked target with `dimsumΣ`, `recΣ`, `asmΣ` and the lifted
   satisfiability signature for `rec_to_asmUR`. The Lean client
   checks the concrete two-entry address set and code domains.
+
 ## Source linking (`dimsum_examples/iris/rec_src_linking_example.v`)
 
 * 10–94. `TCallRetSel` retains the assertion between the event
@@ -4474,6 +4484,7 @@ and do not count toward the 79 sources.
   right-to-left return and external left return rules in order
   before invoking the ordinal induction hypothesis. All three
   results are I/O simulations with the upstream `RecPreGS` parameter.
+
 ## Wrapper test (`dimsum_examples/iris/wrapper_test.v`)
 
 * 14–133. The wrapper's initial address table has just `test`.

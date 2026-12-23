@@ -168,3 +168,15 @@ dependency walk follows types and bodies through imports. It rejects
 an unsafe or partial declaration there and permits only `propext`,
 `Classical.choice` and `Quot.sound` as axioms. It does not replay
 the kernel or follow native implementations as proofs.
+
+At the pinned Lean version the audit visits 31,505 declarations from
+11,997 roots. The three standard axioms above are the only ones used.
+There are 81 `extern` and 70 `implemented_by` annotations in this
+closure. Of the latter, 65 implement constructor indices. The rest
+cover `Array.foldlM`, `Nat.repr` and the three `Lean.Name` constructors.
+The package modules also contain 61 generated unsafe index helpers
+and 69 partial recursion helpers, all outside the logical closure.
+The package has no other runtime annotations. The pinned Iris-Lean
+[proof mode](https://github.com/leanprover-community/iris-lean/blob/dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa/Iris/Iris/ProofMode/SynthInstanceAttr.lean#L312-L351)
+uses unsafe code to deserialize tactics and register attributes. Those
+operations run during elaboration and do not occur in the proof terms.
