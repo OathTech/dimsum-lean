@@ -57,10 +57,10 @@ theorem choose_visible (π : DSHandler (GF := GF) true Src (mtrans (Lang Unit)))
     ⊢ (∀ n, |~[(some n) @ π]~> Φ (Ret ())) -∗
       SRC (ITree.bind (angelic Nat) (fun n => visible n)) @ π {{ Φ }} := by
   iintro h
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_angelic Nat π
   iintro %n
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_visible Src π
   simp only [ts_ord_later]
   iapply h $$ %n

@@ -89,7 +89,7 @@ local notation "Interp" => interp gs.itreegs_interp
 
 namespace Hotpot
 
--- After sim_bind the expression and the handler may display different
+-- After iapply sim_gen_itree_bind the expression and the handler may display different
 -- return types. Match the handler on their common transition system so
 -- ElimModal can infer the return type from the expression.
 scoped instance (priority := low) elim_modal_switch_None_itree
@@ -117,7 +117,7 @@ theorem sim_gen_expr_itree_proper (π : Handle R) {t t' : itree E R} (he : t ≅
 variable (ts R) in
 @[rocq_alias dimsum.core.iris.itree.sim_gen_itree_norm]
 theorem sim_gen_itree_norm (π : Handle R) (Φ : Post R) (t t' : itree E R)
-    (ht : ITreeTStepEq true t t') : WP t' @ π {{ Φ }} ⊢ WP t @ π {{ Φ }} :=
+    [ht : ITreeTStepEq true t t'] : WP t' @ π {{ Φ }} ⊢ WP t @ π {{ Φ }} :=
   (sim_gen_expr_itree_proper ts R π ht.itree_tstep_eq_proof rfl).mpr
 
 omit [DimsumGS GF] in
@@ -188,40 +188,6 @@ theorem sim_gen_itree_bind (π : DSHandler (GF := GF) true ts (itree_trans EV S)
   iapply hgen $$ %_ h %Φ
   iintro %b h
   iexact h
-
-meta section
-open Lean Meta Elab Tactic
-
-/-- Preserve the interpreter and both return types, even under nested binds. -/
-def applyITreeRule (norm : Bool) : TacticM Unit := withMainContext do
-  evalTactic (← `(tactic| istart))
-  let some ctx := parseIrisGoal? (← instantiateMVars (← getMainTarget))
-    | throwError "expected a proof-mode goal"
-  let some wp ← whnfUntil ctx.goal.consumeMData ``sim_gen_expr
-    | throwError "expected an expression judgment"
-  let a := wp.getAppArgs
-  let some lang ← whnfUntil a[2]! ``itree_mod_lang
-    | throwError "expected the interaction-tree language"
-  let l := lang.getAppArgs
-  let x := a[6]!.consumeMData.headBeta
-  let pf ← if norm then do
-    let y ← mkFreshExprMVar (← inferType x)
-    let cls ← mkAppOptM ``ITreeTStepEq #[l[3]!,l[4]!,mkConst ``Bool.true,x,y]
-    let ht ← synthInstance cls
-    mkAppOptM ``sim_gen_itree_norm #[l[0]!,a[3]!,l[1]!,l[2]!,l[3]!,l[5]!,a[4]!,l[4]!,
-      a[5]!,a[7]!,x,← instantiateMVars y,ht]
-  else do
-    let some t ← whnfUntil x ``ITree.bind | throwError "expected an interaction-tree bind"
-    let b := t.getAppArgs
-    mkAppOptM ``sim_gen_itree_bind #[l[0]!,a[3]!,l[1]!,l[2]!,l[3]!,l[5]!,a[4]!,a[5]!,
-      b[1]!,l[4]!,a[7]!,b[3]!,b[4]!]
-  let proof ← Term.exprToSyntax pf
-  evalTactic (← `(tactic| iapply ($proof)))
-
-scoped elab "sim_norm" : tactic => applyITreeRule true
-scoped elab "sim_bind" : tactic => applyITreeRule false
-
-end
 
 local notation "M" => itree_trans EV S
 local notation "St" => ITreeState EV S
@@ -633,7 +599,7 @@ theorem sim_src_demonic (X : Type b) (π : Source X) (Φ : Post X) (x : X) :
 theorem sim_tgt_nb (R : Type r) (π : Target R) (Φ : Post R) :
     ⊢ TGT (NB (R := R)) @ π {{ Φ }} := by
   unfold NB
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_tgt_demonic
   iintro %x
   nomatch x
@@ -642,7 +608,7 @@ theorem sim_tgt_nb (R : Type r) (π : Target R) (Φ : Post R) :
 theorem sim_src_ub (R : Type r) (π : Source R) (Φ : Post R) :
     ⊢ SRC (UB (R := R)) @ π {{ Φ }} := by
   unfold UB
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_angelic
   iintro %x
   nomatch x
@@ -652,10 +618,10 @@ theorem sim_tgt_assume (P : Prop) (π : Target PUnit.{b+1}) (Φ : Post PUnit.{b+
     ⊢ (▷ₒ Φ (Ret .unit)) -∗ TGT (assume P) @ π {{ Φ }} := by
   iintro h
   unfold assume
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_tgt_angelic (gs := gs) (ULift.{b} (PLift P)) π _ ⟨⟨hp⟩⟩
   imodintro
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iexact h
 
@@ -664,10 +630,10 @@ theorem sim_src_assume (P : Prop) (π : Source PUnit.{b+1}) (Φ : Post PUnit.{b+
     ⊢ (⌜P⌝ -∗ Φ (Ret .unit)) -∗ SRC (assume P) @ π {{ Φ }} := by
   iintro h
   unfold assume
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_angelic (gs := gs) (ULift.{b} (PLift P)) π
   iintro %x
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iapply h $$ %x.down.down
 
@@ -686,12 +652,12 @@ theorem sim_tgt_assert (P : Prop) (π : Target PUnit.{b+1}) (Φ : Post PUnit.{b+
     ⊢ (⌜P⌝ -∗ ▷ₒ Φ (Ret .unit)) -∗ TGT (assert P) @ π {{ Φ }} := by
   iintro h
   unfold assert
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_tgt_demonic (gs := gs) (ULift.{b} (PLift P)) π
   iintro %x
   ihave h := h $$ %x.down.down
   imodintro
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iexact h
 
@@ -700,9 +666,9 @@ theorem sim_src_assert (P : Prop) (π : Source PUnit.{b+1}) (Φ : Post PUnit.{b+
     ⊢ Φ (Ret .unit) -∗ SRC (assert P) @ π {{ Φ }} := by
   iintro h
   unfold assert
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_demonic (gs := gs) (ULift.{b} (PLift P)) π _ ⟨⟨hp⟩⟩
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iexact h
 

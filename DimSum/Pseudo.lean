@@ -106,18 +106,18 @@ theorem sim_gen_sel_check (sel : X → A → Prop) (π : Handle A) (e : X) (Φ :
       WP (sel_check sel e) @ π {{ Φ }} := by
   iintro h
   unfold sel_check
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_angelic (gs := gs) ts A π
   unfold sel_checkI
   iapply ts_ex_all_wand $$ h
   iintro %x hx
   imodintro
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_assume (gs := gs) ts _ π
   imod hx with ⟨-,h⟩
   imodintro
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iexact h
 
@@ -129,32 +129,32 @@ theorem sim_gen_sel_select (sel : X → A → Prop) (π : Handle (Option A)) (e 
       WP (sel_select sel e) @ π {{ Φ }} := by
   iintro h
   unfold sel_select
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_angelic (gs := gs) ts (ULift.{b} Bool) π
   iapply ts_ex_all_lift_bool
   iapply ts_or_and_wand $$ h
   isplit
   · iintro hs
     imodintro
-    sim_norm
+    iapply sim_gen_itree_norm
     simp only [↓reduceIte]
-    sim_bind
+    iapply sim_gen_itree_bind
     iapply sim_gen_sel_check (gs := gs) sel π e
     iapply sel_checkI_wand $$ hs
     iintro %x hx
-    sim_norm
+    iapply sim_gen_itree_norm
     iapply sim_gen_expr_stop
     iexact hx
   · iintro hs
     imodintro
-    sim_norm
+    iapply sim_gen_itree_norm
     simp only [Bool.false_eq_true,↓reduceIte]
-    sim_bind
+    iapply sim_gen_itree_bind
     iapply sim_gen_assume (gs := gs) ts _ π
     iapply ts_star_wand_wand $$ hs
     iintro h
     imodintro
-    sim_norm
+    iapply sim_gen_itree_norm
     iapply sim_gen_expr_stop
     iexact h
 
@@ -570,7 +570,7 @@ theorem sim_gen_getInS (π : Handle T) (Φ : Post T) (t : T) [hs : Interp] :
     ⊢ Tok t -∗ (Tok t -∗ Φ (Ret t)) -∗ WP (getInS I) @ π {{ Φ }} := by
   iintro ht h
   unfold getInS
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_get_state (gs := gs) ts π
   iintro %s hs'
   rw [hs.has_ins_state_interp]
@@ -579,7 +579,7 @@ theorem sim_gen_getInS (π : Handle T) (Φ : Post T) (t : T) [hs : Interp] :
   imodintro
   iframe
   imodintro
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iapply h $$ ht
 
@@ -589,14 +589,14 @@ theorem sim_gen_getInS' (π : Handle T) (Φ : Post T) [hs : Interp] :
     ⊢ (∀ t, Φ (Ret t)) -∗ WP (getInS I) @ π {{ Φ }} := by
   iintro h
   unfold getInS
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_get_state (gs := gs) ts π
   iintro %s hs'
   rw [hs.has_ins_state_interp]
   imodintro
   iframe
   imodintro
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iapply h $$ %(ins_get I s)
 
@@ -757,11 +757,11 @@ theorem sim_gen_pseudo_call (π : Handle EV) (e : EV × Bool) (Φ : Post EV) :
   iapply sim_gen_pseudo_call' F π
   iapply sim_gen_Tau ts _ π
   imodintro
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_expr_wand $$ h
   iintro %v ⟨%r,%he,hr⟩
   subst v
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_Tau ts _ π
   imodintro
   iapply sim_gen_expr_stop
@@ -812,30 +812,30 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
       pseudo_waiting (lift := lift) (pg := pg) accept sel π P := by
   iintro h
   conv => rhs; rw [pseudo_waiting,pseudo_wait,ITree.unfold_iter]
-  sim_bind
+  iapply sim_gen_itree_bind
   conv => rhs; arg -2; unfold pseudo_wait_body
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_demonic ts EV π
   iapply ts_all_ex_wand $$ h
   iintro %e he
   imod he with he
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm ts (Unit ⊕ EV)
+  iapply sim_gen_itree_bind
   iapply sim_gen_visible ts π
   imodintro
   imod he with he
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm ts (Unit ⊕ EV)
+  iapply sim_gen_itree_bind
   iapply sim_gen_angelic ts (ULift.{b} Bool) π
   iapply ts_ex_all_lift_bool
   iapply ts_or_and_wand $$ he
   isplit
   · iintro h
     imodintro
-    sim_norm
+    iapply sim_gen_itree_norm ts (Unit ⊕ EV)
     simp only [↓reduceIte]
     iapply sim_gen_expr_stop
-    sim_norm
+    iapply sim_gen_itree_norm ts EV
     simp only [ITree.onLeft]
     iapply sim_gen_expr_stop
     iexists e
@@ -844,30 +844,30 @@ theorem pseudo_waiting_intro {B : Type r} (π : Handle EV) (accept : Bool) (sel 
     rfl
   · iintro h
     imodintro
-    sim_norm
+    iapply sim_gen_itree_norm ts (Unit ⊕ EV)
     simp only [Bool.false_eq_true,↓reduceIte]
-    sim_bind
+    iapply sim_gen_itree_bind
     iapply sim_gen_assume ts accept π
     imod h with ⟨-,h⟩
     imodintro
-    sim_norm
-    sim_bind
+    iapply sim_gen_itree_norm ts (Unit ⊕ EV)
+    iapply sim_gen_itree_bind
     iapply sim_gen_sel_check F.pfn_sel π e
     iapply sel_checkI_wand $$ h
     iintro %x h
-    sim_norm
-    sim_bind
+    iapply sim_gen_itree_norm ts (Unit ⊕ EV)
+    iapply sim_gen_itree_bind
     iapply sim_gen_expr_wand $$ h
     iintro %v ⟨%r,%hv,hr⟩
     subst v
-    sim_norm
-    sim_bind
+    iapply sim_gen_itree_norm ts (Unit ⊕ EV)
+    iapply sim_gen_itree_bind
     iapply sim_gen_visible ts π
     imodintro
     imod hr with hr
-    sim_norm
+    iapply sim_gen_itree_norm ts (Unit ⊕ EV)
     iapply sim_gen_expr_stop
-    sim_norm
+    iapply sim_gen_itree_norm ts EV
     simp only [ITree.onLeft]
     iapply sim_gen_Tau ts _ π
     imodintro
@@ -882,18 +882,18 @@ theorem sim_gen_pcall_ext (sel : EV → A → Prop) (π : Handle A) (accept : Bo
       WP (pcall accept e sel) @ π {{ Φ }} := by
   iintro h
   unfold pcall
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_pseudo_call F
   unfold pseudo_sem
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_sel_select_None F.pfn_sel π e _ hn
-  sim_norm
+  iapply sim_gen_itree_norm ts EV
   dsimp only
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_visible ts π
   imodintro
   imod h with h
-  sim_norm
+  iapply sim_gen_itree_norm ts EV
   unfold pseudo_waiting
   iapply sim_gen_expr_wand $$ h
   iintro %v ⟨%r,%hv,hr⟩
@@ -901,7 +901,7 @@ theorem sim_gen_pcall_ext (sel : EV → A → Prop) (π : Handle A) (accept : Bo
   iexists r
   isplit
   · ipureintro; rfl
-  sim_norm
+  iapply sim_gen_itree_norm ts A
   iapply sim_gen_sel_check sel π r Φ $$ hr
 
 @[rocq_alias dimsum.core.pseudo.sim_gen_pcall_int]
@@ -912,23 +912,23 @@ theorem sim_gen_pcall_int (x : F.pfn_sel_A) (sel : EV → A → Prop) (π : Hand
       WP (pcall accept e sel) @ π {{ Φ }} := by
   iintro h
   unfold pcall
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_pseudo_call F
   unfold pseudo_sem
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_sel_select_Some F.pfn_sel π e _ x hinj hx
-  sim_norm
+  iapply sim_gen_itree_norm ts EV
   dsimp only
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_expr_wand $$ h
   iintro %v ⟨%r,%hv,hr⟩
   subst v
-  sim_norm
+  iapply sim_gen_itree_norm ts EV
   iapply sim_gen_expr_stop
   iexists r
   isplit
   · ipureintro; rfl
-  sim_norm
+  iapply sim_gen_itree_norm ts A
   iapply sim_gen_sel_check sel π r Φ $$ hr
 
 end Pseudo

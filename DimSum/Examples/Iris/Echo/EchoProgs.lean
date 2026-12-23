@@ -1427,27 +1427,27 @@ theorem sim_echo_rw_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
   unfold echo_rw_pseudo ins_inv_t
   simp only [ite_true]
   iintro ht hw
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_assume _ π
   iintro %he
-  sim_norm
+  iapply sim_gen_itree_norm
   imod hw $$ %he with hw
   iapply bi_loop_ind_fixed (fun _ : Unit => iprop(∀ h, Tok heapI h -∗ SRC _ @ π {{ Φ }})) _ $$ [] %() hw %h ht
   iintro !> %loop %u #ih ⟨%l,%hr,hi,⟨%v,hv⟩,hw⟩ %h₀ ht
   conv => rhs; arg -2; rw [ITree.unfold_forever]
-  sim_bind
-  sim_bind
+  iapply sim_gen_itree_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_rec_scramble_heap π h₀ hr $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_src_demonic Loc π _ l
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_src_rec_valid π hr _ l v $$ ht hi hv
   iintro ht hi hv
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   ihave hw := hw $$ [ht hi] [hv]
   · iframe
   · iexists v
@@ -1455,42 +1455,42 @@ theorem sim_echo_rw_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
   iapply sim_gen_expr_wand $$ hw
   iintro %t ⟨%r,%v',%hr',%he,⟨ht,hi⟩,hv,hw⟩
   subst t
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_rec_load_strong π hr' l v' $$ ht hi hv
   iintro ht hi hv
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_src_assume _ π
   iintro %hz
   obtain ⟨z,rfl⟩ := hz
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_expr_None
   imod hw $$ %z %rfl hi hv with ⟨%l',%hw',hi,hv,hw⟩
   iapply sim_src_rec_scramble_heap π hr' hw' $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_src_demonic Loc π _ l'
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_src_rec_valid π hw' _ l' (ValNum z) $$ ht hi hv
   iintro ht hi hv
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_rec_load_strong π hw' l' (ValNum z) $$ ht hi hv
   iintro ht hi hv
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_src_assert (ValNum z = ValNum z) π _ rfl
-  sim_norm
+  iapply sim_gen_itree_norm
   ihave hw := hw $$ [ht hi]
   · iframe
   iapply sim_gen_expr_wand $$ hw
   iintro %t ⟨%r,%h',%he,⟨ht,hi⟩,hw⟩
   subst t
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_Tau Src _ π
   simp only [ts_ord_later]
   imod hw $$ hi hv with hw
@@ -1516,26 +1516,26 @@ theorem sim_putc_buf_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
       TGT (putc_buf_pseudo heapI bufI [ValNum z]) @ π {{ Φ }} := by
   iintro ht hw
   unfold putc_buf_pseudo
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_tgt_angelic Int π _ z
   imodintro
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_tgt_assume ([ValNum z] = [ValNum z]) π _ rfl
   imodintro
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_getInS (hi := hb) bufI bufN _ Tgt π _ buf $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_setInS (hi := hb) bufI bufN _ Tgt π _ buf (z :: buf) $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_tgt_demonic Bool π
   iintro %b !>
-  sim_norm
+  iapply sim_gen_itree_norm
   cases b
   · ihave hw := hw $$ %false
     simp only [Bool.false_eq_true,ite_false]
@@ -1544,27 +1544,27 @@ theorem sim_putc_buf_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
   ihave hw := hw $$ %true
   simp only [ite_true]
   icases hw with ⟨hi,hw⟩
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_gen_rec_alloc π (z :: buf).length $$ hi
   iintro %l %hl hi hb'
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   icases zero_block_array l (z :: buf).length hl $$ hb' with ⟨-,hv⟩
   have hd := array_dom_eq l (List.replicate (Int.toNat (z :: buf).length) (ValNum 0))
     ((z :: buf).map ValNum) (by rw [List.length_map,List.length_replicate,Int.toNat_natCast])
   iapply sim_gen_rec_store_big _ _ _ hd $$ hi hv
   iintro hi hv
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   ihave hw := hw $$ %l hi hv
   iapply sim_gen_expr_wand $$ hw
   iintro %t ⟨%v,%he,hi,-,hw⟩
   subst t
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_setInS (hi := hb) bufI bufN _ Tgt π _ (z :: buf) [] $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iapply hw $$ ht hi
 
@@ -1580,31 +1580,31 @@ theorem sim_putc_pseudo [_ambient : DimsumGS GF] [DimsumGS GF] {S : Type}
       TGT (putc_pseudo heapI [ValNum z]) @ π {{ Φ }} := by
   iintro hi hw
   unfold putc_pseudo
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_tgt_angelic Int π _ z
   imodintro
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_tgt_assume ([ValNum z] = [ValNum z]) π _ rfl
   imodintro
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_rec_alloc π 1 $$ hi
   iintro %l %hl hi hb
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   icases zero_block_array l 1 hl $$ hb with ⟨-,hv⟩
   rw [show List.replicate (Int.toNat 1) (ValNum 0) = [ValNum 0] from rfl,array_singleton]
   icases (bigSepM_insert (get?_empty l)).mp $$ hv with ⟨hv,-⟩
   iapply sim_gen_rec_store (ValNum z) l (ValNum 0) $$ hi hv
   iintro hi hv
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   ihave hw := hw $$ %l hi hv
   iapply sim_gen_expr_wand $$ hw
   iintro %t ⟨%v,%he,hi,-,hw⟩
   subst t
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iapply hw $$ hi
 

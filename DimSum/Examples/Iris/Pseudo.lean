@@ -200,21 +200,21 @@ theorem sim_gen_rec_pfn (π : Handle RecEvent) (accept : Bool) (f : Ident) (vs :
             (fun x => iprop(∃ h', Tok h' ∗ P x.1 x.2)) }} := by
   iintro ht hw
   conv => rhs; arg -2; simp only [pseudo_rec_fn,hf,assume_option]
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply HeapSet ts π _ h₀ h $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   ihave hw := hw $$ ht
   iapply sim_gen_expr_wand $$ hw
   iintro %t ⟨%v,%h',%he,ht,hs⟩
   subst t
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply HeapGet ts π _ h' $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iexists ERReturn v h' ()
   isplit
@@ -326,11 +326,11 @@ theorem sim_gen_rec_call_ext (π : Handle RecVal) (f : Ident) (R : HeapState →
       WP (rec_call heapI accept R f vs) @ π {{ Φ }} := by
   iintro ht hw
   unfold rec_call
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply HeapGet ts π _ h $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   imod hw with hw
   have hn : ∀ x, ¬ (F).pfn_sel (ERCall f vs h ()) x := by
     rintro ⟨⟨g,ws⟩,h'⟩ ⟨he,hg⟩
@@ -350,16 +350,16 @@ theorem sim_gen_rec_call_ext (π : Handle RecVal) (f : Ident) (R : HeapState →
   iapply sel_checkI_wand $$ hs
   iintro %x ⟨%h₀,ht,hr⟩
   rcases x with ⟨v,h'⟩
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_assume ts (R h h') π
   imod hr with ⟨-,hw⟩
   imodintro
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply HeapSet ts π _ h₀ h' $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   imod hw with hw
   iapply sim_gen_expr_stop
   iapply hw $$ ht
@@ -374,44 +374,44 @@ theorem sim_gen_rec_call_int (π : Handle RecVal) (f : Ident) (vs : List RecVal)
       WP (rec_call heapI accept R f vs) @ π {{ Φ }} := by
   iintro ht hw
   unfold rec_call
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply HeapGet ts π _ h $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_pcall_int F ((f,vs),h) erreturn_sel π accept (ERCall f vs h ()) _
     (pseudo_rec_fn_sel_inj _ _ _) ⟨rfl,by simp [hf]⟩
   conv => rhs; arg -2; simp only [pseudo_rec_fn,hf,assume_option]
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm ts RecEvent
+  iapply sim_gen_itree_bind
   iapply HeapSet ts π _ h h $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm ts RecEvent
+  iapply sim_gen_itree_bind
   ihave hw := hw $$ ht
   iapply sim_gen_expr_wand $$ hw
   iintro %t ⟨%v,%h',%he,ht,hr⟩
   subst t
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm ts RecEvent
+  iapply sim_gen_itree_bind
   iapply HeapGet ts π _ h' $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm ts RecEvent
   iapply sim_gen_expr_stop
   iexists ERReturn v h' ()
   isplit
   · ipureintro; rfl
   iapply sel_checkI_true (v,h') ts erreturn_sel (ERReturn v h' ()) _ (erreturn_sel_inj _) rfl
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_assume ts (R h h') π
   imod hr with ⟨-,hw⟩
   imodintro
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply HeapSet ts π _ h' h' $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iapply hw $$ ht
 
@@ -428,10 +428,10 @@ theorem sim_gen_rec_load_strong (π : Handle RecVal) (h : HeapState) (l : Loc) (
       WP (rec_load heapI l) @ π {{ Φ }} := by
   iintro ht hh hl hw
   unfold rec_load
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply HeapGet ts π _ h $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   ihave %he := heapUR_lookup Own h l (.own 1) v $$ hh hl
   rw [he,assume_option]
   iapply sim_gen_expr_stop
@@ -456,17 +456,17 @@ theorem sim_gen_rec_store {π : Handle RecVal} (v' : RecVal) (l : Loc) (v : RecV
   unfold pseudorec_ins ins_inv
   iintro ⟨%h,ht,hh⟩ hl hw
   unfold rec_store
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply HeapGet ts π _ h $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   ihave %he := heapUR_lookup Own h l (.own 1) v $$ hh hl
   rw [he,assume_option]
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply HeapSet ts π _ h (heap_update h l v') $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   imod heapUR_update Own v' h l v $$ hh hl with ⟨hh,hl⟩
   iapply sim_gen_expr_stop
   iapply hw $$ [ht hh] hl
@@ -482,10 +482,10 @@ theorem sim_gen_rec_store_big {π : Handle Unit} (m' m : GMap Loc RecVal) (Φ : 
   unfold pseudorec_ins ins_inv
   iintro ⟨%h,ht,hh⟩ hm hw
   unfold rec_store_big
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply HeapGet ts π _ h $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   imod heapUR_update_big Own m' h m hd.symm $$ hh hm with ⟨hh,hm⟩
   iapply HeapSet ts π _ h (heap_update_big h m') $$ ht
   iintro ht
@@ -501,14 +501,14 @@ theorem sim_gen_rec_alloc (π : Handle Loc) (n : Int) (Φ : Post Loc) :
   unfold pseudorec_ins ins_inv
   iintro ⟨%h,ht,hh⟩ hw
   unfold rec_alloc
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply HeapGet ts π _ h $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply HeapSet ts π _ h (heap_alloc h (heap_fresh ∅ h) n) $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   imod heapUR_alloc Own h (heap_fresh ∅ h) n (heap_fresh_is_fresh _ _) $$ hh with ⟨hh,hb⟩
   iapply sim_gen_expr_stop
   iapply hw $$ %(heap_fresh ∅ h) %((heap_fresh_is_fresh ∅ h).2.1) [ht hh] hb
@@ -522,9 +522,9 @@ theorem sim_src_rec_scramble_heap (π : Source Unit) (h h' : HeapState) (Φ : Po
     ⊢ Tok h -∗ (Tok h' -∗ Φ (Ret ())) -∗ SRC (rec_scramble_heap heapI) @ π {{ Φ }} := by
   iintro ht hw
   unfold rec_scramble_heap
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_demonic HeapState π _ h'
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply HeapSet Src π Φ h h' $$ ht hw
 
 @[rocq_alias dimsum.examples.iris.pseudo.sim_src_rec_valid]
@@ -533,10 +533,10 @@ theorem sim_src_rec_valid (π : Source Unit) (h : HeapState) (Φ : Post Unit) (l
       (Tok h -∗ Inv h -∗ l ↦[Own] v -∗ Φ (Ret ())) -∗ SRC (rec_valid heapI l) @ π {{ Φ }} := by
   iintro ht hh hl hw
   unfold rec_valid
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply HeapGet Src π _ h $$ ht
   iintro ht
-  sim_norm
+  iapply sim_gen_itree_norm
   ihave %he := heapUR_lookup Own h l (.own 1) v $$ hh hl
   rw [he]
   iapply sim_src_assert ((some v).isSome = true) π _ rfl
@@ -878,12 +878,12 @@ theorem sim_tgt_echo_spec (π : EchoHandler Tgt) (Φ : Post RecVal) (vs : List R
   subst vs
   unfold echo_pseudo
   simp only [Bool.false_eq_true,ite_false]
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_tgt_assume True π _ trivial
   imodintro
-  sim_norm
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_rec_call_ext π ι"getc" _ [] _ false h hg $$ ht
   imod hw $$ %h hi with hw
   imod hw with hw
@@ -898,9 +898,9 @@ theorem sim_tgt_echo_spec (π : EchoHandler Tgt) (Φ : Post RecVal) (vs : List R
   isplit
   · ipureintro; trivial
   iintro !> ht
-  sim_norm
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_rec_call_ext π ι"putc" _ [v] _ false h' hp $$ ht
   imod hw $$ %h' hi with hw
   imod hw with hw
@@ -915,7 +915,7 @@ theorem sim_tgt_echo_spec (π : EchoHandler Tgt) (Φ : Post RecVal) (vs : List R
   isplit
   · ipureintro; trivial
   iintro !> ht
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_gen_expr_stop
   iapply hw
   iexists h''
@@ -935,17 +935,17 @@ theorem sim_src_echo_spec (π : EchoHandler Src) (Φ : Post RecVal) (vs : List R
   iintro ht hw
   unfold echo_pseudo
   simp only [ite_true]
-  sim_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_assume _ π
   iintro %he
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_expr_None
   imod hw $$ %he with ⟨%h₁,hi,hw⟩
   iapply sim_src_rec_scramble_heap π h h₁ $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_rec_call_ext π ι"getc" _ [] _ false h₁ hg $$ ht
   imodintro
   imod hw $$ hi with ⟨%e,hw⟩
@@ -957,12 +957,12 @@ theorem sim_src_echo_spec (π : EchoHandler Src) (Φ : Post RecVal) (vs : List R
   subst e h'
   iapply sim_gen_expr_None
   imod hw $$ %v %rfl with ⟨%h₂,hi,hw⟩
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_src_rec_scramble_heap π h₁ h₂ $$ ht
   iintro ht
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm
+  iapply sim_gen_itree_bind
   iapply sim_gen_rec_call_ext π ι"putc" _ [v] _ false h₂ hp $$ ht
   imod hw $$ hi with hw
   imod hw with ⟨%e,hw⟩
@@ -974,7 +974,7 @@ theorem sim_src_echo_spec (π : EchoHandler Src) (Φ : Post RecVal) (vs : List R
   subst e h'
   ihave ⟨-, -⟩ := hw $$ %w %rfl
   iintro !> -
-  sim_norm
+  iapply sim_gen_itree_norm
   iapply sim_src_ub
 
 end EchoRules
@@ -1012,93 +1012,93 @@ theorem sim_echo_itree_spec (π : DSHandler (GF := GF) true Src (mtrans (Lang vo
       WP echo_itree @ π {{ Φ }} := by
   iintro ⟨%e,hw⟩
   conv => rhs; arg -2; unfold echo_itree; rw [ITree.unfold_forever]
-  sim_bind
-  sim_bind
+  iapply sim_gen_itree_bind
+  iapply sim_gen_itree_bind
   iapply sim_src_demonic (gs := IT) RecEvent π _ e
-  sim_norm
-  sim_bind
+  iapply sim_gen_itree_norm (gs := IT) Src Unit
+  iapply sim_gen_itree_bind
   iapply sim_gen_visible (gs := IT) Src π
   simp only [ts_ord_later]
   imod hw with hw
-  sim_norm
+  iapply sim_gen_itree_norm (gs := IT) Src Unit
   cases e with
   | ERReturn => dsimp only; iapply sim_src_ub (gs := IT) Unit π
   | ERCall f vs h l =>
     cases l
     dsimp only
-    sim_bind
+    iapply sim_gen_itree_bind
     iapply sim_src_assume (gs := IT) _ π
     iintro %he
-    sim_norm
-    sim_bind
+    iapply sim_gen_itree_norm (gs := IT) Src Unit
+    iapply sim_gen_itree_bind
     iapply sim_src_assume (gs := IT) _ π
     iintro %hv
-    sim_norm
-    sim_bind
+    iapply sim_gen_itree_norm (gs := IT) Src Unit
+    iapply sim_gen_itree_bind
     subst f vs
     imod hw $$ %h %rfl with hw
     iapply sim_gen_visible (gs := IT) Src π
     simp only [ts_ord_later]
     imod hw with ⟨%e,hw⟩
-    sim_norm
-    sim_bind
+    iapply sim_gen_itree_norm (gs := IT) Src Unit
+    iapply sim_gen_itree_bind
     iapply sim_src_demonic (gs := IT) RecEvent π _ e
-    sim_norm
-    sim_bind
+    iapply sim_gen_itree_norm (gs := IT) Src Unit
+    iapply sim_gen_itree_bind
     iapply sim_gen_visible (gs := IT) Src π
     simp only [ts_ord_later]
     imod hw with hw
-    sim_norm
+    iapply sim_gen_itree_norm (gs := IT) Src Unit
     cases e with
     | ERCall => dsimp only; iapply sim_src_ub (gs := IT) Unit π
     | ERReturn v g l =>
       cases l
       dsimp only
-      sim_bind
+      iapply sim_gen_itree_bind
       iapply sim_src_assume (gs := IT) _ π
       iintro %he
-      sim_norm
-      sim_bind
+      iapply sim_gen_itree_norm (gs := IT) Src Unit
+      iapply sim_gen_itree_bind
       subst g
       iapply sim_src_assume (gs := IT) _ π
       iintro -
-      sim_norm
-      sim_bind
+      iapply sim_gen_itree_norm (gs := IT) Src Unit
+      iapply sim_gen_itree_bind
       imod hw $$ %v %rfl with hw
       iapply sim_gen_visible (gs := IT) Src π
       simp only [ts_ord_later]
       imod hw with ⟨%e,hw⟩
-      sim_norm
-      sim_bind
+      iapply sim_gen_itree_norm (gs := IT) Src Unit
+      iapply sim_gen_itree_bind
       iapply sim_src_demonic (gs := IT) RecEvent π _ e
-      sim_norm
-      sim_bind
+      iapply sim_gen_itree_norm (gs := IT) Src Unit
+      iapply sim_gen_itree_bind
       iapply sim_gen_visible (gs := IT) Src π
       simp only [ts_ord_later]
       imod hw with hw
-      sim_norm
+      iapply sim_gen_itree_norm (gs := IT) Src Unit
       cases e with
       | ERCall => dsimp only; iapply sim_src_ub (gs := IT) Unit π
       | ERReturn w g l =>
         cases l
         dsimp only
-        sim_bind
+        iapply sim_gen_itree_bind
         iapply sim_src_assume (gs := IT) _ π
         iintro %he
-        sim_norm
-        sim_bind
+        iapply sim_gen_itree_norm (gs := IT) Src Unit
+        iapply sim_gen_itree_bind
         subst g
         iapply sim_src_assume (gs := IT) _ π
         iintro -
-        sim_norm
-        sim_bind
+        iapply sim_gen_itree_norm (gs := IT) Src Unit
+        iapply sim_gen_itree_bind
         imod hw $$ %w %rfl with hw
         iapply sim_gen_visible (gs := IT) Src π
         simp only [ts_ord_later]
         imod hw with hw
-        sim_norm
+        iapply sim_gen_itree_norm (gs := IT) Src Unit
         iapply sim_gen_expr_stop
-        sim_norm
+        iapply sim_gen_itree_norm
         iapply sim_gen_Tau (gs := IT) Src _ π
         simp only [ts_ord_later]
         unfold echo_itree

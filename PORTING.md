@@ -4061,8 +4061,8 @@ and do not count toward the 79 sources.
   [Rewrites.lean](review/Rewrites.lean) check stopping at a return
   and continuing to an event. To reassociate a nested bind, use
   `itree_tstep_bind` or `itree_tstep_eq_bind` directly. Inference
-  simplifies the inner return first. `sim_norm` asks for an
-  `ITreeTStepEq` instance.
+  simplifies the inner return first. `sim_gen_itree_norm` takes
+  the `ITreeTStepEq` premise as an instance.
 * (2) 471–476, 498–520, 963–981. `intro_itree` introduces the
   related successor and a local `ITreeModEq` witness.
   `intro_itree_norm` first applies `tac_itree_step_auto` to the
@@ -4085,7 +4085,8 @@ and do not count toward the 79 sources.
 * 66–101. `sim_gen_itree_bind` uses `sim_gen_expr_ind` with the
   quantified continuation from line 71. `bind_rel` rewrites by
   `interp_bind` and associativity on both branches of `sim_gen_wand`.
-  `sim_bind` and `sim_norm` apply the corresponding rules.
+  Clients use `iapply sim_gen_itree_bind` and
+  `iapply sim_gen_itree_norm` directly.
 * 105–259. `sim_gen_Tau` and the strong visible, get and set rules
   use `ts_step_dem`. `interp_effect` specializes the trigger equation
   with its trailing `Tau`. `sim_gen_modify_state` simulates get,
@@ -4106,8 +4107,8 @@ and do not count toward the 79 sources.
   Both are instances of `sim_gen_expr`, the expansion of `WP`.
 * (2) `iris/expr.v` 360–374 and `iris/itree.v` 31–46, 66–101.
   The handler in `sim_gen_rec_call_ext` (`dimsum_examples/iris/pseudo.v`
-  203–227) is for a computation returning a value. After `sim_bind`
-  the expression returns a value and a heap. If instance search infers
+  203–227) is for a computation returning a value. The bind rule
+  exposes an expression that returns a value and a heap. If instance search infers
   the language from the handler first, `imod` rejects the silent switch.
   The scoped low-priority `Hotpot.elim_modal_switch_None_itree` matches
   the handler on `itree_trans` and lets the expression supply the return
@@ -4181,12 +4182,11 @@ and do not count toward the 79 sources.
   `DimSumTest.Pseudo` checks resolution at two component universes
   and explicit selection with two tables. The Rec and Echo proofs use
   inference. `pseudo_mod_lang F` names the language for a given table.
-  `sim_bind` and `sim_norm` (also `iris/itree.v` 95–100)
-  read the language and return types from the proof-mode goal.
   In `pseudo_waiting_intro` a nested bind returns `Unit ⊕ EV` inside
-  a computation returning `EV`. Typeclass search alone left the
-  return universe unresolved. Both tactics still apply only the
-  corresponding proved expression rules.
+  a computation returning `EV`. At this point Lean cannot infer the
+  return universe from the handler. `iapply sim_gen_itree_norm ts
+  (Unit ⊕ EV)` gives the result type of the inner computation.
+  The next application outside the bind uses `EV`.
 
 ## Rec over Pseudo (`dimsum_examples/iris/pseudo.v`)
 
