@@ -182,7 +182,8 @@ The [satisfiability client](DimSumTest/Satisfiable.lean) uses
 `iSatStart h`, `iSatStop h'` and `iSatMono h'` to save and resume
 both named contexts. [WeakEmbed.lean](DimSumTest/Iris/WeakEmbed.lean)
 uses `imodintro @ᵂ` for embeddings between BI carriers at different
-universe levels.
+universe levels. Specify the embedding in the goal. The proposition
+inside the embedding may still be an open witness.
 
 ## Verification
 

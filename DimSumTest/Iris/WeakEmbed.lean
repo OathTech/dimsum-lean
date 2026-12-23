@@ -107,6 +107,58 @@ example {B : Type 1} [BI B] (Q : B) : Q ⊢ Q := by
   fail_if_success imodintro @ᵂ
   iexact h
 
+-- Leave a witness open with iexists. A known embedding can still carry it.
+section
+variable {A : Type} {B : Type 1} [BI A] [BI B] (W : BiWeakEmbed A B) (P : A)
+
+example : ⌈P @ᵂ W⌉ ⊢ ∃ Q : B, Q := by
+  iintro hp
+  iexists _
+  fail_if_success imodintro @ᵂ
+  iexact hp
+
+example : ⌈P @ᵂ W⌉ ⊢ ∃ V : BiWeakEmbed A B, ⌈P @ᵂ V⌉ := by
+  iintro hp
+  iexists _
+  fail_if_success imodintro @ᵂ
+  iexact hp
+
+example : ⌈P @ᵂ W⌉ ⊢ ∃ Q : A, ⌈Q @ᵂ W⌉ := by
+  iintro hp
+  iexists _
+  imodintro @ᵂ
+  iexact hp
+
+-- With an empty context, the rewrite explicitly supplies the missing embedding.
+example : ⊢ ∃ V : BiWeakEmbed A B, ⌈emp @ᵂ V⌉ ∗ ⌜V = W⌝ := by
+  iexists _
+  isplitl
+  · fail_if_success imodintro @ᵂ
+    rw [(weak_embed_emp W).to_eq]
+    itrivial
+  · ipureintro
+    rfl
+
+example : ⊢ ∃ V : BiWeakEmbed A B, ⌈P @ᵂ V⌉ -∗ ⌈P @ᵂ W⌉ := by
+  iexists _
+  iintro hp
+  fail_if_success imodintro @ᵂ
+  iexact hp
+
+example : ⊢ ∃ Q : B, Q -∗ ⌈P @ᵂ W⌉ := by
+  iexists _
+  iintro hp
+  fail_if_success imodintro @ᵂ
+  iexact hp
+
+example : ⊢ ∃ Q : A, ⌈Q @ᵂ W⌉ -∗ ⌈P @ᵂ W⌉ := by
+  iexists _
+  iintro hp
+  imodintro @ᵂ
+  iexact hp
+
+end
+
 #print axioms DimSum.weak_embed_exist
 #print axioms DimSum.weak_embed_sep_homomorphism
 #print axioms DimSum.weak_embed_big_sepMS

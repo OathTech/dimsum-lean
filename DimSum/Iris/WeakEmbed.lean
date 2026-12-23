@@ -490,6 +490,22 @@ action of `modality_weak_embed_mixin` to an IPM context across levels. -/
 meta section
 open Lean Meta Elab Tactic Qq
 
+/-- Match at a fresh depth so unification can solve the pattern variables
+without choosing any of the caller's existential witnesses. -/
+def matchWeakEmbed {b : Q(Type v)} (bb : Q(BI $b)) (goal : Q($b)) :
+    ProofModeM ((u : Level) × (a : Q(Type u)) × (ba : Q(BI $a)) ×
+      Q(@BiWeakEmbed $a $b $ba $bb) × Q($a)) := withNewMCtxDepth do
+  let u ← mkFreshLevelMVar
+  let a ← mkFreshExprMVarQ q(Type u)
+  let ba ← mkFreshExprMVarQ q(BI $a)
+  let W ← mkFreshExprMVarQ q(@BiWeakEmbed $a $b $ba $bb)
+  let P ← mkFreshExprMVarQ q($a)
+  unless ← isDefEq goal q(($W).weak_embed $P) do throwIPMError "expected a weak embedding"
+  let W ← instantiateMVars W
+  if W.isMVar then throwIPMError "specify the weak embedding in the goal"
+  return ⟨← instantiateLevelMVars u, ← instantiateMVars a, ← instantiateMVars ba,
+    W, ← instantiateMVars P⟩
+
 def weakEmbedAction {a : Q(Type u)} {b : Q(Type v)}
     {ba : Q(BI $a)} {bb : Q(BI $b)} {e}
     (W : Q(BiWeakEmbed $a $b)) (Δ : @Hyps v b bb e) :
@@ -497,9 +513,20 @@ def weakEmbedAction {a : Q(Type u)} {b : Q(Type v)}
   match Δ with
   | .emp _ => return ⟨_, .mkEmp ba, q((modality_weak_embed_mixin $W).2.1)⟩
   | .hyp _ name ivar p P _ => do
-    let Q ← mkFreshExprMVarQ q($a)
-    let .some h ← ProofModeM.trySynthInstanceQ q(IntoWeakEmbed $p $W $P $Q)
-      | throwIPMError "cannot transform {name} : {P} through {W}"
+    -- Protect witnesses in the hypothesis as well. Only obligations created
+    -- by this search should be registered as new proof-mode goals.
+    let result ← withNewMCtxDepth do
+      let Q ← mkFreshExprMVarQ q($a)
+      let .some (h, _) ← ProofMode.trySynthInstanceQ q(IntoWeakEmbed $p $W $P $Q)
+        | throwIPMError "cannot transform {name} : {P} through {W}"
+      abstractMVars h
+    let (goals, _, h) ← openAbstractMVarsResult result
+    for m in goals do addMVarGoal m.mvarId!
+    let ty ← whnf (← inferType h)
+    let_expr IntoWeakEmbed _ _ _ _ _ _ _ Q := ty
+      | throwIPMError "unexpected embedding instance {ty}"
+    have Q : Q($a) := Q
+    have h : Q(IntoWeakEmbed $p $W $P $Q) := h
     return ⟨_, .mkHyp ba name ivar p Q, q((modality_weak_embed_mixin $W).1 $p $P $Q $h)⟩
   | .sep _ _ _ _ l r => do
     let ⟨x,l',hl⟩ ← weakEmbedAction W l
@@ -507,17 +534,12 @@ def weakEmbedAction {a : Q(Type u)} {b : Q(Type v)}
     return ⟨_, .mkSep l' r',
       q((sep_mono $hl $hr).trans ((modality_weak_embed_mixin $W).2.2.2.1 $x $y))⟩
 
-/-- Introduce a weak embedding across BI universes. The goal determines the
+/-- Introduce a weak embedding across BI universes. The goal must determine the
 embedding. Each hypothesis needs an `IntoWeakEmbed` instance and retains its
 name and persistence. Use stock `imodintro` for a common BI universe. -/
 scoped elab "imodintro " "@ᵂ" : tactic => do
-  ProofModeM.runTactic `imodintro fun g {prop, bi, hyps, goal, ..} => do
-    let u ← mkFreshLevelMVar
-    let a ← mkFreshExprMVarQ q(Type u)
-    let ba ← mkFreshExprMVarQ q(BI $a)
-    let W ← mkFreshExprMVarQ q(@BiWeakEmbed $a $prop $ba $bi)
-    let P ← mkFreshExprMVarQ q($a)
-    unless ← isDefEq goal q(($W).weak_embed $P) do throwIPMError "expected a weak embedding"
+  ProofModeM.runTactic `imodintro fun g {bi, hyps, goal, ..} => do
+    let ⟨_,_,_,W,P⟩ ← matchWeakEmbed bi goal
     let ⟨_,Δ,h⟩ ← weakEmbedAction W hyps
     let hp ← addBIGoal Δ P
     g.assign q(Entails.trans $h ((modality_weak_embed_mixin $W).2.2.1 $hp))

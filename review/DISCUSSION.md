@@ -198,6 +198,20 @@ reduce the match at the event itself.
   keep an embedding or simplify it. The same choice applies to the
   ordinal later. In both cases the default lemma is usable directly.
 
+### Open witnesses in the proof mode
+
+In the [weak embedding client](../DimSumTest/Iris/WeakEmbed.lean),
+`iexists _` asks Lean to leave a witness open. With a hypothesis
+`⌈P @ᵂ W⌉` and a goal `⌈P @ᵂ ?V⌉`, an unrestricted search for
+`IntoWeakEmbed` could pick `W` for `?V`. It could also specialize a
+hypothesis with an unknown embedding to match the goal. Both choices
+can affect other goals sharing the witness.
+
+`imodintro @ᵂ` now fails in both situations. It still moves from
+`⌈?Q @ᵂ W⌉` to `?Q` when `W` is known. In that case `iexact` can
+supply the final witness. These checks exercise the Lean adapter for
+carriers at different universe levels.
+
 ## Nonunique translations and pure steps
 
 [Translation.v](Translation.v) and [Translation.lean](Translation.lean)

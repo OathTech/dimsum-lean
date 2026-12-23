@@ -1281,6 +1281,10 @@ the correspondence claims for `refines_meta.v`.
   cross-level instance of Iris-Lean's single-level `FromModal`.
   The [client](DimSumTest/Iris/WeakEmbed.lean) also tests the opposite
   universe order, empty contexts and rejection of unrelated goals.
+  Matching the goal and searching for `IntoWeakEmbed` each run at a
+  fresh metavariable depth. This keeps a witness left by `iexists _`
+  available to the client. Only new obligations from instance search
+  become additional goals.
 
 ## dimsum/iris/sat.v
 
