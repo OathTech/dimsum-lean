@@ -16,12 +16,14 @@ std++ `dev.2026-11-27.2.4bfcd9aa`, RecordUpdate 0.3.6, ITree 5.2.1
 and Paco 4.2.3. The native query uses the Rocq 9.2 OCaml interface,
 including the development files for `rocq-runtime.vernac`. It was tested
 with OCaml 4.14.2 and ocamlfind 1.9.8. The Python scripts use the
-standard library of Python 3.9 or newer.
+standard library of Python 3.9 or newer. See [local Rocq setup](#local-rocq-setup)
+for a separate switch with these versions.
 
-From the [Lean package](../README.md) directory, run
+Run these commands in the [Lean repository](../README.md). Set `src`
+to your Rocq checkout if you keep it elsewhere.
 
 ```sh
-src=/path/to/dimsum-rocq
+src="$PWD/.lake/dimsum-rocq"
 make -C "$src" -j2
 lake --no-cache build
 python3 review/compare.py "$src" --show dimsum.examples.compiler.compiler.compile_correct
@@ -183,3 +185,42 @@ The package has no other runtime annotations. The pinned Iris-Lean
 [proof mode](https://github.com/leanprover-community/iris-lean/blob/dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa/Iris/Iris/ProofMode/SynthInstanceAttr.lean#L312-L351)
 uses unsafe code to deserialize tactics and register attributes. Those
 operations run during elaboration and do not occur in the proof terms.
+
+## Local Rocq setup
+
+The following recipe targets Linux with opam 2.5.2, Bubblewrap, Git,
+GNU Make, a C toolchain, Linux userspace headers,
+`pkg-config` and GMP development headers.
+It creates a separate opam root under `.lake`. The pinned package
+index contains the Iris and std++ versions required by the reference
+build. Run this once in the Lean repository root. Downloading the
+packages and cloning the upstream source require network access.
+
+```sh
+(
+  set -eu
+  unset OPAMSWITCH
+  export OPAMROOT="$PWD/.lake/review-opam"
+  mkdir -p .lake
+  opam init --bare --no-setup --no-opamrc
+  opam switch create --no-switch review \
+    --packages=ocaml-variants.4.14.2+options,ocaml-option-flambda
+  opam repository add --switch=review coq-released https://rocq-prover.org/opam/released
+  opam repository add --switch=review iris-dev \
+    'git+https://gitlab.mpi-sws.org/iris/opam.git#8e7da9e5656d234e0376e558df6769dc8b1f7514'
+  opam install --switch=review ocamlfind.1.9.8 coq.9.2.0 rocq-stdlib.9.2.0 \
+    rocq-elpi.3.8.0 rocq-stdpp.dev.2026-11-27.2.4bfcd9aa \
+    rocq-iris.dev.2026-11-29.1.4750006f coq-record-update.0.3.6 \
+    coq-paco.4.2.3 coq-itree.5.2.1
+  src="$PWD/.lake/dimsum-rocq"
+  git clone --no-checkout https://gitlab.mpi-sws.org/iris/dimsum.git "$src"
+  git -C "$src" checkout --detach be5a4ccb58f985a7024f62afea362d0e404601bd
+)
+```
+
+For each session, open a shell with this switch and follow
+[Reproduce](#reproduce). Use `exit` to return to the original shell.
+
+```sh
+opam exec --root="$PWD/.lake/review-opam" --switch=review --set-root --set-switch -- sh
+```

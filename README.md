@@ -12,32 +12,56 @@ including the Rec-to-Asm compiler and its clients.
 * [Review](review/DISCUSSION.md) describes checks that distinguish
   closely related statements and programs.
 
-## Build and use
+## Build and check
 
-Use Lean 4.36.0. Run the following commands from the directory containing
-[this package](lakefile.toml). The default build includes the library and
-[its Lean clients](DimSumTest.lean). It requires no Rocq installation.
+With Git and [Elan](https://github.com/leanprover/elan) installed, run
+these commands in the repository root. Elan selects [Lean 4.36.0](lean-toolchain).
+The default build includes the library and [its Lean clients](DimSumTest.lean).
 
 ```sh
-lake build
+lake --no-cache build
 lake env lean AxiomReport.lean
 lake check
 ```
 
-For a separate project with a sibling `dimsum` directory, add this entry
-to its `lakefile.toml` and run `lake update dimsum` in the client.
+The first build fetches the sources pinned in [lake-manifest.json](lake-manifest.json).
+The flag `--no-cache` builds from source without looking for a prebuilt
+release of Iris-Lean. For an offline build with the toolchain already
+installed, place separate Git checkouts at the recorded revisions under
+`.lake/packages/`, using each package's name from the manifest.
+
+`lake test` builds the client suite and its dependencies. The build prints
+axiom reports. For isolated kernel replay, `lake check` needs a Linux host
+where Bubblewrap can create its sandbox. See [verification](#verification)
+for coverage. Only the optional [source comparison](review/README.md)
+requires Rocq.
+
+## Use in another project
+
+For a sibling checkout named `dimsum-lean`, add the following dependency
+to the client's `lakefile.toml`. The Lake package name is `dimsum` and
+the Lean module name is `DimSum`.
 
 ```toml
 [[require]]
 name = "dimsum"
-path = "../dimsum"
+path = "../dimsum-lean"
 ```
 
-The [manifest](lake-manifest.json) pins [Iris-Lean](https://github.com/leanprover-community/iris-lean/tree/dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa/Iris),
-[Coinductive](https://github.com/ISTA-PLV/coinductive/tree/e9b076be95c23b03577cd3041ce55f20df214a9b),
-Batteries and Qq. For an offline build, put separate checkouts of
-the recorded revisions in `.lake/packages/` under the package names
-from the manifest. Run `lake --no-cache build`.
+Run `lake update dimsum` in the client. Import the modules you need in
+one of its build targets and run `lake --no-cache build`. To try a
+standalone file that imports the whole library, run
+`lake --no-cache build DimSum` before `lake env lean File.lean`.
+For a Git dependency, replace `path` with `git` pointing to the repository
+and `rev` set to the desired commit. Keep the client's manifest to
+reproduce the resolved versions.
+
+The library uses
+[Iris-Lean at dd3afcc7](https://github.com/leanprover-community/iris-lean/tree/dd3afcc7bf8f47737f92249b08ecbc0cf254c9aa/Iris)
+and [Coinductive at e9b076b](https://github.com/ISTA-PLV/coinductive/tree/e9b076be95c23b03577cd3041ce55f20df214a9b).
+The [Iris adapters](DimSum/Iris/Adapter) let Hotpot store module states
+and ordinal bounds in the same signature. They live in this package
+and require no modifications to Iris-Lean.
 
 ## Try a proof
 
@@ -152,12 +176,19 @@ universe levels.
 
 ## Verification
 
-The trust checks are the library and client build, inspection of
+The correctness checks are the library and client build, inspection of
 `#print axioms` on the headline results, and isolated kernel replay
-with `lake check`. The latter requires a working Bubblewrap sandbox.
-Replay with isolation disabled is only a diagnostic. For a focused
-axiom report run, for example, `lake env lean DimSumTest/Iris/Sim.lean`.
-The permitted axioms are `propext`, `Classical.choice` and `Quot.sound`.
+with `lake check`. The permitted axioms are `propext`, `Classical.choice`
+and `Quot.sound`. To inspect a single file after building, run
+`lake env lean DimSumTest/Iris/Sim.lean`.
+
+In Lean 4.36 the exporter starts at noninternal names and follows their
+dependencies. The public [silent-loop](DimSumTest/Silent.lean) and
+[wrong-return](DimSumTest/Examples/RecBehavior.lean) results are among
+these roots. The build also checks private examples. For a diagnostic
+that replays the full imported environment in a fresh kernel, run
+`lake env leanchecker --fresh DimSumTest`. This command does not check
+the axiom list. Replay with isolation disabled is also diagnostic only.
 
 [AxiomReport.lean](AxiomReport.lean) also inspects the imported library
 and test declarations. It follows types and proof terms through imports,
