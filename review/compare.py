@@ -371,6 +371,25 @@ def check_public(aliases, lean, work):
         env=dict(os.environ, DIMSUM_PUBLIC=str(table)))
 
 
+def check_rocq(files, work):
+    print(f"Replaying {len(files)} Rocq modules and their dependencies", flush=True)
+    run(["rocq", "check", "-silent", "-o", *loadpath(files), *files], cwd=work, check=True)
+
+
+def show_assumptions(files, work, name, target):
+    """Use the two systems' assumption queries on a validated, compiled pair."""
+    commands = [f"Require {m}." for m in files]
+    commands.append(f"Print Assumptions {name}.")
+    (work / "Assumptions.v").write_text("\n".join(commands) + "\n")
+    print(f"Rocq assumptions of {name}", flush=True)
+    run(["rocq", "compile", "-q", *loadpath(files), "Assumptions.v"], cwd=work, check=True)
+    # Quote each component so Lean keywords resolve as in Public.lean.
+    qualified = ".".join(f"«{part}»" for part in target.split("."))
+    print(f"Lean axioms of {target}", flush=True)
+    run(["lake", "--no-cache", "env", "lean", "--stdin"], cwd=ROOT, check=True,
+        input=f"import DimSum\n#print axioms {qualified}\n", text=True)
+
+
 def check_clients(files, work):
     inputs = {p.stem for p in HERE.glob("*.v")}
     outputs = {p.stem for p in HERE.glob("*.lean")} - {"Dependencies", "Public"}
@@ -388,7 +407,10 @@ def check_clients(files, work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="root of a compiled DimSum checkout")
-    parser.add_argument("--show", help="direct references and reachable proofs of this qualified Rocq name")
+    parser.add_argument("--show", metavar="ROCQ_NAME",
+                        help="references, reachable proofs and assumptions for this qualified Rocq name")
+    parser.add_argument("--rocq-check", action="store_true",
+                        help="replay the active modules and their dependencies with rocq check")
     parser.add_argument("--extra", action="store_true",
                         help="list additional Lean lemma uses and compare reachable proofs for all pairs")
     parser.add_argument("--programs", action="store_true", help="compare example program bodies")
@@ -400,12 +422,16 @@ def main():
     with TemporaryDirectory(prefix="dimsum-review-", dir=ROOT / ".lake") as tmp:
         work = Path(tmp)
         os.environ["TMPDIR"] = tmp
+        if args.rocq_check:
+            check_rocq(files, work)
         query(files, work, args.programs)
         rocq, lean, deps, owner = load(work)
         check_imports(modules, deps, imports, exports)
         aliases, reverse, paired = resolve(expected, rocq, lean, owner, kinds)
         check_public(aliases, lean, work)
         report(rocq, lean, kinds, aliases, reverse, paired, args)
+        if args.show:
+            show_assumptions(files, work, args.show, aliases[args.show])
         if args.programs:
             sys.dont_write_bytecode = True
             import programs

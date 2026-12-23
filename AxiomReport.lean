@@ -9,6 +9,22 @@ all declarations in the imported package modules, including clients.
 
 open Lean
 
+/-- Compare the source trees with the actual imports of DimSumTest. An
+unimported file would otherwise escape this audit. -/
+private def checkCoverage (env : Environment) (dir : System.FilePath) : IO Unit := do
+  for root in [`DimSum, `DimSumTest] do
+    let imported := env.header.moduleNames.filter (root.isPrefixOf ·)
+    unless imported.contains root do throw (IO.userError s!"missing root module {root}")
+    for file in ← (dir / root.toString).walkDir do
+      if file.extension != some "lean" then continue
+      let mod ← moduleNameOfFileName file (some dir)
+      unless imported.contains mod do
+        throw (IO.userError s!"{mod} is outside the audit. Import it and rebuild {root}")
+    for mod in imported do
+      let file := modToFilePath dir mod "lean"
+      unless ← file.pathExists do throw (IO.userError s!"no source for imported module {mod}")
+    IO.println s!"{root} covers {imported.size} source modules including its root"
+
 private def standard (n : Name) : Bool :=
   #[`Classical.choice,`propext,`Quot.sound].contains n
 
@@ -48,6 +64,8 @@ private def ctorPair (env : Environment) (index impl : Name) : Bool :=
 
 run_cmd do
   let env ← getEnv
+  let file : System.FilePath := ← getFileName
+  checkCoverage env (file.parent.getD ".")
   let mut entries : Nat := 0
   let mut names : NameSet := {}
   let mut proofs : NameSet := {}

@@ -373,6 +373,6 @@ python3 review/compare.py "$src" --programs --clients --extra --trust
 python3 review/compare.py "$src" --show dimsum.core.iris.sim.sim_adequacy
 ```
 
-[The trust checks](../README.md#verification) include isolated kernel
-replay separately. The comparison inspects compiled terms and runs
-client proofs. It does not replay the libraries.
+[The trust checks](../README.md#verification) include isolated Lean
+kernel replay separately. To replay the Rocq library as well, add
+`--rocq-check` to either comparison command.

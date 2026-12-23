@@ -2,11 +2,11 @@
 
 > [!WARNING]
 > **Early alpha.** AI agents built the entire Lean port, including its
-> proofs, tests, comparison tools and documentation. A proof can pass
-> Lean's kernel checks even if the translation weakens a specification
-> or adds an assumption. Before relying on a result, use the
-> [source guide](PORTING.md) to compare its statement and definitions
-> with the original Rocq development.
+> proofs, tests, comparison tools and documentation. Expect breaking
+> changes. A proof can pass Lean's kernel checks even if the translation
+> weakens a specification or adds an assumption. Before relying on a
+> result, use the [source guide](PORTING.md) to compare its statement
+> and definitions with the original Rocq development.
 
 DimSum lets you compare the behavior of programs written in different
 languages. Hotpot is an Iris program logic for proving those refinements
@@ -23,7 +23,8 @@ including the Rec-to-Asm compiler and its clients.
 ## Build and check
 
 With Git and [Elan](https://github.com/leanprover/elan) installed, run
-these commands in the repository root. Elan selects [Lean 4.36.0](lean-toolchain).
+these commands from the top of your working tree. Elan selects
+[Lean 4.36.0](lean-toolchain).
 The default build includes the library and [its Lean clients](DimSumTest.lean).
 
 ```sh
@@ -201,20 +202,23 @@ that replays the full imported environment in a fresh kernel, run
 `lake env leanchecker --fresh DimSumTest`. This command does not check
 the axiom list. Replay with isolation disabled is also diagnostic only.
 
-[AxiomReport.lean](AxiomReport.lean) also inspects the imported library
-and test declarations. It follows types and proof terms through imports,
-including alternate bodies of generated equation lemmas. It reports
-unexpected axioms and rejects unsafe or partial declarations in the
-logical dependency graph. It lists runtime overrides separately. Lean's
-kernel uses the logical definitions of operations such as arithmetic,
+[AxiomReport.lean](AxiomReport.lean) checks that every Lean file under
+`DimSum/` and `DimSumTest/` is present in the imported environment.
+It follows types and proof terms through imports, including alternate
+bodies of generated equation lemmas. It rejects unexpected axioms
+and unsafe or partial declarations in the logical dependency graph.
+It lists runtime overrides separately. Lean's kernel uses the logical
+definitions of operations such as arithmetic,
 including when the compiler uses `extern` or `implemented_by`.
 
 The [compiled comparison](review/README.md) is a separate review of
 the translation. It checks the active inventory, imports, declaration
 order and selected type and proof properties. It also runs paired clients
-and checks program data extracted from Rocq. A successful replay checks
-the Lean statements. It cannot establish that the translation matches
-the intended source.
+and checks program data extracted from Rocq. Use `--show` for both
+systems' assumptions on a selected declaration and `--rocq-check` for
+a separate replay of the reference library. Kernel replay verifies
+proofs against the statements in each system. It cannot establish
+that the translation matches the intended source.
 
 ## Credits and licenses
 

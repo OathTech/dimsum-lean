@@ -24,18 +24,20 @@ to your Rocq checkout if you keep it elsewhere.
 
 ```sh
 src="$PWD/.lake/dimsum-rocq"
+git -C "$src" diff --exit-code be5a4ccb58f985a7024f62afea362d0e404601bd -- \
+  _CoqProject dimsum dimsum_examples
 make -C "$src" -j2
 lake --no-cache build
 python3 review/compare.py "$src" --show dimsum.examples.compiler.compiler.compile_correct
-python3 review/compare.py "$src" --programs --clients --trust
+python3 review/compare.py "$src" --programs --clients --trust --rocq-check
 ```
 
-Rebuild both libraries after edits. The query checks the `.glob`
-digests, the logical module names and the comparison between source and
-compiled aliases. It cannot detect every stale proof body. It compiles
-a native Rocq plugin and temporary clients under `.lake`, then removes
-the temporary directory. Use the normal [trust checks](../README.md#verification)
-for any proof claim.
+The Git comparison should print no changes. Rebuild both libraries
+after edits. The query checks the `.glob` digests, logical module names
+and agreement between source and compiled aliases. It cannot detect
+every stale proof body. It compiles a native Rocq plugin and temporary
+clients under `.lake`, then removes the temporary directory. Use the
+normal [trust checks](../README.md#verification) for any proof claim.
 
 ## Reading the report
 
@@ -101,6 +103,8 @@ for any proof claim.
   and body references, including definitions, instances, constructors and
   projections. It also lists proofs reachable only through the Rocq
   body, following indirect paths through named definitions and instances.
+  It runs Rocq's `Print Assumptions` and Lean's `#print axioms` on
+  the selected pair. These queries follow dependencies outside DimSum.
   `--extra` gives the counts for each [such starting declaration](DISCUSSION.md#following-intermediate-declarations).
   For `compile_correct`, look for the four `pass_fn_correct`
   lemmas, the wrapper refinement lemmas and `r2a_bij_vertical_N`.
@@ -156,10 +160,21 @@ The latter have their own proof dependencies and clients.
 ## Additional checks
 
 `--clients` compiles each paired Rocq and Lean example here.
+
+`--rocq-check` runs `rocq check -silent -o` on every active module
+before loading the comparison plugin. The checker recursively replays
+their dependencies and prints the assumptions of the whole environment.
+With the reference switch this includes five assumptions from DimSum,
+seven from Stdlib and `ITree.Axioms.guarded_choice`. Use `--show` to find
+which assumptions a particular result uses. See the [Lean counterparts
+of the source assumptions](../PORTING.md#dimsumaxiomsv).
+
 `--trust` runs [AxiomReport.lean](../AxiomReport.lean), which can also
-run separately with `lake env lean AxiomReport.lean`. It scans every
-library and test entry. The same equation lemma can occur in several
-module files, so the report gives both raw and distinct counts.
+run separately with `lake env lean AxiomReport.lean`. It compares the
+source trees with the imported modules in both directions, then scans
+every library and test entry. Rebuild after changes to source contents.
+The same equation lemma can occur in several module files, so the
+report gives both raw and distinct counts.
 For example, a local copy of `val_to_bool.eq_2` in
 `DimSum.Examples.Compiler.Codegen` refers to a private match equation.
 The audit includes direct dependencies of each alternate body as
@@ -174,8 +189,8 @@ an unsafe or partial declaration there and permits only `propext`,
 `Classical.choice` and `Quot.sound` as axioms. It does not replay
 the kernel or follow native implementations as proofs.
 
-At the pinned Lean version the audit visits 31,505 declarations from
-11,997 roots. The three standard axioms above are the only ones used.
+At the pinned Lean version the audit visits 31,660 declarations from
+12,042 roots. The three standard axioms above are the only ones used.
 There are 81 `extern` and 70 `implemented_by` annotations in this
 closure. Of the latter, 65 implement constructor indices. The rest
 cover `Array.foldlM`, `Nat.repr` and the three `Lean.Name` constructors.
@@ -193,7 +208,7 @@ GNU Make, a C toolchain, Linux userspace headers,
 `pkg-config` and GMP development headers.
 It creates a separate opam root under `.lake`. The pinned package
 index contains the Iris and std++ versions required by the reference
-build. Run this once in the Lean repository root. Downloading the
+build. Run this once from the top of your Lean working tree. Downloading the
 packages and cloning the upstream source require network access.
 
 ```sh
