@@ -1,6 +1,6 @@
 (* Exercise the two paths through compiler.v 40–44. *)
 From dimsum.core Require Import base.
-From dimsum.examples Require Import rec asm compiler.monad compiler.codegen compiler.compiler.
+From dimsum.examples Require Import rec asm rec_to_asm2 compiler.monad compiler.codegen compiler.compiler.
 From dimsum.examples.compiler Require Import linearize linear_rec.
 Import cr2a_test.
 Open Scope Z_scope.
@@ -25,3 +25,33 @@ Definition sum_code : list deep_asm_instr := ltac:(r2a_compile sum_table 9999 te
 Example sum_result : compile sum_table 9999 test_sum = CSuccess sum_code.
 Proof. vm_compute. reflexivity. Qed.
 Example sum_length : length sum_code = 55%nat := eq_refl.
+
+(* Counterpart of the compiler behavior test in DimSumTest. *)
+Definition constant_fn (z : Z) : fndef := {|
+  fd_args := [];
+  fd_static_vars := [];
+  fd_vars := [];
+  fd_body := Val (ValNum z);
+  fd_static := I;
+|}.
+
+Definition constant_code (z : Z) : list deep_asm_instr :=
+  [Aload "R17" "SP" (-1); Astore "R30" "SP" (-1);
+   Aadd "SP" "SP" (-1); Amov "R0" z; Aadd "SP" "SP" 1;
+   Aload "R30" "SP" (-1); Aret].
+
+Example constant_output (z : Z) :
+  compile (<["main" := 100]> ∅) 0 (constant_fn z) = CSuccess (constant_code z).
+Proof. vm_compute. reflexivity. Qed.
+
+Example constant_refines (z : Z) :
+  trefines (asm_mod (deep_to_asm_instrs 100 (constant_code z)))
+    (rec_to_asm (list_to_set (seqZ 100 7)) (<["main" := 100]> ∅) ∅ ∅
+      (rec_mod (<["main" := constant_fn z]> ∅))).
+Proof.
+  have Hrange : dom (deep_to_asm_instrs 100 (constant_code z)) =
+      (list_to_set (seqZ 100 7) : gset Z).
+  { reflexivity. }
+  rewrite -Hrange.
+  apply: (compile_correct 0); [apply constant_output|done|..]; compute_done.
+Qed.

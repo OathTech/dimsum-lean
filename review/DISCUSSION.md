@@ -64,8 +64,12 @@ guard page required by [the wrapper](../DimSum/Examples/RecToAsm2.lean).
 resources for an empty heap and no arguments. The [shared Rec proof](../DimSumTest/Examples/RecBehavior.lean)
 reduces the call to a return. The wrapper must put the first returned
 value in `R0`, and its value relation for an integer requires equality.
-This argument concerns this family of functions. It gives no general
-termination or full abstraction result.
+The [Rocq client](Compiler.v) independently computes the seven
+instructions and applies the pinned compiler theorem to the same
+fixed layout. The [Lean client](Compiler.lean) checks the explicit
+instruction list and both directions of the refinement test. The
+converse is a Lean result for this family of functions. It gives
+no general termination or full abstraction result.
 
 ## Parsing and binding
 

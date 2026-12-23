@@ -161,7 +161,10 @@ The latter have their own proof dependencies and clients.
 
 ## Additional checks
 
-`--clients` compiles each paired Rocq and Lean example here.
+`--clients` compiles each paired Rocq and Lean example here. The
+[compiler client](Compiler.lean) imports the [behavior test](../DimSumTest/Examples/Compiler/Behavior.lean)
+from the default build. It checks the same seven instructions and
+address range as the [Rocq client](Compiler.v) for any integer result.
 
 `--rocq-check` runs `rocq check -silent -o` on every active module
 before loading the comparison plugin. The checker recursively replays

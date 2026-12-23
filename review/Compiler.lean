@@ -4,6 +4,7 @@ import DimSum.Examples.Compiler.Compiler
 import DimSum.Examples.Compiler.Linearize
 import DimSum.Examples.Rec
 import DimSum.Examples.Asm
+import DimSumTest.Examples.Compiler.Behavior
 
 open DimSum DimSum.Examples DimSum.Examples.cr2a_test Iris.Std
 attribute [local instance] default_rec_label_params
@@ -42,3 +43,20 @@ example : sumCode.length = 55 := by
   have h : List.length <$> compile sumTable 9999 test_sum = CSuccess 55 := by cbv
   rw [sum_result] at h
   exact CompilerSuccess.CSuccess.inj h
+
+-- State the two Rocq checks explicitly against the Lean behavior test.
+-- The Lean proof also rules out every different result.
+open DimSumTest.Compiler.Behavior
+
+example (z : Int) :
+    compile (<[ι"main" := 100]>∅) 0 ⟨[],[],[],Val (ValNum z),rfl⟩ =
+    CSuccess [Aload ι"R17" ι"SP" (-1), Astore ι"R30" ι"SP" (-1),
+      Aadd ι"SP" ι"SP" (ImmediateOp (-1)), Amov ι"R0" (ImmediateOp z),
+      Aadd ι"SP" ι"SP" (ImmediateOp 1), Aload ι"R30" ι"SP" (-1), Aret] :=
+  compiled z
+
+example (z w : Int) :
+    trefines (binary z)
+      (rec_to_asm (LawfulSet.ofList (seqZ 100 7)) (<[ι"main" := 100]>∅) ∅ ∅
+        (rec_mod (<[ι"main" := ⟨[],[],[],Val (ValNum w),rfl⟩]>∅))) ↔ z = w :=
+  wrapper_refines_iff z w
