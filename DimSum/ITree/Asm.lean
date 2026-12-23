@@ -102,13 +102,6 @@ private def asm_loop (ins : Code) (_ : Ordinal.{1}) (x : ITreeState asm_event AS
     | AWaitingSyscall _ => False
     | _ => True
 
-local macro "go_i" : tactic => `(tactic| (tstep_i; intro_itree_norm))
-local macro "go_s" : tactic => `(tactic| (tstep_s; intro_itree_norm))
-
-local macro "again " lp:term:max : tactic => `(tactic| (
-  apply $lp _ _ _ (o_le.refl _)
-  exact ⟨by assumption,rfl,rfl,rfl,rfl,rfl,trivial⟩))
-
 @[rocq_alias dimsum.core.itree.asm.asm_itree_refines_asm]
 theorem asm_itree_refines_asm (ins : Code) :
     trefines (itree_mod asm_itree (asm_init ins)) (asm_mod.{1} ins) := by
@@ -123,7 +116,7 @@ theorem asm_itree_refines_asm (ins : Code) :
   haveI : ITreeModEq t _ := ⟨ht⟩
   tstep_i
   rw [← asm_itree]
-  intro_itree_norm
+  intro_itree
   tstep_i
   unfold itree_mod_rel
   dsimp only [set_asm_run_state,set_asm_regs,set_asm_mem]
@@ -139,18 +132,18 @@ theorem asm_itree_refines_asm (ins : Code) :
     haveI : ITreeModEq u _ := ⟨hu⟩
     tstep_i
     intro regs'
-    intro_itree_norm
+    intro_itree
     tstep_i
     intro mem'
-    intro_itree_norm
+    intro_itree
     tstep_i
     intro i' hi
-    intro_itree_norm
-    go_i
+    intro_itree
+    tstep_i; intro_itree
     tstep_s
     refine ⟨_,_,regs',mem',rfl,hi,rfl,?_⟩
-    go_i; go_i; go_i; go_i; go_i; go_i; go_i
-    again loop
+    iterate 7 (tstep_i; intro_itree)
+    exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
   | ARunning is =>
     rcases is with _ | ⟨op,es⟩
     · dsimp only at hu
@@ -158,52 +151,52 @@ theorem asm_itree_refines_asm (ins : Code) :
       | some is =>
         simp only [hi] at hu
         haveI : ITreeModEq u _ := ⟨hu⟩
-        go_i; go_i; go_i
+        iterate 3 (tstep_i; intro_itree)
         tstep_s
         refine ⟨_,rfl,?_⟩
         rw [hi]
-        again loop
+        exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
       | none =>
         simp only [hi] at hu
         haveI : ITreeModEq u _ := ⟨hu⟩
-        go_i
+        tstep_i; intro_itree
         tstep_s
         refine ⟨_,rfl,?_⟩
         rw [hi]
         refine ⟨rfl,?_⟩
-        go_i; go_i; go_i
-        again loop
+        iterate 3 (tstep_i; intro_itree)
+        exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
     cases op <;> dsimp only at hu <;> haveI : ITreeModEq u _ := ⟨hu⟩
     case WriteReg =>
-      go_i; go_i; go_i; go_i; go_i
+      iterate 5 (tstep_i; intro_itree)
       tstep_s
-      again loop
+      exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
     case ReadMem | WriteMem =>
       tstep_s
       intro mv hm
       tstep_i
       refine ⟨mv,hm,?_⟩
-      intro_itree_norm
+      intro_itree
       tstep_i
       rintro v rfl
-      intro_itree_norm
-      go_i; go_i; go_i; go_i; go_i
-      again loop
+      intro_itree
+      iterate 5 (tstep_i; intro_itree)
+      exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
     case Syscall =>
-      go_i
+      tstep_i; intro_itree
       tstep_s
       refine ⟨rfl,?_⟩
       tstep_i
       intro ret
-      intro_itree_norm
+      intro_itree
       tstep_i
       intro mem'
-      intro_itree_norm
-      go_i
+      intro_itree
+      tstep_i; intro_itree
       tstep_s
       refine ⟨ret,mem',rfl,?_⟩
-      go_i; go_i; go_i; go_i; go_i; go_i; go_i
-      again loop
+      iterate 7 (tstep_i; intro_itree)
+      exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 @[rocq_alias dimsum.core.itree.asm.asm_refines_asm_itree]
 theorem asm_refines_asm_itree (ins : Code) :
@@ -220,7 +213,7 @@ theorem asm_refines_asm_itree (ins : Code) :
   haveI : ITreeModEq t _ := ⟨ht⟩
   tstep_s
   rw [← asm_itree]
-  intro_itree_norm
+  intro_itree
   tstep_s
   unfold itree_mod_rel
   dsimp only [set_asm_run_state,set_asm_regs,set_asm_mem]
@@ -236,18 +229,18 @@ theorem asm_refines_asm_itree (ins : Code) :
     rintro _ i' regs' mem' rfl hi
     tstep_s
     refine ⟨regs',?_⟩
-    intro_itree_norm
+    intro_itree
     tstep_s
     refine ⟨mem',?_⟩
-    intro_itree_norm
+    intro_itree
     tstep_s
     refine ⟨i',hi,?_⟩
-    intro_itree_norm
+    intro_itree
     tstep_s
     refine ⟨rfl,?_⟩
-    intro_itree_norm
-    go_s; go_s; go_s; go_s; go_s; go_s; go_s
-    again loop
+    intro_itree
+    iterate 7 (tstep_s; intro_itree)
+    exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
   | ARunning is =>
     rcases is with _ | ⟨op,es⟩
     · dsimp only at hu
@@ -257,25 +250,25 @@ theorem asm_refines_asm_itree (ins : Code) :
       | some is =>
         simp only [hi] at hu
         haveI : ITreeModEq u _ := ⟨hu⟩
-        go_s; go_s; go_s
-        again loop
+        iterate 3 (tstep_s; intro_itree)
+        exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
       | none =>
         simp only [hi] at hu
         haveI : ITreeModEq u _ := ⟨hu⟩
         tstep_s
         refine ⟨rfl,?_⟩
-        intro_itree_norm
-        go_s; go_s; go_s
-        again loop
+        intro_itree
+        iterate 3 (tstep_s; intro_itree)
+        exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
     cases op <;> dsimp only at hu <;> haveI : ITreeModEq u _ := ⟨hu⟩
     case WriteReg =>
       tstep_i
-      go_s; go_s; go_s; go_s; go_s
-      again loop
+      iterate 5 (tstep_s; intro_itree)
+      exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
     case ReadMem | WriteMem =>
       tstep_s
       intro mv hm
-      intro_itree_norm
+      intro_itree
       tstep_i
       refine ⟨mv,hm,?_⟩
       cases mv with
@@ -283,26 +276,26 @@ theorem asm_refines_asm_itree (ins : Code) :
       | some v =>
         tstep_s
         refine ⟨v,rfl,?_⟩
-        intro_itree_norm
-        go_s; go_s; go_s; go_s; go_s
-        again loop
+        intro_itree
+        iterate 5 (tstep_s; intro_itree)
+        exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
     case Syscall =>
       tstep_i
       tstep_s
       refine ⟨rfl,?_⟩
-      intro_itree_norm
+      intro_itree
       tstep_i
       intro ret mem'
       tstep_s
       refine ⟨ret,?_⟩
-      intro_itree_norm
+      intro_itree
       tstep_s
       refine ⟨mem',?_⟩
-      intro_itree_norm
+      intro_itree
       tstep_s
       refine ⟨rfl,?_⟩
-      intro_itree_norm
-      go_s; go_s; go_s; go_s; go_s; go_s; go_s
-      again loop
+      intro_itree
+      iterate 7 (tstep_s; intro_itree)
+      exact loop _ _ _ (o_le.refl _) ⟨itree_mod_eq_proof,rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 end DimSum.ITree

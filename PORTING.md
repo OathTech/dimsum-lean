@@ -4073,10 +4073,10 @@ and do not count toward the 79 sources.
   the `ITreeTStepEq` premise as an instance.
 * (2) 471–476, 498–520, 963–981. `intro_itree` introduces the
   related successor and a local `ITreeModEq` witness.
-  `intro_itree_norm` first applies `tac_itree_step_auto` to the
-  new hypothesis until it has no further silent rewrites. For
-  an existing `h : x ⊒ ↓ᵢt`, use `haveI : ITreeModEq x t := ⟨h⟩`
-  or call `tac_itree_step_auto h` to advance this particular tree.
+  For an existing `h : x ⊒ ↓ᵢt`, use `haveI : ITreeModEq x t := ⟨h⟩`
+  or call `tac_itree_step h` for a single step on that tree.
+  The latter infers its two trees, the small tree and the
+  `ITreeTStep true` premise. The caller can also supply `ht` by name.
   [Tests](DimSumTest/ITreeMod.lean) include two independent trees.
 
 ## dimsum/iris/itree.v → Iris.ITree
@@ -4995,7 +4995,11 @@ for the same example.
   An empty cell leaves `AHalted`, discharged by `asm_step_AHalted_i`.
   A missing outer entry gives no obligation on the specification
   side. Both proofs use the interaction-tree step instances through
-  `tstep_i`, `tstep_s` and the local `go` tactics.
+  `tstep_i` and `tstep_s`. `intro_itree` records each new witness.
+* (2) 58–115. The continuation rules `itree_step_i_itree_step_cont`
+  and `itree_step_s_itree_step_cont` handle silent rewrites at the
+  next step. The [same difference](review/DISCUSSION.md#proof-references)
+  applies to the Rec proofs at 129–134, 196–342 and 344–473.
 * The additional client `DimSumTest.ITree.Asm.asm_spec` transports
   arbitrary specification refinements in either direction and
   applies this to `print_asm_refines_spec`.
@@ -5027,8 +5031,8 @@ for the same example.
   emits a call and waits. `Waiting` can receive another call or,
   with permission, a return. `rec_itree` begins in `Waiting false`
   and binds the top-level result to `NB`.
-* 129–193. The local `go` tactics combine stepping, directed
-  equivalence and rewriting. `rec_itree_expr_inv` excludes `FreeA`
+* 129–193. `intro_itree` supplies the directed relation for the
+  next step. `rec_itree_expr_inv` excludes `FreeA`
   and `ReturnExt` in a recursive call. Their work is performed by the
   continuation. `Waiting` is admissible. `expr_ind` supplies the
   nested induction principle used to prove preservation by
@@ -5036,9 +5040,10 @@ for the same example.
   substitution proof iterates the one-variable lemma.
 * 196–228 and 344–377. Both call lemmas generalize the prefix of
   argument values and induct over the remaining list. The head is
-  evaluated under `CallCtx`. The empty list uses `go`, and the
-  nonempty case uses `go_i` or `go_s` to step through the bind and
-  its silent continuation. `expr_fill_app` joins this singleton
+  evaluated under `CallCtx`. The empty list reduces by `interp_ret`
+  and `ITree.bind_ret_l`. The nonempty case uses `tstep_i` or
+  `tstep_s`, then `tac_itree_step` to advance the tree through
+  the bind. `expr_fill_app` joins this singleton
   to the outer context. `interp_bind`, `ITree.bind_bind`,
   `interp_ret` and `ITree.bind_ret_l` move the new value onto the
   prefix for the induction hypothesis.

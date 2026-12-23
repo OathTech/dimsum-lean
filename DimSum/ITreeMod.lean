@@ -967,21 +967,9 @@ instance itree_step_AssertOpt_i (T : Type r) (o : Option T) (k : T → Tree) (s 
 end Rules
 
 @[rocq_alias dimsum.core.itree_mod.tac_itree_step]
-theorem tac_itree_step [ShrinkEvents.{u,v,b,w} E] (t t' : itree E R) (x : SmallITree.itree E R)
-    (hx : x ⊒ ↓ᵢt) (ht : ITreeTStep true t t') : x ⊒ ↓ᵢt' :=
-  Trans.trans hx (supseteq_from_itree.mpr ht.itree_tstep_proof)
-
-theorem tac_itree_step_auto [ShrinkEvents.{u,v,b,w} E] {t t' : itree E R} {x : SmallITree.itree E R}
+theorem tac_itree_step [ShrinkEvents.{u,v,b,w} E] {t t' : itree E R} {x : SmallITree.itree E R}
     (hx : x ⊒ ↓ᵢt) [ht : ITreeTStep true t t'] : x ⊒ ↓ᵢt' :=
-  tac_itree_step t t' x hx ht
-
-/-- Simplify just the newly introduced tree before registering its witness. -/
-scoped macro "intro_itree_norm" : tactic =>
-  `(tactic| (
-    unfold itree_mod_rel
-    intro t ht
-    repeat replace ht := tac_itree_step_auto ht
-    haveI : ITreeModEq t _ := ⟨ht⟩))
+  Trans.trans hx (supseteq_from_itree.mpr ht.itree_tstep_proof)
 
 end StepClasses
 

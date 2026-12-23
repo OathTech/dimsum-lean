@@ -157,7 +157,7 @@ rule or witness for alternatives.
 * [Rewrites.v](Rewrites.v) and [Rewrites.lean](Rewrites.lean)
   check stopping after an internal step and continuing to a visible
   event, for both Spec and ITrees. At a nested bind one can
-  reassociate or perform the inner return. `tac_itree_step_auto h`
+  reassociate or perform the inner return. `tac_itree_step h`
   advances the selected hypothesis while retaining a dependent
   proof about a different tree.
 * [Modalities.v](Modalities.v) and [Modalities.lean](Modalities.lean)
@@ -232,7 +232,20 @@ sides. `compile_correct` still requires an actual successful result.
 ## Proof references
 
 The report distinguishes uses in the body from uses in the signature.
-Two proofs have a reference only in the Rocq body.
+Ten direct references in the Rocq proofs have no direct Lean counterpart.
+
+* Both directions of the Asm and Rec interaction-tree equivalences
+  use `tac_itree_step` through `go` (`itree/asm.v` 58–115 and
+  `itree/rec.v` 129–134, 230–342 and 379–473). In Lean,
+  `itree_step_i_itree_step_cont` and `itree_step_s_itree_step_cont`
+  carry silent rewrites into the next step. A return handed directly
+  to a continuation reduces by the interpreter and bind equations.
+  No general pass over the tree hypotheses is needed.
+* In both Rec argument-list proofs, the empty case (`itree/rec.v`
+  219 and 368) uses `itree_tstep_interp_ret` and `itree_tstep_ret`
+  via `go`. Lean rewrites with `interp_ret` and `ITree.bind_ret_l`
+  directly, the same laws used by the two instances. The nonempty
+  cases still use `tac_itree_step` on the new argument tree.
 
 * At `dimsum/refines_meta.v` line 283, `dem_trace_to_set_inj` adds
   `events_to_set_nil` before automation. Constructor disjointness

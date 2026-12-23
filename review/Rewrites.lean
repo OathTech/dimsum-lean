@@ -60,7 +60,7 @@ example (t : itree E Nat) (x y : SmallITree.itree E Nat)
     (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) (h' : y ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t)))
     (Q : (y ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) → Prop)
     (hq : Q h') : x ⊒ ↓ᵢt ∧ Q h' :=
-  ⟨tac_itree_step_auto h,hq⟩
+  ⟨tac_itree_step h,hq⟩
 
 example (t : itree E Nat) (x y : SmallITree.itree E Nat)
     (h : x ⊒ y) (k : y ⊒ ↓ᵢt) : x ⊒ ↓ᵢt := Trans.trans h k

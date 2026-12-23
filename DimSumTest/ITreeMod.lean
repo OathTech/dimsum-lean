@@ -43,7 +43,7 @@ example (P : SmallITree.itree E Nat × Bool → Prop) (x : SmallITree.itree E Na
 
 theorem step_ret (t : itree E Nat) (x : SmallITree.itree E Nat)
     (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => t))) : x ⊒ ↓ᵢt := by
-  exact tac_itree_step_auto h
+  exact tac_itree_step h
 
 example (f : Nat → itree (callE Nat Nat +' E) Nat) :
     ITreeTStep true (interp (recursive' f) (get_state (S := Nat))) (get_state (S := Nat)) := inferInstance
@@ -51,7 +51,7 @@ example (f : Nat → itree (callE Nat Nat +' E) Nat) :
 theorem step_pair (t : itree E Nat) (x y : SmallITree.itree E Nat)
     (h : x ⊒ ↓ᵢ(ITree.bind (Ret ()) (fun _ => ITree.bind (Ret true) (fun _ => t))))
     (h' : y ⊒ ↓ᵢt) : x ⊒ ↓ᵢt ∧ y ⊒ ↓ᵢt := by
-  exact ⟨tac_itree_step_auto (tac_itree_step_auto h),h'⟩
+  exact ⟨tac_itree_step (tac_itree_step h),h'⟩
 
 example (P : Prop) (k : PUnit → itree E void) :
     ITreeTStepI (ITree.bind (assert P) k) 0
