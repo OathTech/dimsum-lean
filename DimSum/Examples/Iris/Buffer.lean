@@ -141,10 +141,6 @@ section Specification
 variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF] [AsmGS GF]
 local bi (IProp GF)
 local notation "Lang" => spec_mod_lang (GF := GF) asm_event Unit
-local macro "spec_assoc " π:ident : tactic =>
-  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_bind _ _ _) rfl).mpr)
-local macro "spec_ret " π:ident : tactic =>
-  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_ret_l _ _) rfl).mpr)
 
 abbrev buffer_result (π : DSHandler (GF := GF) true Src (spec_trans asm_event Unit))
     (ret : Int) (bs : List Int) : IProp GF :=
@@ -172,13 +168,13 @@ theorem sim_buffer_main_asm_pseudo (addrs : GSet Int) [SpecGS Unit]
       SRC (buffer_main_asm_pseudo addrs) @ π {{ Φ }} := by
   iintro - ⟨%regs,%mem,hs⟩
   unfold buffer_main_asm_pseudo TReceive
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (regs,mem)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TAssume
   iintro %hpc
   iapply sim_src_TAssume
@@ -194,33 +190,33 @@ theorem sim_buffer_main_asm_pseudo (addrs : GSet Int) [SpecGS Unit]
   iapply (sim_gen_expr_spec_proper π
     (bind_Proper (unfold_iter buffer_read_step bs) (g := buffer_jump regs)
       (fun _ => spec_equiv_equiv.refl _)) rfl).mpr
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   conv => rhs; arg -2; arg -2; unfold buffer_read_step
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (args,mr)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ ha
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist a
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ ⟨h₁,h₂⟩
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with ⟨%r,%mr',hs⟩
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   conv => rhs; arg -2; arg -2; unfold TReceive
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (r,mr')
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
-  spec_assoc π
+  iapply sim_gen_spec_bind_ret
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAll
   iintro %b
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %he
   dsimp only at he
@@ -233,21 +229,21 @@ theorem sim_buffer_main_asm_pseudo (addrs : GSet Int) [SpecGS Unit]
   by_cases hb : b = 0
   · rw [ite_eq_left hb,ite_eq_left hb]
     icases hs with ⟨%rs,%m,hs⟩
-    spec_ret π
-    spec_ret π
+    iapply sim_gen_spec_bind_ret
+    iapply sim_gen_spec_bind_ret
     unfold buffer_jump TReceive
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TExist (rs,m)
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_gen_TVis
     simp only [ts_ord_later]
     imod hs with ⟨%hpc,%hr⟩
-    spec_ret π
+    iapply sim_gen_spec_bind_ret
     iapply sim_src_TAssert _ π _ _ hpc
     iapply sim_src_TAssert _ π _ _ hr
     iapply sim_src_TUb_end
   · rw [ite_eq_right hb,ite_eq_right hb]
-    spec_ret π
+    iapply sim_gen_spec_bind_ret
     iapply ih $$ %(bs ++ [b]) hs
 
 end Specification

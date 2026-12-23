@@ -29,11 +29,6 @@ local prefix:max "ι" => Ident.ofString
 open EchoProofs
 universe b
 
-local macro "spec_assoc " π:ident : tactic =>
-  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_bind _ _ _) rfl).mpr)
-local macro "spec_ret " π:ident : tactic =>
-  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_ret_l _ _) rfl).mpr)
-
 section Selector
 variable [params : RecLabelParams]
 
@@ -64,16 +59,16 @@ theorem sim_src_TCallRetSel (f : Ident) (vs : List RecVal) (h : HeapState) (ς :
       SRC (Spec.bind (TCallRetSel f vs h ς sel) k) @ π {{ Φ }} := by
   iintro hs
   unfold TCallRetSel
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
   imod hs with ⟨%e, %hsel,hs⟩
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist e
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ hsel
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
@@ -92,17 +87,17 @@ theorem sim_tgt_TCallRetSel (f : Ident) (vs : List RecVal) (h : HeapState) (ς :
       TGT (Spec.bind (TCallRetSel f vs h ς sel) k) @ π {{ Φ }} := by
   iintro hs
   unfold TCallRetSel
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   imodintro
   imod hs with hs
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TExist
   iintro %e !>
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAssert
   iintro %hsel !>
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   imodintro
   imod hs $$ %e %hsel with ⟨%v,%h',%ς',%he,hs⟩
@@ -188,24 +183,24 @@ theorem getc_refines [RecPreGS GF] :
   rw [heap_merge_right_id.right_id,heap_from_blocks_h_blocks]
   conv => rhs; arg -2; unfold getc_spec
   iapply (sim_gen_expr_spec_proper πs (unfold_forever _) rfl).mpr
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   conv => rhs; arg -2; arg -2; unfold TReceive
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist ((f,vs),h)
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hγ with hγ
-  spec_ret πs
-  spec_assoc πs
+  iapply sim_gen_spec_bind_ret
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %he
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %hv
   dsimp only at he hv
   subst f vs
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_expr_None
   iapply switch_mod_redirect $$ ht
   iintro hs
@@ -233,7 +228,7 @@ theorem getc_refines [RecPreGS GF] :
   iapply sim_tgt_switch_out γ $$ hγ
   iintro hγ
   iapply sim_src_TExist (h,l)
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   rw [(single_cell _ _).to_eq]
   iapply sim_src_TCallRet
   iapply switch_mod_redirect $$ ht
@@ -252,10 +247,10 @@ theorem getc_refines [RecPreGS GF] :
   imod hγ with hγ
   iintro %r %h' %s %he
   subst e
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAll
   iintro %z
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %he
   subst h'
@@ -288,7 +283,7 @@ theorem getc_refines [RecPreGS GF] :
   iintro ht
   iapply sim_tgt_switch_out γ $$ hγ
   iintro hγ
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist h''
   iapply sim_gen_TVis
   simp only [ts_ord_later]
@@ -343,27 +338,27 @@ theorem putc_refines [RecPreGS GF] :
   rw [heap_merge_right_id.right_id,heap_from_blocks_h_blocks]
   conv => rhs; arg -2; unfold putc_spec
   iapply (sim_gen_expr_spec_proper πs (unfold_forever _) rfl).mpr
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   conv => rhs; arg -2; arg -2; unfold TReceive
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist ((f,vs),h)
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hγ with hγ
-  spec_ret πs
-  spec_assoc πs
+  iapply sim_gen_spec_bind_ret
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %he
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAll
   iintro %z
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %hv
   dsimp only at he hv
   subst f vs
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_expr_None
   iapply switch_mod_redirect $$ ht
   iintro hs
@@ -392,11 +387,11 @@ theorem putc_refines [RecPreGS GF] :
   iapply sim_tgt_switch_out γ $$ hγ
   iintro hγ
   iapply sim_src_TExist (h,l)
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   rw [(single_cell _ _).to_eq]
   ihave %hlook := heapUR_lookup rec_heap_own _ _ _ _ $$ hi hv
   iapply sim_src_TAssert _ πs _ _ hlook
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TCallRet
   iapply switch_mod_redirect $$ ht
   iintro hs
@@ -414,7 +409,7 @@ theorem putc_refines [RecPreGS GF] :
   imod hγ with hγ
   iintro %r %h' %s %he
   subst e
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %he
   subst h'
@@ -444,7 +439,7 @@ theorem putc_refines [RecPreGS GF] :
   iintro ht
   iapply sim_tgt_switch_out γ $$ hγ
   iintro hγ
-  spec_assoc πs
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (w,h'')
   iapply sim_gen_TVis
   simp only [ts_ord_later]
@@ -542,16 +537,16 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
   letI : SpecGS Unit := gt
   conv => rhs; arg -2; unfold linking_exercise
   iapply (sim_gen_expr_spec_proper πt (unfold_forever _) rfl).mpr
-  spec_assoc πt
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TExist
   iintro %x !>
   obtain ⟨⟨f,vs⟩,h⟩ := x
-  spec_assoc πt
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAssert
   iintro %he !>
   dsimp only at he
   subst f
-  spec_assoc πt
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   imodintro
   iapply switch_mod_redirect $$ hs
@@ -571,24 +566,24 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
   letI : SpecGS Unit := gl
   conv => rhs; arg -2; unfold foo_spec
   iapply (sim_gen_expr_spec_proper πl (unfold_forever _) rfl).mpr
-  spec_assoc πl
+  iapply sim_gen_spec_bind_bind
   conv => rhs; arg -2; arg -2; unfold TReceive
-  spec_assoc πl
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist ((ι"foo",vs),h)
-  spec_assoc πl
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hL with hL
-  spec_ret πl
-  spec_assoc πl
+  iapply sim_gen_spec_bind_ret
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro -
-  spec_assoc πl
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %hvs
   dsimp only at hvs
   subst vs
-  spec_assoc πl
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_expr_None
   iapply link_left_handler_None πs δ $$ hL
   iapply switch_mod_redirect $$ ht
@@ -596,14 +591,14 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
   iapply sim_src_switch_None γ $$ hγ
   iintro hγ
   letI : SpecGS Unit := gt
-  spec_assoc πt
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAssume _ πt _ _ rfl
   imodintro
-  spec_assoc πt
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TExist
   iintro %y !>
   obtain ⟨h',l⟩ := y
-  spec_assoc πt
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TCallRetSel
   iapply switch_mod_redirect $$ hs
   iintro ht
@@ -618,24 +613,24 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
   letI : SpecGS Unit := gr
   conv => rhs; arg -2; unfold getc_spec
   iapply (sim_gen_expr_spec_proper πr (unfold_forever _) rfl).mpr
-  spec_assoc πr
+  iapply sim_gen_spec_bind_bind
   conv => rhs; arg -2; arg -2; unfold TReceive
-  spec_assoc πr
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist ((ι"getc",[]),h)
-  spec_assoc πr
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hL with hL
-  spec_ret πr
-  spec_assoc πr
+  iapply sim_gen_spec_bind_ret
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro -
-  spec_assoc πr
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro -
-  spec_assoc πr
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (h',l)
-  spec_assoc πr
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TCallRet
   iintro hr
   iapply rec_link_right_handler_Call_external (π := SPi γ) (γ := δ) _ _ _ _ _ (by decide) (by decide) $$ hL
@@ -661,15 +656,15 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
     imod hL with hL
     iintro %w %h₁ %s %he
     cases he
-    spec_assoc πr
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TAll
     iintro %z
-    spec_assoc πr
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TAssume
     iintro %he
     dsimp only at he
     subst h''
-    spec_assoc πr
+    iapply sim_gen_spec_bind_bind
     iapply sim_gen_expr_None
     iapply link_right_handler_None πs δ $$ hL
     iapply switch_mod_redirect $$ ht
@@ -680,13 +675,13 @@ theorem src_linking_test_refinement [RecPreGS GF] : ⊢ Target ⪯¿¡ Source :=
     isplit
     · ipureintro; rfl
     letI : SpecGS Unit := gt
-    spec_assoc πt
+    iapply sim_gen_spec_bind_bind
     iapply sim_tgt_TAll z
     imodintro
-    spec_assoc πt
+    iapply sim_gen_spec_bind_bind
     iapply sim_tgt_TAssume _ πt _ _ rfl
     imodintro
-    spec_assoc πt
+    iapply sim_gen_spec_bind_bind
     iapply sim_tgt_TExist
     iintro %h₂ !>
     iapply sim_gen_TVis

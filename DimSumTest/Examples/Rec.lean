@@ -136,7 +136,7 @@ example (K : List ExprEctx) (h : HeapState) (ς : label_state) (fns : GMap Ident
     (v : RecVal) (P : RecState.{1} → Prop) (ev : Option rec_event)
     (hp : prim_step (Rec (expr_fill K (ReturnExt false (Val v))) h ς fns) ev P) :
     ev = (¡ERReturn v h ς) ∧ P (Rec (expr_fill K (Waiting false)) h ς fns) := by
-  obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+  obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .returnExt rfl
   cases hs
   exact ⟨rfl,_,_,_,_,rfl,rfl⟩
 

@@ -2275,10 +2275,38 @@ theorem sub_redexes_are_values_item (e : RecExpr)
     rw [hn] at hv
     contradiction
 
-scoped macro "solve_sub_redexes_are_values" : tactic =>
-  `(tactic| (apply sub_redexes_are_values_item
-             intro Ki e' he
-             cases Ki <;> simp [expr_fill_item] at he <;> grind [to_val]))
+namespace sub_redexes_are_values
+
+variable {v w : RecVal} {b : Bool} {e e' : RecExpr}
+
+theorem waiting : sub_redexes_are_values (Waiting b) :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h
+
+theorem returnExt : sub_redexes_are_values (ReturnExt b (Val v)) :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h; rfl
+
+theorem binOp {op : RecBinOp} : sub_redexes_are_values (BinOp (Val v) op (Val w)) :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h <;> rfl
+
+theorem load : sub_redexes_are_values (Load (Val v)) :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h; rfl
+
+theorem store : sub_redexes_are_values (Store (Val v) (Val w)) :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h <;> rfl
+
+theorem allocA {vs : List (Ident × Int)} : sub_redexes_are_values (AllocA vs e) :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h
+
+theorem freeA {ls : List (Loc × Int)} : sub_redexes_are_values (FreeA ls (Val v)) :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h; rfl
+
+theorem letE {x : Ident} : sub_redexes_are_values (LetE x (Val v) e) :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h; rfl
+
+theorem ifE : sub_redexes_are_values (If (Val v) e e') :=
+  sub_redexes_are_values_item _ fun Ki _ h => by cases Ki <;> cases h; rfl
+
+end sub_redexes_are_values
 
 @[rocq_alias dimsum.examples.rec.expr_fill_inj]
 instance expr_fill_inj (K : List ExprEctx) : Inj Eq Eq (expr_fill K) where
@@ -2722,7 +2750,7 @@ instance rec_step_Waiting_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .waiting rfl
     cases hs with
     | RecvCallS hf =>
       refine ⟨true,_,hg.1 _ _ _ _ _ hf,id,?_⟩
@@ -2767,7 +2795,7 @@ instance rec_step_ReturnExt_i (fns : GMap Ident FnDef) (h : HeapState) (ς : lab
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .returnExt rfl
     cases hs
     refine ⟨true,_,hg,id,?_⟩
     exact fun _ hx => ⟨_,⟨_,_,_,_,rfl,rfl⟩,hx⟩
@@ -2894,7 +2922,7 @@ instance (priority := 990) rec_step_Binop_i (fns : GMap Ident FnDef) (h : HeapSt
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .binOp rfl
     cases hs
     refine ⟨true,_,hg,id,?_⟩
     rintro G' ⟨v,hv,hx⟩
@@ -2991,7 +3019,7 @@ instance rec_step_Load_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_st
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .load rfl
     cases hs
     refine ⟨true,_,hg,id,?_⟩
     rintro G' ⟨v,hv,hx⟩
@@ -3026,7 +3054,7 @@ instance rec_step_Store_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_s
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .store rfl
     cases hs
     refine ⟨true,_,hg,id,?_⟩
     rintro G' ⟨ha,hx⟩
@@ -3064,7 +3092,7 @@ instance rec_step_AllocA_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .allocA rfl
     cases hs with
     | AllocAS ha hl =>
       refine ⟨true,_,hg _ _ _ _ ha hl,id,?_⟩
@@ -3101,7 +3129,7 @@ instance rec_step_FreeA_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_s
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .freeA rfl
     cases hs
     refine ⟨true,_,hg,id,?_⟩
     rintro G' ⟨h',ς',hh,hl,hx⟩
@@ -3133,7 +3161,7 @@ instance rec_step_LetE_i (fns : GMap Ident FnDef) (h : HeapState) (ς : label_st
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .letE rfl
     cases hs
     refine ⟨true,_,hg,id,?_⟩
     exact fun _ hx => ⟨_,⟨_,_,_,_,rfl,rfl⟩,hx⟩
@@ -3163,7 +3191,7 @@ instance (priority := 990) rec_step_If_i (fns : GMap Ident FnDef) (h : HeapState
     rw [he.rec_expr_fill_proof]
     apply steps_impl_step_end
     intro κ P hp
-    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+    obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .ifE rfl
     cases hs
     refine ⟨true,_,hg,id,?_⟩
     exact fun _ hx => ⟨_,⟨_,_,_,_,⟨b,rfl,rfl⟩,rfl⟩,hx⟩
@@ -4660,7 +4688,7 @@ instance rec_mod_respectfulIO (fns : GMap Ident FnDef) : RespectfulIO (rec_mod.{
     · rintro ⟨e,h,ς,fs⟩ κ P ⟨K,b,he,hn⟩ hp
       change e = _ at he
       subst e
-      obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+      obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .waiting rfl
       cases hs <;> refine ⟨_,rfl,?_⟩ <;> rintro _ ⟨_,_,_,_,hs,rfl⟩ <;> cases hs
       · apply (no_waiting_subexpr_expr_fill _ _).mpr
         refine ⟨hn,?_⟩

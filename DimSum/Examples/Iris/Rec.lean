@@ -233,7 +233,7 @@ theorem sim_tgt_rec_Waiting_raw {b : Bool} (fns : GMap Ident FnDef) (K : List Ex
   iintro #hf hπ
   iapply sim_tgt_step_end
   iintro %κ %P %hp
-  obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+  obtain ⟨_,hs,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .waiting rfl
   cases hs with
   | @RecvCallS _ f fn vs _ _ h' _ ς' he =>
     imodintro
@@ -374,7 +374,7 @@ theorem sim_gen_rec_BinOp (π : Handler) (Φ : Post) (v₁ v₂ v₃ : RecVal) (
   ieval (simp only [rec_mod_lang,rec_state_interp]) at hs
   icases hs with ⟨#hf,hh⟩
   iapply rec_det_step π (BinOp (Val v₁) op (Val v₂)) (Val v₃) K h h ς fns Φ _ BinOpS
-    (by solve_sub_redexes_are_values) rfl
+    .binOp rfl
     (by
       rintro _ ⟨v,hv,rfl⟩
       rw [hop] at hv
@@ -398,7 +398,7 @@ theorem sim_gen_rec_Load (π : Handler) (Φ : Post) (l : Loc) (ι : label) (v : 
   icases hs with ⟨#hf,hh⟩
   ihave %hlk := heapUR_lookup rec_heap_own h l (.own 1) v $$ hh hl
   iapply rec_det_step π (Load (Val (ValLoc l ι))) (Val v) K h h ς fns Φ _ LoadS
-    (by solve_sub_redexes_are_values) rfl
+    .load rfl
     (by
       rintro _ ⟨l',v',he,hv,rfl⟩
       cases he
@@ -425,7 +425,7 @@ theorem sim_gen_rec_Store (π : Handler) (Φ : Post) (l : Loc) (ι : label) (v v
   ihave %hlk := heapUR_lookup rec_heap_own h l (.own 1) v $$ hh hl
   imod heapUR_update rec_heap_own v' h l v $$ hh hl with ⟨hh,hl⟩
   iapply rec_det_step π (Store (Val (ValLoc l ι)) (Val v')) (Val v') K h (heap_update h l v') ς fns Φ _ StoreS
-    (by solve_sub_redexes_are_values) rfl
+    .store rfl
     (by rintro _ ⟨l',he,_,rfl⟩; cases he; rfl)
     (by intro κ Q hd; cases hd; exact ⟨rfl,l,rfl,by simp [heap_alive,hlk],rfl⟩) $$ hf hh
   imod hΦ $$ hl with hΦ
@@ -444,7 +444,7 @@ theorem sim_gen_rec_LetE (π : Handler) (Φ : Post) (s : Ident) (v : RecVal) (e 
   ieval (simp only [rec_mod_lang,rec_state_interp]) at hs
   icases hs with ⟨#hf,hh⟩
   iapply rec_det_step π (LetE s (Val v) e) (subst s v e) K h h ς fns Φ _ LetS
-    (by solve_sub_redexes_are_values) rfl (by intro _ h; exact h)
+    .letE rfl (by intro _ h; exact h)
     (by intro κ Q hd; cases hd; exact ⟨rfl,rfl⟩) $$ hf hh hΦ
 
 @[rocq_alias dimsum.examples.iris.rec.sim_gen_rec_If]
@@ -460,7 +460,7 @@ theorem sim_gen_rec_If (π : Handler) (Φ : Post) (b : Bool) (e₁ e₂ : RecExp
   ieval (simp only [rec_mod_lang,rec_state_interp]) at hs
   icases hs with ⟨#hf,hh⟩
   iapply rec_det_step π (If (Val (ValBool b)) e₁ e₂) (if b then e₁ else e₂) K h h ς fns Φ _ IfS
-    (by solve_sub_redexes_are_values) rfl
+    .ifE rfl
     (by rintro _ ⟨b',he,rfl⟩; cases he; rfl)
     (by intro κ Q hd; cases hd; exact ⟨rfl,b,rfl,rfl⟩) $$ hf hh hΦ
 
@@ -591,7 +591,7 @@ private theorem rec_continue_call (π : Handler) (K : List ExprEctx) (br : Bool)
     (by rintro _ ⟨_,_,_,_,he,rfl⟩; cases he; rfl)
     (by
       intro κ P hp
-      obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+      obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .returnExt rfl
       cases hd
       exact ⟨rfl,_,_,_,_,rfl,rfl⟩)
   imodintro
@@ -702,7 +702,7 @@ theorem sim_tgt_rec_Load_block (π : DSHandler (GF := GF) true Tgt (mtrans RecLa
   icases hs with ⟨#hf,hh⟩
   iapply sim_tgt_step_end
   iintro %κ %P %hp
-  obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+  obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .load rfl
   cases hd
   ihave %he := heapUR_lookup_block rec_heap_own h l.1 (.own 1) b $$ hh hb
   ihave hΦ := hΦ $$ hb
@@ -742,7 +742,7 @@ theorem sim_tgt_rec_Store_block (π : DSHandler (GF := GF) true Tgt (mtrans RecL
     exact Option.isSome_of_eq_some hlk
   iapply sim_tgt_step_end
   iintro %κ %P %hp
-  obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+  obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .store rfl
   cases hd
   imod heapUR_update_in_block rec_heap_own v' h l b halive $$ hh hb with ⟨hh,hb⟩
   imodintro
@@ -820,7 +820,7 @@ theorem sim_tgt_rec_AllocA (π : DSHandler (GF := GF) true Tgt (mtrans RecLang))
   icases hs with ⟨#hf,hh⟩
   iapply sim_tgt_step_end
   iintro %κ %P %hp
-  obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+  obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K _ _ _ _ _ _ hp .allocA rfl
   cases hd
   rename_i h' ς' ls ιs ha hl
   have hls : ∀ l ∈ ls, is_ProvBlock l.1 ∧ l.2 = 0 := by
@@ -862,7 +862,7 @@ theorem sim_tgt_rec_AllocA (π : DSHandler (GF := GF) true Tgt (mtrans RecLang))
   icases hs with ⟨#hf₁,hh⟩
   iapply sim_tgt_step_end
   iintro %κ %P %hp
-  obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K' _ _ _ _ _ _ hp (by solve_sub_redexes_are_values) rfl
+  obtain ⟨_,hd,rfl⟩ := prim_step_inv_head K' _ _ _ _ _ _ hp .freeA rfl
   cases hd
   imod heapUR_free_list rec_heap_own h₁ ls (vs.map Prod.snd) hls $$ hh hl with ⟨%h₂,%hfree,hh,hb⟩
   imodintro

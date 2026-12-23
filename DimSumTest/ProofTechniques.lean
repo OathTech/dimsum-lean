@@ -69,11 +69,83 @@ example (m : ModTrans Nat) (x : m.m_state) : x -{m}-> (fun _ _ _ => True) := by
   apply steps_impl_end
   exact fun _ _ _ => ⟨x,rfl,fun _ => trivial⟩
 
--- A precise local rule should take precedence over the generic rule.
+-- An abstract continuation has no beta redexes. A step still applies,
+-- and neither specification shorthand accepts the other judgment.
 section
-local instance : TStepS two true (fun G => G (some 7) (fun Q => Q true)) where
-  tsteps_proof _ h := ⟨some 7,_,h,fun Q hq =>
-    steps_spec_step_end two true Q _ _ emit fun _ he => he ▸ hq⟩
+variable {EV : Type} {mi ms : ModTrans EV} (i : mi.m_state) (t : ms.m_state) (n : Ordinal) (b : Bool)
+
+example {P} [TStepI mi i P]
+    (h : P (fun b' κ Q => Q (fun x => x ⪯{mi, ms, n, b' || b, option_trace κ} t))) :
+    i ⪯{mi,ms,n,b} t := by
+  tstep_i
+  exact h
+
+example {P} [TStepI mi i P]
+    (h : P (fun b' κ Q => t ~{ms, option_trace κ}~>ₜ
+      (fun y => Q (fun x => x ⪯{mi, ms, n, b' || b, tnil} y)))) :
+    i ⪯{mi,ms,n,b} t := by
+  tstep_both
+  exact h
+
+example (xs : Trace EV) {P} [TStepS ms t P]
+    (h : P (fun κ Q => match κ with
+      | some e => match xs with
+        | tcons e' ys => e = e' ∧ Q (fun y => i ⪯{mi, ms, n, b, ys} y)
+        | _ => False
+      | none => Q (fun y => i ⪯{mi, ms, n, b, xs} y))) :
+    i ⪯{mi,ms,n,b,xs} t := by
+  fail_if_success tstep_trace
+  tstep_s
+  exact h
+
+example (xs : Trace EV) (R : ms.m_state → Prop) {P} [TStepS ms t P]
+    (h : P (fun κ Q => match κ with
+      | some e => ∃ ys, tcons e ys ⊆ xs ∧ Q (fun y => y ~{ms, ys}~>ₜ R)
+      | none => Q (fun y => y ~{ms, xs}~>ₜ R))) :
+    t ~{ms, xs}~>ₜ R := by
+  fail_if_success tstep_s
+  tstep_trace
+  exact h
+end
+
+-- A single silent delay preserves tree refinement in both directions.
+-- The two instances override the generic rules inside this section.
+section
+local instance stepI (b : Bool) :
+    TStepI two b (fun G => G true (if b then some 7 else none) (fun Q => Q true)) where
+  tstepi_proof _ h := by
+    apply steps_impl_step_end
+    rintro _ _ ⟨rfl, rfl⟩
+    exact ⟨true, _, h, id, fun _ hQ => ⟨true, rfl, hQ⟩⟩
+
+local instance stepS (b : Bool) :
+    TStepS two b (fun G => G (if b then some 7 else none) (fun Q => Q true)) where
+  tsteps_proof _ h := by
+    refine ⟨_, _, h, ?_⟩
+    intro Q hQ
+    apply steps_spec_step_end
+    · exact ⟨rfl, rfl⟩
+    rintro _ rfl
+    exact hQ
+
+-- The first implementation step is silent. The second emits 7.
+theorem delayed_refines_ready : trefines ⟨two, false⟩ ⟨two, true⟩ := by
+  apply tsim_implies_trefines
+  intro n
+  tstep_i
+  tstep_i
+  tstep_s
+  exact ⟨rfl, trefines_implies_tsim _ _ _ _ _ _ (trefines.refl _)⟩
+
+-- Here the specification needs two steps to match one visible event.
+theorem ready_refines_delayed : trefines ⟨two, true⟩ ⟨two, false⟩ := by
+  apply tsim_implies_trefines
+  intro n
+  tstep_both
+  tstep_trace
+  tstep_trace
+  refine ⟨tnil, subtrace.refl _, TTraceEnd ?_ .nil⟩
+  exact trefines_implies_tsim _ _ _ _ _ _ (trefines.refl _)
 
 example : TStepS two true
     (fun G => ∃ k, G k (fun Q => true -{two,k}->ₛ Q)) := tstep_s_generic _ _ _
@@ -145,6 +217,8 @@ theorem dataPremises (X Y : Nat → Type _) (hx : ∀ i, X i) (hy : ∀ i, Y i) 
   exact forall_to_ex1 Unit Nat (fun _ => True) (fun _ c => X c × Y b)
     (fun c => Nonempty (X c × Y b)) ⟨(),trivial,fun _ p => ⟨p⟩⟩ a (fun _ _ => (x,y))
 
+#print axioms delayed_refines_ready
+#print axioms ready_refines_delayed
 #print axioms dataPremises
 #print axioms DimSum.forall_to_ex1
 #print axioms DimSum.forall_to_ex2

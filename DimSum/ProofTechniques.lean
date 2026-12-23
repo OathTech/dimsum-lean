@@ -7,7 +7,6 @@ module
 public import DimSum.Module
 public import DimSum.TRefines
 import DimSum.Axioms
-public meta import Lean.Elab.Tactic.ElabTerm
 
 /-! Proof techniques for tree refinement. -/
 
@@ -735,12 +734,22 @@ theorem steps_impl_tstep_i (m : ModTrans EV) (σ : m.m_state)
   obtain ⟨x,hx,hp'⟩ := hg _ (hq b R hb)
   exact hp' hx
 
--- Applying a step instantiates the higher-order postcondition. Reduce it
--- immediately so goals and error messages show the next states.
-scoped macro "tstep_s" : tactic => `(tactic| (apply tsim_tstep_s; dsimp only))
-scoped macro "tstep_i" : tactic => `(tactic| (apply tsim_tstep_i; dsimp only))
-scoped macro "tstep_both" : tactic => `(tactic| (apply tsim_tstep_both; dsimp only))
-scoped macro "tstep_trace" : tactic => `(tactic| (apply thas_trace_tstep_s; dsimp only))
+-- The postcondition of a user-supplied step may already be in normal form.
+/-- Take the implementation step of a simulation with `tsim_tstep_i`. -/
+scoped macro "tstep_i" : tactic =>
+  `(tactic| (apply tsim_tstep_i; dsimp -failIfUnchanged only))
+
+/-- Match a pending trace in a simulation with `tsim_tstep_s`. -/
+scoped macro "tstep_s" : tactic =>
+  `(tactic| (apply tsim_tstep_s; dsimp -failIfUnchanged only))
+
+/-- Step the implementation and ask for a matching trace with `tsim_tstep_both`. -/
+scoped macro "tstep_both" : tactic =>
+  `(tactic| (apply tsim_tstep_both; dsimp -failIfUnchanged only))
+
+/-- Take a specification step in a trace proof with `thas_trace_tstep_s`. -/
+scoped macro "tstep_trace" : tactic =>
+  `(tactic| (apply thas_trace_tstep_s; dsimp -failIfUnchanged only))
 
 @[rocq_alias dimsum.core.proof_techniques.tstep_i_generic]
 theorem tstep_i_generic (EV : Type e) (m : ModTrans EV) (σ : m.m_state) :

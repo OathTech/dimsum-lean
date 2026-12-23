@@ -106,8 +106,8 @@ for any proof claim.
 
 | Callers | Direct lemma uses in both | Only Rocq | Only Lean |
 | --- | ---: | ---: | ---: |
-| 2,019 proofs | 6,510 | 10 | 512 |
-| 915 definitions and 346 named instances | 166 | 3 | 47 |
+| 2,019 proofs | 6,510 | 10 | 506 |
+| 915 definitions and 346 named instances | 166 | 3 | 39 |
 | 5 automatically named instances | 3 | 0 | 6 |
 
 Eight proof differences concern the reduction of interaction trees.

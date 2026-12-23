@@ -80,6 +80,17 @@ theorem sim_gen_expr_spec_proper (π : Handler) {x y : spec EV S void} (he : x �
   simp only [h]
   exact .rfl
 
+/-- Reassociate a specification under a fixed Hotpot handler. -/
+theorem sim_gen_spec_bind_bind {T : Type u} (π : Handler) {x : spec EV S R}
+    {f : R → spec EV S T} {k : T → spec EV S void} {Φ : Post} :
+    WP (Spec.bind x (fun a => Spec.bind (f a) k)) @ π {{ Φ }} ⊢
+      WP (Spec.bind (Spec.bind x f) k) @ π {{ Φ }} :=
+  (sim_gen_expr_spec_proper π (bind_bind x f k) rfl).mpr
+
+theorem sim_gen_spec_bind_ret (π : Handler) {a : R} {k : R → spec EV S void} {Φ : Post} :
+    WP (k a) @ π {{ Φ }} ⊢ WP (Spec.bind (TRet a) k) @ π {{ Φ }} :=
+  (sim_gen_expr_spec_proper π (bind_ret_l a k) rfl).mpr
+
 @[rocq_alias dimsum.core.iris.spec.sim_gen_TVis_strong]
 theorem sim_gen_TVis_strong (k : Unit → spec EV S void) (π : Handler) (Φ : Post) (e : EV) :
     ⊢ (∀ σ : SpecState EV S, ⌜σ.1 ≈ k ()⌝ -∗ spec_state.{b,max (b+1) e} σ.2 -∗

@@ -145,6 +145,17 @@ applies. The tests below check the proposition proved by each choice.
 They use ordinary Lean inference for the common case and name the
 rule or witness for alternatives.
 
+The [Lean client](../DimSumTest/ProofTechniques.lean) also uses all
+four step rules with an abstract postcondition. Reduction can make
+no change in this case. With the event type specialized to `Nat`,
+writing the specification rule's nested `match` again in a hypothesis
+`h` can generate a different matcher. This occurs with the plain
+`apply tsim_tstep_s` as well. To identify the continuations use
+`refine Eq.mp (congrArg P ?_) h`, then `funext κ Q` and
+`cases κ <;> cases xs <;> rfl`. The `tstep_trace` case only needs
+`cases κ <;> rfl`. The concrete rules for the two-state example
+reduce the match at the event itself.
+
 * [Steps.v](Steps.v) and [Steps.lean](Steps.lean) use a local
   zero-step rule and both generic steps at the same state. They
   also reduce a nested call argument, choose the left and right
@@ -263,10 +274,10 @@ bundles the laws with the carrier. The [two Lean names](../DimSum/Iris/MonoOrd.l
 denote the carrier, and the instances supply `min_ord_ra_mixin` and
 `min_ord_ucmra_mixin` when that structure is required.
 
-Use `--extra` to display the 565 additional Lean references, including
+Use `--extra` to display the 551 additional Lean references, including
 implicit arguments, with one label per caller and lemma.
 
-* 91 point to the same two ordinal mixins. This category takes
+* 77 point to the same two ordinal mixins. This category takes
   precedence over indirect uses.
 * 164 reach a lemma also used transitively in the corresponding Rocq
   body. For example, `buffer_example_refines_spec` reaches

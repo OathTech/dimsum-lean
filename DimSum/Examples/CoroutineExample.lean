@@ -202,7 +202,7 @@ local macro "accept_call" : tactic =>
     cases he
     simpl_rec))
 
-local macro "internal_call" : tactic =>
+local macro "internal_call " fn:ident : tactic =>
   `(tactic| (
     tstep_i
     refine ⟨?_,fun hn => by
@@ -212,7 +212,7 @@ local macro "internal_call" : tactic =>
     simp only [main_prog,stream_prog,get?_insert_eq rfl] at hf
     cases hf
     refine ⟨rfl,?_⟩
-    first | unfold main_rec | unfold stream_rec
+    unfold $fn:ident
     simpl_rec
     tstep_i
     rintro ls is h ⟨⟩ ⟨hl,hh⟩ _
@@ -307,12 +307,12 @@ theorem main_refines_spec :
   simp only [link_to_case,decide_eq_true (LawfulSet.mem_singleton.mpr rfl),ite_true,rec_init]
   tstep_i
   accept_call
-  internal_call
+  internal_call main_rec
   external_call
   route_yield
   tstep_i
   accept_call
-  internal_call
+  internal_call stream_rec
   external_call
   route_yield
   accept_return
@@ -329,7 +329,7 @@ theorem main_refines_spec :
   simpl_rec
   tstep_i
   simpl_rec
-  internal_call
+  internal_call stream_rec
   external_call
   route_yield
   accept_return
@@ -346,7 +346,7 @@ theorem main_refines_spec :
   simpl_rec
   tstep_i
   simpl_rec
-  internal_call
+  internal_call stream_rec
   external_call
   route_yield
   accept_return

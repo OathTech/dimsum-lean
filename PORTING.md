@@ -661,6 +661,9 @@ direction to Rocq's. These are the important relative precedences (2).
   carries the transitivity hypotheses. `TStepI` and `TStepS`
   infer a postcondition with `outParam`. Each shorthand applies one
   theorem and reduces the instantiated postcondition with `dsimp only`.
+  An already reduced postcondition is valid too. The
+  [client](DimSumTest/ProofTechniques.lean) uses abstract steps
+  and checks that a trace and a simulation take distinct rules.
   `tstep_i`, `tstep_s` and `tstep_both` apply the corresponding
   `tsim_tstep_*` lemma. `tstep_trace` applies `thas_trace_tstep_s`.
   The one-sided step judgments use `steps_impl_tstep_i` and
@@ -1583,8 +1586,9 @@ the correspondence claims for `refines_meta.v`.
   adds its name. Four opaque witnesses pair the sealed operations
   with their unsealing equations. `▷ₒ P` asks for the top fragment,
   gives an upper bound and consumes a new fragment under a strictly
-  smaller bound. The local `ord_unseal` tactic applies the four
-  equations and definitions in the order of `unseal` at 126–131.
+  smaller bound. In place of `unseal` at 126–131 each proof names
+  the equations needed to expose its resources. In particular,
+  `ord_later_proper` at 151–153 uses congruence for equality.
   Lines 8–77 are a comment on possible alternatives.
 * Lines 135–195. The ownership instances give timelessness and
   persistence. `ord_later_alloc` allocates a valid authority and
@@ -2314,8 +2318,11 @@ the correspondence claims for `refines_meta.v`.
   uses `List.Perm.foldr_eq'` and uniqueness of lookup for equal keys.
 * (2) Lines 1590–1837. `RecState.{s}` has an explicit state level,
   like `AsmState`. The expression, heap, label data and events are
-  small. The positivity condition uses list membership. The proof
-  tactic for simple subredexes is a scoped Lean macro.
+  small. The positivity condition uses list membership. For the
+  cases of line 1758, nine lemmas in `sub_redexes_are_values` apply
+  `sub_redexes_are_values_item` and invert the context item.
+  Both `rec_step_Load_i` and `sim_gen_rec_Load` use `.load`.
+  Calls use `call_values` with the additional list inversion.
 
 ### Static language and step instances
 
@@ -3779,6 +3786,9 @@ and do not count toward the 79 sources.
   is unit. The expression relation is
   Spec equivalence. Unfolding the expression fixed point on both
   sides leaves the relation on the initial expression to transport.
+  Two derived rules, `sim_gen_spec_bind_bind` and `sim_gen_spec_bind_ret`,
+  specialize that congruence to sequencing. The Echo programs,
+  Buffer, source linking and wrapper clients use both with `iapply`.
 * 41–112. `sim_gen_TVis_strong` goes through `sim_gen_expr_steps`,
   `sim_gen_step_end` and `ts_step_dem`. `sim_gen_TVis` keeps the
   state and module resources across the switch. `sim_gen_TGet` uses
@@ -4300,8 +4310,8 @@ and do not count toward the 79 sources.
   at the write boundary, possibly at a different location.
   `sim_echo_rw_buf_spec_prog` updates the two histories separately.
   It applies `sim_src_TAssert` to the extended suffix proof for reads
-  and to the caller's suffix proof for writes. `spec_assoc` and
-  `spec_ret` apply `sim_gen_expr_spec_proper` to `bind_bind` and
+  and to the caller's suffix proof for writes. `sim_gen_spec_bind_bind`
+  and `sim_gen_spec_bind_ret` apply `sim_gen_expr_spec_proper` to `bind_bind` and
   `bind_ret_l`. Only `unfold_forever` expands the head of a loop.
 * 861–923. `sim_echo_syscall_spec_prog` checks the entry assumptions,
   updates the memory resource with a same-length read and uses

@@ -100,10 +100,6 @@ def test_spec : spec asm_event Unit void :=
 section Specification
 variable {GF : BundledGFunctors.{2,2,2}} [DimsumGS GF]
 local bi (IProp GF)
-local macro "spec_assoc " π:ident : tactic =>
-  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_bind _ _ _) rfl).mpr)
-local macro "spec_ret " π:ident : tactic =>
-  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_ret_l _ _) rfl).mpr)
 
 @[rocq_alias dimsum.examples.iris.wrapper_test.sim_test_spec]
 theorem sim_test_spec [SpecGS Unit]
@@ -123,13 +119,13 @@ theorem sim_test_spec [SpecGS Unit]
       SRC test_spec @ π {{ Φ }} := by
   iintro - ⟨%regs,%mem,hs⟩
   unfold test_spec TReceive
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (regs,mem)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TAssume
   iintro %hpc
   iapply sim_src_TAssume
@@ -144,13 +140,13 @@ theorem sim_test_spec [SpecGS Unit]
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with ⟨%r,%m',hs⟩
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (r,m')
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TAssume
   iintro %he
   iapply sim_gen_expr_None
@@ -160,25 +156,25 @@ theorem sim_test_spec [SpecGS Unit]
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with ⟨%r,%m',hs⟩
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (r,m')
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TAssume
   iintro %he
   iapply sim_gen_expr_None
   imodintro
   imod hs $$ %he.symm with ⟨%rs,%m,hs⟩
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (rs,m)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with -
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TUb_end
 
 end Specification

@@ -123,59 +123,54 @@ macro_rules
 
 /-! ## Ordinal later laws (135–283) -/
 
-local macro "ord_unseal" : tactic =>
-  `(tactic| simp only [ord_later_eq,ord_later_def,ord_later_ctx_eq,ord_later_ctx_def,
-    ord_later_auth_eq,ord_later_auth_def,ord_later_ub_eq,ord_later_ub_def])
-
 section lemmas
 variable [H : OrdLaterGS GF]
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_auth_timeless]
 instance ord_later_auth_timeless (n : OrdinalMax.{s}) :
     Timeless (ord_later_auth (GF := GF) n) := by
-  ord_unseal
+  simp only [ord_later_auth_eq,ord_later_auth_def]
   unfold mono_ord_auth
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ub_timeless]
 instance ord_later_ub_timeless (n : OrdinalMax.{s}) :
     Timeless (ord_later_ub (GF := GF) n) := by
-  ord_unseal
+  simp only [ord_later_ub_eq,ord_later_ub_def]
   unfold mono_ord_ub
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ub_pers]
 instance ord_later_ub_pers (n : OrdinalMax.{s}) :
     Persistent (ord_later_ub (GF := GF) n) := by
-  ord_unseal
+  simp only [ord_later_ub_eq,ord_later_ub_def]
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ctx_timeless]
 instance ord_later_ctx_timeless : Timeless (ord_later_ctx (GF := GF)) := by
-  ord_unseal
+  simp only [ord_later_ctx_eq,ord_later_ctx_def]
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ctx_pers]
 instance ord_later_ctx_pers : Persistent (ord_later_ctx (GF := GF)) := by
-  ord_unseal
+  simp only [ord_later_ctx_eq,ord_later_ctx_def]
   infer_instance
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ne]
 instance ord_later_ne : NonExpansive (ord_later (GF := GF)) where
   ne n P Q h := by
-    ord_unseal
+    simp only [ord_later_eq,ord_later_def]
     exact BI.wand_ne.ne .rfl (BI.exists_ne fun _ =>
       BI.sep_ne.ne .rfl (BI.forall_ne fun _ => BI.wand_ne.ne .rfl (BI.wand_ne.ne .rfl h)))
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_proper]
 theorem ord_later_proper (_n : Nat) {P Q : IProp GF} (h : P = Q) :
     ord_later P = ord_later Q := by
-  ord_unseal
   rw [h]
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_intro]
 theorem ord_later_intro (P : IProp GF) : P ⊢ ▷ₒ P := by
-  ord_unseal
+  simp only [ord_later_eq,ord_later_def,ord_later_ctx_eq,ord_later_ctx_def]
   iintro hp hctx
   iexists OrdMaxMax
   iframe hctx
@@ -185,7 +180,7 @@ theorem ord_later_intro (P : IProp GF) : P ⊢ ▷ₒ P := by
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_mono]
 theorem ord_later_mono (P₁ P₂ : IProp GF) :
     ⊢ ▷ₒ P₁ -∗ (P₁ -∗ P₂) -∗ ▷ₒ P₂ := by
-  ord_unseal
+  simp only [ord_later_eq,ord_later_def]
   iintro hl hp hctx
   icases hl $$ hctx with ⟨%n, hn, hl⟩
   iexists n
@@ -203,7 +198,7 @@ theorem ord_later_alloc [pre : OrdLaterPreG GF] (n : OrdinalMax.{s}) :
     (E := pre.ord_later_pre_inG) _ (mono_ord_auth_valid n) with ⟨%γ,ha⟩
   imodintro
   iexists OrdLaterGS.mk (GF := GF) γ
-  ord_unseal
+  simp only [ord_later_auth_eq,ord_later_auth_def]
   iexact ha
 
 variable [H : OrdLaterGS GF]
@@ -211,27 +206,28 @@ variable [H : OrdLaterGS GF]
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ctx_alloc]
 theorem ord_later_ctx_alloc (n : OrdinalMax.{s}) :
     ord_later_auth (GF := GF) n ⊢ ord_later_ctx := by
-  ord_unseal
+  simp only [ord_later_auth_eq,ord_later_auth_def,ord_later_ctx_eq,ord_later_ctx_def,
+    ord_later_ub_eq,ord_later_ub_def]
   apply iOwn_mono
   rw [mono_ord_auth_ub_op]
   exact inc_trans (mono_ord_ub_mono _ _ (by cases n <;> exact True.intro)) (inc_op_right _ _)
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_ctx_intro]
 theorem ord_later_ctx_intro : ⊢ |==> ord_later_ctx (GF := GF) := by
-  ord_unseal
+  simp only [ord_later_ctx_eq,ord_later_ctx_def,ord_later_ub_eq,ord_later_ub_def]
   unfold mono_ord_ub
   exact iOwn_unit (GF := GF) (F := constantRF mono_ordR.{s}) (ε := (unit : mono_ord.{s}))
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_update]
 theorem ord_later_update (n n' : OrdinalMax.{s}) (h : n' ⊆ n) :
     ord_later_auth (GF := GF) n ⊢ |==> ord_later_auth n' := by
-  ord_unseal
+  simp only [ord_later_auth_eq,ord_later_auth_def]
   exact iOwn_update (mono_ord_update _ h)
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_sep]
 theorem ord_later_sep (P₁ P₂ : IProp GF) :
     ▷ₒ P₁ ∗ ▷ₒ P₂ ⊢ ▷ₒ (P₁ ∗ P₂) := by
-  ord_unseal
+  simp only [ord_later_eq,ord_later_def,ord_later_ub_eq,ord_later_ub_def]
   iintro ⟨h₁,h₂⟩ #hctx
   icases h₁ $$ hctx with ⟨%n₁,hn₁,h₁⟩
   icases h₂ $$ hctx with ⟨%n₂,hn₂,h₂⟩
@@ -246,7 +242,7 @@ theorem ord_later_sep (P₁ P₂ : IProp GF) :
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_pers]
 theorem ord_later_pers (P : IProp GF) : □ ▷ₒ P ⊢ ▷ₒ □ P := by
-  ord_unseal
+  simp only [ord_later_eq,ord_later_def]
   iintro #hp #hctx
   icases hp $$ hctx with ⟨%n,hn,hp'⟩
   iexists n
@@ -257,7 +253,7 @@ theorem ord_later_pers (P : IProp GF) : □ ▷ₒ P ⊢ ▷ₒ □ P := by
 
 @[rocq_alias dimsum.core.iris.ord_later.ord_later_and]
 theorem ord_later_and (P Q : IProp GF) : ▷ₒ P ∧ ▷ₒ Q ⊢ ▷ₒ (P ∧ Q) := by
-  ord_unseal
+  simp only [ord_later_eq,ord_later_def,ord_later_ub_eq,ord_later_ub_def]
   iintro hpq #hctx
   let ub (n : OrdinalMax.{s}) : IProp GF :=
     iOwn (F := constantRF mono_ordR.{s}) H.ord_later_name (mono_ord_ub n)
@@ -293,7 +289,8 @@ theorem ord_later_and (P Q : IProp GF) : ▷ₒ P ∧ ▷ₒ Q ⊢ ▷ₒ (P ∧
 @[rocq_alias dimsum.core.iris.ord_later.ord_loeb]
 theorem ord_loeb (P : IProp GF) :
     ⊢ ord_later_ctx -∗ □ (□ ▷ₒ P -∗ P) -∗ P := by
-  ord_unseal
+  simp only [ord_later_eq,ord_later_def,ord_later_ctx_eq,ord_later_ctx_def,
+    ord_later_ub_eq,ord_later_ub_def]
   iintro #hub #hl
   ihave he : (∃ n, iOwn (F := constantRF mono_ordR.{s}) H.ord_later_name (mono_ord_ub n)) $$ []
   · iexists OrdMaxMax
@@ -330,7 +327,8 @@ theorem ord_later_elim (P Q : IProp GF) (n : OrdinalMax.{s}) :
         (ord_later_auth n' -∗ P ==∗ Q)) -∗ |==> Q := by
   iintro hp ha hwand
   ihave #hctx := ord_later_ctx_alloc n $$ ha
-  ord_unseal
+  simp only [ord_later_eq,ord_later_def,ord_later_auth_eq,ord_later_auth_def,
+    ord_later_ub_eq,ord_later_ub_def]
   icases hp $$ hctx with ⟨%m,hm,hp⟩
   icombine ha hm gives %hv
   have h := (mono_ord_both_valid n m).mp hv

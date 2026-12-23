@@ -872,11 +872,6 @@ local notation "Target" S:max => DSHandler (GF := GF) true Tgt (mtrans (Lang S))
 local notation "Source" S:max => DSHandler (GF := GF) true Src (mtrans (Lang S))
 local notation "Post" S:max => spec rec_event S void → IProp GF
 
-local macro "spec_assoc " π:ident : tactic =>
-  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_bind _ _ _) rfl).mpr)
-local macro "spec_ret " π:ident : tactic =>
-  `(tactic| iapply (sim_gen_expr_spec_proper $π (bind_ret_l _ _) rfl).mpr)
-
 @[rocq_alias dimsum.examples.iris.echo.echo_progs.putc_loop]
 def putc_loop (γ : HeapOwn) (π : DSHandler (GF := GF) true Tgt (spec_trans rec_event Unit)) : Unit → IProp GF :=
   bi_loop ({{ loop _,
@@ -898,28 +893,28 @@ theorem sim_putc_spec_prog (γ : HeapOwn) (sGS : SpecGS Unit) (π : Target Unit)
   iintro !> %loop %x #ih hs
   conv => rhs; arg -2; unfold putc_spec_prog
   iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   conv => rhs; arg -2; arg -2; unfold TReceive
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TExist
   iintro %x !>
   rcases x with ⟨⟨f,es⟩,h⟩
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   imodintro
   imod hs $$ %f %es %h with ⟨%v,%hf,%hes,hi,hs⟩
   subst f es
-  spec_ret π
-  spec_assoc π
+  iapply sim_gen_spec_bind_ret
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAssume _ π _ _ rfl
   imodintro
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAll v
   imodintro
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAssume _ π _ _ rfl
   imodintro
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   let l := heap_fresh ∅ h
   have hl : heap_is_fresh h l := heap_fresh_is_fresh _ _
   imod heapUR_alloc γ h l 1 hl $$ hi with ⟨hi,hb⟩
@@ -969,42 +964,42 @@ theorem sim_putc_buf_spec_prog (sGS : SpecGS (List Int)) (π : Target (List Int)
   iintro !> %loop %buf #ih hs hσ
   conv => rhs; arg -2; unfold putc_buf_spec_prog
   iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   conv => rhs; arg -2; arg -2; unfold TReceive
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TExist
   iintro %x !>
   rcases x with ⟨⟨f,es⟩,h⟩
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   imodintro
   imod hs $$ %f %es %h with ⟨%z,%hf,%hes,hs⟩
   subst f es
-  spec_ret π
-  spec_assoc π
+  iapply sim_gen_spec_bind_ret
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAll z
   imodintro
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAssume _ π _ _ rfl
   imodintro
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TAssume _ π _ _ rfl
   imodintro
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TGet _ π _ buf
   isplit
   · iexact hσ
   imodintro
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TPut _ π _ buf (z :: buf) $$ hσ
   iintro hσ !>
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TExist
   iintro %b !>
   cases b
   · simp only [Bool.false_eq_true,ite_false]
-    spec_assoc π
-    spec_ret π
+    iapply sim_gen_spec_bind_bind
+    iapply sim_gen_spec_bind_ret
     iapply sim_gen_TVis
     imodintro
     ihave hs := hs $$ %false
@@ -1013,8 +1008,8 @@ theorem sim_putc_buf_spec_prog (sGS : SpecGS (List Int)) (π : Target (List Int)
     unfold putc_buf_spec_prog
     iapply ih $$ %(z :: buf) hs hσ
   simp only [ite_true]
-  spec_assoc π
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
+  iapply sim_gen_spec_bind_bind
   ihave hs := hs $$ %true
   simp only [ite_true]
   icases hs with ⟨hi,hs⟩
@@ -1031,7 +1026,7 @@ theorem sim_putc_buf_spec_prog (sGS : SpecGS (List Int)) (π : Target (List Int)
   isplit
   · iexact hσ
   imodintro
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_tgt_TCallRet
   imod hs $$ %l %(heap_update_big (heap_alloc h l n) m) hi hv with hs
   iintro %e
@@ -1040,10 +1035,10 @@ theorem sim_putc_buf_spec_prog (sGS : SpecGS (List Int)) (π : Target (List Int)
   iexists w,h',()
   isplit
   · ipureintro; rfl
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TPut _ π _ (z :: buf) [] $$ hσ
   iintro hσ !>
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_gen_TVis
   imodintro
   imod hs $$ %h' hi with hs
@@ -1072,13 +1067,13 @@ theorem sim_echo_rw_spec_prog (γ : HeapOwn) [SpecGS Unit] (π : Source Unit) (�
       SRC echo_rw_spec_prog @ π {{ Φ }} := by
   iintro - ⟨%f,%es,%h,hs⟩
   unfold echo_rw_spec_prog TReceive
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist ((f,es),h)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TAssume
   iintro %hf
   iapply sim_src_TAssume
@@ -1088,14 +1083,14 @@ theorem sim_echo_rw_spec_prog (γ : HeapOwn) [SpecGS Unit] (π : Source Unit) (�
   iapply bi_loop_ind_fixed (fun _ : Unit => iprop(SRC _ @ π {{ Φ }})) _ $$ [] %() hs
   iintro !> %loop %u #ih ⟨%l,%n,%hr,%vs,hi,hv,%hn,hs⟩
   iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (((hr,l),n),vs)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   ihave %hl := heapUR_lookup_big γ hr _ (.own 1) $$ hi hv
   iapply sim_src_TAssert _ π _ _ hn
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ hl
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TCallRet
   imod hs with ⟨%e,hs⟩
   imodintro
@@ -1104,18 +1099,18 @@ theorem sim_echo_rw_spec_prog (γ : HeapOwn) [SpecGS Unit] (π : Source Unit) (�
   iintro %v %hr' %s %he
   cases s
   subst e
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAll
   iintro %zs
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %hz
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %hh
   dsimp only at hh hz
   subst hr'
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_expr_None
   have hd := array_dom_eq l (zs.map ValNum) vs (by rw [List.length_map,← hz,hn])
   imod heapUR_update_big γ (array l (zs.map ValNum)) hr _ hd $$ hi hv with ⟨hi,hv⟩
@@ -1123,9 +1118,9 @@ theorem sim_echo_rw_spec_prog (γ : HeapOwn) [SpecGS Unit] (π : Source Unit) (�
     ⟨%hw,%l',hi,hv,hs⟩
   ihave %hl := heapUR_lookup_big γ hw _ (.own 1) $$ hi hv
   iapply sim_src_TExist (hw,l')
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ hl
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TCallRet
   imod hs with ⟨%e,hs⟩
   imodintro
@@ -1176,13 +1171,13 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
       SRC echo_rw_buf_spec_prog @ π {{ Φ }} := by
   iintro hσ ⟨%f,%es,%h,hs⟩
   unfold echo_rw_buf_spec_prog TReceive echo_rw_buf_loop
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist ((f,es),h)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TAssume
   iintro %hf
   iapply sim_src_TAssume
@@ -1200,22 +1195,22 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
     simp only [ite_true]
     icases hs with ⟨%l,%hr,%n,%vs,%hsuf,hi,hv,%hn,hs⟩
     iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TExist ι"read"
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_gen_TGet _ π _ (rb,wb)
     isplit
     · iexact hσ
     simp only [ts_ord_later,ite_true]
-    spec_assoc π
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TExist (((hr,l),n),vs)
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TAssert _ π _ _ hn
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     ihave %hl := heapUR_lookup_big γ hr _ (.own 1) $$ hi hv
     iapply sim_src_TAssert _ π _ _ hl
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TCallRet
     imod hs with ⟨%e,hs⟩
     imodintro
@@ -1224,13 +1219,13 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
     iintro %v %hr' %s %he
     cases s
     subst e
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TAll
     iintro %zs
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TAssume
     iintro %hz
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TAssume
     iintro %hh
     dsimp only at hh hz
@@ -1238,7 +1233,7 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
     iapply sim_gen_TPut _ π _ (rb,wb) (zs ++ rb,wb) $$ hσ
     iintro hσ
     simp only [ts_ord_later]
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_gen_TGet _ π _ (zs ++ rb,wb)
     isplit
     · iexact hσ
@@ -1256,22 +1251,22 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
     simp only [Bool.false_eq_true,ite_false]
     icases hs with ⟨%hw,%l,%zs,%hsuf,hi,hv,hs⟩
     iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TExist ι"write"
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_gen_TGet _ π _ (rb,wb)
     isplit
     · iexact hσ
     simp only [ts_ord_later,ite_true,ite_eq_right (show ι"write" ≠ ι"read" by decide)]
-    spec_assoc π
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TExist zs
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TExist (hw,l)
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     ihave %hl := heapUR_lookup_big γ hw _ (.own 1) $$ hi hv
     iapply sim_src_TAssert _ π _ _ hl
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TCallRet
     imod hs with ⟨%e,hs⟩
     imodintro
@@ -1280,7 +1275,7 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
     iintro %v %hw' %s %he
     cases s
     subst e
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_src_TAssume
     iintro %hh
     dsimp only at hh
@@ -1288,7 +1283,7 @@ theorem sim_echo_rw_buf_spec_prog (γ : HeapOwn) [SpecGS Bufs] (π : Source Bufs
     iapply sim_gen_TPut _ π _ (rb,wb) (rb,zs ++ wb) $$ hσ
     iintro hσ
     simp only [ts_ord_later]
-    spec_assoc π
+    iapply sim_gen_spec_bind_bind
     iapply sim_gen_TGet _ π _ (rb,zs ++ wb)
     isplit
     · iexact hσ
@@ -1335,13 +1330,13 @@ theorem sim_echo_syscall_spec_prog (γ : BiOwn (IProp GF) memUR) (addrs : GSet I
   unfold echo_syscall_body echo_syscall_write
   iintro - ⟨%regs,%mem,hs⟩
   unfold echo_syscall_spec_prog TReceive
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (regs,mem)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TAssume
   iintro %hpc
   iapply sim_src_TAssume
@@ -1354,38 +1349,38 @@ theorem sim_echo_syscall_spec_prog (γ : BiOwn (IProp GF) memUR) (addrs : GSet I
   iapply bi_loop_ind_fixed (fun _ : Unit => iprop(SRC _ @ π {{ Φ }})) _ $$ [] %() hs
   iintro !> %loop %u #ih ⟨%ar,%mr,%l₁,%n,%vs,%ha,%hr,%hn,hi,hv,hs⟩
   iapply (sim_gen_expr_spec_proper π (unfold_forever _) rfl).mpr
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (ar,mr)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ ha
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (l₁,n)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ hr
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with ⟨%r,%mr',hs⟩
-  spec_assoc π
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (r,mr')
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
-  spec_assoc π
+  iapply sim_gen_spec_bind_ret
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAll
   iintro %zs
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %hz
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssume
   iintro %hm
   dsimp only at hz hm
   subst mr'
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_expr_None
   have hd := map_seqZ_dom_eq l₁ (zs.map some) (vs.map some) (by
     rw [List.length_map,List.length_map]
@@ -1394,27 +1389,27 @@ theorem sim_echo_syscall_spec_prog (γ : BiOwn (IProp GF) memUR) (addrs : GSet I
   ihave %_hread := memUR_lookup_big γ _ _ (.own 1) $$ hi hv
   imod hs $$ %zs %hz hi hv with ⟨%aw,%mw,%l₂,%ha,%hw,hi,hv,hs⟩
   iapply sim_src_TExist (aw,mw)
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ ha
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist l₂
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TAssert _ π _ _ hw
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   ihave %hm := memUR_lookup_big γ _ _ (.own 1) $$ hi hv
   iapply sim_src_TAssert _ π _ _ hm
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with ⟨%w,%mw',hs⟩
-  spec_assoc π
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
+  iapply sim_gen_spec_bind_bind
   iapply sim_src_TExist (w,mw')
-  spec_assoc π
+  iapply sim_gen_spec_bind_bind
   iapply sim_gen_TVis
   simp only [ts_ord_later]
   imod hs with hs
-  spec_ret π
+  iapply sim_gen_spec_bind_ret
   iapply sim_src_TAssume
   iintro %hm'
   dsimp only at hm'
