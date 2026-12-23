@@ -2,12 +2,15 @@ module
 
 public import DimSum.Examples.Compiler.Compiler
 public import DimSum.Examples.Asm
+public import DimSum.Examples.RecToAsm2
+import DimSum.Examples.PrintProofs
 public import DimSumTest.Examples.RecBehavior
 public import DimSum.RefinesMeta
 
 /-!
 Observe the result of a compiled nullary function at the assembly interface.
 Inverting the same trace as we construct it checks all permitted successors.
+Check the return both directly and through the wrapper in compile_correct.
 -/
 
 @[expose] public section
@@ -104,7 +107,7 @@ end Steps
 
 attribute [local instance] default_rec_label_params
 
-def table : GMap Ident Int := <[ι"f" := 100]>∅
+def table : GMap Ident Int := <[ι"main" := 100]>∅
 
 def code (z : Int) : List DeepAsmInstr :=
   [Aload ι"R17" ι"SP" (-1), Astore ι"R30" ι"SP" (-1),
@@ -211,8 +214,8 @@ theorem compiled_refines_iff (z w : Int) : trefines (binary z) (binary w) ↔ z 
 with the contextual judgment on the Rec functions under the default labels. -/
 theorem agrees_with_rec (z w : Int) :
     trefines (binary z) (binary w) ↔
-      rec_ctx_refines.{0} (<[ι"f" := DimSumTest.RecBehavior.constFn z]>∅)
-        (<[ι"f" := DimSumTest.RecBehavior.constFn w]>∅) :=
+      rec_ctx_refines.{0} (<[ι"main" := DimSumTest.RecBehavior.constFn z]>∅)
+        (<[ι"main" := DimSumTest.RecBehavior.constFn w]>∅) :=
   (compiled_refines_iff z w).trans (DimSumTest.RecBehavior.const_contextual _ _ _).symm
 
 /-- An absent slot leaves no successors to check. A mapped guard page
@@ -235,10 +238,112 @@ theorem stack_controls (z : Int) (e : asm_event) :
     obtain ⟨_,_,_,step,_⟩ := lhas_trace_cons_iff.mp halt
     cases step
 
+section Wrapper
+open Iris Iris.BI Iris.ORA Iris.Std.LawfulFiniteMap BigSepL2 DimSumTest.RecBehavior
+local stepindex Nat
+local bi (UPred rec_to_asmUR)
+
+/-- The specification has a fixed address range and no static data.
+It depends only on the source function, independently of the compiler. -/
+noncomputable abbrev wrapped (w : Int) : Module.{0} asm_event :=
+  rec_to_asm (LawfulSet.ofList (seqZ 100 7)) table ∅ ∅
+    (rec_mod (<[ι"main" := constFn w]>∅))
+
+private theorem accepts (z : Int) : trefines (binary z) (wrapped z) := by
+  have layout : (FiniteMap.dom_set (instructions z) : GSet Int) =
+      LawfulSet.ofList (seqZ 100 7) := by
+    apply LawfulSet.ext
+    intro i
+    rw [mem_dom_set,instructions,deep_to_asm_instrs_is_Some,← LawfulSet.mem_ofList,elem_of_seqZ]
+    rfl
+  rw [binary_eq,wrapped,← layout]
+  refine compile_correct 0 _ _ _ (code z) _ 100 _ _ (compiled z) rfl
+    (get?_insert_eq rfl) ?_ ?_ rfl rfl
+  · intro f pc h
+    simp only [table,get?_insert_some_iff,get?_empty,reduceCtorEq,and_false,or_false] at h
+    obtain ⟨rfl,rfl⟩ := h
+    have he : (instructions z !! 100).isSome :=
+      (deep_to_asm_instrs_is_Some 100 (code z) 100).mpr (by simp [code])
+    simp [Option.ne_none_iff_isSome.mpr he]
+  · simp [constFn]
+
+-- The wrapper needs a guard page below the mapped slot. Reason about
+-- the range of the guard without reducing its 4,096 entries.
+private theorem stack_zero : r2a_mem_stack_mem 1 1 !! 0 = some (some 0) := by
+  unfold r2a_mem_stack_mem
+  rw [lookup_union_r,lookup_map_seqZ_Some]
+  · exact ⟨by decide,rfl⟩
+  · rw [lookup_map_seqZ_None,List.length_replicate,← lock Int.toNat]
+    exact .inr (by decide)
+
+private theorem wrapper_return (w : Int) (rs : GMap Ident Int) (mem : GMap Int (Option Int))
+    (ht : (wrapped w).m_init ~{(wrapped w).m_trans,
+      [(Incoming,EAJump initial (r2a_mem_stack_mem 1 1)),(Outgoing,EAJump rs mem)] }~>ₗ -) :
+    rs !!! ι"R0" = w := by
+  apply Decidable.byContradiction
+  intro hbad
+  revert ht
+  unfold wrapped rec_to_asm rec_to_asm_trans rec_mod
+  refine exclude ?_
+  dsimp only
+  intro e ys he
+  cases he
+  refine exclude ?_
+  dsimp only [rec_to_asm_pre,pp_to_ex]
+  have hp : initial !!! ι"PC" = 100 := by simpl_regs
+  have hs : initial !!! ι"SP" = 1 := by simpl_regs
+  have hl : initial !!! ι"R30" = 50 := by simpl_regs
+  -- Select the legal call with no arguments and an empty Rec heap.
+  refine ⟨true,∅,1,[],[],ι"main",?_,?_,?_,r2a_f2i_full table,?_,?_⟩
+  · simp [r2a_args_pure]
+  · rw [hp,← LawfulSet.mem_ofList,elem_of_seqZ]
+    decide
+  · rw [hl,← LawfulSet.mem_ofList,elem_of_seqZ]
+    decide
+  · refine PrintProofs.initial_sat _ _ _ _ _ _ ?_ (disjoint_empty_right _) ?_
+    · rw [hp,table,get?_insert_eq rfl]
+    · rw [hs,map_union_empty]
+  rintro _ rfl
+  refine exclude_const ?_
+  intro h ς σ
+  refine exclude ?_
+  dsimp only [rec_to_asm_post,pp_to_all]
+  intro _ rs' mem' sz avs old cs _ hreg _ rest hsat _ he
+  cases he
+  intro _
+  apply hbad
+  -- The calling convention puts the head of the result list in R0.
+  -- Satisfiability of the value relation determines that head.
+  rw [hreg.1]
+  simp only [vals_of_event] at hsat
+  iSatStart hsat
+  iintro ⟨-,⟨⟨-,-,hv⟩,-⟩,-⟩
+  icases bigSepL2_cons_inv_left.mp $$ hv with ⟨%a,%as',%ha,hv,-⟩
+  rw [r2a_val_rel]
+  icases hv with %hv
+  iSatStop
+  subst avs
+  exact hv
+
+/-- The conclusion of compile_correct distinguishes every wrong
+integer result even after wrapping the Rec function. -/
+theorem wrapper_refines_iff (z w : Int) : trefines (binary z) (wrapped w) ↔ z = w := by
+  constructor
+  · intro h
+    rw [binary_eq] at h
+    obtain ⟨rs,hr,hz,_⟩ := run z _ 0 stack_zero
+    have ht := (trefines_lrefines _ _ h).lref_subset _ ((hr _).mpr rfl)
+    exact hz.symm.trans (wrapper_return w rs _ ht)
+  · rintro rfl
+    exact accepts _
+
+end Wrapper
+
 #print axioms compiled
 #print axioms run
 #print axioms compiled_refines_iff
 #print axioms agrees_with_rec
 #print axioms stack_controls
+#print axioms wrapper_refines_iff
 
 end DimSumTest.Compiler.Behavior

@@ -58,7 +58,7 @@ private theorem excludeStep {x : m.m_state} {xs : List E} {F : m.m_state → Pro
     exact ih y hy ne h
 
 /-- All matching steps must have a successor that excludes the suffix. -/
-private theorem exclude {x : m.m_state} {e : E} {xs : List E} {P} [h : TStepI m x P] :
+theorem exclude {x : m.m_state} {e : E} {xs : List E} {P} [h : TStepI m x P] :
     P (fun _ k R => ∀ ys, e :: xs = k.toList ++ ys →
       R (fun y => ¬ y ~{m,ys}~>ₗ -)) →
     ¬ x ~{m,e::xs}~>ₗ - := by
@@ -131,27 +131,17 @@ theorem returns (h : HeapState) (f : Ident) (z : Int) :
   refine steps_spec_step_end _ _ _ _ _ RCEndS ?_
   exact fun _ _ => LTraceEnd trivial
 
-/-- Inverting the same run must rule out every alternative step,
-including the possibility of an outgoing call. -/
-theorem wrong_return (h : HeapState) (f : Ident) (z w : Int) (hne : z ≠ w) :
-    ¬ (closedFn.{s} h f z).m_init ~{(closedFn.{s} h f z).m_trans,
-      [ERCStart f [], ERCEnd (ValNum w)] }~>ₗ - := by
-  unfold closedFn rec_closed rec_mod rec_closed_filter seq_map_mod rec_init
-  refine exclude ?_
-  apply steps_impl_step_end
-  intro _ _ hs
-  cases hs
-  dsimp only
-  rintro ys he
-  cases he
-  refine ⟨_,rfl,?_⟩
-  refine exclude ?_
-  apply steps_impl_step_end
-  intro _ _ hs
-  cases hs
-  dsimp only
-  rintro _ rfl
-  refine ⟨_,rfl,?_⟩
+/-- Once the input has passed through the filter, the next event
+from the constant function must be the corresponding return. Each
+filter supplies its own reason for excluding the proposed response. -/
+theorem exclude_const {E : Type} {m : ModTrans.{s,0} (SMEvent rec_event E)} {u : m.m_state}
+    {h : HeapState} {f : Ident} {z : Int} {ς₀ : label_state} {e : E}
+    (reject : ∀ (h' : HeapState) (ς : label_state) (σ : RecState.{s}),
+      ¬ ((SMFilterRecv (Outgoing,ERReturn (ValNum z) h' ς),σ),u)
+        ~{seq_map_trans rec_trans.{s} m,[e] }~>ₗ -) :
+    ¬ ((SMProgRecv (Incoming,ERCall f [] h ς₀),rec_init (<[f := constFn z]>∅)),u)
+      ~{seq_map_trans rec_trans.{s} m,[e] }~>ₗ - := by
+  unfold rec_init
   refine exclude ?_
   dsimp only
   constructor
@@ -189,6 +179,31 @@ theorem wrong_return (h : HeapState) (f : Ident) (z w : Int) (hne : z ≠ w) :
   refine exclude ?_
   dsimp only
   rintro _ rfl
+  exact reject _ _ _
+
+/-- Inverting the same run must rule out every alternative step,
+including the possibility of an outgoing call. -/
+theorem wrong_return (h : HeapState) (f : Ident) (z w : Int) (hne : z ≠ w) :
+    ¬ (closedFn.{s} h f z).m_init ~{(closedFn.{s} h f z).m_trans,
+      [ERCStart f [], ERCEnd (ValNum w)] }~>ₗ - := by
+  unfold closedFn rec_closed rec_mod rec_closed_filter seq_map_mod
+  refine exclude ?_
+  apply steps_impl_step_end
+  intro _ _ hs
+  cases hs
+  dsimp only
+  rintro ys he
+  cases he
+  refine ⟨_,rfl,?_⟩
+  refine exclude ?_
+  apply steps_impl_step_end
+  intro _ _ hs
+  cases hs
+  dsimp only
+  rintro _ rfl
+  refine ⟨_,rfl,?_⟩
+  refine exclude_const ?_
+  intro h' ς σ
   refine exclude ?_
   apply steps_impl_step_end
   intro _ _ hs

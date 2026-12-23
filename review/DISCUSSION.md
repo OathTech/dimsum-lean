@@ -48,9 +48,24 @@ gives a **halted successor**, which admits no next event.
 Using one mapped cell, `compiled_refines_iff` shows that tree refinement
 between these open assembly modules requires equal return values.
 `agrees_with_rec` relates that result to Rec contextual refinement
-for this family with the default labels. This checks the assembly
-interface directly. It makes no termination or general full abstraction
-claim about the compiler.
+for this family with the default labels.
+
+The compiler theorem compares a binary to a wrapped Rec program.
+Could that wrapper admit a wrong result even when the assembly
+interface distinguishes the two binaries? `wrapper_refines_iff`
+proves that `binary z` refines `wrapped w` exactly when `z = w`.
+The specification fixes addresses 100 through 106 independently
+of the generated code. The positive direction checks that layout
+and applies [`compile_correct`](../DimSum/Examples/Compiler/Compiler.lean).
+
+For the converse, use the same call with one stack slot and the
+guard page required by [the wrapper](../DimSum/Examples/RecToAsm2.lean).
+[`initial_sat`](../DimSum/Examples/PrintProofs.lean) supplies the
+resources for an empty heap and no arguments. The [shared Rec proof](../DimSumTest/Examples/RecBehavior.lean)
+reduces the call to a return. The wrapper must put the first returned
+value in `R0`, and its value relation for an integer requires equality.
+This argument concerns this family of functions. It gives no general
+termination or full abstraction result.
 
 ## Parsing and binding
 

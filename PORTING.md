@@ -3540,7 +3540,10 @@ the correspondence claims for `refines_meta.v`.
 * The additional [behavior test](DimSumTest/Examples/Compiler/Behavior.lean)
   uses `r2a_compile_success` to identify the output for a family of
   constant functions. It proves `compiled_refines_iff` directly with
-  `asm_step` and `trefines_lrefines`. See the [stack cases](review/DISCUSSION.md#the-compiled-return-value).
+  `asm_step` and `trefines_lrefines`. For the wrapped Rec specification,
+  `wrapper_refines_iff` applies `compile_correct` and proves the converse
+  for this family. It reuses the [call inversion](DimSumTest/Examples/RecBehavior.lean)
+  from the contextual test. See the [stack cases](review/DISCUSSION.md#the-compiled-return-value).
 
 ### Encoding differences
 

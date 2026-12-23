@@ -29,7 +29,9 @@ and automation. Pin the commit you review.
   to one successfully compiled function. The caller supplies the
   entry address, function table and memory layout. The
   [constant-function test](DimSumTest/Examples/Compiler/Behavior.lean)
-  checks a particular family of calls at the open assembly interface.
+  checks a particular family of calls at the open assembly interface
+  and proves that the wrapped specification rejects every wrong
+  integer result for this family.
 * Hotpot uses Iris-Lean's natural-number step indices. Its
   [adapters](DimSum/Iris/Adapter) support larger state universes.
   [Import visibility](PORTING.md#imports-and-visibility) and

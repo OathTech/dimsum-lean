@@ -189,8 +189,8 @@ an unsafe or partial declaration there and permits only `propext`,
 `Classical.choice` and `Quot.sound` as axioms. It does not replay
 the kernel or follow native implementations as proofs.
 
-At the pinned Lean version the audit visits 31,660 declarations from
-12,042 roots. The three standard axioms above are the only ones used.
+At the pinned Lean version the audit visits 31,669 declarations from
+12,050 roots. The three standard axioms above are the only ones used.
 There are 81 `extern` and 70 `implemented_by` annotations in this
 closure. Of the latter, 65 implement constructor indices. The rest
 cover `Array.foldlM`, `Nat.repr` and the three `Lean.Name` constructors.

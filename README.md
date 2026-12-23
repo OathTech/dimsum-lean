@@ -122,6 +122,9 @@ shows why refinement alone gives no termination guarantee. The
 integer result is nevertheless observable. The [assembly client](DimSumTest/Examples/Compiler/Behavior.lean)
 checks the same distinction after compilation. It follows the generated
 instructions through a call and return, including the stack accesses.
+For nullary functions returning integer constants, it proves that
+the binary satisfies the wrapped Rec specification in `compile_correct`
+exactly when both return the same integer.
 
 There are three useful entry points.
 
