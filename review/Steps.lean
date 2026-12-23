@@ -28,6 +28,16 @@ theorem explicit_s : TStepS m x (fun G => ∃ k, G k (fun Q => x -{m,k}->ₛ Q))
 theorem explicit_i : TStepI m x (fun G =>
     x -{m}-> (fun b k Q => G b k (fun R => ∃ y, Q y ∧ R y))) :=
   tstep_i_generic _ _ _
+
+-- The same local rules are still in scope. Select the generic ones by name.
+example : x -{m, none}->ₛ (fun y => x = y) := by
+  apply steps_spec_tstep_s (h := tstep_s_generic _ m x)
+  exact ⟨none, rfl, steps_spec_end _ _ _ rfl⟩
+
+example : x -{m}-> (fun _ _ _ => True) := by
+  apply steps_impl_tstep_i (h := tstep_i_generic _ m x)
+  apply steps_impl_end
+  exact fun _ _ _ => ⟨x, rfl, fun _ => trivial⟩
 end
 
 open DimSum.Examples Iris.Std

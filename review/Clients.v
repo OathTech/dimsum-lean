@@ -13,6 +13,11 @@ Example product_fiber (X Y : nat -> Type) (hx : forall i, X i) (hy : forall j, Y
     (fun _ a _ => X a) (fun a b => inhabited (X a * Y b)) (fun _ b => Y b)
     (ex_intro _ tt (conj I (fun _ _ y x => inhabits (x, y)))) i j (hy j) (fun _ _ => hx i).
 
+(* A variable right argument delays the inner fixpoint, ordinal.v 71–87. *)
+Example left_choice (f : nat -> ordinal) (n : ordinal) :
+    o_min (oChoice nat f) n = oChoice nat (fun i => o_min (f i) n).
+Proof. Fail reflexivity. destruct n; reflexivity. Qed.
+
 Section competing.
 Context {Σ : gFunctors} (P Q : unit -> iProp Σ).
 Local Instance entries : inStateGlobalPreG Σ unit.

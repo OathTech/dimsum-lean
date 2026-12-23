@@ -17,6 +17,10 @@ theorem product_fiber (X Y : Nat → Type _) (hx : ∀ i, X i) (hy : ∀ j, Y j)
     (fun _ a _ => X a) (fun a b => Nonempty (X a × Y b)) (fun _ b => Y b)
     ⟨(), trivial, fun _ _ y x => ⟨(x,y)⟩⟩ i j (hy j) (fun _ _ => hx i)
 
+-- The outer recursor in Lean unfolds a left choice even for a variable right argument.
+theorem left_choice (f : Nat → Ordinal.{0}) (n : Ordinal.{0}) :
+    o_min (oChoice Nat f) n = oChoice Nat (fun i => o_min (f i) n) := rfl
+
 open Iris Iris.Std Iris.Std.PartialMap
 open scoped DimSum.Hotpot
 local stepindex Nat

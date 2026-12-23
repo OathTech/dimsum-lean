@@ -499,7 +499,13 @@ direction to Rocq's. These are the important relative precedences (2).
   the same order. `≈` denotes mutual ordering. The rewrite registration
   `o_le_rewrite` and Rocq Proper search are replaced by explicit
   congruence lemmas, reflexivity and transitivity instances. The two
-  recursors for `o_min` reduce in the kernel. The definition is marked
+  recursors for `o_min` reduce in the kernel. There is one difference
+  when the right argument is a variable (lines 71–87, 171–173).
+  A left choice unfolds immediately in Lean. The inner fixpoint in
+  Rocq waits for the right constructor. Compare `left_choice` in
+  [Clients.v](review/Clients.v) and [Clients.lean](review/Clients.lean).
+  The two choice inequalities still have the same statements.
+  The definition is marked
   `noncomputable` because Lean's code generator does not compile direct
   inductive recursors. Its equations are transparent.
 

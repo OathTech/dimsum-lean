@@ -97,7 +97,10 @@ for any proof claim.
   reference in Lean and groups them by the rules in the [review](DISCUSSION.md).
 * `--show` takes a complete Rocq name. It separately displays signature
   and body references, including definitions, instances, constructors and
-  projections. For `compile_correct`, look for the four `pass_fn_correct`
+  projections. It also lists proofs reachable only through the Rocq
+  body, following indirect paths through named definitions and instances.
+  `--extra` gives the counts for each [such starting declaration](DISCUSSION.md#following-intermediate-declarations).
+  For `compile_correct`, look for the four `pass_fn_correct`
   lemmas, the wrapper refinement lemmas and `r2a_bij_vertical_N`.
   Compare the [proof](../DimSum/Examples/Compiler/Compiler.lean) with the
   [source](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum_examples/compiler/compiler.v#L47-93)

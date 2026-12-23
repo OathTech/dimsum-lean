@@ -293,6 +293,38 @@ implicit arguments, with one label per caller and lemma.
   inspect the enclosing term's other dependencies and read the
   two proof scripts together.
 
+### Following intermediate declarations
+
+A missing name below a proof can come from the way a definition or
+instance between them is represented. For example, the body of
+`spec_step_All_s` in Rocq reaches `steps_spec_end` through
+`steps_spec_spec_proper` and `steps_spec_spec_equiv_mono`. Both
+implementations actually take the step with `steps_spec_step_end`.
+
+The comparison follows bodies from all 4,238 paired declarations and
+counts each reachable paired `prf` once, excluding the starting name.
+`sim_trefines` reaches all 40 corresponding proofs, `prepost_link` all
+114, `sim_adequacy` all 70, `compile_correct` all 731 and
+`buffer_example_compiled_trefines_spec` all 1,118. Use `--show` for
+one starting name or `--extra` to find the 47 with a dependency on the
+Rocq side alone. They fall into the following groups.
+
+| Starting declarations | Count | Why the path changes |
+| --- | ---: | --- |
+| `min_ord`, ordinal later and `ds_handler_None` | 9 | The carrier and its algebraic laws separate as described above. |
+| `o_min_assoc_1` | 1 | At [ordinal.v 171–173](https://gitlab.mpi-sws.org/iris/dimsum/-/blob/be5a4ccb58f985a7024f62afea362d0e404601bd/dimsum/ordinal.v#L171-173) rewriting inside `o_min` calls `o_mono_flip_proper`. The [Lean proof](../DimSum/Ordinal.lean) reduces the inner left choice directly. |
+| Spec steps | 10 | [SpecMod](../DimSum/SpecMod.lean) supplies a bind equivalence to the constructor. This avoids transporting the whole step by `steps_spec_spec_proper`. |
+| ITree steps | 11 | [ITreeMod](../DimSum/ITreeMod.lean) rewrites a trigger or return before applying the constructor. In particular the successful `itree_step_AssertOpt_s` uses `steps_spec_end` on both sides. Only the Rocq rewrite needs `steps_spec_itree_proper_flip`. |
+| ITree and Pseudo logic | 6 | [`sim_gen_expr_itree_proper`](../DimSum/Iris/ITree.lean) applies [`eq_itree_eq`](../DimSum/ITree/Adapter/Eqit.lean) to the strong tree equality before shrinking. The Rocq `SmallITree_equiv_proper` proof reaches `equiv_from_itree`. |
+| Integer and pointer casts | 2 | `exit_asm_refines_spec` and `int_to_ptr_asm_refines_spec` inherit the same change via the specification steps. |
+| Rec and Asm interpreters | 5 | The tree equations and congruences described above account for the changes here. |
+| Demonic traces | 3 | `dem_trace_to_set_inj` and two callers lose the path to `events_to_set_nil`. |
+
+This check follows body references through named declarations. A name
+that remains reachable can still occur in a different branch or be
+applied to different arguments. The direct comparisons and the
+file-by-file review are important for exactly these cases.
+
 ## Reproduction
 
 With the [reference environment](README.md#reproduce) and `src` set

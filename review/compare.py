@@ -338,6 +338,19 @@ def report(rocq, lean, kinds, aliases, reverse, paired, args):
               f"{counts['extra']} more in Lean")
     for label, count in sorted(extras.items()):
         print(f"Additional uses {count:3} {label}")
+    # Following named instances as well as helpers reveals dependencies
+    # introduced by setoid rewriting or bundled algebra structures.
+    for n in sorted(paired):
+        if not args.extra and n != args.show:
+            continue
+        a = (reachable(rocq, n) & proofs) - {n}
+        b = {reverse[d] for d in reachable(lean, aliases[n]) if d in reverse}
+        b = (b & proofs) - {n}
+        if n == args.show or a - b:
+            print(f"Reachable proofs {n}, {len(a & b)}/{len(a)} shared, {len(b - a)} more in Lean")
+        if n == args.show:
+            for dep in sorted(a - b):
+                print(f"  only reachable in Rocq {dep}")
     if args.show:
         n = args.show
         print(f"{n} [{rocq[n].kind}] -> {aliases[n]} [{lean[aliases[n]].kind}]")
@@ -375,8 +388,9 @@ def check_clients(files, work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="root of a compiled DimSum checkout")
-    parser.add_argument("--show", help="all direct paired references of this qualified Rocq name")
-    parser.add_argument("--extra", action="store_true", help="list additional Lean lemma uses")
+    parser.add_argument("--show", help="direct references and reachable proofs of this qualified Rocq name")
+    parser.add_argument("--extra", action="store_true",
+                        help="list additional Lean lemma uses and compare reachable proofs for all pairs")
     parser.add_argument("--programs", action="store_true", help="compare example program bodies")
     parser.add_argument("--clients", action="store_true", help="compile paired client examples")
     parser.add_argument("--trust", action="store_true", help="run the Lean axiom report as well")
