@@ -2347,7 +2347,7 @@ theorem rec_to_asm_proof (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (
       iintro ⟨⟨hv,ht,hr⟩,⟨⟨hm,hh,hvs⟩,hf,-⟩,hr'⟩
       ihave ha := r2a_args_intro 0 vs avs rs hargs $$ hvs
       iframe
-    iSatClear
+    clear hsat
     intro rs₂ mem₂ ssz₂ av v h₂ lr₂ rf₂ hpc₂ hs hregs hsc
     simp only [expr_fill_cons,expr_fill_item]
     tstep_s
@@ -2367,7 +2367,7 @@ theorem rec_to_asm_proof (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (
       iframe
     apply stay _ _ _ (o_le.refl _)
     exact ⟨K,rr,rr,rfl,rfl,rfl,rfl,rfl,rfl,hd,rfl,rfl,⟨rr',he⟩,rfl,rfl,rfl⟩
-  iSatClear
+  clear hsat
   rintro n' hn loop ⟨i₁,rs₁,mem₁,ins₁⟩ ⟨⟨c,⟨e,h₁,ς,fs⟩⟩,⟨⟨pp,⟨cs₁,lr₁⟩⟩,x⟩⟩ hb
   cases ς
   dsimp only [r2aBody] at hb
@@ -2387,14 +2387,14 @@ theorem rec_to_asm_proof (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (
     unfold rc
     iframe hm hh hf ha hv hr hrf ht
   case refine_4 =>
-    iSatClear
+    clear hs
     intro rs₂ mem₂ sz₂ av v h₂ lr₂ rf₂ hpc₂ hs hregs hsc₂
     refine hk rs₂ mem₂ sz₂ av v h₂ lr₂ rf₂ hpc₂ ?_ hregs hsc₂
     iSatMono hs
     unfold rc
     iintro ⟨hm,hh,hv,hi,hrf,hr,-,ht⟩
     iframe
-  iSatClear
+  clear hs
   intro K' rs₂ mem₂ g' es vs₂ pc₂ sz₂ h₂ lr₂ rf₂ r₂ hall hpc₂ hs hr hsc₂ hk'
   have he : es = vs₂.map Val := by
     clear hs
@@ -2424,7 +2424,7 @@ theorem rec_to_asm_proof (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (
       iintro ⟨hm,hh,ha,hf,ht,hv,hr,hr'⟩
       iframe
     · simp
-    iSatClear
+    clear hs
     intro rs₃ mem₃ sz₃ av v h₃ lr₃ rf₃ hpc₃ hs hregs hsc₃
     rw [expr_fill_app]
     refine hk' rs₃ sz₃ mem₃ av v h₃ rf₃ lr₃ hpc₃ ?_ hregs hsc₃
@@ -2460,7 +2460,7 @@ theorem rec_to_asm_proof (INV : UPred rec_to_asmUR) (ins : GMap Int asm_instr) (
     apply call _ _ _ (o_le.trans (o_le_S _) hn)
     · exact ⟨K' ++ L,iprop(INV ∗ r2a_f2i_incl f2i (FiniteMap.dom_set ins)),X,
         rfl,rfl,by simp,rfl,rfl,rfl,by simp,rfl,rfl,⟨r₂,.rfl⟩,trivial⟩
-    iSatClear
+    clear hs'
     rintro ⟨i₃,rs₃,mem₃,ins₃⟩ ⟨⟨c₃,⟨e₃,h₃,ς₃,fs₃⟩⟩,⟨⟨pp₃,⟨cs₃,lr₃⟩⟩,x₃⟩⟩
       ⟨i₄,rs₄,mem₄,ins₄⟩ ⟨⟨c₄,⟨e₄,h₄,ς₄,fs₄⟩⟩,⟨⟨pp₄,⟨cs₄,lr₄⟩⟩,x₄⟩⟩ hsus hres
     cases ς₃

@@ -1042,7 +1042,7 @@ theorem pass_correct_refines (f x : Ident) (args : List Ident) (static_vars vars
     (bindingLookup f x args static_vars vars i k vs ls l hv hl hn hvs hsn)
     (get?_insert_eq rfl) (bindingDom f x args static_vars vars i k vi vs li ls ti hv hvi hvs hin hsn hti)
     ?_ hr
-  · iSatClear
+  · clear hsat
     rw [list_fmap_delete] at ai ⊢
     exact returnAfterFree n _ _ Ki Ks r INV _ i k l li ls hi hi' hs hs' hl hz ai as' hk
   rw [zero_block_insert_zero k 0 ⟨by decide,hp k (List.mem_of_getElem? hz)⟩]

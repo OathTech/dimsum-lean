@@ -233,7 +233,7 @@ theorem print_step (ins : GSet Int) (ft : GMap Ident Int) (n : Ordinal.{1})
       iframe hfull
       ipureintro
       exact ⟨rfl,trivial⟩
-    iSatClear
+    clear hs
     tstep_i
     intro e
     clear_spec

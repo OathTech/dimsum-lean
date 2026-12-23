@@ -152,9 +152,9 @@ meta section
 open Lean Meta Elab Tactic Iris.ProofMode
 
 scoped elab "iSatStartProof" : tactic => withMainContext do
-  let some (_,_,P,Q) := parseEntails? (← instantiateMVars (← getMainTarget)) | return
-  unless P.isAppOfArity ``sat_of_envs 2 do return
-  let Δ := P.appArg!
+  let some (_, _, P, Q) := parseEntails? (← instantiateMVars (← getMainTarget))
+    | throwError "expected an entailment"
+  let some #[_, Δ] := P.consumeMData.appM? ``sat_of_envs | return
   let pf ← mkAppM ``tac_sat_start_proof #[Δ,Q]
   liftMetaTactic fun g => do
     let [next] ← g.apply pf | throwError "expected an entailment"
@@ -170,67 +170,30 @@ scoped elab "iSatAccu" : tactic => do
     unless ← isDefEq ctx.goal P do throwIPMError "cannot assign the proof-mode environment"
     g.assign (← mkAppM ``tac_sat_accu #[Δ,P,← mkEqRefl P])
 
--- A rewritten continuation may carry source metadata around a premise.
--- Ignore the outer annotation when inspecting the application spine.
-def satSpine (e : Expr) : MetaM Expr := do
-  return (← instantiateMVars e).consumeMData
+-- Names are mandatory on entry. Lean checks the premise and infers its algebra.
+scoped macro "iSatStart " h:ident : tactic =>
+  `(tactic| (refine sat_start_elim_tac _ _ $h ?_; clear $h; iSatStartProof))
 
-def selectSat (named : Option Ident) (M : Option Expr) : TacticM Expr := do
-  if let some ident := named then
-    let h ← getFVarId ident
-    unless (← satSpine (← h.getType)).isAppOfArity ``satisfiable 3 do
-      throwErrorAt ident "expected a satisfiability hypothesis"
-    return mkFVar h
-  let mut found := none
-  for decl in ← getLCtx do
-    if decl.isImplementationDetail then continue
-    let ty ← satSpine decl.type
-    unless ty.isAppOfArity ``satisfiable 3 do continue
-    if let some M := M then
-      unless ← isDefEq M ty.getAppArgs[0]! do continue
-    if found.isSome then throwError "multiple satisfiability hypotheses, supply a name"
-    found := some decl.toExpr
-  let some h := found | throwError "no matching satisfiability hypothesis"
-  return h
+scoped macro "iSatStartBupd " h:ident : tactic =>
+  `(tactic| (refine sat_start_bupd_elim_tac _ _ $h ?_; clear $h; iSatStartProof))
 
-def applySat (rule : Name) (mono : Bool) (named : Option Ident) : TacticM Unit :=
-    withMainContext do
-  let target ← satSpine (← getMainTarget)
-  if mono && !target.isAppOfArity ``satisfiable 3 then throwError "expected a satisfiability goal"
-  let h ← selectSat named (if mono then some target.getAppArgs[0]! else none)
-  let P := (← satSpine (← inferType h)).appArg!
-  let pf ← mkAppM rule #[P,if mono then target.appArg! else target,h]
-  liftMetaTactic fun g => do
-    let [next] ← g.apply pf | throwError "expected a single entailment"
-    if mono then return [next]
-    return [← next.clear h.fvarId!]
-  evalTactic (← `(tactic| iSatStartProof))
+scoped macro "iSatMono " h:ident : tactic =>
+  `(tactic| (refine satisfiable_mono _ _ $h ?_; iSatStartProof))
 
-scoped elab "iSatStart" h:(colGt ident)? : tactic => applySat ``sat_start_elim_tac false h
-scoped elab "iSatStartBupd" h:(colGt ident)? : tactic => applySat ``sat_start_bupd_elim_tac false h
+scoped macro "iSatMonoBupd " h:ident : tactic =>
+  `(tactic| (refine satisfiable_bmono _ _ $h ?_; iSatStartProof))
 
-scoped elab "iSatStop" h:(colGt ident)? : tactic => withMainContext do
-  let some ctx := parseIrisGoal? (← instantiateMVars (← getMainTarget))
-    | throwError "expected a proof-mode goal"
-  unless ctx.goal.isAppOfArity ``iSat_end 3 do throwError "expected iSat_end"
-  let h := h.getD (mkIdent (← mkFreshUserName `h))
-  evalTactic (← `(tactic| (
+scoped macro "iSatStop" h:(colGt ident)? : tactic => do
+  let binder ← match h with
+    | some name => `(tactic| intro $name:ident)
+    | none => `(tactic| rintro -)
+  `(tactic| (
     unfold iSat_end
     iexists _
     isplitl
     iSatAccu
     ipureintro
-    intro $h:ident)))
-
-scoped elab "iSatClear" : tactic => withMainContext do
-  let mut g ← getMainGoal
-  for decl in (← getLCtx).getFVarIds.reverse do
-    if (← satSpine (← decl.getType)).isAppOfArity ``satisfiable 3 then
-      g ← g.clear decl
-  replaceMainGoal [g]
-
-scoped elab "iSatMono" h:(colGt ident)? : tactic => applySat ``satisfiable_mono true h
-scoped elab "iSatMonoBupd" h:(colGt ident)? : tactic => applySat ``satisfiable_bmono true h
+    $binder:tactic))
 
 end
 

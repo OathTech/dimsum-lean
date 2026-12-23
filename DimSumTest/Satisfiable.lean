@@ -27,33 +27,35 @@ example (P Q R : UPred M) (hs : satisfiable iprop(□ P ∗ Q ∗ R)) :
   iexact hp
 
 example (P : UPred M) (hs : satisfiable iprop(|==> P)) : satisfiable P := by
-  iSatStartBupd
+  iSatStartBupd hs
   iintro >hp
   imodintro
-  iSatStop
-  iSatMonoBupd
+  iSatStop hs'
+  iSatMonoBupd hs'
   imodintro
   iexact hp
 
 example (P Q : UPred M) (h₁ : satisfiable P) (_h₂ : satisfiable Q) : satisfiable P := by
-  fail_if_success iSatStart
-  fail_if_success iSatMono
+  have h : True := trivial
+  fail_if_success iSatStart h
+  fail_if_success iSatMono h
   iSatMono h₁
   iintro hp
   fail_if_success iSatAccu
   fail_if_success iSatStop
   iexact hp
 
-example (P : UPred M) (_h : satisfiable P) (φ : Prop) (hp : φ) : φ := by
-  iSatClear
-  fail_if_success iSatStart
-  exact hp
-
 example {N : Type _} [UCMRA N] (P : UPred M) (Q : UPred N)
-    (_hp : satisfiable P) (hq : satisfiable Q) : satisfiable Q := by
-  iSatMono
-  iintro h
-  iexact h
+    (hp : satisfiable P) (hq : satisfiable Q) : satisfiable P ∧ satisfiable Q := by
+  constructor
+  · fail_if_success iSatMono hq
+    iSatMono hp
+    iintro h
+    iexact h
+  · fail_if_success iSatMono hp
+    iSatMono hq
+    iintro h
+    iexact h
 
 -- A local fact added before iSatMono can annotate the remaining target.
 example (P : UPred M) (hs : satisfiable P) (x y : Nat) (hne : x ≠ y) :

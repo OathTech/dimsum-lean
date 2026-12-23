@@ -1143,9 +1143,10 @@ the correspondence claims for `refines_meta.v`.
   `iSat_end`, splits, uses `iSatAccu`, then introduces the continuation
   hypothesis. See `rec_to_asm2.v` lines 1394–1407 and 1642–1655 for
   stopping, changing the predicate and clearing. The
-  [client](DimSumTest/Satisfiable.lean) also checks ambiguous hypotheses,
-  distinct resource algebras, update entry, and preservation of the
-  remaining spatial and intuitionistic hypotheses across a restart.
+  [client](DimSumTest/Satisfiable.lean) selects a premise when several
+  are in scope, rejects a fact of the wrong type or resource algebra
+  and checks update entry. Both spatial and intuitionistic hypotheses
+  retain their names across a restart.
 
 ### Encoding differences
 
@@ -1170,7 +1171,11 @@ the correspondence claims for `refines_meta.v`.
   that tree, `tac_sat_accu` saves it and `tac_sat_start_proof` restores
   it under the standard proof-mode marker. This keeps names and both
   contexts. Ordinary `iaccu` would discard the intuitionistic context.
-  Display uses the Iris-Lean printer.
+  Display uses the Iris-Lean printer. Entry and monotonicity take an
+  explicit hypothesis. A bare `iSatStop` drops the saved proposition
+  after extracting pure facts. `iSatStop h` binds it for reuse. Where
+  a continuation needs to discard a saved premise, `clear h` identifies
+  it directly.
 
 ## dimsum/iris/weak_embed.v
 

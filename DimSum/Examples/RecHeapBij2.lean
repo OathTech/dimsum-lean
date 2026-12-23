@@ -1119,7 +1119,7 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
       dsimp only at hstat
       ihave ⟨hi,hk⟩ := hstat $$ hr
       iframe
-    iSatClear
+    clear hsat
     intro m vi vs hi hs rf' b hm hs'
     refine tsim_mono _ _ _ _ _ _ (ret n' vi vs hi hs () () b () rf' hn ?_) hm
     refine ⟨[vi],hi,r₁,rfl,⟨BiEntails.rfl,hstat⟩,?_⟩
@@ -1128,7 +1128,7 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
     simp only [heap_of_event,vals_of_event,bigSepL2_cons.to_eq,bigSepL2_nil.to_eq]
     iframe
     iapply hr $$ hi
-  iSatClear
+  clear hsat
   rintro n' hn loop ⟨ei,hi,⟨⟩,fi⟩ ⟨⟨c,⟨es,hs,⟨⟩,fs⟩⟩,⟨⟨pp,⟨⟩⟩,x⟩⟩ hb
   dsimp only [bijBody] at hb
   obtain ⟨Li,Ls,g,wi,ws,gi,gs,r,rf',rfl,hei,hes,hgi,hgs,rfl,rfl,hwi,rfl,rfl,hsat,hk⟩ := hb
@@ -1143,7 +1143,7 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
     ?_ ?_ hk
   · iSatMono hsat
     iframe
-  iSatClear
+  clear hsat
   rintro m g' _ _ Ki' Ks' es₁ es₂ wi' ws' hi' hs' b r' rf'' ⟨rfl⟩ ⟨rfl⟩ hm hai has hsat hk'
   have ev (es : List RecExpr) (vs : List RecVal) (h : List.Forall₂ (fun e v => e = Val v) es vs) :
       es = vs.map Val := by
@@ -1194,7 +1194,7 @@ theorem rec_heap_bij_proof (INV : UPred heap_bijUR) (fns₁ fns₂ : GMap Ident 
       iintro ⟨hb,hv,hi,hr,hrf⟩
       simp only [vals_of_event,heap_of_event]
       iframe
-    iSatClear
+    clear hsat
     rintro u i ⟨⟩ ⟨⟩ r₅ ⟨he,_⟩ vs s rf hs
     refine ⟨vs[0]?.getD default,s,(),rfl,?_⟩
     apply tsim_mono_b _ _ _ _ true
@@ -1338,7 +1338,7 @@ theorem rec_heap_bij_sim_call_bind (args : List RecExpr) (vs' ws' : List RecVal)
       iintro ⟨hb,#hm,#hvs,hf,hi,hr,hrf⟩
       unfold X
       iframe hb hm hvs hf hi hr hrf
-    iSatClear
+    clear hsat
     intro n' v w hi' hs' rf' b' hn hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     have happ (xs : List RecVal) (x : RecVal) (l : List RecExpr) :
@@ -1404,7 +1404,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iSatMono hsat
       iintro ⟨hb,#hm,hi,hr,hrf⟩
       iframe hb hm hi hr hrf
-    iSatClear
+    clear hsat
     intro n' vi vs hi' hs' rf' b' hn hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     refine ih₂ vss vsi _ _ hi' hs' n' b' _ _
@@ -1414,7 +1414,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iSatMono hs
       iintro ⟨hb,#hv,hi,⟨#hm,hr⟩,hrf⟩
       iframe hb hm hv hi hr hrf
-    iSatClear
+    clear hs
     intro n'' wi ws hi'' hs'' rf'' b'' hn' hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
@@ -1438,7 +1438,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iSatMono hsat
       iintro ⟨hb,#hm,hi,hr,hrf⟩
       iframe hb hm hi hr hrf
-    iSatClear
+    clear hsat
     intro n' vi vs hi' hs' rf' b' hn hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
@@ -1464,7 +1464,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iSatMono hsat
       iintro ⟨hb,#hm,hi,hr,hrf⟩
       iframe hb hm hi hr hrf
-    iSatClear
+    clear hsat
     intro n' vi vs hi' hs' rf' b' hn hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     refine ih₂ vss vsi _ _ hi' hs' n' b' _ _
@@ -1474,7 +1474,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iSatMono hs
       iintro ⟨hb,#hv,hi,⟨#hm,hr⟩,hrf⟩
       iframe hb hm hv hi hr hrf
-    iSatClear
+    clear hs
     intro n'' wi ws hi'' hs'' rf'' b'' hn' hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
@@ -1502,7 +1502,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iSatMono hsat
       iintro ⟨hb,#hm,hi,hr,hrf⟩
       iframe hb hm hi hr hrf
-    iSatClear
+    clear hsat
     intro n' vi vs hi' hs' rf' b' hn hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
@@ -1531,7 +1531,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iSatMono hsat
       iintro ⟨hb,#hm,hi,hr,hrf⟩
       iframe hb hm hi hr hrf
-    iSatClear
+    clear hsat
     intro n' vi vs hi' hs' rf' b' hn hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
@@ -1556,7 +1556,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iSatMono hsat
       iintro ⟨hb,#hm,hi,hr,hrf⟩
       iframe hb hm hi hr hrf
-    iSatClear
+    clear hsat
     intro n' vi vs hi' hs' rf' b' hn hs
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     refine @rec_heap_bij_sim_call_bind args [] [] _ _ Ks Ki vss vsi vi vs n' b' hi' hs'
@@ -1566,7 +1566,7 @@ theorem rec_heap_bij_sim_refl_static (INV : UPred heap_bijUR) (vss vsi : GMap Id
       iintro ⟨hb,hv,hi,⟨hm,hr⟩,hrf⟩
       simp only [bigSepL2_nil.to_eq]
       iframe
-    · iSatClear
+    · clear hs
       intro vs ws hi'' hs'' b'' n'' rf'' f hn' hsat
       simp only [List.nil_append] at hsat ⊢
       have hall (xs : List RecVal) : List.Forall₂ (fun e v => e = Val v) (xs.map Val) xs := by
@@ -1669,7 +1669,7 @@ theorem rec_heap_bij_refl (fns : GMap Ident FnDef) :
   · simp (disch := first | omega | simp only [List.length_map,List.length_zipWith]; omega) only
       [dom_union_L,dom_list_to_map_L,List.map_fst_zip]
     exact fun _ h => h
-  · iSatClear
+  · clear hsat
     intro n' u v i s rf' b hn hsat
     simp only [List.nil_append,List.cons_append,expr_fill_cons,expr_fill_item]
     tstep_s
@@ -2022,7 +2022,7 @@ theorem bij_alloc_opt_refines :
     imodintro
     unfold saved
     iframe
-  iSatClear
+  clear hsat
   intro vi vs hi' hs' rf' ht'
   iSatStart ht'
   iintro ⟨hb,-,-,⟨hl,hr⟩,hrf⟩

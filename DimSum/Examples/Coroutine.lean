@@ -1642,7 +1642,7 @@ private theorem leave_left (d : Layout) (l r : RT) (n : Ordinal.{1})
   tstep_s
   refine ⟨rs,m,sz,avs,ha,hall,LawfulSet.mem_union.mpr (.inl (LawfulSet.mem_union.mpr (.inr hl))),
     Trans.trans hsc hscr,active d yr ssz rx₂ rest,leave_sat hs,rfl,rfl,?_⟩
-  iSatClear
+  clear hs
   exact reenter_left d l r _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ht hret hl hc hy loop
 
 private theorem leave_right (d : Layout) (l r : RT) (n : Ordinal.{1})
@@ -1676,7 +1676,7 @@ private theorem leave_right (d : Layout) (l r : RT) (n : Ordinal.{1})
   tstep_s
   refine ⟨rs,m,sz,avs,ha,hall,LawfulSet.mem_union.mpr (.inr hl),
     Trans.trans hsc hscr,active d yr ssz rx₁ rest,leave_sat hs,rfl,rfl,?_⟩
-  iSatClear
+  clear hs
   exact reenter_right d l r _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ht hret hl hc hy loop
 
 private theorem return_left (d : Layout) (l r : RT) (n : Ordinal.{1})
@@ -1709,7 +1709,7 @@ private theorem return_left (d : Layout) (l r : RT) (n : Ordinal.{1})
   tstep_s
   refine ⟨rs,m,sz,avs,_,[],rfl,hregs,Trans.trans hsc hscr,
     active d yr ssz rx₂ rest,leave_sat hs,rfl,rfl,?_⟩
-  iSatClear
+  clear hs
   exact enter_again d l r _ _ _ _ _ _ _ _ _ _ _ _ _ ht hc hy loop
 
 private theorem run_left (d : Layout) (l r : RT) [VisNoAng l] (n : Ordinal.{1})

@@ -285,7 +285,7 @@ theorem asm_add_client_refines_rec_add_client :
     · simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq,asm_add_client,get?_insert_ne,get?_insert_eq]
       rfl
     · simpa (disch := decide) only [map_scramble_insert_r_in] using hsc
-    iSatClear
+    clear hs''
     intro rs' sz' mem' av val h' rf' lr' hpc' hs hregs hsc'
     simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq] at hpc'
     obtain ⟨hr₀,hpres⟩ := hregs

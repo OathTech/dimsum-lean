@@ -1278,7 +1278,7 @@ theorem mod_prepost_combine_bi
     refine ⟨x₀,?_,satisfiable_mono _ _ hs₀ sep_symm⟩
     iSatMono hs'
     iframe
-  · iSatClear
+  · clear hsat
     intro a₁ a₂ a u₁ u₂ u e hsat
     apply pp_to_all_mono _ _ _ (henv a₁ a₂ a e)
     intro r y hw x' hs
@@ -1314,7 +1314,7 @@ theorem mod_prepost_combine_bi
     refine ⟨x₂',satisfiable_mono _ _ hs₂ sep_assoc.mp,he',?_⟩
     iSatMono hs'
     iframe
-  · iSatClear
+  · clear hsat
     intro a₁ a₂ a u₁ u₂ u e hsat
     apply pp_to_all_mono _ _ _ (hprog a₁ a₂ a e)
     intro r₂ y₂ h₂ x₂' hs₂

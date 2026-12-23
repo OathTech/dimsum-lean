@@ -2582,7 +2582,7 @@ private theorem passCall (n : Ordinal.{u}) (K : List ExprEctx) (INV : UPred rec_
     simp (disch := decide) only [map_preserved_insert_r_not_in,map_preserved_eq']
   · simpa (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq] using hret
   · simpa (disch := decide) only [map_scramble_insert_r_in] using hsc
-  iSatClear
+  clear hs
   rintro rs' sz' mem' av v h' rf' lr' hpc hs' ⟨hr,hpre⟩ hsc'
   simp (disch := decide) only [lookup_total_insert_ne,lookup_total_insert_eq] at hpc
   simp (disch := decide) only [map_preserved_insert_l_not_in] at hpre
@@ -2902,7 +2902,7 @@ theorem pass_correct (a : Int) (f2i : GMap Ident Int) (statics_base : Int) (f : 
     iframe
     ipureintro
     exact ⟨trivial,trivial,hsc,trivial,trivial⟩
-  iSatClear
+  clear hsat
   letI : ProofFixedValues := ⟨rs !!! ι"SP",ins,<[f := lfndef_to_fndef fn]>∅,cs,rs,f2i,statics_base⟩
   exact passBody n K f fn s' dins vs h rc hrun hins hd hl hcall hret
 
