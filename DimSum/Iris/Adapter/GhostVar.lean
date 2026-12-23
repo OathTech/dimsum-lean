@@ -1,8 +1,8 @@
 /-
 Copyright (c) The Iris-Lean Contributors
-Released under Apache 2.0 license as described in the file LICENSE.
+Released under the Apache 2.0 license in third_party/iris-lean/LICENSE.
 Adapted for universe-polymorphic ghost variables from Instances/Lib/GhostVar.lean
-at dd3afcc7. See LICENSE.iris-lean and NOTICE.iris-lean.
+at dd3afcc7. See third_party/iris-lean/NOTICE.
 -/
 module
 

@@ -174,9 +174,17 @@ and checks program data extracted from Rocq. A successful replay checks
 the Lean statements. It cannot establish that the translation matches
 the intended source.
 
-## License
+## Credits and licenses
 
-See the [upstream BSD license](LICENSE) and [std++ license](LICENSE.stdpp).
-Material adapted from Iris-Lean retains its [Apache 2.0 license](LICENSE.iris-lean)
-and [notice](NOTICE.iris-lean). The InteractionTrees 5.2.1 adapters
-retain the [DeepSpec MIT license](LICENSE.itree).
+This port uses the [BSD 3-Clause license](LICENSE) of
+[DimSum and Hotpot](https://gitlab.mpi-sws.org/iris/dimsum/-/tree/be5a4ccb58f985a7024f62afea362d0e404601bd).
+The headers of adapted files identify their sources.
+
+* The [Iris code](third_party/iris/LICENSE) and [std++](third_party/stdpp/LICENSE)
+  use BSD 3-Clause. The Iris code license excludes its upstream `docs/`
+  and `tex/` directories.
+* Adaptations from Iris-Lean retain the [Apache 2.0 license](third_party/iris-lean/LICENSE)
+  and [notice](third_party/iris-lean/NOTICE). The tag named in that notice
+  belongs to [Iris-Lean](https://github.com/leanprover-community/iris-lean/tree/copyright-notices).
+* The [interaction-tree adapters](DimSum/ITree/Adapter) include material
+  from InteractionTrees 5.2.1 under the [DeepSpec MIT license](third_party/itree/LICENSE).

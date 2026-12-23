@@ -1,6 +1,6 @@
 /-
 Adapted from std++ at 4bfcd9aa (fin_maps.v, fin_sets.v and list_numbers.v).
-Copyright: std++ developers and contributors. See LICENSE.stdpp.
+Copyright: std++ developers and contributors. See third_party/stdpp/LICENSE.
 -/
 module
 

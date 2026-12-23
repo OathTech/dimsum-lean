@@ -1,6 +1,18 @@
 name = "dimsum"
-version = "0.1.0"
+version = "0.0.1"
+description = "DimSum and Hotpot in Lean for multi-language semantics and program verification"
+keywords = ["software-verification", "separation-logic", "program-semantics"]
+license = "BSD-3-Clause"
+licenseFiles = [
+  "LICENSE",
+  "third_party/iris/LICENSE",
+  "third_party/stdpp/LICENSE",
+  "third_party/iris-lean/LICENSE",
+  "third_party/iris-lean/NOTICE",
+  "third_party/itree/LICENSE",
+]
 defaultTargets = ["DimSum", "DimSumTest"]
+testDriver = "DimSumTest"
 
 [[require]]
 name = "iris"

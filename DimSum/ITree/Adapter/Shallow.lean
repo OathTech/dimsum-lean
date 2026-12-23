@@ -1,6 +1,6 @@
 /-
 InteractionTrees 5.2.1, Eq.Shallow and Eq.Eqit.
-Copyright (c) 2018 DeepSpec. See LICENSE.itree.
+Copyright (c) 2018 DeepSpec. See third_party/itree/LICENSE.
 -/
 module
 

@@ -1,6 +1,6 @@
 /-
 Adapted from std++ at 4bfcd9aa (fin_map_dom.v, fin_maps.v).
-Copyright: std++ developers and contributors. See LICENSE.stdpp.
+Copyright: std++ developers and contributors. See third_party/stdpp/LICENSE.
 -/
 module
 

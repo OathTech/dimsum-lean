@@ -1,6 +1,6 @@
 /-
 Adapted from std++ at 4bfcd9aa (gmap.v 261–277, fin_maps.v 106–107 and mapset.v 35).
-Copyright: std++ developers and contributors. See LICENSE.stdpp.
+Copyright: std++ developers and contributors. See third_party/stdpp/LICENSE.
 -/
 module
 

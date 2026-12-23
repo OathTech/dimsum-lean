@@ -4,7 +4,7 @@ Copyright: developers and contributors. See LICENSE.
 Portions adapted from Iris-Lean, BI/Embedding.lean, ProofMode/InstancesEmbedding.lean
 and ProofMode/Tactics/ModIntro.lean.
 Copyright (c) The Iris-Lean Contributors. Authors: Haokun Li, Alvin Tang, Michael Sammler.
-See LICENSE.iris-lean and NOTICE.iris-lean.
+See third_party/iris-lean/LICENSE and third_party/iris-lean/NOTICE.
 -/
 module
 

@@ -1,6 +1,6 @@
 /-
 Adapted from std++ at 4bfcd9aa (base.v, fin_sets.v, fin_maps.v, list*.v, numbers.v and pretty.v).
-Copyright: std++ developers and contributors. See LICENSE.stdpp.
+Copyright: std++ developers and contributors. See third_party/stdpp/LICENSE.
 -/
 module
 

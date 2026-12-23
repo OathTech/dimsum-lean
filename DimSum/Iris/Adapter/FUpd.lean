@@ -1,9 +1,9 @@
 /-
 Copyright (c) The Iris-Lean Contributors
-Released under Apache 2.0 license as described in the file LICENSE.
+Released under the Apache 2.0 license in third_party/iris-lean/LICENSE.
 Authors: Sergei Stepanenko, Zongyuan Liu
 Adapted for larger universes from Instances/Lib/FUpd.lean at dd3afcc7.
-See LICENSE.iris-lean and NOTICE.iris-lean.
+See third_party/iris-lean/NOTICE.
 -/
 module
 

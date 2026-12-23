@@ -3,7 +3,11 @@ Adapters for the Iris-Lean pin at dd3afcc7. Constant functor adapted from
 Algebra/OFE.lean and Algebra/CMRA.lean. Copyright (c) The Iris-Lean Contributors.
 Authors: Mario Carneiro, Sebastian Graf, Sergei Stepanenko, Markus de Medeiros,
 Сухарик (@suhr), Puming Liu, Janine Lohse.
-See LICENSE.iris-lean and NOTICE.iris-lean.
+See third_party/iris-lean/LICENSE and third_party/iris-lean/NOTICE.
+
+Finite signatures and inclusions follow Iris, base_logic/lib/iprop.v
+lines 43–116 at 4750006f. Copyright: Iris developers and contributors.
+See third_party/iris/LICENSE.
 -/
 module
 

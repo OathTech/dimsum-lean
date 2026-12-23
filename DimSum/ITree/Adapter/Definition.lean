@@ -1,6 +1,6 @@
 /-
 InteractionTrees 5.2.1, Core.ITreeDefinition.
-Copyright (c) 2018 DeepSpec. See LICENSE.itree.
+Copyright (c) 2018 DeepSpec. See third_party/itree/LICENSE.
 -/
 module
 

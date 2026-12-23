@@ -1,9 +1,9 @@
 /-
 Copyright (c) The Iris-Lean Contributors
-Released under Apache 2.0 license as described in the file LICENSE.
+Released under the Apache 2.0 license in third_party/iris-lean/LICENSE.
 Authors: Сухарик (@suhr)
 Adapted from Instances/Lib/GhostMap.lean at dd3afcc7 for use with ConstantG.
-See LICENSE.iris-lean and NOTICE.iris-lean.
+See third_party/iris-lean/NOTICE.
 -/
 module
 

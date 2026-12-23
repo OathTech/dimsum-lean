@@ -1,6 +1,6 @@
 /-
 Key encodings, integer freshness and injections adapted from std++ at 4bfcd9aa (infinite.v and countable.v).
-Copyright: std++ developers and contributors. See LICENSE.stdpp.
+Copyright: std++ developers and contributors. See third_party/stdpp/LICENSE.
 -/
 module
 

@@ -1,6 +1,6 @@
 /-
 Adapted from std++ at 4bfcd9aa (strings.v 36–95 and 131–135).
-Copyright: std++ developers and contributors. See LICENSE.stdpp.
+Copyright: std++ developers and contributors. See third_party/stdpp/LICENSE.
 -/
 module
 

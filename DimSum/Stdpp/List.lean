@@ -1,6 +1,6 @@
 /-
 Adapted from std++ at 4bfcd9aa (list_numbers.v, list_relations.v).
-Copyright: std++ developers and contributors. See LICENSE.stdpp.
+Copyright: std++ developers and contributors. See third_party/stdpp/LICENSE.
 -/
 module
 
