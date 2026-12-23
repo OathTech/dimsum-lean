@@ -291,84 +291,79 @@ private theorem disabled_alloc.{u} {P : Pos → Prop} (H : ∀ Y : PosSet, ∃ j
   rintro Y ⟨i,hi,hP⟩
   exact ⟨i,(singleton_eta Y).symm.trans (congrArg (fun v _ => v) hi),hP⟩
 
+/-- Both allocation rules extend the invariant map with the same fresh
+entry and receive a disabled token. They use that token differently. -/
+private theorem allocEntry [W : WsatGS GF] (I : InvMap (IProp GF)) (φ : Pos → Prop) (P : IProp GF)
+    (Hfresh : ∀ E : PosSet, ∃ i, i ∉ E ∧ φ i) :
+    ⊢ iOwn (E := W.inv) W.invariant_name (invMap I) ==∗
+      ∃ j, ⌜get? I j = none ∧ φ j⌝ ∗
+        iOwn (E := W.inv) W.invariant_name (invMap (insert I j P)) ∗ ownI j P ∗ ownD {j} := by
+  iintro Hown
+  imod ownD_empty with HD
+  unfold ownD
+  have HP (Y : PosSet) : ∃ j, j ∉ Y ∧ (get? I j = none ∧ φ j) := by
+    obtain ⟨j,h,hφ⟩ := Hfresh (Y ∪ dom_set I)
+    rw [mem_union,not_or] at h
+    exact ⟨j,h.1,by simpa [mem_dom_set] using h.2,hφ⟩
+  imod iOwn_updateP (disabled_alloc HP) $$ HD with ⟨%X, %Hpure, HD⟩
+  obtain ⟨j,HEQ,Hj⟩ := Hpure
+  have fresh : get? (liftInv I) j = none := by
+    simp [liftInv,LawfulPartialMap.get?_map,Hj.1]
+  imod iOwn_update (update_one_alloc (v1 := toAgree (invariant_unfold P)) fresh
+      DFrac.valid_discard (fun _ => ⟨⟩)) $$ Hown with Hown
+  icases iOwn_op $$ Hown with ⟨Hown, Hpt⟩
+  imodintro
+  iexists j
+  isplit
+  · ipureintro; exact Hj
+  isplitl [Hown]
+  · simp only [invMap,liftInv,map_insert]
+    iexact Hown
+  · unfold ownI
+    rw [HEQ]
+    isplitl [Hpt] <;> iassumption
+
 @[rocq_alias iris.base_logic.lib.wsat.ownI_alloc]
 theorem ownI_alloc [W : WsatGS GF] (φ : Pos → Prop) (P : IProp GF)
     (Hfresh : ∀ E : PosSet, ∃ i, i ∉ E ∧ φ i) :
     ⊢ wsat ∗ ▷ P ==∗ ∃ i, ⌜φ i⌝ ∗ wsat ∗ ownI i P := by
-  unfold wsat ownI ownE
-  iintro ⟨⟨%I, ⟨Hown, Hmap⟩⟩, HProp⟩
-  imod ownD_empty with HD
-  unfold ownD
-  have HP (Y : PosSet) : ∃ j, ¬j ∈ Y ∧ (fun i => get? I i = none ∧ φ i) j := by
-    have ⟨j, H⟩ := Hfresh (Y ∪ dom_set I)
-    simp only [mem_union, not_or] at H
-    obtain ⟨⟨HnotY, HnotDom⟩, Hφ⟩ := H
-    have _ : get? I j = none := by simp [mem_dom_set] at HnotDom; assumption
-    exists j
-  imod iOwn_updateP (disabled_alloc HP) $$ HD with ⟨%X, %Hpure, HD⟩
-  obtain ⟨j, HEQ, ⟨Hget, Hφ⟩⟩ := Hpure
-  -- FIXME: removing E causes a PM error
-  imod iOwn_update (E := W.inv) (update_one_alloc (v1 := toAgree (invariant_unfold P)) _
-      DFrac.valid_discard (fun _ => ⟨⟩)) $$ Hown with Hown
-  · simpa [LawfulPartialMap.get?_map]
-  icases iOwn_op $$ Hown with ⟨Hown, Hpt⟩
+  unfold wsat
+  iintro ⟨⟨%I, Hown, Hmap⟩, HProp⟩
+  imod allocEntry I φ P Hfresh $$ Hown with ⟨%j,%Hj,Hown,Hpt,HD⟩
   imodintro
   iexists j
   isplit
-  · ipureintro; assumption
+  · ipureintro; exact Hj.2
   isplitr [Hpt]
   · iexists insert I j P
-    isplitl [Hown]
-    · suffices Hi : insert (liftInv I) j (toAgree (invariant_unfold P)) = liftInv (insert I j P) by
-        rw [Hi]
-        iexact Hown
-      simp only [liftInv, map_insert]
-    · iapply bigSepM_insert (x := P) Hget $$ [Hmap HProp HD]
-      isplitl [HProp HD]
-      · rw [HEQ]
-        ileft
-        isplitl [HProp] <;> iassumption
-      · iexact Hmap
+    isplitl [Hown]; iexact Hown
+    iapply bigSepM_insert (x := P) Hj.1 $$ [Hmap HProp HD]
+    isplitl [HProp HD]
+    · ileft
+      isplitl [HProp] <;> iassumption
+    · iexact Hmap
   · iexact Hpt
 
 @[rocq_alias iris.base_logic.lib.wsat.ownI_alloc_open]
 theorem ownI_alloc_open [W : WsatGS GF] (φ : Pos → Prop) (P : IProp GF)
-  (Hfresh : ∀ E : PosSet, ∃ i, i ∉ E ∧ φ i) :
-  ⊢ wsat ==∗ ∃ i, ⌜φ i⌝ ∗ (ownE {i} -∗ wsat) ∗ ownI i P ∗ ownD {i} := by
+    (Hfresh : ∀ E : PosSet, ∃ i, i ∉ E ∧ φ i) :
+    ⊢ wsat ==∗ ∃ i, ⌜φ i⌝ ∗ (ownE {i} -∗ wsat) ∗ ownI i P ∗ ownD {i} := by
   unfold wsat
   iintro ⟨%I, Hown, Hmap⟩
-  imod ownD_empty with HD
-  unfold ownD
-  have HP (Y : PosSet) : ∃ j, ¬j ∈ Y ∧ (fun i => get? I i = none ∧ φ i) j := by
-    have ⟨j, H⟩ := Hfresh (Y ∪ dom_set I)
-    simp only [mem_union, not_or] at H
-    obtain ⟨⟨HnotY, HnotDom⟩, Hφ⟩ := H
-    have _ : get? I j = none := by simp [mem_dom_set] at HnotDom; assumption
-    exists j
-  imod iOwn_updateP (disabled_alloc HP) $$ HD with ⟨%X, %Hpure, HD⟩
-  obtain ⟨j, HEQ, ⟨Hget, Hφ⟩⟩ := Hpure
-  imod iOwn_update (E := W.inv) (update_one_alloc (v1 := toAgree (invariant_unfold P)) _
-      DFrac.valid_discard (fun _ => ⟨⟩)) $$ Hown with Hown
-  · simpa [LawfulPartialMap.get?_map]
-  icases iOwn_op $$ Hown with ⟨Hown, Hpt⟩
+  imod allocEntry I φ P Hfresh $$ Hown with ⟨%j,%Hj,Hown,Hpt,HD⟩
   imodintro
   iexists j
   isplit
-  · ipureintro; assumption
+  · ipureintro; exact Hj.2
   isplitr [Hpt HD]
   · iintro HE
-    unfold ownE
     iexists insert I j P
-    isplitl [Hown]
-    · suffices Hi : Std.insert (liftInv I) j (toAgree (invariant_unfold P)) = liftInv (Std.insert I j P) by
-        rw [Hi]
-        iexact Hown
-      simp only [liftInv, map_insert]
-    · iapply bigSepM_insert (x := P) Hget $$ [Hmap HE]
-      isplitl [HE]
-      · iright; iassumption
-      · iexact Hmap
-  · unfold ownI; rw [HEQ]; isplit <;> iassumption
+    isplitl [Hown]; iexact Hown
+    iapply bigSepM_insert (x := P) Hj.1 $$ [Hmap HE]
+    isplitl [HE]
+    · iright; iassumption
+    · iexact Hmap
+  · isplitl [Hpt] <;> iassumption
 
 @[rocq_alias iris.base_logic.lib.wsat.wsat_alloc]
 theorem wsat_alloc [instWp : WsatGpreS GF] :

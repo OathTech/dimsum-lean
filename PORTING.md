@@ -1711,6 +1711,10 @@ the correspondence claims for `refines_meta.v`.
   `Singleton` proves reconstruction for all frames and preservation
   of distance, unit, core, operation, validity, order, inclusion and
   predicate updates. `disabled_alloc` uses the update equivalence.
+  Both invariant allocation rules use `allocEntry` to obtain a fresh
+  index and update the map with its freshness proof. The
+  [client](DimSumTest/Iris/Sim.lean) `allocate_two` uses both rules
+  in one namespace and keeps the second invariant open.
   `FUpd` reuses the world-satisfaction and credit proof, including
   the same final soundness argument. These modules use the separate
   `DimSum.IrisAdapter` namespace and scoped syntax. The three

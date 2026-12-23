@@ -546,7 +546,7 @@ theorem fupd_soundness_no_lc_unfold [InvGpreS GF] m E :
   iexists Hi, (fun E => iprop(wsat ∗ ownE E))
   rw [diff_subset_decomp (s₁ := E) (s₂ := ⊤) (fun _ _ => CoPset.mem_full)]
   icases (ownE_op (disjoint_symm disjoint_diff_right)) $$ HE with ⟨_, HE⟩
-  -- FIXME: iframe failed without simplication here
+  -- Reduce the application of the chosen ω so iframe can see wsat and ownE.
   dsimp only
   iframe Hlc Hw HE
   iintro !>!>  %E1 %E2 %P HP HwE

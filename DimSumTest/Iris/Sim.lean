@@ -17,6 +17,34 @@ example : ({{ (x : Nat) y z _ _, x + y + z }}) 1 2 3 true false = 6 := rfl
 
 example : DimsumPreG (toBundled «dimsumΣ».{1}) := inferInstance
 
+section
+open Iris.Std
+variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [WsatGS GF]
+local bi (IProp GF)
+
+/-- The first invariant is closed immediately. Keep the second open
+at a distinct name in the same namespace, retaining its closing rule. -/
+theorem allocate_two (P Q : IProp GF) (N : Namespace) :
+    ⊢ wsat ∗ ▷ P ==∗ ∃ i j, ⌜i ∈ (↑N : CoPset) ∧ j ∈ (↑N : CoPset) ∧ j ≠ i⌝ ∗
+      ownI i P ∗ (ownE {j} -∗ wsat) ∗ ownI j Q ∗ ownD {j} := by
+  iintro H
+  imod ownI_alloc (· ∈ (↑N : CoPset)) P (fresh_name · N) $$ H with ⟨%i,%hi,Hw,Hi⟩
+  have fresh (E : PosSet) : ∃ j, j ∉ E ∧ (j ∈ (↑N : CoPset) ∧ j ≠ i) := by
+    obtain ⟨j,hj,hN⟩ := fresh_name (E ∪ {i}) N
+    simp only [LawfulSet.mem_union, LawfulSet.mem_singleton, not_or] at hj
+    exact ⟨j,hj.1,hN,hj.2⟩
+  imod ownI_alloc_open (fun j => j ∈ (↑N : CoPset) ∧ j ≠ i) Q fresh $$ Hw
+    with ⟨%j,%hj,Hclose,Hj,HD⟩
+  imodintro
+  iexists i, j
+  iframe
+  ipureintro
+  exact ⟨hi,hj⟩
+
+#print axioms allocate_two
+#print axioms DimSum.IrisAdapter.fupd_soundness_no_lc_unfold
+end
+
 section notationChecks
 variable {GF : BundledGFunctors.{s+1,s+1,s+1}} [DimsumGS GF]
     (P Q R : IProp GF) (ts : TgtSrc)
