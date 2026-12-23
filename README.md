@@ -1,5 +1,13 @@
 # DimSum and Hotpot for Lean
 
+> [!WARNING]
+> **Early alpha.** AI agents built the entire Lean port, including its
+> proofs, tests, comparison tools and documentation. A proof can pass
+> Lean's kernel checks even if the translation weakens a specification
+> or adds an assumption. Before relying on a result, use the
+> [source guide](PORTING.md) to compare its statement and definitions
+> with the original Rocq development.
+
 DimSum lets you compare the behavior of programs written in different
 languages. Hotpot is an Iris program logic for proving those refinements
 one component at a time. This standalone Lean 4 package translates the
