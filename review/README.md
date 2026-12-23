@@ -99,8 +99,10 @@ normal [trust checks](../README.md#verification) for any proof claim.
   the term. It excludes the separate signature of the caller and
   references to external libraries. `--extra` lists every additional
   reference in Lean and groups them by the rules in the [review](DISCUSSION.md).
-* `--show` takes a complete Rocq name. It separately displays signature
-  and body references, including definitions, instances, constructors and
+* `--show` takes a complete Rocq name. It keeps the library totals and
+  limits the individual proof references to this caller unless you also
+  select `--extra`. It separately displays signature and body references,
+  including definitions, instances, constructors and
   projections. It also lists proofs reachable only through the Rocq
   body, following indirect paths through named definitions and instances.
   It runs Rocq's `Print Assumptions` and Lean's `#print axioms` on

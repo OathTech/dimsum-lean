@@ -309,8 +309,8 @@ def report(rocq, lean, kinds, aliases, reverse, paired, args):
     data = {n for n in paired if kinds.get(n) in {"def", "inst"}}
     if not proofs or not data:
         raise ValueError("missing paired proofs or data")
-    if args.show and args.show not in paired:
-        raise ValueError(f"no compiled pair named {args.show}")
+    if args.show is not None and args.show not in paired:
+        raise ValueError(f"no compiled pair named {args.show!r}")
     anonymous = {n for n in paired if re.search(r"_instance_[0-9]+$", n)}
     extras = Counter()
     for label, roots in [("Proofs", proofs), ("Definitions and instances", data),
@@ -320,6 +320,8 @@ def report(rocq, lean, kinds, aliases, reverse, paired, args):
             a = (frontier(rocq, {}, rocq[n].body, paired) & proofs) - {n}
             b = (frontier(lean, reverse, lean[aliases[n]].body, paired) & proofs) - {n}
             counts.update(total=len(a), shared=len(a & b), extra=len(b - a))
+            if not args.extra and args.show is not None and n != args.show:
+                continue
             for use in sorted(a - b):
                 print(f"Only in Rocq body {n} -> {use}")
             if args.extra and b - a:
@@ -419,6 +421,8 @@ def main():
     args = parser.parse_args()
     files = inventory(args.source.resolve())
     kinds, expected, modules, imports, exports = scan(files)
+    if args.show is not None and args.show not in expected:
+        parser.error(f"no source alias named {args.show!r}")
     with TemporaryDirectory(prefix="dimsum-review-", dir=ROOT / ".lake") as tmp:
         work = Path(tmp)
         os.environ["TMPDIR"] = tmp
